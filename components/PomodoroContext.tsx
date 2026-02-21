@@ -1,24 +1,25 @@
 'use client';
 
-import * as React from 'react';
+import React, {
+	createContext,
+	useContext,
+	useEffect,
+	useState,
+	useRef,
+} from 'react';
+import { supabase } from '@/lib/supabaseClient';
+import { logEventSync } from '@/lib/telemetry';
+export function usePomodoro() {
+	const context = useContext(PomodoroContext);
+	if (!context) {
+		throw new Error('usePomodoro must be used within a PomodoroProvider');
+	}
+	return context;
+}
 
-type TimerMode = 'work' | 'break' | 'longBreak';
-
-type Session = {
-	timestamp: string;
-	duration: number;
-	mode: TimerMode;
-};
-
-type DayTotals = {
-	date: string;
-	work: number;
-	rest: number;
-};
-
-type PomodoroContextValue = {
-	mode: TimerMode;
-	setMode: (mode: TimerMode) => void;
+export interface PomodoroState {
+	mode: 'work' | 'break' | 'longBreak';
+	setMode: (mode: 'work' | 'break' | 'longBreak') => void;
 	remaining: number;
 	running: boolean;
 	start: () => void;
@@ -27,187 +28,437 @@ type PomodoroContextValue = {
 	reset: () => void;
 	format: (seconds: number) => string;
 	todayTotal: { work: number; rest: number };
-	last7Days: DayTotals[];
+	last7Days: Array<{ date: Date; work: number; rest: number; key: string }>;
 	formatHours: (seconds: number) => string;
-	resetTimerForMode: (mode: TimerMode) => void;
-	sessions: Session[];
-};
-
-const DURATIONS: Record<TimerMode, number> = {
-	work: 25 * 60,
-	break: 5 * 60,
-	longBreak: 15 * 60,
-};
-
-const PomodoroContext = React.createContext<PomodoroContextValue | null>(null);
-
-function toDayKey(date: Date) {
-	return date.toISOString().slice(0, 10);
+	sessions: Array<{ timestamp: number; duration: number }>;
+	resetTimerForMode: (mode: 'work' | 'break' | 'longBreak') => void;
 }
 
-export function PomodoroProvider({ children }: { children: React.ReactNode }) {
-	const [mode, setModeState] = React.useState<TimerMode>('work');
-	const [remaining, setRemaining] = React.useState<number>(DURATIONS.work);
-	const [running, setRunning] = React.useState(false);
-	const [sessions, setSessions] = React.useState<Session[]>([]);
+const WORK_SECONDS = 25 * 60; // 25 minutes
+const BREAK_SECONDS = 5 * 60; // 5 minutes
+const LONG_BREAK_SECONDS = 15 * 60; // 15 minutes
+const SESSIONS_KEY = 'pomodoro_sessions'; // work sessions only
+const REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
 
-	React.useEffect(() => {
+export const PomodoroContext = createContext<PomodoroState | null>(null);
+
+export const PomodoroProvider = ({
+	children,
+}: {
+	children: React.ReactNode;
+}) => {
+	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
+	const [remaining, setRemaining] = useState<number>(WORK_SECONDS);
+	const [running, setRunning] = useState<boolean>(false);
+
+	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
+
+	// Sessions persisted in localStorage
+	const [sessions, setSessions] = useState<
+		Array<{ timestamp: number; duration: number }>
+	>(() => {
+		if (typeof window !== 'undefined') {
+			const raw = localStorage.getItem(SESSIONS_KEY);
+			return raw ? JSON.parse(raw) : [];
+		}
+		return [];
+	});
+
+	// Rest sessions persisted in localStorage
+	const [restSessions, setRestSessions] = useState<
+		Array<{ timestamp: number; duration: number }>
+	>(() => {
+		if (typeof window !== 'undefined') {
+			const raw = localStorage.getItem(REST_SESSIONS_KEY);
+			return raw ? JSON.parse(raw) : [];
+		}
+		return [];
+	});
+
+	// keep ref to running state to use inside interval callback without stale closures
+	const runningRef = useRef(running);
+	runningRef.current = running;
+
+	const modeRef = useRef(mode);
+	modeRef.current = mode;
+
+	// Track active work segment start time to flush partials on pause/skip/reset
+	const activeStartAtRef = useRef<number | null>(null);
+
+	const getSelectedTaskId = () => {
 		try {
-			const raw = localStorage.getItem('krona:pomodoro:sessions');
-			if (!raw) return;
-			const parsed = JSON.parse(raw) as Session[];
-			if (Array.isArray(parsed)) setSessions(parsed);
+			return typeof window !== 'undefined'
+				? window.localStorage.getItem('krona:selectedTaskId')
+				: null;
 		} catch {
-			// no-op
+			return null;
+		}
+	};
+
+	const flushActiveWork = (overrideSeconds?: number) => {
+		if (modeRef.current !== 'work') return;
+		const now = Date.now();
+		let duration = 0;
+		if (typeof overrideSeconds === 'number') {
+			duration = overrideSeconds;
+		} else if (activeStartAtRef.current) {
+			duration = Math.max(
+				0,
+				Math.floor((now - activeStartAtRef.current) / 1000),
+			);
+		}
+		if (duration > 0) {
+			const taskId = getSelectedTaskId();
+			logEventSync('task_time_add', {
+				task_id: taskId,
+				duration_seconds: duration,
+				at: new Date().toISOString(),
+			});
+			// Best-effort: increment task total time in Supabase
+			(async () => {
+				try {
+					if (!taskId) return;
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					const { data: t } = await supabase
+						.from('tasks')
+						.select('id,total_time_seconds')
+						.eq('id', taskId)
+						.eq('user_id', user.id)
+						.maybeSingle();
+					if (!t) return;
+					const current = Number(t.total_time_seconds || 0);
+					await supabase
+						.from('tasks')
+						.update({ total_time_seconds: current + duration })
+						.eq('id', taskId)
+						.eq('user_id', user.id);
+				} catch {}
+			})();
+		}
+		activeStartAtRef.current = null;
+	};
+
+	// Persist sessions when changed
+	useEffect(() => {
+		if (typeof window !== 'undefined') {
+			localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+		}
+	}, [sessions]);
+
+	// Persist rest sessions when changed
+	useEffect(() => {
+		if (typeof window !== 'undefined') {
+			localStorage.setItem(REST_SESSIONS_KEY, JSON.stringify(restSessions));
+		}
+	}, [restSessions]);
+
+	// utility to get seconds for a mode
+	const secondsForMode = (m: 'work' | 'break' | 'longBreak') =>
+		m === 'work'
+			? WORK_SECONDS
+			: m === 'break'
+				? BREAK_SECONDS
+				: LONG_BREAK_SECONDS;
+
+	// Sync state with localStorage
+	useEffect(() => {
+		localStorage.setItem(
+			'pomodoro_state',
+			JSON.stringify({ remaining, mode, running }),
+		);
+	}, [remaining, mode, running]);
+
+	useEffect(() => {
+		const saved = localStorage.getItem('pomodoro_state');
+		if (saved) {
+			const { remaining: r, mode: m, running } = JSON.parse(saved);
+			const restoredMode: 'work' | 'break' | 'longBreak' =
+				m === 'break' || m === 'longBreak' ? m : 'work';
+			const restoredRemaining = Number(r);
+			const clampedRemaining =
+				isFinite(restoredRemaining) && restoredRemaining > 0
+					? Math.min(secondsForMode(restoredMode), restoredRemaining)
+					: secondsForMode(restoredMode);
+			setModeState(restoredMode);
+			setRemaining(clampedRemaining);
+			setRunning(false); // start paused to avoid instant completion loops
 		}
 	}, []);
 
-	React.useEffect(() => {
-		localStorage.setItem('krona:pomodoro:sessions', JSON.stringify(sessions));
-	}, [sessions]);
-
-	const resetTimerForMode = React.useCallback((nextMode: TimerMode) => {
-		setRemaining(DURATIONS[nextMode]);
-	}, []);
-
-	const setMode = React.useCallback(
-		(nextMode: TimerMode) => {
-			setModeState(nextMode);
-			setRunning(false);
-			resetTimerForMode(nextMode);
-		},
-		[resetTimerForMode],
-	);
-
-	React.useEffect(() => {
+	// Interval ticking (stable while running)
+	useEffect(() => {
 		if (!running) return;
-
-		const interval = window.setInterval(() => {
-			setRemaining((prev) => {
-				if (prev > 1) return prev - 1;
-				return 0;
-			});
+		const interval = setInterval(() => {
+			setRemaining((r) => Math.max(0, r - 1));
 		}, 1000);
-
-		return () => window.clearInterval(interval);
+		return () => clearInterval(interval);
 	}, [running]);
 
-	React.useEffect(() => {
-		if (remaining !== 0 || !running) return;
+	// React to remaining hitting 0
+	useEffect(() => {
+		if (remaining > 0) return;
 
-		const completedMode = mode;
-		setRunning(false);
-		setSessions((prev) => [
-			...prev,
-			{
-				timestamp: new Date().toISOString(),
-				duration: DURATIONS[completedMode],
-				mode: completedMode,
-			},
-		]);
+		// Only trigger transition when timer just ended
+		if (modeRef.current === 'work') {
+			// flush current work segment in addition to session insert
+			flushActiveWork(WORK_SECONDS);
+			// record work session
+			const finishedDuration = WORK_SECONDS; // or compute based on actual elapsed if you prefer
+			const newSession = { timestamp: Date.now(), duration: finishedDuration };
+			setSessions((s) => [newSession, ...s].slice(0, 500)); // keep limit
+			logEventSync('session_completed', {
+				kind: 'work',
+				duration_seconds: finishedDuration,
+			});
+			logEventSync('session_completed', {
+				kind: 'work',
+				duration_seconds: finishedDuration,
+			});
 
-		const nextMode: TimerMode = completedMode === 'work' ? 'break' : 'work';
-		setModeState(nextMode);
-		setRemaining(DURATIONS[nextMode]);
-	}, [mode, remaining, running]);
+			// Persist to Supabase (client-side with RLS)
+			(async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					const startedAt = new Date(
+						Date.now() - finishedDuration * 1000,
+					).toISOString();
+					// Try to attach selected task from localStorage if available
+					const selectedTaskId =
+						typeof window !== 'undefined'
+							? window.localStorage.getItem('krona:selectedTaskId')
+							: null;
+					await supabase.from('sessions').insert([
+						{
+							user_id: user.id,
+							started_at: startedAt,
+							duration_seconds: finishedDuration,
+							session_kind: 'work',
+							task_id: selectedTaskId || null,
+						},
+					]);
+				} catch {}
+			})();
 
-	const start = React.useCallback(() => setRunning(true), []);
-	const pause = React.useCallback(() => setRunning(false), []);
-	const reset = React.useCallback(() => {
-		setRunning(false);
-		setRemaining(DURATIONS[mode]);
-	}, [mode]);
-	const skip = React.useCallback(() => {
-		setRunning(false);
-		const nextMode: TimerMode = mode === 'work' ? 'break' : 'work';
-		setModeState(nextMode);
-		setRemaining(DURATIONS[nextMode]);
-	}, [mode]);
+			// increment work cycle
+			setWorkCycleCount((c) => c + 1);
 
-	const format = React.useCallback((seconds: number) => {
-		const safe = Math.max(0, Math.floor(seconds));
-		const mm = String(Math.floor(safe / 60)).padStart(2, '0');
-		const ss = String(safe % 60).padStart(2, '0');
-		return `${mm}:${ss}`;
-	}, []);
+			// pick break type
+			const nextMode = (workCycleCount + 1) % 4 === 0 ? 'longBreak' : 'break';
+			setMode(nextMode);
+			setRemaining(
+				nextMode === 'longBreak' ? LONG_BREAK_SECONDS : BREAK_SECONDS,
+			);
 
-	const formatHours = React.useCallback((seconds: number) => {
-		const safe = Math.max(0, Number(seconds) || 0);
-		const hours = safe / 3600;
-		return `${hours.toFixed(1)}h`;
-	}, []);
-
-	const { todayTotal, last7Days } = React.useMemo(() => {
-		const now = new Date();
-		const todayKey = toDayKey(now);
-		const seed = new Map<string, { work: number; rest: number }>();
-
-		for (let i = 0; i < 7; i += 1) {
-			const d = new Date(now);
-			d.setDate(d.getDate() - i);
-			seed.set(toDayKey(d), { work: 0, rest: 0 });
+			// stop or auto-start depending on UX; here we'll auto-start breaks
+			setRunning(true);
+			return;
 		}
 
-		sessions.forEach((s) => {
-			const key = toDayKey(new Date(s.timestamp));
-			if (!seed.has(key)) return;
-			const bucket = seed.get(key)!;
-			if (s.mode === 'work') bucket.work += s.duration;
-			else bucket.rest += s.duration;
-		});
+		// For break or longBreak, auto-switch back to work
+		if (modeRef.current === 'break' || modeRef.current === 'longBreak') {
+			// record rest session
+			const finishedDuration =
+				modeRef.current === 'longBreak' ? LONG_BREAK_SECONDS : BREAK_SECONDS;
+			const newRest = { timestamp: Date.now(), duration: finishedDuration };
+			setRestSessions((s) => [newRest, ...s].slice(0, 500));
+			logEventSync('session_completed', {
+				kind: 'rest',
+				duration_seconds: finishedDuration,
+			});
+			logEventSync('session_completed', {
+				kind: 'rest',
+				duration_seconds: finishedDuration,
+			});
 
-		const today = seed.get(todayKey) ?? { work: 0, rest: 0 };
-		const lastDays: DayTotals[] = Array.from(seed.entries())
-			.map(([date, totals]) => ({ date, ...totals }))
-			.sort((a, b) => a.date.localeCompare(b.date));
+			// Persist to Supabase (client-side with RLS)
+			(async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					const startedAt = new Date(
+						Date.now() - finishedDuration * 1000,
+					).toISOString();
+					await supabase.from('sessions').insert([
+						{
+							user_id: user.id,
+							started_at: startedAt,
+							duration_seconds: finishedDuration,
+							session_kind: 'rest',
+							task_id: null,
+						},
+					]);
+				} catch {}
+			})();
+			setMode('work');
+			setRemaining(WORK_SECONDS);
+			setRunning(false); // or true if you want to auto-start work
+		}
+	}, [remaining]);
 
-		return { todayTotal: today, last7Days: lastDays };
-	}, [sessions]);
+	// Format seconds as mm:ss
+	const format = (seconds: number): string => {
+		const mins = Math.floor(seconds / 60);
+		const secs = seconds % 60;
+		return `${mins.toString().padStart(2, '0')}:${secs
+			.toString()
+			.padStart(2, '0')}`;
+	};
 
-	const value = React.useMemo<PomodoroContextValue>(
-		() => ({
-			mode,
-			setMode,
-			remaining,
-			running,
-			start,
-			pause,
-			skip,
-			reset,
-			format,
-			todayTotal,
-			last7Days,
-			formatHours,
-			resetTimerForMode,
-			sessions,
-		}),
-		[
-			mode,
-			setMode,
-			remaining,
-			running,
-			start,
-			pause,
-			skip,
-			reset,
-			format,
-			todayTotal,
-			last7Days,
-			formatHours,
-			resetTimerForMode,
-			sessions,
-		],
+	const formatHours = (seconds: number): string => {
+		const hours = Math.floor(seconds / 3600);
+		const mins = Math.floor((seconds % 3600) / 60);
+		return `${hours}h ${mins}m`;
+	};
+
+	// Calculate today's total work/rest
+	const today = new Date();
+	today.setHours(0, 0, 0, 0);
+	const todayTotal = sessions.reduce(
+		(acc, sess) => {
+			const d = new Date(sess.timestamp);
+			d.setHours(0, 0, 0, 0);
+			if (d.getTime() === today.getTime()) {
+				acc.work += sess.duration;
+			}
+			return acc;
+		},
+		{ work: 0, rest: 0 },
 	);
+
+	// add today's rest
+	restSessions.forEach((sess) => {
+		const d = new Date(sess.timestamp);
+		d.setHours(0, 0, 0, 0);
+		if (d.getTime() === today.getTime()) {
+			todayTotal.rest += sess.duration;
+		}
+	});
+
+	// Calculate last 7 days
+	const last7Days = Array.from({ length: 7 }).map((_, i) => {
+		const date = new Date();
+		date.setHours(0, 0, 0, 0);
+		date.setDate(date.getDate() - i);
+		const key = date.toISOString().slice(0, 10);
+		const dayWork = sessions
+			.filter((sess) => {
+				const d = new Date(sess.timestamp);
+				d.setHours(0, 0, 0, 0);
+				return d.getTime() === date.getTime();
+			})
+			.reduce((sum, sess) => sum + sess.duration, 0);
+		const dayRest = restSessions
+			.filter((sess) => {
+				const d = new Date(sess.timestamp);
+				d.setHours(0, 0, 0, 0);
+				return d.getTime() === date.getTime();
+			})
+			.reduce((sum, sess) => sum + sess.duration, 0);
+		return { date, work: dayWork, rest: dayRest, key };
+	});
+
+	// Controls
+	const start = () => {
+		if (remaining <= 0) {
+			resetTimerForMode(modeRef.current);
+		}
+		setRunning(true);
+		if (modeRef.current === 'work' && !activeStartAtRef.current) {
+			activeStartAtRef.current = Date.now();
+		}
+	};
+	const pause = () => {
+		if (modeRef.current === 'work') {
+			flushActiveWork();
+		}
+		setRunning(false);
+	};
+	const skip = () => {
+		if (mode === 'work') {
+			flushActiveWork();
+			setMode((workCycleCount + 1) % 4 === 0 ? 'longBreak' : 'break');
+			setRemaining(
+				(workCycleCount + 1) % 4 === 0 ? LONG_BREAK_SECONDS : BREAK_SECONDS,
+			);
+		} else {
+			setMode('work');
+			setRemaining(WORK_SECONDS);
+			// reset any previous segment; will start again when user presses play
+			activeStartAtRef.current = null;
+		}
+		setRunning(false);
+	};
+
+	const reset = () => {
+		// Reset current mode to its full duration
+		if (modeRef.current === 'work') {
+			flushActiveWork();
+		}
+		resetTimerForMode(modeRef.current);
+	};
+
+	// Custom setMode to handle skipping logic
+	const setMode = (newMode: 'work' | 'break' | 'longBreak') => {
+		setRunning(false);
+		// If switching from work to break/longBreak, treat as skip
+		if (
+			modeRef.current === 'work' &&
+			(newMode === 'break' || newMode === 'longBreak')
+		) {
+			// Optionally record the partial session here if needed
+			flushActiveWork();
+			// Reset timer for the selected mode
+			resetTimerForMode(newMode);
+			return;
+		}
+		// Normal mode switch
+		resetTimerForMode(newMode);
+		if (newMode !== 'work') {
+			activeStartAtRef.current = null;
+		}
+	};
+
+	// Reset timer for a given mode
+	const resetTimerForMode = (mode: 'work' | 'break' | 'longBreak') => {
+		let seconds = WORK_SECONDS;
+		if (mode === 'break') {
+			seconds = BREAK_SECONDS;
+		} else if (mode === 'longBreak') {
+			seconds = LONG_BREAK_SECONDS;
+		}
+		setRemaining(seconds);
+		setModeState(mode);
+		setRunning(false);
+	};
 
 	return (
-		<PomodoroContext.Provider value={value}>{children}</PomodoroContext.Provider>
+		<PomodoroContext.Provider
+			value={{
+				mode,
+				setMode,
+				remaining,
+				running,
+				start,
+				pause,
+				skip,
+				reset,
+				format,
+				todayTotal,
+				last7Days,
+				formatHours,
+				sessions,
+				resetTimerForMode,
+			}}
+		>
+			{children}
+		</PomodoroContext.Provider>
 	);
-}
-
-export function usePomodoro() {
-	const ctx = React.useContext(PomodoroContext);
-	if (!ctx) {
-		throw new Error('usePomodoro must be used within PomodoroProvider');
-	}
-	return ctx;
-}
+};
