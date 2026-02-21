@@ -19,7 +19,7 @@ export const getUserDetails = cache(async (supabase: SupabaseClient) => {
 export const updateUser = async (
 	supabase: SupabaseClient,
 	userId: string,
-	data: any,
+	data: Record<string, unknown>,
 ) => {
 	const { data: updatedUser, error } = await supabase
 		.from('User')

@@ -1,0 +1,2331 @@
+'use client';
+
+import * as React from 'react';
+import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
+import CssBaseline from '@mui/joy/CssBaseline';
+import Box from '@mui/joy/Box';
+import Typography from '@mui/joy/Typography';
+import Button from '@mui/joy/Button';
+import Input from '@mui/joy/Input';
+import Checkbox from '@mui/joy/Checkbox';
+import IconButton from '@mui/joy/IconButton';
+import Divider from '@mui/joy/Divider';
+import Menu from '@mui/joy/Menu';
+import MenuItem from '@mui/joy/MenuItem';
+import Dropdown from '@mui/joy/Dropdown';
+import MenuButton from '@mui/joy/MenuButton';
+import {
+	Modal,
+	Sheet,
+	Snackbar,
+	FormControl,
+	FormLabel,
+	Radio,
+	RadioGroup,
+} from '@mui/joy';
+import { styled } from '@mui/joy/styles';
+import {
+	MoreHorizontal,
+	Plus,
+	Check,
+	Edit,
+	Trash2,
+	SearchIcon,
+	Calendar as CalendarIcon,
+	ClipboardList,
+	CheckCircle2,
+	Folder,
+	Undo2,
+	Clock,
+	ChevronLeft,
+	MoveHorizontal,
+} from 'lucide-react';
+
+import Sidemenu from '@/components/Sidemenu';
+import Background from '@/components/Background';
+import Top from '@/components/Top';
+import { logEventSync } from '@/lib/telemetry';
+import { supabase } from '@/lib/supabaseClient';
+
+const theme = extendTheme({
+	colorSchemes: {
+		light: {
+			palette: {
+				primary: {
+					50: '#f0f4ff',
+					100: '#e0e9ff',
+					200: '#c7d7fe',
+					300: '#a5b8fc',
+					400: '#8491f8',
+					500: '#6366f1',
+					600: '#534FFF',
+					700: '#4338ca',
+					800: '#3730a3',
+					900: '#312e81',
+				},
+				text: {
+					primary: '#fff',
+					secondary: '#fff',
+				},
+			},
+		},
+	},
+	fontFamily: {
+		display: 'Poppins, sans-serif',
+		body: 'Poppins, sans-serif',
+	},
+	components: {
+		JoyInput: {
+			styleOverrides: {
+				root: {
+					boxShadow: 'none',
+					'&:focus-within': {
+						boxShadow: 'none',
+					},
+					'&:hover': {
+						boxShadow: 'none',
+					},
+				},
+			},
+		},
+	},
+});
+
+// Custom styled Sheet for sliding modal
+const SlideSheet = styled(Sheet)(({ theme }) => ({
+	position: 'fixed',
+	top: 0,
+	right: 0,
+	height: '100vh',
+	width: 400,
+	maxWidth: '100vw',
+	borderRadius: 0,
+	boxShadow: 'lg',
+	background: 'rgba(113,90,123,0.24)',
+	backdropFilter: 'blur(16px)',
+	WebkitBackdropFilter: 'blur(16px)',
+	zIndex: 1400,
+	display: 'flex',
+	flexDirection: 'column',
+	transition: 'transform 0.35s cubic-bezier(.4,0,.2,1)',
+	transform: 'translateX(0)',
+	color: '#fff',
+}));
+
+type TaskTime = {
+	mode: 'manual' | 'deadline';
+	manualHours?: number;
+	deadline?: Date;
+	trackedHours?: number; // Hours tracked so far
+	dailyGoal?: number; // Hours per day
+};
+
+type Task = {
+	text: string;
+	time?: TaskTime;
+};
+
+type Project = {
+	name: string;
+	deadline: Date | null;
+	reminder: boolean;
+	tasks: {
+		pending: Task[];
+		done: Task[];
+	};
+	projectTime?: {
+		totalHours: number;
+		trackedHours: number;
+	};
+};
+
+const initialProjects: Project[] = [
+	{
+		name: 'Project Alpha',
+		deadline: new Date(Date.now() + 14 * 86400000), // 14 days from now
+		reminder: false,
+		projectTime: {
+			totalHours: 40,
+			trackedHours: 15,
+		},
+		tasks: {
+			pending: [
+				{
+					text: 'Implement responsive design for the project website.',
+					time: {
+						mode: 'deadline',
+						deadline: new Date(Date.now() + 7 * 86400000),
+						trackedHours: 5,
+						dailyGoal: 2,
+					},
+				},
+				{
+					text: 'Set up a version control system using Git.',
+					time: {
+						mode: 'manual',
+						manualHours: 10,
+						trackedHours: 3,
+					},
+				},
+			],
+			done: [
+				{
+					text: 'Design a user-friendly interface for the application.',
+					time: {
+						mode: 'manual',
+						manualHours: 8,
+						trackedHours: 8,
+					},
+				},
+			],
+		},
+	},
+	{
+		name: 'Project Beta',
+		deadline: new Date(Date.now() + 30 * 86400000), // 30 days from now
+		reminder: false,
+		projectTime: {
+			totalHours: 20,
+			trackedHours: 5,
+		},
+		tasks: {
+			pending: [{ text: 'Draft project proposal.' }],
+			done: [],
+		},
+	},
+];
+
+export default function App() {
+	const [projects, setProjects] = React.useState(initialProjects);
+	const [selectedProjectIdx, setSelectedProjectIdx] = React.useState(0);
+	const [addProjectOpen, setAddProjectOpen] = React.useState(false);
+	// Mobile detail view toggle: list -> details
+	const [mobileDetails, setMobileDetails] = React.useState(false);
+	const [editProjectOpen, setEditProjectOpen] = React.useState(false);
+	const [newProjectName, setNewProjectName] = React.useState('');
+	const [newProjectDeadline, setNewProjectDeadline] =
+		React.useState<Date | null>(null);
+	const [newProjectReminder, setNewProjectReminder] = React.useState(false);
+	const [newTask, setNewTask] = React.useState('');
+	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
+	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
+		number | null
+	>(null);
+	const [editingProjectName, setEditingProjectName] = React.useState('');
+	const [editingProjectDeadline, setEditingProjectDeadline] =
+		React.useState<Date | null>(null);
+	const [editingProjectReminder, setEditingProjectReminder] =
+		React.useState(false);
+	const [editingTaskIdx, setEditingTaskIdx] = React.useState<{
+		type: 'pending' | 'done';
+		idx: number;
+	} | null>(null);
+	const [editingTaskText, setEditingTaskText] = React.useState('');
+	const [projectSearch, setProjectSearch] = React.useState('');
+
+	// Task time modal state
+	const [taskTimeModalOpen, setTaskTimeModalOpen] = React.useState(false);
+	const [taskTimeMode, setTaskTimeMode] = React.useState<'manual' | 'deadline'>(
+		'manual',
+	);
+	const [taskTimeManualHours, setTaskTimeManualHours] =
+		React.useState<number>(0);
+	const [taskTimeDeadline, setTaskTimeDeadline] = React.useState<Date | null>(
+		null,
+	);
+	const [taskTimeDailyGoal, setTaskTimeDailyGoal] = React.useState<number>(2);
+	const [editingTaskTime, setEditingTaskTime] = React.useState<{
+		type: 'pending' | 'done';
+		idx: number;
+	} | null>(null);
+
+	// Project time modal state
+	const [projectTimeModalOpen, setProjectTimeModalOpen] = React.useState(false);
+	const [projectTimeTotalHours, setProjectTimeTotalHours] =
+		React.useState<number>(0);
+	const [editingProjectTimeIdx, setEditingProjectTimeIdx] = React.useState<
+		number | null
+	>(null);
+
+	// Undo delete state
+	const [showUndoToast, setShowUndoToast] = React.useState(false);
+	const [deletedProject, setDeletedProject] = React.useState<{
+		project: Project;
+		index: number;
+	} | null>(null);
+	const undoTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+	// Pending = not all tasks done, Done = all tasks done and at least one done
+	const pendingProjects = projects.filter(
+		(proj) =>
+			proj.tasks.pending.length > 0 ||
+			(proj.tasks.pending.length === 0 && proj.tasks.done.length === 0),
+	);
+	const doneProjects = projects.filter(
+		(proj) => proj.tasks.pending.length === 0 && proj.tasks.done.length > 0,
+	);
+
+	// Filter projects by search
+	const filteredPendingProjects = pendingProjects.filter((proj) =>
+		proj.name.toLowerCase().includes(projectSearch.toLowerCase()),
+	);
+	const filteredDoneProjects = doneProjects.filter((proj) =>
+		proj.name.toLowerCase().includes(projectSearch.toLowerCase()),
+	);
+
+	// Add new project
+	const handleAddProject = () => {
+		if (!newProjectName.trim()) return;
+		setProjects([
+			...projects,
+			{
+				name: newProjectName,
+				deadline: newProjectDeadline,
+				reminder: newProjectReminder,
+				tasks: { pending: [], done: [] },
+			},
+		]);
+		logEventSync('project_create', {
+			name: newProjectName,
+			deadline: newProjectDeadline,
+			reminder: newProjectReminder,
+		});
+		// Persist to Supabase
+		(async () => {
+			try {
+				const { data: userRes } = await supabase.auth.getUser();
+				if (!userRes.user) return;
+				await supabase.from('projects').insert([
+					{
+						user_id: userRes.user.id,
+						name: newProjectName,
+						deadline: newProjectDeadline ? new Date(newProjectDeadline) : null,
+					},
+				]);
+			} catch {}
+		})();
+		setNewProjectName('');
+		setNewProjectDeadline(null);
+		setNewProjectReminder(false);
+		setAddProjectOpen(false);
+		setSelectedProjectIdx(projects.length);
+	};
+
+	// Edit project - open modal
+	const handleEditProject = (idx: number) => {
+		setEditingProjectIdx(idx);
+		setEditingProjectName(projects[idx].name);
+		setEditingProjectDeadline(projects[idx].deadline);
+		setEditingProjectReminder(projects[idx].reminder);
+		setEditProjectOpen(true);
+	};
+
+	const handleSaveProjectEdit = () => {
+		if (editingProjectIdx === null) return;
+		const prev = projects[editingProjectIdx];
+		setProjects((prev) =>
+			prev.map((proj, i) =>
+				i === editingProjectIdx
+					? {
+							...proj,
+							name: editingProjectName,
+							deadline: editingProjectDeadline,
+							reminder: editingProjectReminder,
+						}
+					: proj,
+			),
+		);
+		logEventSync('project_update', {
+			index: editingProjectIdx,
+			prev: {
+				name: prev.name,
+				deadline: prev.deadline,
+				reminder: prev.reminder,
+			},
+			next: {
+				name: editingProjectName,
+				deadline: editingProjectDeadline,
+				reminder: editingProjectReminder,
+			},
+		});
+		setEditProjectOpen(false);
+		setEditingProjectIdx(null);
+		setEditingProjectName('');
+		setEditingProjectDeadline(null);
+		setEditingProjectReminder(false);
+	};
+
+	// Delete project with undo functionality
+	const handleDeleteProject = (idx: number) => {
+		const projectToDelete = projects[idx];
+		setDeletedProject({ project: projectToDelete, index: idx });
+
+		setProjects((prev) => prev.filter((_, i) => i !== idx));
+		logEventSync('project_delete', { index: idx, name: projectToDelete.name });
+
+		if (selectedProjectIdx === idx) {
+			setSelectedProjectIdx(0);
+		} else if (selectedProjectIdx > idx) {
+			setSelectedProjectIdx(selectedProjectIdx - 1);
+		}
+
+		setShowUndoToast(true);
+
+		if (undoTimerRef.current) {
+			clearTimeout(undoTimerRef.current);
+		}
+
+		undoTimerRef.current = setTimeout(() => {
+			setShowUndoToast(false);
+			setDeletedProject(null);
+		}, 5000);
+	};
+
+	// Undo delete
+	const handleUndoDelete = () => {
+		if (deletedProject) {
+			setProjects((prev) => {
+				const newProjects = [...prev];
+				newProjects.splice(deletedProject.index, 0, deletedProject.project);
+				return newProjects;
+			});
+			setSelectedProjectIdx(deletedProject.index);
+			logEventSync('project_delete_undo', {
+				index: deletedProject.index,
+				name: deletedProject.project.name,
+			});
+		}
+		setShowUndoToast(false);
+		setDeletedProject(null);
+		if (undoTimerRef.current) {
+			clearTimeout(undoTimerRef.current);
+		}
+	};
+
+	React.useEffect(() => {
+		return () => {
+			if (undoTimerRef.current) {
+				clearTimeout(undoTimerRef.current);
+			}
+		};
+	}, []);
+
+	// Add new task to selected project
+	const handleAddTask = () => {
+		if (!newTask.trim()) return;
+		setProjects((prev) =>
+			prev.map((proj, idx) =>
+				idx === selectedProjectIdx
+					? {
+							...proj,
+							tasks: {
+								...proj.tasks,
+								pending: [
+									...proj.tasks.pending,
+									{
+										text: newTask,
+										time:
+											newTaskTime > 0
+												? {
+														mode: 'manual',
+														manualHours: newTaskTime,
+														trackedHours: 0,
+													}
+												: undefined,
+									},
+								],
+							},
+						}
+					: proj,
+			),
+		);
+		logEventSync('project_task_create', {
+			project_index: selectedProjectIdx,
+			text: newTask,
+			manual_hours: newTaskTime > 0 ? newTaskTime : null,
+		});
+		// Persist to Supabase
+		(async () => {
+			try {
+				const { data: userRes } = await supabase.auth.getUser();
+				if (!userRes.user) return;
+				// Attempt to find project name
+				const project = projects[selectedProjectIdx];
+				let projectId: string | null = null;
+				if (project) {
+					// naive lookup by name for existing rows; consider storing id when loading from supabase
+					const { data: p } = await supabase
+						.from('projects')
+						.select('id')
+						.eq('user_id', userRes.user.id)
+						.eq('name', project.name)
+						.maybeSingle();
+					projectId = p?.id ?? null;
+				}
+				await supabase.from('tasks').insert([
+					{
+						user_id: userRes.user.id,
+						project_id: projectId,
+						name: newTask,
+						assigned_seconds: newTaskTime
+							? Math.round(newTaskTime * 3600)
+							: null,
+					},
+				]);
+			} catch {}
+		})();
+		setNewTask('');
+		setNewTaskTime(0);
+	};
+
+	// Open task time modal
+	const handleOpenTaskTimeModal = (type: 'pending' | 'done', idx: number) => {
+		const task = projects[selectedProjectIdx].tasks[type][idx];
+		setEditingTaskTime({ type, idx });
+
+		if (task.time) {
+			setTaskTimeMode(task.time.mode);
+			setTaskTimeManualHours(task.time.manualHours || 0);
+			setTaskTimeDeadline(task.time.deadline || null);
+			setTaskTimeDailyGoal(task.time.dailyGoal || 2);
+		} else {
+			setTaskTimeMode('manual');
+			setTaskTimeManualHours(0);
+			setTaskTimeDeadline(null);
+			setTaskTimeDailyGoal(2);
+		}
+
+		setTaskTimeModalOpen(true);
+	};
+
+	// Save task time
+	const handleSaveTaskTime = () => {
+		if (!editingTaskTime) return;
+
+		const timeData: TaskTime = {
+			mode: taskTimeMode,
+			...(taskTimeMode === 'manual'
+				? { manualHours: taskTimeManualHours }
+				: {
+						deadline: taskTimeDeadline ?? undefined,
+						dailyGoal: taskTimeDailyGoal,
+					}),
+			trackedHours: 0,
+		};
+
+		setProjects((prev) =>
+			prev.map((proj, pIdx) => {
+				if (pIdx !== selectedProjectIdx) return proj;
+				const tasks = { ...proj.tasks };
+				tasks[editingTaskTime.type][editingTaskTime.idx] = {
+					...tasks[editingTaskTime.type][editingTaskTime.idx],
+					time: timeData,
+				};
+				return { ...proj, tasks };
+			}),
+		);
+
+		setTaskTimeModalOpen(false);
+		setEditingTaskTime(null);
+	};
+
+	// Edit task
+	const handleEditTask = (
+		type: 'pending' | 'done',
+		idx: number,
+		text: string,
+	) => {
+		setEditingTaskIdx({ type, idx });
+		setEditingTaskText(text);
+	};
+
+	const handleSaveTask = (type: 'pending' | 'done', idx: number) => {
+		setProjects((prev) =>
+			prev.map((proj, pIdx) => {
+				if (pIdx !== selectedProjectIdx) return proj;
+				const tasks = { ...proj.tasks };
+				tasks[type][idx] = {
+					...tasks[type][idx],
+					text: editingTaskText,
+				};
+				return { ...proj, tasks };
+			}),
+		);
+		setEditingTaskIdx(null);
+		setEditingTaskText('');
+	};
+
+	// Delete task
+	const handleDeleteTask = (type: 'pending' | 'done', idx: number) => {
+		setProjects((prev) =>
+			prev.map((proj, pIdx) => {
+				if (pIdx !== selectedProjectIdx) return proj;
+				const tasks = { ...proj.tasks };
+				tasks[type] = tasks[type].filter((_, i) => i !== idx);
+				return { ...proj, tasks };
+			}),
+		);
+	};
+
+	// Mark task as done
+	const handleCompleteTask = (taskIdx: number) => {
+		setProjects((prev) =>
+			prev.map((proj, idx) => {
+				if (idx !== selectedProjectIdx) return proj;
+				const task = proj.tasks.pending[taskIdx];
+				const newPending = proj.tasks.pending.filter((_, i) => i !== taskIdx);
+				const newDone = [task, ...proj.tasks.done];
+				return {
+					...proj,
+					tasks: {
+						pending: newPending,
+						done: newDone,
+					},
+				};
+			}),
+		);
+	};
+
+	// Mark task as undone
+	const handleUncompleteTask = (taskIdx: number) => {
+		setProjects((prev) =>
+			prev.map((proj, idx) => {
+				if (idx !== selectedProjectIdx) return proj;
+				const task = proj.tasks.done[taskIdx];
+				const newDone = proj.tasks.done.filter((_, i) => i !== taskIdx);
+				const newPending = [...proj.tasks.pending, task];
+				return {
+					...proj,
+					tasks: {
+						pending: newPending,
+						done: newDone,
+					},
+				};
+			}),
+		);
+	};
+
+	// Calculate total tracked hours from all tasks
+	const getTotalTrackedHours = (project: Project) => {
+		const pendingTotal = project.tasks.pending.reduce(
+			(sum, task) => sum + (task.time?.trackedHours || 0),
+			0,
+		);
+		const doneTotal = project.tasks.done.reduce(
+			(sum, task) => sum + (task.time?.trackedHours || 0),
+			0,
+		);
+		return pendingTotal + doneTotal;
+	};
+
+	// Format days left
+	const [nowMs, setNowMs] = React.useState(0);
+	React.useEffect(() => {
+		setNowMs(Date.now());
+	}, []);
+
+	const getDaysLeft = (deadline: Date | null) => {
+		if (!deadline) return null;
+		const daysLeft = Math.ceil(
+			(deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
+		);
+		return daysLeft;
+	};
+
+	// Open project time modal
+	const handleOpenProjectTimeModal = (idx: number) => {
+		const project = projects[idx];
+		setEditingProjectTimeIdx(idx);
+		setProjectTimeTotalHours(project.projectTime?.totalHours || 0);
+		setProjectTimeModalOpen(true);
+	};
+
+	// Save project time
+	const handleSaveProjectTime = () => {
+		if (editingProjectTimeIdx === null) return;
+
+		setProjects((prev) =>
+			prev.map((proj, idx) =>
+				idx === editingProjectTimeIdx
+					? {
+							...proj,
+							projectTime: {
+								totalHours: projectTimeTotalHours,
+								trackedHours: proj.projectTime?.trackedHours || 0,
+							},
+						}
+					: proj,
+			),
+		);
+
+		setProjectTimeModalOpen(false);
+		setEditingProjectTimeIdx(null);
+	};
+
+	// Format task time display
+	const formatTaskTime = (task: Task): string | null => {
+		if (!task.time) return null;
+
+		const {
+			mode,
+			manualHours,
+			deadline,
+			trackedHours = 0,
+			dailyGoal,
+		} = task.time;
+
+		if (mode === 'manual') {
+			return `${trackedHours}h / ${manualHours}h`;
+		} else if (mode === 'deadline' && deadline) {
+			const daysLeft = Math.ceil(
+				(deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
+			);
+			const totalNeeded = daysLeft * (dailyGoal || 2);
+			return `${trackedHours}h / ~${totalNeeded}h (${daysLeft}d left)`;
+		}
+
+		return null;
+	};
+
+	const selectedProject = projects[selectedProjectIdx];
+
+	// Resizable divider state (md+ only)
+	const containerRef = React.useRef<HTMLDivElement | null>(null);
+	const [leftPct, setLeftPct] = React.useState<number>(30); // projects list width %
+	const [dragging, setDragging] = React.useState<boolean>(false);
+
+	React.useEffect(() => {
+		if (!dragging) return;
+		const onMove = (e: MouseEvent) => {
+			const el = containerRef.current;
+			if (!el) return;
+			const rect = el.getBoundingClientRect();
+			const x = Math.max(rect.left, Math.min(e.clientX, rect.right));
+			const pct = ((x - rect.left) / rect.width) * 100;
+			const clamped = Math.max(30, Math.min(70, pct));
+			setLeftPct(clamped);
+		};
+		const onUp = () => {
+			setDragging(false);
+			document.body.style.userSelect = '';
+			document.body.style.cursor = '';
+		};
+		document.addEventListener('mousemove', onMove);
+		document.addEventListener('mouseup', onUp, { once: true });
+		document.body.style.userSelect = 'none';
+		document.body.style.cursor = 'col-resize';
+		return () => {
+			document.removeEventListener('mousemove', onMove);
+			document.removeEventListener('mouseup', onUp);
+			document.body.style.userSelect = '';
+			document.body.style.cursor = '';
+		};
+	}, [dragging]);
+
+	return (
+		<CssVarsProvider theme={theme}>
+			<CssBaseline />
+			<Box
+				sx={{
+					display: 'flex',
+					minHeight: '100vh',
+					bgcolor: 'background.body',
+					position: 'relative',
+					overflow: 'hidden',
+					color: '#fff',
+				}}
+			>
+				<Background />
+				<Sidemenu />
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						flexDirection: 'column',
+						position: 'relative',
+						zIndex: 1,
+					}}
+				>
+					<Top title="Projects" />
+
+					<Box
+						sx={{
+							flex: 1,
+							display: 'flex',
+							flexDirection: { xs: 'column', md: 'row' },
+							overflow: 'auto',
+						}}
+						ref={containerRef}
+					>
+						{/* Projects List */}
+						<Box
+							sx={{
+								width: { xs: '100%', md: `${leftPct}%` },
+								minWidth: 220,
+								maxWidth: 600,
+								flex: { xs: 'unset', md: `0 0 ${leftPct}%` },
+								display: { xs: mobileDetails ? 'none' : 'flex', md: 'flex' },
+								flexDirection: 'column',
+								gap: 0,
+								pl: { xs: 2, md: '20px' },
+								pr: { xs: 2, md: '20px' },
+								pt: { xs: 2, md: '20px' },
+								pb: { xs: 2, md: '20px' },
+								position: 'relative',
+							}}
+						>
+							{/* Search bar */}
+							<Box sx={{ mb: '20px' }}>
+								<Input
+									placeholder="Search projects"
+									startDecorator={
+										<SearchIcon size={18} color="rgba(255,255,255,0.64)" />
+									}
+									value={projectSearch}
+									onChange={(e) => setProjectSearch(e.target.value)}
+									sx={{
+										borderRadius: '110px',
+										bgcolor: 'transparent',
+										border: '1px solid rgba(255,255,255,0.48)',
+										height: '48px',
+										fontFamily: "'Poppins', Poppins, sans-serif",
+										fontSize: 15,
+										color: '#fff',
+										'& input': { color: '#fff' },
+										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+									}}
+								/>
+							</Box>
+
+							<SectionTitle>PENDING</SectionTitle>
+							<Box
+								sx={{
+									display: 'flex',
+									flexDirection: 'column',
+									gap: 1,
+									mt: '20px',
+								}}
+							>
+								{filteredPendingProjects.map((project, idx) => {
+									const realIdx = projects.findIndex(
+										(proj) => proj.name === project.name,
+									);
+									const trackedHours = getTotalTrackedHours(project);
+									const daysLeft = getDaysLeft(project.deadline);
+
+									return (
+										<Box
+											key={project.name + idx}
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 0.5,
+												position: 'relative',
+												px: 1,
+												py: 1,
+												cursor: 'pointer',
+												borderRadius: '8px',
+												bgcolor:
+													realIdx === selectedProjectIdx
+														? 'rgba(255, 255, 255, 0.08)'
+														: 'transparent',
+												'&:hover': {
+													bgcolor: 'rgba(255, 255, 255, 0.05)',
+												},
+											}}
+											onClick={() => {
+												setSelectedProjectIdx(realIdx);
+												setMobileDetails(true);
+											}}
+										>
+											<Box
+												sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+											>
+												<Folder size={20} color="#fff" />
+												<Typography
+													level="body-md"
+													sx={{
+														flex: 1,
+														color: '#fff',
+														fontSize: '16px',
+														fontWeight: 500,
+														fontFamily: 'Poppins, sans-serif',
+													}}
+												>
+													{project.name}
+												</Typography>
+												<Dropdown>
+													<MenuButton
+														slots={{ root: IconButton }}
+														slotProps={{
+															root: {
+																size: 'sm',
+																variant: 'plain',
+																sx: { color: '#fff' },
+															},
+														}}
+														onClick={(e) => e.stopPropagation()}
+													>
+														<MoreHorizontal size={20} />
+													</MenuButton>
+													<Menu placement="bottom-end">
+														<MenuItem
+															onClick={(e) => {
+																e.stopPropagation();
+																handleEditProject(realIdx);
+															}}
+														>
+															<Edit size={16} style={{ marginRight: 8 }} />
+															Edit
+														</MenuItem>
+														<MenuItem
+															onClick={(e) => {
+																e.stopPropagation();
+																handleOpenTaskTimeModal('pending', realIdx);
+															}}
+														>
+															<Clock size={16} style={{ marginRight: 8 }} />
+															Set Time
+														</MenuItem>
+														<MenuItem
+															onClick={(e) => {
+																e.stopPropagation();
+																handleOpenProjectTimeModal(realIdx);
+															}}
+														>
+															<Clock size={16} style={{ marginRight: 8 }} />
+															Set Time
+														</MenuItem>
+														<MenuItem
+															color="danger"
+															onClick={(e) => {
+																e.stopPropagation();
+																handleDeleteProject(realIdx);
+															}}
+														>
+															<Trash2 size={16} style={{ marginRight: 8 }} />
+															Delete
+														</MenuItem>
+													</Menu>
+												</Dropdown>
+											</Box>
+											{project.projectTime && (
+												<Box
+													sx={{
+														display: 'flex',
+														alignItems: 'center',
+														gap: 1,
+														ml: 4,
+													}}
+												>
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'rgba(255,255,255,0.64)',
+															fontSize: 13,
+														}}
+													>
+														{trackedHours}h / {project.projectTime.totalHours}h
+													</Typography>
+													{daysLeft !== null && (
+														<Typography
+															level="body-sm"
+															sx={{
+																color:
+																	daysLeft <= 3
+																		? '#f87171'
+																		: 'rgba(255,255,255,0.64)',
+																fontSize: 13,
+															}}
+														>
+															• {daysLeft}d left
+														</Typography>
+													)}
+												</Box>
+											)}
+										</Box>
+									);
+								})}
+							</Box>
+
+							{/* Done Projects */}
+							{filteredDoneProjects.length > 0 && (
+								<Box sx={{ mt: '20px' }}>
+									<SectionTitle>DONE</SectionTitle>
+									<Box
+										sx={{
+											display: 'flex',
+											flexDirection: 'column',
+											gap: 1,
+											mt: '20px',
+										}}
+									>
+										{filteredDoneProjects.map((project, idx) => {
+											const realIdx = projects.findIndex(
+												(proj) => proj.name === project.name,
+											);
+											const trackedHours = getTotalTrackedHours(project);
+
+											return (
+												<Box
+													key={project.name + idx}
+													sx={{
+														display: 'flex',
+														flexDirection: 'column',
+														gap: 0.5,
+														position: 'relative',
+														px: 1,
+														py: 1,
+														cursor: 'pointer',
+														borderRadius: '8px',
+														bgcolor:
+															realIdx === selectedProjectIdx
+																? 'rgba(255, 255, 255, 0.08)'
+																: 'transparent',
+														'&:hover': {
+															bgcolor: 'rgba(255, 255, 255, 0.05)',
+														},
+													}}
+													onClick={() => setSelectedProjectIdx(realIdx)}
+												>
+													<Box
+														sx={{
+															display: 'flex',
+															alignItems: 'center',
+															gap: 1.5,
+														}}
+													>
+														<Folder size={20} color="#fff" />
+														<Typography
+															level="body-md"
+															sx={{
+																flex: 1,
+																color: '#fff',
+																fontSize: '16px',
+																fontWeight: 500,
+																fontFamily: 'Poppins, sans-serif',
+															}}
+														>
+															{project.name}
+														</Typography>
+														<Dropdown>
+															<MenuButton
+																slots={{ root: IconButton }}
+																slotProps={{
+																	root: {
+																		size: 'sm',
+																		variant: 'plain',
+																		sx: { color: '#fff' },
+																	},
+																}}
+																onClick={(e) => e.stopPropagation()}
+															>
+																<MoreHorizontal size={20} />
+															</MenuButton>
+															<Menu placement="bottom-end">
+																<MenuItem
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		handleEditProject(realIdx);
+																	}}
+																>
+																	<Edit size={16} style={{ marginRight: 8 }} />
+																	Edit
+																</MenuItem>
+																<MenuItem
+																	color="danger"
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		handleDeleteProject(realIdx);
+																	}}
+																>
+																	<Trash2
+																		size={16}
+																		style={{ marginRight: 8 }}
+																	/>
+																	Delete
+																</MenuItem>
+															</Menu>
+														</Dropdown>
+													</Box>
+													{project.projectTime && (
+														<Box
+															sx={{
+																display: 'flex',
+																alignItems: 'center',
+																ml: 4,
+															}}
+														>
+															<Typography
+																level="body-sm"
+																sx={{
+																	color: 'rgba(255,255,255,0.64)',
+																	fontSize: 13,
+																}}
+															>
+																{trackedHours}h /{' '}
+																{project.projectTime.totalHours}h
+															</Typography>
+														</Box>
+													)}
+												</Box>
+											);
+										})}
+									</Box>
+								</Box>
+							)}
+
+							{/* New Project Button at the bottom */}
+							<Box sx={{ mt: 'auto', pt: 2 }}>
+								<Button
+									fullWidth
+									variant="solid"
+									sx={{
+										borderRadius: '999px',
+										fontWeight: 500,
+										fontSize: 16,
+										height: 48,
+										textTransform: 'none',
+										background: 'var(--krona-accent-gradient)',
+										color: '#fff',
+										'&:hover': {
+											background: 'var(--krona-accent-gradient)',
+										},
+									}}
+									startDecorator={<Plus size={20} />}
+									onClick={() => setAddProjectOpen(true)}
+								>
+									Add Project
+								</Button>
+							</Box>
+
+							{/* Modal for adding new project */}
+							<Modal
+								open={addProjectOpen}
+								onClose={() => setAddProjectOpen(false)}
+								sx={{
+									zIndex: 1400,
+									p: 0,
+									m: 0,
+									display: 'flex',
+									alignItems: 'flex-start',
+									justifyContent: 'flex-end',
+								}}
+								slotProps={{
+									backdrop: {
+										sx: {
+											background: 'rgba(0,0,0,0.12)',
+											backdropFilter: 'blur(2px)',
+										},
+									},
+								}}
+							>
+								<SlideSheet>
+									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
+										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
+											Create New Project
+										</Typography>
+										<Input
+											placeholder="Project name"
+											value={newProjectName}
+											onChange={(e) => setNewProjectName(e.target.value)}
+											sx={{
+												mb: 2,
+												bgcolor: 'transparent',
+												border: '1px solid rgba(255,255,255,0.64)',
+												borderRadius: '110px',
+												height: '48px',
+												color: '#fff',
+												'& input': { color: '#fff' },
+												'& input::placeholder': {
+													color: 'rgba(255,255,255,0.64)',
+												},
+											}}
+											autoFocus
+											onKeyDown={(e) => {
+												if (e.key === 'Enter') handleAddProject();
+											}}
+										/>
+										<Box sx={{ mb: 2 }}>
+											<Input
+												type="date"
+												value={
+													newProjectDeadline
+														? newProjectDeadline.toISOString().slice(0, 10)
+														: ''
+												}
+												onChange={(e) =>
+													setNewProjectDeadline(
+														e.target.value ? new Date(e.target.value) : null,
+													)
+												}
+												startDecorator={<CalendarIcon size={18} color="#fff" />}
+												placeholder="Deadline"
+												sx={{
+													bgcolor: 'transparent',
+													border: '1px solid rgba(255,255,255,0.64)',
+													borderRadius: '110px',
+													height: '48px',
+													color: '#fff',
+													'& input': { color: '#fff' },
+													'& input::placeholder': {
+														color: 'rgba(255,255,255,0.64)',
+													},
+												}}
+											/>
+										</Box>
+										<Box
+											sx={{
+												mb: 3,
+												display: 'flex',
+												alignItems: 'center',
+												gap: 1,
+											}}
+										>
+											<Checkbox
+												checked={newProjectReminder}
+												onChange={(e) =>
+													setNewProjectReminder(e.target.checked)
+												}
+												size="sm"
+											/>
+											<Typography level="body-md" sx={{ color: '#fff' }}>
+												Add to Reminders
+											</Typography>
+										</Box>
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 1.5,
+												mt: 4,
+											}}
+										>
+											<Button
+												variant="solid"
+												onClick={handleAddProject}
+												disabled={!newProjectName.trim()}
+												fullWidth
+												sx={{
+													background: 'var(--krona-accent-gradient)',
+													color: '#fff',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														background: 'var(--krona-accent-gradient)',
+													},
+													'&:disabled': {
+														backgroundColor: 'rgba(96,97,243,0.5)',
+													},
+												}}
+											>
+												Save
+											</Button>
+											<Button
+												variant="plain"
+												color="neutral"
+												onClick={() => setAddProjectOpen(false)}
+												fullWidth
+												sx={{
+													color: '#fff !important',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														bgcolor: 'rgba(255,255,255,0.08)',
+														color: '#fff !important',
+													},
+													'&:active': {
+														color: '#fff !important',
+													},
+													'&:focus': {
+														color: '#fff !important',
+													},
+												}}
+											>
+												Cancel
+											</Button>
+										</Box>
+									</Box>
+								</SlideSheet>
+							</Modal>
+
+							{/* Modal for editing project */}
+							<Modal
+								open={editProjectOpen}
+								onClose={() => setEditProjectOpen(false)}
+								sx={{
+									zIndex: 1400,
+									p: 0,
+									m: 0,
+									display: 'flex',
+									alignItems: 'flex-start',
+									justifyContent: 'flex-end',
+								}}
+								slotProps={{
+									backdrop: {
+										sx: {
+											background: 'rgba(0,0,0,0.12)',
+											backdropFilter: 'blur(2px)',
+										},
+									},
+								}}
+							>
+								<SlideSheet>
+									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
+										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
+											Edit Project
+										</Typography>
+										<Input
+											placeholder="Project name"
+											value={editingProjectName}
+											onChange={(e) => setEditingProjectName(e.target.value)}
+											sx={{
+												mb: 2,
+												bgcolor: 'transparent',
+												border: '1px solid rgba(255,255,255,0.64)',
+												borderRadius: '110px',
+												height: '48px',
+												color: '#fff',
+												'& input': { color: '#fff' },
+												'& input::placeholder': {
+													color: 'rgba(255,255,255,0.64)',
+												},
+											}}
+											autoFocus
+											onKeyDown={(e) => {
+												if (e.key === 'Enter') handleSaveProjectEdit();
+											}}
+										/>
+										<Box sx={{ mb: 2 }}>
+											<Input
+												type="date"
+												value={
+													editingProjectDeadline
+														? editingProjectDeadline.toISOString().slice(0, 10)
+														: ''
+												}
+												onChange={(e) =>
+													setEditingProjectDeadline(
+														e.target.value ? new Date(e.target.value) : null,
+													)
+												}
+												startDecorator={<CalendarIcon size={18} color="#fff" />}
+												placeholder="Deadline"
+												sx={{
+													bgcolor: 'transparent',
+													border: '1px solid rgba(255,255,255,0.64)',
+													borderRadius: '110px',
+													height: '48px',
+													color: '#fff',
+													'& input': { color: '#fff' },
+													'& input::placeholder': {
+														color: 'rgba(255,255,255,0.64)',
+													},
+												}}
+											/>
+										</Box>
+										<Box
+											sx={{
+												mb: 3,
+												display: 'flex',
+												alignItems: 'center',
+												gap: 1,
+											}}
+										>
+											<Checkbox
+												checked={editingProjectReminder}
+												onChange={(e) =>
+													setEditingProjectReminder(e.target.checked)
+												}
+												size="sm"
+											/>
+											<Typography level="body-md" sx={{ color: '#fff' }}>
+												Add to Reminders
+											</Typography>
+										</Box>
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 1.5,
+												mt: 4,
+											}}
+										>
+											<Button
+												variant="solid"
+												onClick={handleSaveProjectEdit}
+												disabled={!editingProjectName.trim()}
+												fullWidth
+												sx={{
+													background: 'var(--krona-accent-gradient)',
+													color: '#fff',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														background: 'var(--krona-accent-gradient)',
+													},
+													'&:disabled': {
+														backgroundColor: 'rgba(96,97,243,0.5)',
+													},
+												}}
+											>
+												Save
+											</Button>
+											<Button
+												variant="plain"
+												color="neutral"
+												onClick={() => setEditProjectOpen(false)}
+												fullWidth
+												sx={{
+													color: '#fff !important',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														bgcolor: 'rgba(255,255,255,0.08)',
+														color: '#fff !important',
+													},
+													'&:active': {
+														color: '#fff !important',
+													},
+													'&:focus': {
+														color: '#fff !important',
+													},
+												}}
+											>
+												Cancel
+											</Button>
+										</Box>
+									</Box>
+								</SlideSheet>
+							</Modal>
+
+							{/* Task Time Modal */}
+							<Modal
+								open={taskTimeModalOpen}
+								onClose={() => setTaskTimeModalOpen(false)}
+								sx={{
+									zIndex: 1400,
+									p: 0,
+									m: 0,
+									display: 'flex',
+									alignItems: 'flex-start',
+									justifyContent: 'flex-end',
+								}}
+								slotProps={{
+									backdrop: {
+										sx: {
+											background: 'rgba(0,0,0,0.12)',
+											backdropFilter: 'blur(2px)',
+										},
+									},
+								}}
+							>
+								<SlideSheet>
+									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
+										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
+											Set Task Time
+										</Typography>
+
+										<FormControl sx={{ mb: 3 }}>
+											<FormLabel sx={{ color: '#fff', mb: 1 }}>
+												Time Tracking Mode
+											</FormLabel>
+											<RadioGroup
+												value={taskTimeMode}
+												onChange={(e) =>
+													setTaskTimeMode(
+														e.target.value as 'manual' | 'deadline',
+													)
+												}
+											>
+												<Radio
+													value="manual"
+													label="Manual (Set total hours)"
+													sx={{
+														color: '#fff',
+														'& .MuiRadio-label': { color: '#fff' },
+													}}
+												/>
+												<Radio
+													value="deadline"
+													label="Deadline-based (Track daily progress)"
+													sx={{
+														color: '#fff',
+														'& .MuiRadio-label': { color: '#fff' },
+													}}
+												/>
+											</RadioGroup>
+										</FormControl>
+
+										{taskTimeMode === 'manual' && (
+											<FormControl sx={{ mb: 2 }}>
+												<FormLabel sx={{ color: '#fff' }}>
+													Total Hours Needed
+												</FormLabel>
+												<Input
+													type="number"
+													value={taskTimeManualHours}
+													onChange={(e) =>
+														setTaskTimeManualHours(Number(e.target.value))
+													}
+													slotProps={{ input: { min: 0, step: 0.5 } }}
+													sx={{
+														bgcolor: 'transparent',
+														border: '1px solid rgba(255,255,255,0.64)',
+														borderRadius: '110px',
+														height: '48px',
+														color: '#fff',
+														'& input': { color: '#fff' },
+													}}
+												/>
+											</FormControl>
+										)}
+
+										{taskTimeMode === 'deadline' && (
+											<>
+												<FormControl sx={{ mb: 2 }}>
+													<FormLabel sx={{ color: '#fff' }}>Deadline</FormLabel>
+													<Input
+														type="date"
+														value={
+															taskTimeDeadline
+																? taskTimeDeadline.toISOString().slice(0, 10)
+																: ''
+														}
+														onChange={(e) =>
+															setTaskTimeDeadline(
+																e.target.value
+																	? new Date(e.target.value)
+																	: null,
+															)
+														}
+														startDecorator={
+															<CalendarIcon size={18} color="#fff" />
+														}
+														sx={{
+															bgcolor: 'transparent',
+															border: '1px solid rgba(255,255,255,0.64)',
+															borderRadius: '110px',
+															height: '48px',
+															color: '#fff',
+															'& input': { color: '#fff' },
+														}}
+													/>
+												</FormControl>
+												<FormControl sx={{ mb: 2 }}>
+													<FormLabel sx={{ color: '#fff' }}>
+														Daily Goal (hours per day)
+													</FormLabel>
+													<Input
+														type="number"
+														value={taskTimeDailyGoal}
+														onChange={(e) =>
+															setTaskTimeDailyGoal(Number(e.target.value))
+														}
+														slotProps={{ input: { min: 0.5, step: 0.5 } }}
+														sx={{
+															bgcolor: 'transparent',
+															border: '1px solid rgba(255,255,255,0.64)',
+															borderRadius: '110px',
+															height: '48px',
+															color: '#fff',
+															'& input': { color: '#fff' },
+														}}
+													/>
+												</FormControl>
+											</>
+										)}
+
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 1.5,
+												mt: 4,
+											}}
+										>
+											<Button
+												variant="solid"
+												onClick={handleSaveTaskTime}
+												fullWidth
+												sx={{
+													background: 'var(--krona-accent-gradient)',
+													color: '#fff',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														background: 'var(--krona-accent-gradient)',
+													},
+												}}
+											>
+												Save
+											</Button>
+											<Button
+												variant="plain"
+												color="neutral"
+												onClick={() => setTaskTimeModalOpen(false)}
+												fullWidth
+												sx={{
+													color: '#fff !important',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														bgcolor: 'rgba(255,255,255,0.08)',
+														color: '#fff !important',
+													},
+												}}
+											>
+												Cancel
+											</Button>
+										</Box>
+									</Box>
+								</SlideSheet>
+							</Modal>
+
+							{/* Project Time Modal */}
+							<Modal
+								open={projectTimeModalOpen}
+								onClose={() => setProjectTimeModalOpen(false)}
+								sx={{
+									zIndex: 1400,
+									p: 0,
+									m: 0,
+									display: 'flex',
+									alignItems: 'flex-start',
+									justifyContent: 'flex-end',
+								}}
+								slotProps={{
+									backdrop: {
+										sx: {
+											background: 'rgba(0,0,0,0.12)',
+											backdropFilter: 'blur(2px)',
+										},
+									},
+								}}
+							>
+								<SlideSheet>
+									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
+										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
+											Set Project Time
+										</Typography>
+
+										<FormControl sx={{ mb: 2 }}>
+											<FormLabel sx={{ color: '#fff' }}>
+												Total Hours Needed
+											</FormLabel>
+											<Input
+												type="number"
+												value={projectTimeTotalHours}
+												onChange={(e) =>
+													setProjectTimeTotalHours(Number(e.target.value))
+												}
+												slotProps={{ input: { min: 0, step: 0.5 } }}
+												sx={{
+													bgcolor: 'transparent',
+													border: '1px solid rgba(255,255,255,0.64)',
+													borderRadius: '110px',
+													height: '48px',
+													color: '#fff',
+													'& input': { color: '#fff' },
+												}}
+											/>
+										</FormControl>
+
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 1.5,
+												mt: 4,
+											}}
+										>
+											<Button
+												variant="solid"
+												onClick={handleSaveProjectTime}
+												fullWidth
+												sx={{
+													backgroundColor: '#6061F3',
+													color: '#fff',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														backgroundColor: '#534FFF',
+													},
+												}}
+											>
+												Save
+											</Button>
+											<Button
+												variant="plain"
+												color="neutral"
+												onClick={() => setProjectTimeModalOpen(false)}
+												fullWidth
+												sx={{
+													color: '#fff !important',
+													borderRadius: '110px',
+													height: '48px',
+													fontSize: 16,
+													fontWeight: 500,
+													textTransform: 'none',
+													'&:hover': {
+														bgcolor: 'rgba(255,255,255,0.08)',
+														color: '#fff !important',
+													},
+												}}
+											>
+												Cancel
+											</Button>
+										</Box>
+									</Box>
+								</SlideSheet>
+							</Modal>
+						</Box>
+
+						{/* Resizable Vertical Divider */}
+						<Box
+							role="separator"
+							aria-orientation="vertical"
+							aria-label="Resize projects and tasks panels"
+							onMouseDown={(e) => {
+								if (e.button !== 0) return;
+								setDragging(true);
+							}}
+							sx={{
+								position: 'relative',
+								width: { xs: 0, md: 12 },
+								alignSelf: 'stretch',
+								display: { xs: 'none', md: 'block' },
+								cursor: 'col-resize',
+								'&:hover .divider-handle': { opacity: 1 },
+								'&::before': {
+									content: '""',
+									position: 'absolute',
+									left: '50%',
+									top: 0,
+									bottom: 0,
+									width: '1px',
+									transform: 'translateX(-50%)',
+									backgroundColor: dragging
+										? 'rgba(255,255,255,0.48)'
+										: 'rgba(255,255,255,0.24)',
+									transition: 'background-color 0.2s ease',
+								},
+								'&:hover::before': {
+									backgroundColor: 'rgba(255,255,255,0.48)',
+								},
+							}}
+						>
+							<Box
+								className="divider-handle"
+								sx={{
+									position: 'absolute',
+									top: '50%',
+									left: '50%',
+									transform: 'translate(-50%, -50%)',
+									background: 'rgba(255,255,255,0.16)',
+									border: '1px solid rgba(255,255,255,0.24)',
+									borderRadius: '999px',
+									padding: '4px 6px',
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'center',
+									opacity: dragging ? 1 : 0,
+									transition: 'opacity 0.2s ease',
+									pointerEvents: 'none',
+									color: '#fff',
+								}}
+							>
+								<MoveHorizontal size={14} />
+							</Box>
+						</Box>
+
+						{/* Tasks List / Project Opened */}
+						<Box
+							sx={{
+								width: {
+									xs: '100%',
+									md: `${Math.max(30, Math.min(70, 100 - leftPct))}%`,
+								},
+								flex: {
+									xs: 'unset',
+									md: `0 0 ${Math.max(30, Math.min(70, 100 - leftPct))}%`,
+								},
+								display: { xs: mobileDetails ? 'flex' : 'none', md: 'flex' },
+								flexDirection: 'column',
+								gap: 2,
+								p: { xs: 2, md: '24px' },
+								minWidth: 0,
+							}}
+						>
+							{/* Header */}
+							<Box
+								sx={{
+									display: 'flex',
+									justifyContent: 'space-between',
+									alignItems: 'center',
+									px: 1.5,
+									gap: 2,
+									flexWrap: { xs: 'wrap', md: 'nowrap' },
+								}}
+							>
+								{/* Back button for mobile to go to projects list */}
+								<Box
+									sx={{
+										display: { xs: 'flex', md: 'none' },
+										alignItems: 'center',
+										gap: 1,
+									}}
+								>
+									<IconButton
+										size="sm"
+										variant="plain"
+										color="neutral"
+										onClick={() => setMobileDetails(false)}
+										sx={{ color: '#fff' }}
+									>
+										<ChevronLeft size={20} />
+									</IconButton>
+									<Typography
+										level="h4"
+										sx={{ color: '#fff', fontWeight: 600 }}
+									>
+										Projects
+									</Typography>
+								</Box>
+								<Typography level="h3" sx={{ fontWeight: 600, color: '#fff' }}>
+									{selectedProjectIdx !== null &&
+										projects[selectedProjectIdx]?.name}
+								</Typography>
+								<Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+									{selectedProject?.projectTime && (
+										<Box
+											sx={{
+												display: 'flex',
+												alignItems: 'center',
+												gap: 0.5,
+												px: 2,
+												py: 1,
+												borderRadius: '100px',
+												bgcolor: 'rgba(96, 97, 243, 0.12)',
+												border: '1px solid rgba(96, 97, 243, 0.24)',
+											}}
+										>
+											<Clock size={16} color="#6061F3" />
+											<Typography
+												level="body-md"
+												sx={{ color: '#fff', fontWeight: 500 }}
+											>
+												{getTotalTrackedHours(selectedProject)}h /{' '}
+												{selectedProject.projectTime.totalHours}h
+											</Typography>
+										</Box>
+									)}
+									{selectedProject?.deadline && (
+										<Box
+											sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+										>
+											<span role="img" aria-label="deadline">
+												📅
+											</span>
+											<Typography level="body-md" sx={{ color: '#fff' }}>
+												{new Date(
+													selectedProject.deadline,
+												).toLocaleDateString()}
+											</Typography>
+											{getDaysLeft(selectedProject.deadline) !== null && (
+												<Typography
+													level="body-md"
+													sx={{
+														color:
+															getDaysLeft(selectedProject.deadline)! <= 3
+																? '#f87171'
+																: '#fff',
+														fontWeight: 500,
+													}}
+												>
+													({getDaysLeft(selectedProject.deadline)}d left)
+												</Typography>
+											)}
+										</Box>
+									)}
+									<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+										<ClipboardList
+											size={18}
+											style={{ verticalAlign: 'middle' }}
+											color="#fff"
+										/>
+										<Typography level="body-md" sx={{ color: '#fff' }}>
+											{selectedProject?.tasks.pending.length ?? 0} pending
+										</Typography>
+									</Box>
+									<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+										<CheckCircle2
+											size={18}
+											style={{ verticalAlign: 'middle' }}
+											color="#fff"
+										/>
+										<Typography level="body-md" sx={{ color: '#fff' }}>
+											{selectedProject?.tasks.done.length ?? 0} done
+										</Typography>
+									</Box>
+								</Box>
+							</Box>
+
+							{/* Add Task Input */}
+							<Box
+								sx={{
+									display: 'flex',
+									gap: '24px',
+									mb: 3,
+									flexDirection: { xs: 'column', md: 'row' },
+								}}
+							>
+								<Input
+									placeholder="Add new task"
+									startDecorator={
+										<Plus size={24} color="rgba(255,255,255,0.64)" />
+									}
+									value={newTask}
+									onChange={(e) => setNewTask(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter') handleAddTask();
+									}}
+									sx={{
+										flex: 1,
+										borderRadius: '52px',
+										border: '1px solid rgba(255,255,255,0.48)',
+										bgcolor: 'transparent',
+										height: '48px',
+										px: 2,
+										py: 1.5,
+										color: '#fff',
+										'& input': { color: '#fff' },
+										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										'--Input-focusedThickness': '0px',
+										'&::before': {
+											border: 'none',
+										},
+									}}
+								/>
+								<Input
+									placeholder="Hours"
+									type="number"
+									startDecorator={
+										<Clock size={20} color="rgba(255,255,255,0.64)" />
+									}
+									value={newTaskTime || ''}
+									onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter') handleAddTask();
+									}}
+									slotProps={{
+										input: {
+											min: 0,
+											step: 0.5,
+										},
+									}}
+									sx={{
+										width: { xs: '100%', md: '160px' },
+										flexShrink: 0,
+										borderRadius: '52px',
+										border: '1px solid rgba(255,255,255,0.48)',
+										bgcolor: 'transparent',
+										height: '48px',
+										px: 2,
+										py: 1.5,
+										color: '#fff',
+										'& input': { color: '#fff' },
+										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										'--Input-focusedThickness': '0px',
+										'&::before': {
+											border: 'none',
+										},
+									}}
+								/>
+							</Box>
+
+							{/* Empty State Logic */}
+							{selectedProject &&
+								selectedProject.tasks.pending.length === 0 &&
+								selectedProject.tasks.done.length === 0 && (
+									<Box
+										sx={{
+											flex: 1,
+											display: 'flex',
+											flexDirection: 'column',
+											alignItems: 'center',
+											justifyContent: 'center',
+											minHeight: 240,
+											color: '#fff',
+											gap: 1,
+										}}
+									>
+										<span
+											style={{ fontSize: 48 }}
+											role="img"
+											aria-label="empty"
+										>
+											✨
+										</span>
+										<Typography
+											level="body-lg"
+											sx={{
+												fontWeight: 500,
+												fontSize: 20,
+												textAlign: 'center',
+												mt: 1,
+												color: '#fff',
+											}}
+										>
+											No tasks yet!
+											<br />
+											Add your first task to get started.
+										</Typography>
+									</Box>
+								)}
+
+							{/* Tasks List */}
+							<Box sx={{ px: 1.5 }}>
+								{selectedProject &&
+									(selectedProject.tasks.pending.length > 0 ||
+										selectedProject.tasks.done.length > 0) && (
+										<>
+											<SectionTitle>PENDING TASKS</SectionTitle>
+											<Box sx={{ mt: '20px' }}>
+												{selectedProject?.tasks.pending.map((task, index) => (
+													<TaskItem
+														key={index}
+														task={task}
+														completed={false}
+														onComplete={() => handleCompleteTask(index)}
+														onEdit={() =>
+															handleEditTask('pending', index, task.text)
+														}
+														onDelete={() => handleDeleteTask('pending', index)}
+														onSetTime={() =>
+															handleOpenTaskTimeModal('pending', index)
+														}
+														editing={
+															editingTaskIdx?.type === 'pending' &&
+															editingTaskIdx.idx === index
+														}
+														editingText={editingTaskText}
+														setEditingText={setEditingTaskText}
+														onSaveEdit={() => handleSaveTask('pending', index)}
+														formatTaskTime={formatTaskTime}
+													/>
+												))}
+											</Box>
+
+											<Box sx={{ mt: '20px' }}>
+												<SectionTitle>DONE TASKS</SectionTitle>
+												<Box sx={{ mt: '20px' }}>
+													{selectedProject?.tasks.done.map((task, index) => (
+														<TaskItem
+															key={index}
+															task={task}
+															completed={true}
+															onComplete={() => handleUncompleteTask(index)}
+															onEdit={() =>
+																handleEditTask('done', index, task.text)
+															}
+															onDelete={() => handleDeleteTask('done', index)}
+															onSetTime={() =>
+																handleOpenTaskTimeModal('done', index)
+															}
+															editing={
+																editingTaskIdx?.type === 'done' &&
+																editingTaskIdx.idx === index
+															}
+															editingText={editingTaskText}
+															setEditingText={setEditingTaskText}
+															onSaveEdit={() => handleSaveTask('done', index)}
+															formatTaskTime={formatTaskTime}
+														/>
+													))}
+												</Box>
+											</Box>
+										</>
+									)}
+							</Box>
+						</Box>
+					</Box>
+				</Box>
+
+				{/* Undo Delete Toast */}
+				<Snackbar
+					open={showUndoToast}
+					autoHideDuration={5000}
+					onClose={() => setShowUndoToast(false)}
+					anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+					sx={{
+						bottom: '24px !important',
+						'& .MuiSnackbar-root': {
+							backgroundColor: 'transparent',
+						},
+					}}
+					slotProps={{
+						root: {
+							sx: {
+								backgroundColor: 'transparent',
+								border: 'none',
+								boxShadow: 'none',
+							},
+						},
+					}}
+				>
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 2,
+							px: 3,
+							py: 1.5,
+							background: 'rgba(255, 255, 255, 0.24)',
+							backdropFilter: 'blur(16px)',
+							WebkitBackdropFilter: 'blur(16px)',
+							borderRadius: '100px',
+							border: '1px solid rgba(255, 255, 255, 0.48)',
+							color: '#fff',
+						}}
+					>
+						<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
+							Project deleted
+						</Typography>
+						<Button
+							variant="plain"
+							size="sm"
+							startDecorator={<Undo2 size={16} />}
+							onClick={handleUndoDelete}
+							sx={{
+								color: '#fff',
+								minHeight: '32px',
+								px: 2,
+								borderRadius: '100px',
+								fontWeight: 500,
+								textTransform: 'none',
+								'&:hover': {
+									bgcolor: 'rgba(255, 255, 255, 0.12)',
+								},
+							}}
+						>
+							Revert
+						</Button>
+					</Box>
+				</Snackbar>
+			</Box>
+		</CssVarsProvider>
+	);
+}
+
+function SectionTitle({ children }: { children: string }) {
+	return (
+		<Box
+			sx={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 1.5,
+				py: 0,
+			}}
+		>
+			<Typography
+				level="body-sm"
+				sx={{
+					color: '#fff',
+					letterSpacing: '0.64px',
+					whiteSpace: 'nowrap',
+					lineHeight: 1,
+				}}
+			>
+				{children}
+			</Typography>
+			<Divider sx={{ flex: 1, bgcolor: 'rgba(255,255,255,0.24)' }} />
+		</Box>
+	);
+}
+
+function TaskItem({
+	task,
+	completed = false,
+	onComplete,
+	onEdit,
+	onDelete,
+	onSetTime,
+	editing,
+	editingText,
+	setEditingText,
+	onSaveEdit,
+	formatTaskTime,
+}: {
+	task: Task;
+	completed?: boolean;
+	onComplete?: () => void;
+	onEdit?: () => void;
+	onDelete?: () => void;
+	onSetTime?: () => void;
+	editing?: boolean;
+	editingText?: string;
+	setEditingText?: (v: string) => void;
+	onSaveEdit?: () => void;
+	formatTaskTime: (task: Task) => string | null;
+}) {
+	const timeDisplay = formatTaskTime(task);
+
+	return (
+		<Box
+			sx={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 1.5,
+				py: 1.5,
+			}}
+		>
+			<Checkbox
+				checked={completed}
+				variant={completed ? 'solid' : 'outlined'}
+				color="primary"
+				sx={{
+					width: 24,
+					height: 24,
+					borderRadius: '6px',
+					flexShrink: 0,
+					background: completed
+						? 'var(--krona-accent-gradient)'
+						: 'transparent',
+					border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
+					color: '#fff',
+					overflow: 'visible',
+					'&:hover': {
+						background: completed
+							? 'var(--krona-accent-gradient)'
+							: 'rgba(255,255,255,0.05)',
+						border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
+					},
+					'& .MuiCheckbox-checkbox': {
+						width: 24,
+						height: 24,
+						border: 'none',
+						backgroundColor: 'transparent',
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+					},
+					'& svg': {
+						color: '#fff',
+						fill: '#fff',
+						width: 16,
+						height: 16,
+					},
+					'--Checkbox-size': '24px',
+				}}
+				slotProps={{
+					checkbox: {
+						sx: {
+							border: 'none !important',
+							backgroundColor: 'transparent !important',
+						},
+					},
+				}}
+				checkedIcon={<Check size={16} color="#fff" strokeWidth={3} />}
+				onChange={onComplete}
+			/>
+			{editing ? (
+				<Input
+					value={editingText}
+					onChange={(e) => setEditingText?.(e.target.value)}
+					onBlur={onSaveEdit}
+					onKeyDown={(e) => {
+						if (e.key === 'Enter') onSaveEdit?.();
+					}}
+					size="sm"
+					sx={{
+						flex: 1,
+						borderRadius: '8px',
+						color: '#fff',
+						'& input': { color: '#fff' },
+					}}
+					autoFocus
+				/>
+			) : (
+				<Box
+					sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}
+				>
+					<Typography
+						level="body-md"
+						sx={{
+							cursor: 'pointer',
+							userSelect: 'text',
+							color: '#fff',
+						}}
+						onClick={onEdit}
+					>
+						{task.text}
+					</Typography>
+					{timeDisplay && (
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+							<Clock size={14} color="rgba(255,255,255,0.64)" />
+							<Typography
+								level="body-sm"
+								sx={{
+									color: 'rgba(255,255,255,0.64)',
+									fontSize: 13,
+								}}
+							>
+								{timeDisplay}
+							</Typography>
+						</Box>
+					)}
+				</Box>
+			)}
+			<Dropdown>
+				<MenuButton
+					slots={{ root: IconButton }}
+					slotProps={{
+						root: {
+							size: 'sm',
+							variant: 'plain',
+							sx: { color: '#fff', flexShrink: 0 },
+						},
+					}}
+				>
+					<MoreHorizontal size={24} />
+				</MenuButton>
+				<Menu placement="bottom-end">
+					<MenuItem onClick={onEdit}>
+						<Edit size={16} style={{ marginRight: 8 }} />
+						Edit
+					</MenuItem>
+					<MenuItem onClick={onSetTime}>
+						<Clock size={16} style={{ marginRight: 8 }} />
+						Set Time
+					</MenuItem>
+					<MenuItem color="danger" onClick={onDelete}>
+						<Trash2 size={16} style={{ marginRight: 8 }} />
+						Delete
+					</MenuItem>
+				</Menu>
+			</Dropdown>
+		</Box>
+	);
+}
