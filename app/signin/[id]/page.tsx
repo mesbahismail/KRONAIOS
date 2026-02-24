@@ -55,15 +55,40 @@ export default async function SignIn(props: {
 		signUpEmail = (await cookies()).get('signupEmail')?.value || null;
 	}
 
-	if (user && viewProp !== 'update_password') {
-		return redirect('/');
-	} else if (!user && viewProp === 'update_password') {
+	if (!user && viewProp === 'update_password') {
 		return redirect('/signin');
 	}
 
 	return (
 		<div className="sm:mx-auto sm:w-full sm:max-w-sm">
 			<div className="space-y-2 text-center">
+				{allowPassword &&
+					(viewProp === 'password_signin' ||
+						viewProp === 'email_signin' ||
+						viewProp === 'signup') && (
+						<div className="mx-auto mb-4 inline-flex rounded-md border border-border p-1">
+							<Link
+								href="/signin/password_signin"
+								className={`rounded px-3 py-1.5 text-sm ${
+									viewProp !== 'signup'
+										? 'bg-foreground text-background'
+										: 'text-muted-foreground hover:text-foreground'
+								}`}
+							>
+								Login
+							</Link>
+							<Link
+								href="/signin/signup"
+								className={`rounded px-3 py-1.5 text-sm ${
+									viewProp === 'signup'
+										? 'bg-foreground text-background'
+										: 'text-muted-foreground hover:text-foreground'
+								}`}
+							>
+								Sign up
+							</Link>
+						</div>
+					)}
 				<h1 className="text-3xl font-semibold text-foreground">
 					{viewProp === 'forgot_password'
 						? 'Forgot your password?'
@@ -136,7 +161,9 @@ export default async function SignIn(props: {
 				<SignUp allowEmail={allowEmail} redirectMethod={redirectMethod} />
 			)}
 
-			{(viewProp === 'email_signin' || viewProp === 'password_signin') &&
+			{(viewProp === 'email_signin' ||
+				viewProp === 'password_signin' ||
+				viewProp === 'signup') &&
 				allowOauth && (
 					<div>
 						{' '}

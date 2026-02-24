@@ -39,15 +39,10 @@ export async function signInWithEmail(
 	const callbackURL = getURL('/auth/callback');
 
 	const email = String(formData.get('email')).trim();
-	let redirectPath: string;
 
 	try {
 		if (!isValidEmail(email)) {
-			redirectPath = getErrorRedirect(
-				'/signin/email_signin',
-				'Invalid email address.',
-				'Please try again.',
-			);
+			throw new Error('Invalid email address. Please try again.');
 		}
 
 		const supabase = await createClient();
@@ -186,12 +181,54 @@ export async function signUp(formData: FormData): Promise<{
 	const callbackURL = getURL('/auth/callback');
 	const cookieStore = await cookies();
 
-	const name = String(formData.get('name')).trim();
+	const firstName = String(formData.get('first_name')).trim();
+	const lastName = String(formData.get('last_name')).trim();
 	const email = String(formData.get('email')).trim();
+	const birthDate = String(formData.get('birth_date')).trim();
 	const password = String(formData.get('password')).trim();
+	const job = String(formData.get('job') ?? '').trim();
+	const dailyWorkHoursRaw = String(formData.get('daily_work_hours') ?? '').trim();
+	const goal = String(formData.get('goal') ?? '').trim();
+	const vacationDaysRaw = String(formData.get('vacation_days') ?? '').trim();
+	const workingDays = formData
+		.getAll('working_days')
+		.map((day) => Number(String(day)))
+		.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+
+	const fullName = `${firstName} ${lastName}`.trim();
 
 	if (!isValidEmail(email)) {
 		throw new Error('Invalid email address.');
+	}
+	if (!firstName || !lastName) {
+		throw new Error('First name and last name are required.');
+	}
+	if (!birthDate) {
+		throw new Error('Birth date is required.');
+	}
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+		throw new Error('Birth date format is invalid.');
+	}
+	if (!password || password.length < 6) {
+		throw new Error('Password must be at least 6 characters.');
+	}
+
+	let dailyWorkHours: number | null = null;
+	if (dailyWorkHoursRaw) {
+		const parsed = Number(dailyWorkHoursRaw);
+		if (Number.isNaN(parsed) || parsed < 0 || parsed > 24) {
+			throw new Error('Daily work hours must be between 0 and 24.');
+		}
+		dailyWorkHours = parsed;
+	}
+
+	let vacationDays: number | null = null;
+	if (vacationDaysRaw) {
+		const parsed = Number(vacationDaysRaw);
+		if (Number.isNaN(parsed) || parsed < 0 || parsed > 366) {
+			throw new Error('Vacation days must be between 0 and 366.');
+		}
+		vacationDays = parsed;
 	}
 
 	const supabase = await createClient();
@@ -204,7 +241,15 @@ export async function signUp(formData: FormData): Promise<{
 			options: {
 				emailRedirectTo: callbackURL,
 				data: {
-					full_name: name,
+					full_name: fullName,
+					first_name: firstName,
+					last_name: lastName,
+					birth_date: birthDate,
+					job: job || null,
+					daily_work_hours: dailyWorkHours,
+					goal: goal || null,
+					working_days: workingDays,
+					vacation_days: vacationDays,
 				},
 			},
 		});
@@ -217,7 +262,7 @@ export async function signUp(formData: FormData): Promise<{
 			return {
 				message: 'Your account has been created.',
 				type: 'success',
-				data: { email: email, name: name, userId: data.user?.id || '' },
+				data: { email: email, name: fullName, userId: data.user?.id || '' },
 			};
 		} else if (
 			data.user &&
@@ -233,7 +278,7 @@ export async function signUp(formData: FormData): Promise<{
 				message:
 					'Please check your email for a confirmation link. You may now close this tab.',
 				type: 'success',
-				data: { email: email, name: name, userId: data.user.id },
+				data: { email: email, name: fullName, userId: data.user.id },
 			};
 		} else {
 			throw new Error('Something went wrong. You could not be signed up.');

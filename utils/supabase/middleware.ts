@@ -15,8 +15,8 @@ export async function updateSession(request: NextRequest) {
 					return request.cookies.getAll();
 				},
 				setAll(cookiesToSet) {
-					cookiesToSet.forEach(({ name, value, options }) =>
-						request.cookies.set(name, value),
+					cookiesToSet.forEach((cookie) =>
+						request.cookies.set(cookie.name, cookie.value),
 					);
 					supabaseResponse = NextResponse.next({
 						request,
@@ -33,15 +33,33 @@ export async function updateSession(request: NextRequest) {
 	const {
 		data: { user },
 	} = await supabase.auth.getUser();
+	const pathname = request.nextUrl.pathname;
 
 	// redirect to login if user is not logged in and not in a public page
 	if (
 		!user &&
 		!['/signin', '/api/webhook', '/auth'].some((path) =>
-			request.nextUrl.pathname.startsWith(path),
+			pathname.startsWith(path),
 		)
 	) {
 		return NextResponse.redirect(new URL('/signin', request.url));
+	}
+
+	// Enforce profile completion for signed-in users (especially OAuth users without birthday).
+	if (user && !pathname.startsWith('/complete-profile')) {
+		const { data: personal, error } = await supabase
+			.from('personal')
+			.select('birthday')
+			.eq('user_id', user.id)
+			.maybeSingle();
+
+		const birthdayMissing = !!error || !personal?.birthday;
+		const isAllowedPath =
+			pathname.startsWith('/signin') || pathname.startsWith('/auth');
+
+		if (birthdayMissing && !isAllowedPath) {
+			return NextResponse.redirect(new URL('/complete-profile', request.url));
+		}
 	}
 
 	return supabaseResponse;

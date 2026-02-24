@@ -2,12 +2,7 @@
 
 import { useState } from 'react';
 import { type Provider } from '@supabase/supabase-js';
-import {
-	IconBrandApple,
-	IconBrandDiscord,
-	IconBrandGithub,
-	IconBrandGoogle,
-} from '@tabler/icons-react';
+import { IconBrandGoogle } from '@tabler/icons-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -25,21 +20,6 @@ export default function OauthSignIn({ view }: { view: string }) {
 			displayName: 'Google',
 			icon: <IconBrandGoogle />,
 			name: 'google',
-		},
-		{
-			displayName: 'GitHub',
-			icon: <IconBrandGithub />,
-			name: 'github',
-		},
-		{
-			displayName: 'Discord',
-			icon: <IconBrandDiscord />,
-			name: 'discord',
-		},
-		{
-			displayName: 'Apple',
-			icon: <IconBrandApple />,
-			name: 'apple',
 		},
 	];
 	const [isSubmitting, setIsSubmitting] = useState(false);
