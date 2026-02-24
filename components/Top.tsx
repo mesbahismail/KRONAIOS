@@ -94,6 +94,7 @@ export default function Top({ title = 'Timer' }: TopProps) {
 	const [openBg, setOpenBg] = React.useState(false);
 	const [selected, setSelected] = React.useState<string>('/background-1.mp4');
 	const [openMenu, setOpenMenu] = React.useState(false);
+	const [dateLabel, setDateLabel] = React.useState('');
 
 	// This ensures the component is always in sync with the main Pomodoro timer
 	usePomodoro();
@@ -124,6 +125,16 @@ export default function Top({ title = 'Timer' }: TopProps) {
 		if (saved) {
 			setSelected(saved);
 		}
+	}, []);
+
+	React.useEffect(() => {
+		setDateLabel(
+			new Date().toLocaleDateString('en-US', {
+				weekday: 'short',
+				month: 'short',
+				day: 'numeric',
+			}),
+		);
 	}, []);
 
 	// Notify other parts of the app (e.g. your <Background/> component)
@@ -206,11 +217,7 @@ export default function Top({ title = 'Timer' }: TopProps) {
 						'&:hover': { background: 'none' },
 					}}
 				>
-					{new Date().toLocaleDateString('en-US', {
-						weekday: 'short',
-						month: 'short',
-						day: 'numeric',
-					})}
+					{dateLabel || '—'}
 				</Chip>
 
 				{/* Desktop: Change background */}

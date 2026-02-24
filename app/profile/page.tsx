@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
+import Top from '@/components/Top';
 
 export default async function ProfilePage() {
 	const supabase = await createClient();
@@ -16,6 +17,8 @@ export default async function ProfilePage() {
 		.single();
 	return (
 		<div>
+			<Top title="Profile" />
+			<div className="h-24" />
 			{user.email} {profile?.website}
 		</div>
 	);

@@ -50,30 +50,19 @@ export const PomodoroProvider = ({
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
 	const [remaining, setRemaining] = useState<number>(WORK_SECONDS);
 	const [running, setRunning] = useState<boolean>(false);
+	const [todayKey, setTodayKey] = useState<string>('1970-01-01');
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
 
 	// Sessions persisted in localStorage
 	const [sessions, setSessions] = useState<
 		Array<{ timestamp: number; duration: number }>
-	>(() => {
-		if (typeof window !== 'undefined') {
-			const raw = localStorage.getItem(SESSIONS_KEY);
-			return raw ? JSON.parse(raw) : [];
-		}
-		return [];
-	});
+	>([]);
 
 	// Rest sessions persisted in localStorage
 	const [restSessions, setRestSessions] = useState<
 		Array<{ timestamp: number; duration: number }>
-	>(() => {
-		if (typeof window !== 'undefined') {
-			const raw = localStorage.getItem(REST_SESSIONS_KEY);
-			return raw ? JSON.parse(raw) : [];
-		}
-		return [];
-	});
+	>([]);
 
 	// keep ref to running state to use inside interval callback without stale closures
 	const runningRef = useRef(running);
@@ -140,6 +129,33 @@ export const PomodoroProvider = ({
 		}
 		activeStartAtRef.current = null;
 	};
+
+	// Persist sessions when changed
+	useEffect(() => {
+		if (typeof window === 'undefined') return;
+		const raw = localStorage.getItem(SESSIONS_KEY);
+		if (raw) {
+			try {
+				setSessions(JSON.parse(raw));
+			} catch {
+				setSessions([]);
+			}
+		}
+		const rawRest = localStorage.getItem(REST_SESSIONS_KEY);
+		if (rawRest) {
+			try {
+				setRestSessions(JSON.parse(rawRest));
+			} catch {
+				setRestSessions([]);
+			}
+		}
+	}, []);
+
+	useEffect(() => {
+		const now = new Date();
+		now.setHours(0, 0, 0, 0);
+		setTodayKey(now.toISOString().slice(0, 10));
+	}, []);
 
 	// Persist sessions when changed
 	useEffect(() => {
@@ -318,14 +334,12 @@ export const PomodoroProvider = ({
 		return `${hours}h ${mins}m`;
 	};
 
-	// Calculate today's total work/rest
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
+	// Calculate today's total work/rest using a stable day key.
 	const todayTotal = sessions.reduce(
 		(acc, sess) => {
 			const d = new Date(sess.timestamp);
 			d.setHours(0, 0, 0, 0);
-			if (d.getTime() === today.getTime()) {
+			if (d.toISOString().slice(0, 10) === todayKey) {
 				acc.work += sess.duration;
 			}
 			return acc;
@@ -337,29 +351,28 @@ export const PomodoroProvider = ({
 	restSessions.forEach((sess) => {
 		const d = new Date(sess.timestamp);
 		d.setHours(0, 0, 0, 0);
-		if (d.getTime() === today.getTime()) {
+		if (d.toISOString().slice(0, 10) === todayKey) {
 			todayTotal.rest += sess.duration;
 		}
 	});
 
 	// Calculate last 7 days
 	const last7Days = Array.from({ length: 7 }).map((_, i) => {
-		const date = new Date();
-		date.setHours(0, 0, 0, 0);
+		const date = new Date(`${todayKey}T00:00:00.000Z`);
 		date.setDate(date.getDate() - i);
 		const key = date.toISOString().slice(0, 10);
 		const dayWork = sessions
 			.filter((sess) => {
 				const d = new Date(sess.timestamp);
 				d.setHours(0, 0, 0, 0);
-				return d.getTime() === date.getTime();
+				return d.toISOString().slice(0, 10) === key;
 			})
 			.reduce((sum, sess) => sum + sess.duration, 0);
 		const dayRest = restSessions
 			.filter((sess) => {
 				const d = new Date(sess.timestamp);
 				d.setHours(0, 0, 0, 0);
-				return d.getTime() === date.getTime();
+				return d.toISOString().slice(0, 10) === key;
 			})
 			.reduce((sum, sess) => sum + sess.duration, 0);
 		return { date, work: dayWork, rest: dayRest, key };

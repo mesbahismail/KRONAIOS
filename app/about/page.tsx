@@ -7,8 +7,7 @@ import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 
 import { TbMail } from 'react-icons/tb';
-import Footer from '@/components/Footer';
-import TopLanding from '@/components/TopLanding';
+import Top from '@/components/Top';
 
 export default function AboutPage() {
 	const [isScrolled, setIsScrolled] = React.useState(false);
@@ -93,14 +92,15 @@ export default function AboutPage() {
 				}}
 			>
 				{/* Header Section */}
-				<TopLanding />
+				<Top title="About" />
+				<Box sx={{ height: '96px' }} />
 
 				<Stack
 					direction={{ xs: 'column', md: 'row' }}
 					justifyContent="center"
 					alignItems={{ xs: 'stretch', md: 'center' }}
 					spacing={{ xs: 4, md: 12.5 }}
-					sx={{ pb: { xs: 4, md: 6 }, pt: { xs: 6, md: 4 } }}
+					sx={{ pb: { xs: 4, md: 6 } }}
 				>
 					<Stack spacing={3} sx={{ width: { xs: '100%', md: '600px' } }}>
 						<Box
@@ -175,8 +175,6 @@ export default function AboutPage() {
 					</Box>
 				</Stack>
 
-				{/* Footer Section */}
-				<Footer />
 			</Container>
 		</Box>
 	);

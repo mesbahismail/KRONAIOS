@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Poppins } from 'next/font/google';
 
 import Providers from '@/app/providers';
 import '@/app/globals.css';
-import Header from '@/components/header';
-import Footer from '@/components/Footer';
+import FooterVisibility from '@/components/footer-visibility';
 
-const geistSans = Geist({
+const poppins = Poppins({
 	variable: '--font-geist-sans',
+	weight: ['300', '400', '500', '600', '700', '800'],
 	subsets: ['latin'],
 });
 
-const geistMono = Geist_Mono({
+const poppinsMono = Poppins({
 	variable: '--font-geist-mono',
+	weight: ['300', '400', '500', '600', '700', '800'],
 	subsets: ['latin'],
 });
 
@@ -29,11 +30,10 @@ export default function RootLayout({
 	return (
 		<html className="dark" lang="en">
 			<body
-				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+				className={`${poppins.variable} ${poppinsMono.variable} antialiased`}
 			>
 				<Providers>
 					<div className="flex min-h-screen flex-col">
-						<Header />
 						<main className="flex flex-1 flex-col">
 							<div className="mx-auto w-full max-w-(--breakpoint-xl) flex-1 border-border border-r border-l border-dashed px-8">
 								<div className="min-h-[calc(100%-2rem)] w-full pt-10 pb-20">
@@ -41,7 +41,7 @@ export default function RootLayout({
 								</div>
 							</div>
 						</main>
-						<Footer />
+						<FooterVisibility />
 					</div>
 				</Providers>
 			</body>
