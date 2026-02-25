@@ -21,7 +21,7 @@ export default async function CompleteProfilePage() {
 		.maybeSingle();
 
 	if (personal?.birthday) {
-		redirect('/');
+		redirect('/timer');
 	}
 
 	async function completeProfile(formData: FormData) {
@@ -88,7 +88,7 @@ export default async function CompleteProfilePage() {
 			.throwOnError()
 			.catch(() => null);
 
-		redirect('/');
+		redirect('/timer');
 	}
 
 	return (

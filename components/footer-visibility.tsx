@@ -10,6 +10,7 @@ const HIDE_FOOTER_PATHS = new Set([
 	'/terms',
 	'/account',
 	'/profile',
+	'/help',
 ]);
 
 export default function FooterVisibility() {

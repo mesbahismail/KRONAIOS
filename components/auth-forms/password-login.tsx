@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
@@ -20,6 +21,8 @@ export default function PasswordSignIn({
 	allowEmail,
 	redirectMethod,
 }: PasswordSignInProps) {
+	const router = useRouter();
+
 	const { mutate: submit, isPending } = useMutation({
 		mutationFn: signInWithPassword,
 		onError: () => {
@@ -30,6 +33,7 @@ export default function PasswordSignIn({
 				toast.error(result.message.toString());
 			} else {
 				toast.success(result.message.toString());
+				router.push('/timer');
 			}
 		},
 	});

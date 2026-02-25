@@ -34,14 +34,14 @@ export async function updateSession(request: NextRequest) {
 		data: { user },
 	} = await supabase.auth.getUser();
 	const pathname = request.nextUrl.pathname;
+	const isPublicPath =
+		pathname === '/' ||
+		['/landing', '/signin', '/auth', '/login', '/about', '/terms', '/contact'].some(
+			(path) => pathname.startsWith(path),
+		);
 
 	// redirect to login if user is not logged in and not in a public page
-	if (
-		!user &&
-		!['/signin', '/api/webhook', '/auth'].some((path) =>
-			pathname.startsWith(path),
-		)
-	) {
+	if (!user && !isPublicPath && !pathname.startsWith('/api/webhook')) {
 		return NextResponse.redirect(new URL('/signin', request.url));
 	}
 
@@ -60,6 +60,17 @@ export async function updateSession(request: NextRequest) {
 		if (birthdayMissing && !isAllowedPath) {
 			return NextResponse.redirect(new URL('/complete-profile', request.url));
 		}
+	}
+
+	// Keep signed-in users in the app experience (not landing/auth pages).
+	if (
+		user &&
+		(pathname === '/' ||
+			pathname.startsWith('/landing') ||
+			pathname.startsWith('/signin') ||
+			pathname.startsWith('/login'))
+	) {
+		return NextResponse.redirect(new URL('/timer', request.url));
 	}
 
 	return supabaseResponse;

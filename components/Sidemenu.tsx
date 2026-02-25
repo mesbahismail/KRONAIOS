@@ -2,8 +2,6 @@
 
 import * as React from 'react';
 import {
-	Stack,
-	Button,
 	Typography,
 	Sheet,
 	Avatar,
@@ -15,25 +13,25 @@ import {
 	ListItemContent,
 	ListItemDecorator,
 	Menu,
+	MenuItem,
+	Divider,
 } from '@mui/joy';
 import { useRouter, usePathname } from 'next/navigation';
-import Link from '@mui/joy/Link';
+import { createClient } from '@/utils/supabase/client';
 import {
 	ChevronLeft,
 	Clock,
-	FileText,
 	BarChart3,
 	Calendar,
 	FileCheck,
 	DollarSign,
 	Bell,
-	MessageSquare,
-	Lightbulb,
-	DollarSignIcon,
 	Settings,
 	Zap,
 	Folder,
-	Home,
+	User,
+	CircleHelp,
+	LogOut,
 } from 'lucide-react';
 import Logo from './Logo';
 
@@ -66,9 +64,14 @@ function usePersistentCollapsedState(
 export default function Sidemenu() {
 	const router = useRouter();
 	const pathname = usePathname();
+	const supabase = createClient();
 
 	// Use persistent collapsed state
 	const [collapsed, setCollapsed] = usePersistentCollapsedState();
+	const [menuAnchorEl, setMenuAnchorEl] = React.useState<HTMLElement | null>(
+		null,
+	);
+	const userMenuOpen = Boolean(menuAnchorEl);
 
 	// Navigation items
 	const navItems = [
@@ -101,6 +104,26 @@ export default function Sidemenu() {
 		window.addEventListener('resize', setVar);
 		return () => window.removeEventListener('resize', setVar);
 	}, [collapsed]);
+
+	const openUserMenu = (event: React.MouseEvent<HTMLElement>) => {
+		setMenuAnchorEl(event.currentTarget);
+	};
+
+	const closeUserMenu = () => {
+		setMenuAnchorEl(null);
+	};
+
+	const goTo = (path: string) => {
+		closeUserMenu();
+		router.push(path);
+	};
+
+	const handleLogout = async () => {
+		closeUserMenu();
+		await supabase.auth.signOut();
+		router.push('/landing');
+		router.refresh();
+	};
 
 	return (
 		<Sheet
@@ -330,6 +353,7 @@ export default function Sidemenu() {
 				}}
 			>
 				<Avatar
+					onClick={openUserMenu}
 					size="lg"
 					sx={{
 						width: 56,
@@ -338,12 +362,14 @@ export default function Sidemenu() {
 						minHeight: 56,
 						maxWidth: 56,
 						maxHeight: 56,
+						cursor: 'pointer',
 					}}
 					src="https://randomuser.me/api/portraits/men/32.jpg"
 					alt="User"
 				/>
 				{!collapsed && (
 					<Typography
+						onClick={openUserMenu}
 						level="title-md"
 						sx={{
 							flex: 1,
@@ -352,6 +378,7 @@ export default function Sidemenu() {
 							fontWeight: 600,
 							lineHeight: 1.4,
 							color: '#fff', // <-- Added white color
+							cursor: 'pointer',
 						}}
 					>
 						Ismail
@@ -361,7 +388,7 @@ export default function Sidemenu() {
 					<IconButton
 						variant="plain"
 						color="neutral"
-						onClick={() => router.push('/settings')}
+						onClick={openUserMenu}
 						sx={{
 							width: 40,
 							height: 40,
@@ -379,6 +406,38 @@ export default function Sidemenu() {
 					</IconButton>
 				)}
 			</Box>
+
+			<Menu
+				anchorEl={menuAnchorEl}
+				open={userMenuOpen}
+				onClose={closeUserMenu}
+				placement="top-start"
+				sx={{
+					minWidth: 260,
+					background: 'rgba(8, 14, 24, 0.95)',
+					border: '1px solid rgba(255,255,255,0.16)',
+					color: '#fff',
+					backdropFilter: 'blur(10px)',
+				}}
+			>
+				<MenuItem onClick={() => goTo('/profile')}>
+					<User size={16} style={{ marginRight: 8 }} />
+					Profile
+				</MenuItem>
+				<MenuItem onClick={() => goTo('/settings')}>
+					<Settings size={16} style={{ marginRight: 8 }} />
+					Settings
+				</MenuItem>
+				<MenuItem onClick={() => goTo('/help')}>
+					<CircleHelp size={16} style={{ marginRight: 8 }} />
+					Help
+				</MenuItem>
+				<Divider />
+				<MenuItem color="danger" onClick={handleLogout}>
+					<LogOut size={16} style={{ marginRight: 8 }} />
+					Logout
+				</MenuItem>
+			</Menu>
 		</Sheet>
 	);
 }

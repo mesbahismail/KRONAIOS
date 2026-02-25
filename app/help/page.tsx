@@ -1,0 +1,96 @@
+import Background from '@/components/Background';
+import Sidemenu from '@/components/Sidemenu';
+import Top from '@/components/Top';
+
+const faqs = [
+	{
+		question: 'How do I start a focus session?',
+		answer:
+			'Open Timer, choose a mode, and press Start. Sessions are tracked automatically.',
+	},
+	{
+		question: 'How do I edit my profile details?',
+		answer:
+			'Open the thumbnail menu in the sidebar and click Profile to edit personal details.',
+	},
+	{
+		question: 'Where can I update account and password settings?',
+		answer:
+			'Open the thumbnail menu and click Settings. You can manage account preferences there.',
+	},
+];
+
+export default function HelpPage() {
+	return (
+		<div className="relative min-h-screen">
+			<Background />
+			<Sidemenu />
+			<Top title="Help" />
+
+			<div className="mx-auto max-w-3xl px-4 pt-28 pb-10 text-white sm:px-6">
+				<h1 className="text-3xl font-semibold">Help Center</h1>
+				<p className="mt-2 text-sm text-white/70">
+					FAQs, support request form, and quick guidance resources.
+				</p>
+
+				<section className="mt-6 rounded-xl border border-white/15 bg-black/20 p-5 backdrop-blur-md">
+					<h2 className="text-xl font-semibold">FAQs</h2>
+					<div className="mt-4 space-y-3">
+						{faqs.map((item) => (
+							<div key={item.question} className="rounded-lg border border-white/10 p-3">
+								<p className="font-medium">{item.question}</p>
+								<p className="mt-1 text-sm text-white/75">{item.answer}</p>
+							</div>
+						))}
+					</div>
+				</section>
+
+				<section className="mt-5 rounded-xl border border-white/15 bg-black/20 p-5 backdrop-blur-md">
+					<h2 className="text-xl font-semibold">Send Help Request</h2>
+					<p className="mt-1 text-sm text-white/75">
+						Describe your issue and our team can review it.
+					</p>
+					<form className="mt-4 space-y-3">
+						<input
+							type="text"
+							placeholder="Subject"
+							className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
+						/>
+						<textarea
+							rows={4}
+							placeholder="What do you need help with?"
+							className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
+						/>
+						<button
+							type="button"
+							className="inline-flex rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-white/90"
+						>
+							Submit request
+						</button>
+					</form>
+				</section>
+
+				<section className="mt-5 rounded-xl border border-white/15 bg-black/20 p-5 backdrop-blur-md">
+					<h2 className="text-xl font-semibold">Guided Videos</h2>
+					<p className="mt-1 text-sm text-white/75">
+						Add your tutorial video links here for onboarding and feature walkthroughs.
+					</p>
+					<div className="mt-3 grid gap-3 sm:grid-cols-2">
+						<a
+							href="#"
+							className="rounded-lg border border-white/10 p-3 text-sm hover:border-white/30"
+						>
+							Getting started video
+						</a>
+						<a
+							href="#"
+							className="rounded-lg border border-white/10 p-3 text-sm hover:border-white/30"
+						>
+							Profile and settings walkthrough
+						</a>
+					</div>
+				</section>
+			</div>
+		</div>
+	);
+}

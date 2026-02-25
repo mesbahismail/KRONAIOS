@@ -118,7 +118,7 @@ export default function LandingPage() {
 				<Stack direction="row" spacing={1.25} alignItems="center">
 					<Button
 						component="a"
-						href="/login"
+						href="/signin/password_signin"
 						variant="plain"
 						color="secondary"
 						sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
@@ -178,7 +178,13 @@ export default function LandingPage() {
 						<Button component="a" href="/signin/signup" variant="solid" size="lg">
 							Start free
 						</Button>
-						<Button component="a" href="/login" variant="outlined" color="secondary" size="lg">
+						<Button
+							component="a"
+							href="/signin/password_signin"
+							variant="outlined"
+							color="secondary"
+							size="lg"
+						>
 							Login
 						</Button>
 					</Stack>
@@ -257,7 +263,11 @@ export default function LandingPage() {
 						<Button component="a" href="/signin/signup" variant="solid">
 							Create account
 						</Button>
-						<Link href="/login" underline="hover" sx={{ color: '#8EDBFF', alignSelf: 'center' }}>
+						<Link
+							href="/signin/password_signin"
+							underline="hover"
+							sx={{ color: '#8EDBFF', alignSelf: 'center' }}
+						>
 							Already have an account? Login
 						</Link>
 					</Stack>
