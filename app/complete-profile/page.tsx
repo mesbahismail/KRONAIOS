@@ -72,21 +72,22 @@ export default async function CompleteProfilePage() {
 		});
 
 		// Best-effort update for legacy `profiles` table if present.
-		await supabase
-			.from('profiles')
-			.upsert(
-				{
+			const { error: legacyProfileError } = await supabase
+				.from('profiles')
+				.upsert(
+					{
 					id: user.id,
 					email: user.email ?? '',
 					first_name: firstName,
 					last_name: lastName,
 					birthday: birthDate,
 					full_name: `${firstName} ${lastName}`.trim(),
-				},
-				{ onConflict: 'id' },
-			)
-			.throwOnError()
-			.catch(() => null);
+					},
+					{ onConflict: 'id' },
+				);
+			if (legacyProfileError) {
+				// Legacy table is optional; ignore failures.
+			}
 
 		redirect('/timer');
 	}

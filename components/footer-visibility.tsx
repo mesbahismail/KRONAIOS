@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import Footer from '@/components/Footer';
+import Footer from '@/components/footer';
 
 const HIDE_FOOTER_PATHS = new Set([
 	'/',

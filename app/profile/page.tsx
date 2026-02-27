@@ -116,21 +116,22 @@ export default async function ProfilePage(props: {
 			},
 		});
 
-		await supabase
-			.from('profiles')
-			.upsert(
-				{
+			const { error: legacyProfileError } = await supabase
+				.from('profiles')
+				.upsert(
+					{
 					id: user.id,
 					email: user.email ?? '',
 					first_name: firstName,
 					last_name: lastName,
 					birthday,
 					full_name: fullName,
-				},
-				{ onConflict: 'id' },
-			)
-			.throwOnError()
-			.catch(() => null);
+					},
+					{ onConflict: 'id' },
+				);
+			if (legacyProfileError) {
+				// Legacy table is optional; ignore failures.
+			}
 
 		redirect('/profile?saved=1');
 	}
