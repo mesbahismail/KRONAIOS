@@ -4,6 +4,7 @@ import { Poppins } from 'next/font/google';
 import Providers from '@/app/providers';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
+import KronaAgent from '@/components/KronaAgent';
 
 const poppins = Poppins({
 	variable: '--font-geist-sans',
@@ -35,12 +36,9 @@ export default function RootLayout({
 				<Providers>
 					<div className="flex min-h-screen flex-col">
 						<main className="flex flex-1 flex-col">
-							<div className="mx-auto w-full max-w-(--breakpoint-xl) flex-1 border-border border-r border-l border-dashed px-8">
-								<div className="min-h-[calc(100%-2rem)] w-full pt-10 pb-20">
-									{children}
-								</div>
-							</div>
+							<div className="w-full flex-1">{children}</div>
 						</main>
+						<KronaAgent />
 						<FooterVisibility />
 					</div>
 				</Providers>

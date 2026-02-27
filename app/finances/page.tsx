@@ -44,6 +44,7 @@ import dayjs from 'dayjs';
 import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { supabase } from '@/lib/supabaseClient';
 
 import dynamic from 'next/dynamic';
 import {
@@ -77,6 +78,7 @@ const categories = ['Personal', 'Work', 'Invoices', 'Materials', 'Others'];
 const types = ['Income', 'Expense'];
 
 type FinanceRecord = {
+	id?: string;
 	type: (typeof types)[number];
 	category: (typeof categories)[number] | string;
 	amount: number;
@@ -85,7 +87,7 @@ type FinanceRecord = {
 };
 
 // Example data
-const initialRecords = [
+const initialRecords: FinanceRecord[] = [
 	{
 		type: 'Income',
 		category: 'Work',
@@ -927,11 +929,41 @@ export default function FinancesPage() {
 	const [openAddModal, setOpenAddModal] = React.useState(false);
 	const [openTipsModal, setOpenTipsModal] = React.useState(false);
 	const [records, setRecords] = React.useState(initialRecords);
+	const [userId, setUserId] = React.useState<string | null>(null);
 	const [search, setSearch] = React.useState('');
 	const [dateFilter, setDateFilter] = React.useState('');
 	const [range, setRange] = React.useState('');
 	const [menuAnchor, setMenuAnchor] = React.useState<null | HTMLElement>(null);
 	const [menuIdx, setMenuIdx] = React.useState<number | null>(null);
+
+	React.useEffect(() => {
+		(async () => {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setRecords([]);
+				setUserId(null);
+				return;
+			}
+			setUserId(user.id);
+			const { data } = await supabase
+				.from('finances')
+				.select('id, name, type, amount, date_created, note')
+				.eq('user_id', user.id)
+				.order('created_at', { ascending: true });
+			if (!data) return;
+			setRecords(
+				data.map((row) => ({
+					id: row.id,
+					type: row.type === 'income' ? 'Income' : 'Expense',
+					category: row.name || 'Others',
+					amount: Number(row.amount ?? 0),
+					date: row.date_created,
+					note: row.note || '',
+				})),
+			);
+		})();
+	}, []);
 
 	const handleMenuOpen = (
 		event: React.MouseEvent<HTMLButtonElement>,
@@ -953,34 +985,41 @@ export default function FinancesPage() {
 	};
 
 	const handleDelete = (idx: number) => {
-		setRecords((prev) => prev.filter((_, i) => i !== idx));
+		const rec = filteredRecords[idx];
+		if (rec?.id && userId) {
+			void supabase
+				.from('finances')
+				.delete()
+				.eq('id', rec.id)
+				.eq('user_id', userId);
+		}
+		setRecords((prev) =>
+			rec?.id ? prev.filter((r) => r.id !== rec.id) : prev.filter((_, i) => i !== idx),
+		);
 		handleMenuClose();
 	};
 
 	// Filtered records for table and graphs
-	const filteredRecords = React.useMemo(() => {
-		let arr = records;
-		if (tab === 0 && search) {
-			arr = arr.filter(
-				(r) =>
-					r.note.toLowerCase().includes(search.toLowerCase()) ||
-					r.category.toLowerCase().includes(search.toLowerCase()),
-			);
+	let filteredRecords = records;
+	if (tab === 0 && search) {
+		filteredRecords = filteredRecords.filter(
+			(r) =>
+				r.note.toLowerCase().includes(search.toLowerCase()) ||
+				r.category.toLowerCase().includes(search.toLowerCase()),
+		);
+	}
+	if (tab === 1) {
+		let from: dayjs.Dayjs | null = null;
+		if (range === 'last_week') from = dayjs().subtract(7, 'day');
+		if (range === 'last_month') from = dayjs().subtract(1, 'month');
+		if (range === 'last_year') from = dayjs().subtract(1, 'year');
+		if (from) {
+			filteredRecords = filteredRecords.filter((r) => dayjs(r.date).isAfter(from));
 		}
-		if (tab === 1) {
-			let from: dayjs.Dayjs | null = null;
-			if (range === 'last_week') from = dayjs().subtract(7, 'day');
-			if (range === 'last_month') from = dayjs().subtract(1, 'month');
-			if (range === 'last_year') from = dayjs().subtract(1, 'year');
-			if (from) {
-				arr = arr.filter((r) => dayjs(r.date).isAfter(from));
-			}
-			if (dateFilter) {
-				arr = arr.filter((r) => r.date === dateFilter);
-			}
+		if (dateFilter) {
+			filteredRecords = filteredRecords.filter((r) => r.date === dateFilter);
 		}
-		return arr;
-	}, [records, search, dateFilter, range, tab]);
+	}
 
 	// Calculate totals
 	const income = filteredRecords
@@ -1006,9 +1045,12 @@ export default function FinancesPage() {
 				{/* Background */}
 				<Background />
 				<Sidemenu />
-				<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-					<Top title="Finances" />
-					<Box sx={{ px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 }, flex: 1 }}>
+					<Box
+						className="krona-main-content"
+						sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}
+					>
+						<Top title="Finances" />
+						<Box sx={{ px: { xs: 2, md: 0 }, pb: { xs: 2, md: 0 }, flex: 1 }}>
 						{/* Tabs, Search, Add Button */}
 						<Box
 							sx={{
@@ -1223,7 +1265,29 @@ export default function FinancesPage() {
 						<AddFinanceModal
 							open={openAddModal}
 							onClose={() => setOpenAddModal(false)}
-							onAdd={(record) => setRecords((prev) => [...prev, record])}
+							onAdd={(record) => {
+								if (!userId) {
+									setRecords((prev) => [...prev, record]);
+									return;
+								}
+								void (async () => {
+									const { data } = await supabase
+										.from('finances')
+										.insert([
+											{
+												user_id: userId,
+												name: record.category,
+												type: record.type.toLowerCase(),
+												amount: record.amount,
+												date_created: record.date,
+												note: record.note || null,
+											},
+										])
+										.select('id')
+										.single();
+									setRecords((prev) => [...prev, { ...record, id: data?.id }]);
+								})();
+							}}
 						/>
 						{tab === 0 && (
 							<>

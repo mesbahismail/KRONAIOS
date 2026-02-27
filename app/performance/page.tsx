@@ -77,6 +77,17 @@ interface StatCardProps {
 	borderBottom?: boolean;
 }
 
+type TaskMetricRow = {
+	id: string;
+	project_id: string | null;
+	time_assigned_minutes: number | null;
+	total_time_worked_minutes: number | null;
+	deadline: string | null;
+	created_at: string;
+	updated_at: string;
+	status?: string;
+};
+
 function StatCard({
 	emoji,
 	label,
@@ -143,6 +154,7 @@ function StatCard({
 				</Typography>
 				{showUpArrow && (
 					<Box
+						className="krona-main-content"
 						sx={{
 							display: 'flex',
 							alignItems: 'center',
@@ -250,8 +262,16 @@ export default function App() {
 	const [selectedPeriod, setSelectedPeriod] = React.useState<
 		'week' | 'month' | 'quarter' | 'year'
 	>('week');
-	const [workSeconds, setWorkSeconds] = React.useState(0);
-	const [restSeconds, setRestSeconds] = React.useState(0);
+	const [metrics, setMetrics] = React.useState({
+		avgDailyWorkHours: 0,
+		avgDailyRestHours: 0,
+		bestFocusPeriod: '--',
+		tasksFinished: 0,
+		projectsFinished: 0,
+		taskDeliveryAvgHours: 0,
+		projectDeliveryAvgHours: 0,
+		productivityScore: 'N/A',
+	});
 
 	const periods = [
 		{ key: 'week' as const, label: 'Last week' },
@@ -260,35 +280,201 @@ export default function App() {
 		{ key: 'year' as const, label: 'Last year' },
 	];
 
-	// Load real aggregates from Supabase sessions
+	const toHours = (minutes: number) => minutes / 60;
+	const avg = (arr: number[]) =>
+		arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+	const clamp = (value: number, min: number, max: number) =>
+		Math.max(min, Math.min(max, value));
+
+	// Load and compute KPI metrics from Supabase data
 	React.useEffect(() => {
 		(async () => {
 			try {
 				const { data: userRes } = await supabase.auth.getUser();
 				if (!userRes.user) return;
+
 				const now = dayjs();
 				let start = now.subtract(7, 'day');
 				if (selectedPeriod === 'month') start = now.subtract(1, 'month');
 				if (selectedPeriod === 'quarter') start = now.subtract(3, 'month');
 				if (selectedPeriod === 'year') start = now.subtract(1, 'year');
-				const { data, error } = await supabase
+
+				const startIso = start.toISOString();
+				const startDate = start.format('YYYY-MM-DD');
+
+				const { data: sessionRows } = await supabase
 					.from('sessions')
 					.select('duration_seconds,session_kind,started_at')
-					.gte('started_at', start.toISOString());
-				if (error) return;
-				let w = 0,
-					r = 0;
-				(
-					data as
-						| Array<{ duration_seconds: number | null; session_kind: string }>
-						| null
-				)?.forEach((row) => {
-					if (row.session_kind === 'work')
-						w += Number(row.duration_seconds || 0);
-					else r += Number(row.duration_seconds || 0);
+					.eq('user_id', userRes.user.id)
+					.gte('started_at', startIso);
+
+				const { data: projectRows } = await supabase
+					.from('projects')
+					.select('id,time_worked_minutes')
+					.eq('user_id', userRes.user.id)
+					.gte('created_at', startIso);
+
+				const { data: workRows } = await supabase
+					.from('work')
+					.select('work_date,hours_worked_daily,hours_rested_daily')
+					.eq('user_id', userRes.user.id)
+					.gte('work_date', startDate);
+
+				let taskRows: TaskMetricRow[] | null = null;
+				const taskQuery = await supabase
+					.from('tasks')
+					.select(
+						'id,project_id,time_assigned_minutes,total_time_worked_minutes,deadline,created_at,updated_at,status',
+					)
+					.eq('user_id', userRes.user.id)
+					.gte('created_at', startIso);
+				taskRows = taskQuery.data as TaskMetricRow[] | null;
+				if (taskQuery.error) {
+					const fallback = await supabase
+						.from('tasks')
+						.select(
+							'id,project_id,time_assigned_minutes,total_time_worked_minutes,deadline,created_at,updated_at',
+						)
+						.eq('user_id', userRes.user.id)
+						.gte('created_at', startIso);
+					taskRows = fallback.data as TaskMetricRow[] | null;
+				}
+
+				// Sync daily behavior to backend work table from sessions.
+				const byDate = new Map<
+					string,
+					{ workSeconds: number; restSeconds: number }
+				>();
+				(sessionRows || []).forEach((row) => {
+					const key = dayjs(row.started_at).format('YYYY-MM-DD');
+					if (!byDate.has(key)) byDate.set(key, { workSeconds: 0, restSeconds: 0 });
+					const entry = byDate.get(key)!;
+					if (row.session_kind === 'work') {
+						entry.workSeconds += Number(row.duration_seconds || 0);
+					} else {
+						entry.restSeconds += Number(row.duration_seconds || 0);
+					}
 				});
-				setWorkSeconds(w);
-				setRestSeconds(r);
+				const dailyRows = [...byDate.entries()].map(([work_date, totals]) => ({
+					user_id: userRes.user.id,
+					work_date,
+					hours_worked_daily: Number((totals.workSeconds / 3600).toFixed(2)),
+					hours_rested_daily: Number((totals.restSeconds / 3600).toFixed(2)),
+				}));
+				if (dailyRows.length > 0) {
+					await supabase.from('work').upsert(dailyRows, {
+						onConflict: 'user_id,work_date',
+					});
+				}
+
+				const effectiveWorkRows =
+					workRows && workRows.length > 0
+						? workRows
+						: dailyRows.map((r) => ({
+								work_date: r.work_date,
+								hours_worked_daily: r.hours_worked_daily,
+								hours_rested_daily: r.hours_rested_daily,
+						  }));
+
+				const avgDailyWorkHours = avg(
+					effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
+				);
+				const avgDailyRestHours = avg(
+					effectiveWorkRows.map((r) => Number(r.hours_rested_daily || 0)),
+				);
+
+				// Best focus period from work sessions by hour bucket.
+				const focusBuckets = Array.from({ length: 24 }, () => 0);
+				(sessionRows || []).forEach((row) => {
+					if (row.session_kind !== 'work') return;
+					const hour = dayjs(row.started_at).hour();
+					focusBuckets[hour] += Number(row.duration_seconds || 0);
+				});
+				const bestHour = focusBuckets.reduce(
+					(bestIdx, val, idx, arr) => (val > arr[bestIdx] ? idx : bestIdx),
+					0,
+				);
+				const hasFocusData = focusBuckets.some((v) => v > 0);
+				const bestFocusPeriod = hasFocusData
+					? `${String(bestHour).padStart(2, '0')}:00 to ${String(
+							(bestHour + 1) % 24,
+					  ).padStart(2, '0')}:00`
+					: '--';
+
+				const allTasks = taskRows || [];
+				const doneTasks = allTasks.filter((t) =>
+					t.status
+						? t.status === 'done'
+						: Number(t.total_time_worked_minutes || 0) >=
+								Number(t.time_assigned_minutes || 0) &&
+						  Number(t.time_assigned_minutes || 0) > 0,
+				);
+				const tasksFinished = doneTasks.length;
+				const taskDeliveryAvgHours = toHours(
+					avg(doneTasks.map((t) => Number(t.total_time_worked_minutes || 0))),
+				);
+
+				const tasksByProject = new Map<string, typeof allTasks>();
+				allTasks.forEach((task) => {
+					if (!task.project_id) return;
+					if (!tasksByProject.has(task.project_id))
+						tasksByProject.set(task.project_id, []);
+					tasksByProject.get(task.project_id)!.push(task);
+				});
+				const finishedProjectIds = [...tasksByProject.entries()]
+					.filter(
+						([, tasks]) =>
+							tasks.length > 0 &&
+							tasks.every((t) =>
+								t.status
+									? t.status === 'done'
+									: Number(t.total_time_worked_minutes || 0) >=
+											Number(t.time_assigned_minutes || 0) &&
+									  Number(t.time_assigned_minutes || 0) > 0,
+							),
+					)
+					.map(([projectId]) => projectId);
+
+				const projectsFinished = finishedProjectIds.length;
+				const projectDeliveryHours = finishedProjectIds.map((projectId) => {
+					const project = (projectRows || []).find((p) => p.id === projectId);
+					if (project && Number(project.time_worked_minutes || 0) > 0) {
+						return toHours(Number(project.time_worked_minutes || 0));
+					}
+					const taskMinutes = avg(
+						(tasksByProject.get(projectId) || []).map((t) =>
+							Number(t.total_time_worked_minutes || 0),
+						),
+					);
+					return toHours(taskMinutes);
+				});
+				const projectDeliveryAvgHours = avg(projectDeliveryHours);
+
+				const completionRate =
+					allTasks.length > 0 ? tasksFinished / allTasks.length : 0;
+				const restBalance = clamp(avgDailyRestHours > 0 ? 1 : 0.6, 0, 1);
+				const workConsistency = clamp(avgDailyWorkHours / 6, 0, 1);
+				const score =
+					completionRate * 50 + workConsistency * 35 + restBalance * 15;
+				const productivityScore =
+					score >= 80
+						? 'Excellent'
+						: score >= 60
+							? 'Good'
+							: score >= 40
+								? 'Fair'
+								: 'Needs work';
+
+				setMetrics({
+					avgDailyWorkHours,
+					avgDailyRestHours,
+					bestFocusPeriod,
+					tasksFinished,
+					projectsFinished,
+					taskDeliveryAvgHours,
+					projectDeliveryAvgHours,
+					productivityScore,
+				});
 			} catch {}
 		})();
 	}, [selectedPeriod]);
@@ -325,49 +511,7 @@ export default function App() {
 					<Top title="Performance" />
 
 					{/* Tabs Section */}
-					<Box sx={{ px: { xs: 2, md: 4 }, pt: { xs: 2, md: 4 } }}>
-						{/* Live aggregates from Supabase */}
-						<Box
-							sx={{
-								display: 'flex',
-								gap: 2,
-								flexWrap: 'wrap',
-								mb: 3,
-							}}
-						>
-							<Sheet
-								sx={{
-									p: 2,
-									borderRadius: '16px',
-									bgcolor: 'rgba(255,255,255,0.06)',
-									border: '1px solid rgba(255,255,255,0.1)',
-								}}
-							>
-								<Typography level="body-sm" sx={{ color: '#fff' }}>
-									Worked
-								</Typography>
-								<Typography level="h3" sx={{ color: '#fff' }}>
-									{Math.floor(workSeconds / 3600)}h{' '}
-									{Math.floor((workSeconds % 3600) / 60)}m
-								</Typography>
-							</Sheet>
-							<Sheet
-								sx={{
-									p: 2,
-									borderRadius: '16px',
-									bgcolor: 'rgba(255,255,255,0.06)',
-									border: '1px solid rgba(255,255,255,0.1)',
-								}}
-							>
-								<Typography level="body-sm" sx={{ color: '#fff' }}>
-									Rested
-								</Typography>
-								<Typography level="h3" sx={{ color: '#fff' }}>
-									{Math.floor(restSeconds / 3600)}h{' '}
-									{Math.floor((restSeconds % 3600) / 60)}m
-								</Typography>
-							</Sheet>
-						</Box>
+						<Box sx={{ px: { xs: 2, md: 0 }, pt: { xs: 2, md: 0 } }}>
 						{/* Time Period Selector */}
 						<Box
 							sx={{
@@ -494,7 +638,7 @@ export default function App() {
 							<StatCard
 								emoji="⚡️"
 								label="Average daily working time"
-								value="7.23 Hrs"
+								value={`${metrics.avgDailyWorkHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderRight
 								borderBottom
@@ -502,28 +646,28 @@ export default function App() {
 							<StatCard
 								emoji="☕️️"
 								label="Average daily resting time"
-								value="2.23 Hrs"
+								value={`${metrics.avgDailyRestHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
 								emoji="🧠"
 								label="Best focus period"
-								value="12:10 to 16:40"
+								value={metrics.bestFocusPeriod}
 								borderRight
 								borderBottom
 							/>
 							<StatCard
 								emoji="✅"
 								label="Tasks finished"
-								value="43"
+								value={String(metrics.tasksFinished)}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
 								emoji="🏆️"
 								label="Projects finished"
-								value="3"
+								value={String(metrics.projectsFinished)}
 								showUpArrow
 								borderRight
 								borderBottom
@@ -531,18 +675,22 @@ export default function App() {
 							<StatCard
 								emoji="🕐"
 								label="Task delivery average time"
-								value="4.22 Hrs"
+								value={`${metrics.taskDeliveryAvgHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
 								emoji="🕐"
 								label="Project delivery average time"
-								value="45.22 Hrs"
+								value={`${metrics.projectDeliveryAvgHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderRight
 							/>
-							<StatCard emoji="💪" label="Productivity scrore" value="Good" />
+							<StatCard
+								emoji="💪"
+								label="Productivity score"
+								value={metrics.productivityScore}
+							/>
 						</Box>
 					</Box>
 				</Box>

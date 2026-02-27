@@ -121,11 +121,13 @@ type TaskTime = {
 };
 
 type Task = {
+	id?: string;
 	text: string;
 	time?: TaskTime;
 };
 
 type Project = {
+	id?: string;
 	name: string;
 	deadline: Date | null;
 	reminder: boolean;
@@ -197,6 +199,7 @@ const initialProjects: Project[] = [
 
 export default function App() {
 	const [projects, setProjects] = React.useState(initialProjects);
+	const [userId, setUserId] = React.useState<string | null>(null);
 	const [selectedProjectIdx, setSelectedProjectIdx] = React.useState(0);
 	const [addProjectOpen, setAddProjectOpen] = React.useState(false);
 	// Mobile detail view toggle: list -> details
@@ -255,6 +258,88 @@ export default function App() {
 	} | null>(null);
 	const undoTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
+	React.useEffect(() => {
+		(async () => {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setProjects([]);
+				setUserId(null);
+				return;
+			}
+			setUserId(user.id);
+			const [{ data: projectRows }, { data: taskRows }] = await Promise.all([
+				supabase
+					.from('projects')
+					.select(
+						'id, name, deadline, reminder, time_assigned_minutes, time_worked_minutes',
+					)
+					.eq('user_id', user.id)
+					.order('created_at', { ascending: true }),
+				supabase
+					.from('tasks')
+					.select(
+						'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes',
+					)
+					.eq('user_id', user.id)
+					.order('created_at', { ascending: true }),
+			]);
+
+			const tasksByProject = new Map<string, { pending: Task[]; done: Task[] }>();
+			(taskRows || []).forEach((row) => {
+				if (!row.project_id) return;
+				if (!tasksByProject.has(row.project_id)) {
+					tasksByProject.set(row.project_id, { pending: [], done: [] });
+				}
+				const task: Task = {
+					id: row.id,
+					text: row.name,
+					time: {
+						mode: row.schedule_mode === 'deadline' ? 'deadline' : 'manual',
+						manualHours:
+							row.schedule_mode === 'manual'
+								? (row.time_assigned_minutes || 0) / 60
+								: undefined,
+						deadline: row.deadline ? new Date(row.deadline) : undefined,
+						trackedHours: (row.total_time_worked_minutes || 0) / 60,
+						dailyGoal:
+							row.schedule_mode === 'deadline'
+								? (row.daily_goal_minutes || 0) / 60
+								: undefined,
+					},
+				};
+				if (row.status === 'done') {
+					tasksByProject.get(row.project_id)!.done.push(task);
+				} else {
+					tasksByProject.get(row.project_id)!.pending.push(task);
+				}
+			});
+
+			setProjects(
+				(projectRows || []).map((row) => {
+					const taskGroup = tasksByProject.get(row.id) || { pending: [], done: [] };
+					return {
+						id: row.id,
+						name: row.name,
+						deadline: row.deadline ? new Date(row.deadline) : null,
+						reminder: Boolean(row.reminder),
+						tasks: taskGroup,
+						projectTime: {
+							totalHours: (row.time_assigned_minutes || 0) / 60,
+							trackedHours: (row.time_worked_minutes || 0) / 60,
+						},
+					};
+				}),
+			);
+		})();
+	}, []);
+
+	React.useEffect(() => {
+		if (selectedProjectIdx >= projects.length) {
+			setSelectedProjectIdx(0);
+		}
+	}, [projects.length, selectedProjectIdx]);
+
 	// Pending = not all tasks done, Done = all tasks done and at least one done
 	const pendingProjects = projects.filter(
 		(proj) =>
@@ -276,9 +361,11 @@ export default function App() {
 	// Add new project
 	const handleAddProject = () => {
 		if (!newProjectName.trim()) return;
+		const tempId = `tmp-${Date.now()}`;
 		setProjects([
 			...projects,
 			{
+				id: tempId,
 				name: newProjectName,
 				deadline: newProjectDeadline,
 				reminder: newProjectReminder,
@@ -293,15 +380,23 @@ export default function App() {
 		// Persist to Supabase
 		(async () => {
 			try {
-				const { data: userRes } = await supabase.auth.getUser();
-				if (!userRes.user) return;
-				await supabase.from('projects').insert([
+				if (!userId) return;
+				const { data } = await supabase
+					.from('projects')
+					.insert([
 					{
-						user_id: userRes.user.id,
+						user_id: userId,
 						name: newProjectName,
 						deadline: newProjectDeadline ? new Date(newProjectDeadline) : null,
+						reminder: newProjectReminder,
 					},
-				]);
+					])
+					.select('id')
+					.single();
+				if (!data?.id) return;
+				setProjects((prev) =>
+					prev.map((p) => (p.id === tempId ? { ...p, id: data.id } : p)),
+				);
 			} catch {}
 		})();
 		setNewProjectName('');
@@ -353,6 +448,19 @@ export default function App() {
 		setEditingProjectName('');
 		setEditingProjectDeadline(null);
 		setEditingProjectReminder(false);
+		if (prev?.id && userId) {
+			void supabase
+				.from('projects')
+				.update({
+					name: editingProjectName,
+					deadline: editingProjectDeadline
+						? new Date(editingProjectDeadline)
+						: null,
+					reminder: editingProjectReminder,
+				})
+				.eq('id', prev.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Delete project with undo functionality
@@ -376,6 +484,13 @@ export default function App() {
 		}
 
 		undoTimerRef.current = setTimeout(() => {
+			if (projectToDelete?.id && userId) {
+				void supabase
+					.from('projects')
+					.delete()
+					.eq('id', projectToDelete.id)
+					.eq('user_id', userId);
+			}
 			setShowUndoToast(false);
 			setDeletedProject(null);
 		}, 5000);
@@ -413,6 +528,9 @@ export default function App() {
 	// Add new task to selected project
 	const handleAddTask = () => {
 		if (!newTask.trim()) return;
+		const currentProject = projects[selectedProjectIdx];
+		if (!currentProject) return;
+		const tempTaskId = `tmp-task-${Date.now()}`;
 		setProjects((prev) =>
 			prev.map((proj, idx) =>
 				idx === selectedProjectIdx
@@ -423,6 +541,7 @@ export default function App() {
 								pending: [
 									...proj.tasks.pending,
 									{
+										id: tempTaskId,
 										text: newTask,
 										time:
 											newTaskTime > 0
@@ -447,31 +566,40 @@ export default function App() {
 		// Persist to Supabase
 		(async () => {
 			try {
-				const { data: userRes } = await supabase.auth.getUser();
-				if (!userRes.user) return;
-				// Attempt to find project name
-				const project = projects[selectedProjectIdx];
-				let projectId: string | null = null;
-				if (project) {
-					// naive lookup by name for existing rows; consider storing id when loading from supabase
-					const { data: p } = await supabase
-						.from('projects')
-						.select('id')
-						.eq('user_id', userRes.user.id)
-						.eq('name', project.name)
-						.maybeSingle();
-					projectId = p?.id ?? null;
-				}
-				await supabase.from('tasks').insert([
+				if (!userId || !currentProject?.id) return;
+				const { data } = await supabase
+					.from('tasks')
+					.insert([
 					{
-						user_id: userRes.user.id,
-						project_id: projectId,
+						user_id: userId,
+						project_id: currentProject.id,
 						name: newTask,
-						assigned_seconds: newTaskTime
-							? Math.round(newTaskTime * 3600)
-							: null,
+						time_assigned_minutes: newTaskTime
+							? Math.round(newTaskTime * 60)
+							: 0,
+						status: 'pending',
+						schedule_mode: 'manual',
+						daily_goal_minutes: 0,
 					},
-				]);
+					])
+					.select('id')
+					.single();
+				if (!data?.id) return;
+				setProjects((prev) =>
+					prev.map((proj, idx) =>
+						idx !== selectedProjectIdx
+							? proj
+							: {
+									...proj,
+									tasks: {
+										...proj.tasks,
+										pending: proj.tasks.pending.map((task) =>
+											task.id === tempTaskId ? { ...task, id: data.id } : task,
+										),
+									},
+								},
+					),
+				);
 			} catch {}
 		})();
 		setNewTask('');
@@ -527,6 +655,25 @@ export default function App() {
 
 		setTaskTimeModalOpen(false);
 		setEditingTaskTime(null);
+		const task =
+			projects[selectedProjectIdx]?.tasks[editingTaskTime.type][editingTaskTime.idx];
+		if (task?.id && userId) {
+			void supabase
+				.from('tasks')
+				.update({
+					time_assigned_minutes:
+						taskTimeMode === 'manual' ? Math.round(taskTimeManualHours * 60) : 0,
+					deadline:
+						taskTimeMode === 'deadline' && taskTimeDeadline
+							? taskTimeDeadline.toISOString()
+							: null,
+					schedule_mode: taskTimeMode,
+					daily_goal_minutes:
+						taskTimeMode === 'deadline' ? Math.round(taskTimeDailyGoal * 60) : 0,
+				})
+				.eq('id', task.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Edit task
@@ -540,6 +687,7 @@ export default function App() {
 	};
 
 	const handleSaveTask = (type: 'pending' | 'done', idx: number) => {
+		const task = projects[selectedProjectIdx]?.tasks[type][idx];
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
 				if (pIdx !== selectedProjectIdx) return proj;
@@ -553,10 +701,18 @@ export default function App() {
 		);
 		setEditingTaskIdx(null);
 		setEditingTaskText('');
+		if (task?.id && userId) {
+			void supabase
+				.from('tasks')
+				.update({ name: editingTaskText })
+				.eq('id', task.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Delete task
 	const handleDeleteTask = (type: 'pending' | 'done', idx: number) => {
+		const task = projects[selectedProjectIdx]?.tasks[type][idx];
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
 				if (pIdx !== selectedProjectIdx) return proj;
@@ -565,10 +721,18 @@ export default function App() {
 				return { ...proj, tasks };
 			}),
 		);
+		if (task?.id && userId) {
+			void supabase
+				.from('tasks')
+				.delete()
+				.eq('id', task.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Mark task as done
 	const handleCompleteTask = (taskIdx: number) => {
+		const task = projects[selectedProjectIdx]?.tasks.pending[taskIdx];
 		setProjects((prev) =>
 			prev.map((proj, idx) => {
 				if (idx !== selectedProjectIdx) return proj;
@@ -584,10 +748,18 @@ export default function App() {
 				};
 			}),
 		);
+		if (task?.id && userId) {
+			void supabase
+				.from('tasks')
+				.update({ status: 'done' })
+				.eq('id', task.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Mark task as undone
 	const handleUncompleteTask = (taskIdx: number) => {
+		const task = projects[selectedProjectIdx]?.tasks.done[taskIdx];
 		setProjects((prev) =>
 			prev.map((proj, idx) => {
 				if (idx !== selectedProjectIdx) return proj;
@@ -603,6 +775,13 @@ export default function App() {
 				};
 			}),
 		);
+		if (task?.id && userId) {
+			void supabase
+				.from('tasks')
+				.update({ status: 'pending' })
+				.eq('id', task.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Calculate total tracked hours from all tasks
@@ -643,6 +822,7 @@ export default function App() {
 	// Save project time
 	const handleSaveProjectTime = () => {
 		if (editingProjectTimeIdx === null) return;
+		const project = projects[editingProjectTimeIdx];
 
 		setProjects((prev) =>
 			prev.map((proj, idx) =>
@@ -660,6 +840,13 @@ export default function App() {
 
 		setProjectTimeModalOpen(false);
 		setEditingProjectTimeIdx(null);
+		if (project?.id && userId) {
+			void supabase
+				.from('projects')
+				.update({ time_assigned_minutes: Math.round(projectTimeTotalHours * 60) })
+				.eq('id', project.id)
+				.eq('user_id', userId);
+		}
 	};
 
 	// Format task time display
@@ -749,6 +936,7 @@ export default function App() {
 					<Top title="Projects" />
 
 					<Box
+						className="krona-main-content"
 						sx={{
 							flex: 1,
 							display: 'flex',
@@ -807,8 +995,8 @@ export default function App() {
 								}}
 							>
 								{filteredPendingProjects.map((project, idx) => {
-									const realIdx = projects.findIndex(
-										(proj) => proj.name === project.name,
+									const realIdx = projects.findIndex((proj) =>
+										project.id ? proj.id === project.id : proj.name === project.name,
 									);
 									const trackedHours = getTotalTrackedHours(project);
 									const daysLeft = getDaysLeft(project.deadline);
@@ -881,7 +1069,7 @@ export default function App() {
 														<MenuItem
 															onClick={(e) => {
 																e.stopPropagation();
-																handleOpenTaskTimeModal('pending', realIdx);
+																handleOpenProjectTimeModal(realIdx);
 															}}
 														>
 															<Clock size={16} style={{ marginRight: 8 }} />
@@ -961,8 +1149,8 @@ export default function App() {
 										}}
 									>
 										{filteredDoneProjects.map((project, idx) => {
-											const realIdx = projects.findIndex(
-												(proj) => proj.name === project.name,
+											const realIdx = projects.findIndex((proj) =>
+												project.id ? proj.id === project.id : proj.name === project.name,
 											);
 											const trackedHours = getTotalTrackedHours(project);
 

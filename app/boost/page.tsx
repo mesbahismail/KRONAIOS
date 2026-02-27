@@ -6,9 +6,7 @@ import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Typography from '@mui/joy/Typography';
 import Button from '@mui/joy/Button';
-import Input from '@mui/joy/Input';
-import IconButton from '@mui/joy/IconButton';
-import { SendHorizontal, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
@@ -114,7 +112,6 @@ const SUGGESTED_PROMPTS = [
 
 export default function BoostPage() {
 	const [messages, setMessages] = React.useState<Message[]>([]);
-	const [input, setInput] = React.useState('');
 	const [loading, setLoading] = React.useState(false);
 	const [showSuggestions, setShowSuggestions] = React.useState(true);
 	const messagesEndRef = React.useRef<HTMLDivElement>(null);
@@ -133,7 +130,6 @@ export default function BoostPage() {
 		setShowSuggestions(false);
 		const userMessage: Message = { role: 'user', content: messageText };
 		setMessages((prev) => [...prev, userMessage]);
-		setInput('');
 		setLoading(true);
 
 		try {
@@ -172,11 +168,6 @@ export default function BoostPage() {
 		}
 	};
 
-	const handleSubmit = (e: React.FormEvent) => {
-		e.preventDefault();
-		sendMessage(input);
-	};
-
 	const handleSuggestionClick = (suggestion: string) => {
 		sendMessage(suggestion);
 	};
@@ -196,6 +187,7 @@ export default function BoostPage() {
 				<Background />
 				<Sidemenu />
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -213,7 +205,7 @@ export default function BoostPage() {
 							display: 'flex',
 							flexDirection: 'column',
 							overflow: 'hidden',
-							p: { xs: 2, md: 3 },
+							p: { xs: 2, md: 0 },
 						}}
 					>
 						{/* Messages Area */}
@@ -342,52 +334,6 @@ export default function BoostPage() {
 							)}
 						</Box>
 
-						{/* Input Area */}
-						<Box
-							component="form"
-							onSubmit={handleSubmit}
-							sx={{
-								display: 'flex',
-								gap: 1,
-								p: 2,
-								borderRadius: '24px',
-								bgcolor: 'rgba(255, 255, 255, 0.08)',
-								backdropFilter: 'blur(10px)',
-							}}
-						>
-							<Input
-								placeholder="Ask me anything..."
-								value={input}
-								onChange={(e) => setInput(e.target.value)}
-								disabled={loading}
-								sx={{
-									flex: 1,
-									border: 'none',
-									bgcolor: 'transparent',
-									color: '#fff',
-									fontSize: 16,
-									'& input': { color: '#fff' },
-									'& input::placeholder': { color: 'rgba(255,255,255,0.5)' },
-									'--Input-focusedThickness': '0px',
-								}}
-							/>
-							<IconButton
-								type="submit"
-								disabled={loading || !input.trim()}
-								sx={{
-									bgcolor: '#6366f1',
-									color: '#fff',
-									borderRadius: '50%',
-									'&:hover': { bgcolor: '#534FFF' },
-									'&:disabled': {
-										bgcolor: 'rgba(99, 102, 241, 0.3)',
-										color: 'rgba(255,255,255,0.3)',
-									},
-								}}
-							>
-								<SendHorizontal size={20} />
-							</IconButton>
-						</Box>
 					</Box>
 				</Box>
 			</Box>

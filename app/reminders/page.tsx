@@ -42,6 +42,7 @@ import Top from '@/components/Top';
 import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import dayjs from 'dayjs';
+import { supabase } from '@/lib/supabaseClient';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -72,8 +73,18 @@ const theme = extendTheme({
 	},
 });
 
+type Reminder = {
+	id?: string;
+	name: string;
+	type: string;
+	typeEmoji: string;
+	date: string;
+	created: string;
+	occurrence: string;
+};
+
 // Example reminders data
-const reminders = [
+const reminders: Reminder[] = [
 	{
 		name: 'Doctor Appointment',
 		type: 'Health',
@@ -115,9 +126,45 @@ const reminders = [
 		occurrence: 'One time',
 	},
 ];
-
-type Reminder = (typeof reminders)[number];
 type DeletedReminder = Reminder & { idx: number };
+
+const typeEmojiMap: Record<string, string> = {
+	Health: '🩺',
+	Work: '💼',
+	Personal: '🛒',
+	Family: '👩‍👧',
+	Finance: '🏠',
+};
+
+const toDbOccurrence = (value: string) => {
+	switch (value.toLowerCase()) {
+		case 'weekly':
+			return 'weekly';
+		case 'monthly':
+			return 'monthly';
+		case 'yearly':
+			return 'yearly';
+		case 'quarterly':
+			return 'custom';
+		default:
+			return 'none';
+	}
+};
+
+const fromDbOccurrence = (value: string | null) => {
+	switch (value) {
+		case 'weekly':
+			return 'Weekly';
+		case 'monthly':
+			return 'Monthly';
+		case 'yearly':
+			return 'Yearly';
+		case 'custom':
+			return 'Quarterly';
+		default:
+			return 'One time';
+	}
+};
 
 // Helper to calculate days left
 function getDurationLeft(date: string) {
@@ -288,6 +335,37 @@ export default function RemindersPage() {
 	const [menuIdx, setMenuIdx] = React.useState<number | null>(null);
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
 	const [showUndo, setShowUndo] = React.useState(false);
+	const [userId, setUserId] = React.useState<string | null>(null);
+
+	React.useEffect(() => {
+		(async () => {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setRemindersList([]);
+				setUserId(null);
+				return;
+			}
+			setUserId(user.id);
+			const { data } = await supabase
+				.from('reminders')
+				.select('id, name, type, date_created, due_date, occurrence')
+				.eq('user_id', user.id)
+				.order('created_at', { ascending: true });
+			if (!data) return;
+			setRemindersList(
+				data.map((row) => ({
+					id: row.id,
+					name: row.name,
+					type: row.type,
+					typeEmoji: typeEmojiMap[row.type] || '🛒',
+					date: row.due_date ?? new Date(row.date_created).toISOString(),
+					created: new Date(row.date_created).toISOString(),
+					occurrence: fromDbOccurrence(row.occurrence),
+				})),
+			);
+		})();
+	}, []);
 
 	// Sorting logic
 	const sortedReminders = React.useMemo(() => {
@@ -372,8 +450,20 @@ export default function RemindersPage() {
 
 	// Handle delete
 	const handleDelete = (idx: number) => {
-		setDeleted({ ...sortedReminders[idx], idx });
-		setRemindersList((list) => list.filter((_, i) => i !== idx));
+		const toDelete = sortedReminders[idx];
+		setDeleted({ ...toDelete, idx });
+		if (toDelete?.id && userId) {
+			void supabase
+				.from('reminders')
+				.delete()
+				.eq('id', toDelete.id)
+				.eq('user_id', userId);
+		}
+		setRemindersList((list) =>
+			toDelete?.id
+				? list.filter((r) => r.id !== toDelete.id)
+				: list.filter((_, i) => i !== idx),
+		);
 		setShowUndo(true);
 		handleMenuClose();
 	};
@@ -381,11 +471,31 @@ export default function RemindersPage() {
 	// Undo delete
 	const handleUndo = () => {
 		if (deleted) {
-			setRemindersList((list) => {
-				const newList = [...list];
-				newList.splice(deleted.idx, 0, deleted);
-				return newList;
-			});
+			void (async () => {
+				let restoredId = deleted.id;
+				if (userId) {
+					const { data } = await supabase
+						.from('reminders')
+						.insert([
+							{
+								user_id: userId,
+								name: deleted.name,
+								type: deleted.type,
+								date_created: deleted.created.slice(0, 10),
+								due_date: deleted.date,
+								occurrence: toDbOccurrence(deleted.occurrence),
+							},
+						])
+						.select('id')
+						.single();
+					restoredId = data?.id;
+				}
+				setRemindersList((list) => {
+					const newList = [...list];
+					newList.splice(deleted.idx, 0, { ...deleted, id: restoredId });
+					return newList;
+				});
+			})();
 			setDeleted(null);
 			setShowUndo(false);
 		}
@@ -394,18 +504,52 @@ export default function RemindersPage() {
 	// Save edit or add
 	const handleSaveReminder = (reminder: Reminder) => {
 		if (editIdx !== null) {
+			const existing = sortedReminders[editIdx];
+			if (existing?.id && userId) {
+				void supabase
+					.from('reminders')
+					.update({
+						name: reminder.name,
+						type: reminder.type,
+						date_created: reminder.created.slice(0, 10),
+						due_date: reminder.date,
+						occurrence: toDbOccurrence(reminder.occurrence),
+					})
+					.eq('id', existing.id)
+					.eq('user_id', userId);
+			}
 			setRemindersList((list) => {
 				const newList = [...list];
-				const idxInOriginal = remindersList.findIndex(
-					(r) =>
-						r.name === sortedReminders[editIdx].name &&
-						r.created === sortedReminders[editIdx].created,
+				const idxInOriginal = remindersList.findIndex((r) =>
+					existing?.id ? r.id === existing.id : r.created === existing.created,
 				);
-				if (idxInOriginal !== -1) newList[idxInOriginal] = reminder;
+				if (idxInOriginal !== -1) {
+					newList[idxInOriginal] = { ...reminder, id: existing?.id };
+				}
 				return newList;
 			});
 			setEditIdx(null);
 		} else {
+			if (userId) {
+				void (async () => {
+					const { data } = await supabase
+						.from('reminders')
+						.insert([
+							{
+								user_id: userId,
+								name: reminder.name,
+								type: reminder.type,
+								date_created: reminder.created.slice(0, 10),
+								due_date: reminder.date,
+								occurrence: toDbOccurrence(reminder.occurrence),
+							},
+						])
+						.select('id')
+						.single();
+					setRemindersList((prev) => [...prev, { ...reminder, id: data?.id }]);
+				})();
+				return;
+			}
 			setRemindersList((prev) => [...prev, reminder]);
 		}
 	};
@@ -474,8 +618,9 @@ export default function RemindersPage() {
 
 		return (
 			<Box sx={{ width: '100%' }}>
-				<Box
-					sx={{
+					<Box
+						className="krona-main-content"
+						sx={{
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'space-between',
@@ -635,7 +780,7 @@ export default function RemindersPage() {
 					}}
 				>
 					<Top title="Reminders" />
-					<Box sx={{ px: { xs: 2, md: 3 }, pb: { xs: 2, md: 3 }, flex: 1 }}>
+						<Box sx={{ px: { xs: 2, md: 0 }, pb: { xs: 2, md: 0 }, flex: 1 }}>
 						{/* Tabs, Search, Add Button */}
 						<Box
 							sx={{

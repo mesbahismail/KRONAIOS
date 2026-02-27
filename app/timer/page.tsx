@@ -462,11 +462,12 @@ function TimerPageContent() {
 				<Sidemenu />
 
 				{/* MAIN */}
-				<Box
-					sx={{
-						flex: 1,
-						display: 'flex',
-						flexDirection: 'column',
+					<Box
+						className="krona-main-content"
+						sx={{
+							flex: 1,
+							display: 'flex',
+							flexDirection: 'column',
 						position: 'relative',
 						zIndex: 1,
 					}}

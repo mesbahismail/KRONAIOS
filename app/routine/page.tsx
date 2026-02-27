@@ -25,6 +25,7 @@ import { Sun, MoonIcon, Edit, Plus, Trash2, GripVertical } from 'lucide-react';
 import { Divider } from '@mui/joy';
 import Top from '@/components/Top';
 import { styled } from '@mui/joy/styles';
+import { supabase } from '@/lib/supabaseClient';
 
 // Theme
 const theme = extendTheme({
@@ -93,6 +94,11 @@ const defaultRoutine = [
 	{ time: '22:00', activity: '🛏️ Sleep' },
 ];
 
+type RoutineItem = {
+	time: string;
+	activity: string;
+};
+
 // Helper to convert "HH:mm" to minutes since midnight
 function timeToMinutes(t: string) {
 	const [h, m] = t.split(':').map(Number);
@@ -108,8 +114,8 @@ function EditRoutineModal({
 }: {
 	open: boolean;
 	onClose: () => void;
-	routine: { time: string; activity: string }[];
-	setRoutine: (r: { time: string; activity: string }[]) => void;
+	routine: RoutineItem[];
+	setRoutine: (r: RoutineItem[]) => void;
 }) {
 	const [localRoutine, setLocalRoutine] = React.useState([...routine]);
 	const [error, setError] = React.useState('');
@@ -337,8 +343,62 @@ function EditRoutineModal({
 
 export default function App() {
 	const [now, setNow] = React.useState(new Date());
-	const [routine, setRoutine] = React.useState(defaultRoutine);
+	const [routine, setRoutine] = React.useState<RoutineItem[]>(defaultRoutine);
 	const [editOpen, setEditOpen] = React.useState(false);
+	const [userId, setUserId] = React.useState<string | null>(null);
+
+	React.useEffect(() => {
+		(async () => {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setRoutine([]);
+				setUserId(null);
+				return;
+			}
+			setUserId(user.id);
+			const { data } = await supabase
+				.from('routine')
+				.select('activity_name, activity_start_time')
+				.eq('user_id', user.id)
+				.order('activity_start_time', { ascending: true });
+			if (!data || data.length === 0) return;
+			setRoutine(
+				data.map((row) => ({
+					time: row.activity_start_time.slice(0, 5),
+					activity: row.activity_name,
+				})),
+			);
+		})();
+	}, []);
+
+	const toEndTime = (startTime: string, nextStartTime?: string) => {
+		if (nextStartTime) return `${nextStartTime}:00`;
+		const minutes = timeToMinutes(startTime) + 60;
+		const h = Math.min(23, Math.floor(minutes / 60));
+		const m = minutes % 60;
+		const hh = String(h).padStart(2, '0');
+		const mm = String(m).padStart(2, '0');
+		return `${hh}:${mm}:00`;
+	};
+
+	const handleRoutineSave = (items: RoutineItem[]) => {
+		setRoutine(items);
+		if (!userId) return;
+		void (async () => {
+			await supabase.from('routine').delete().eq('user_id', userId);
+			const rows = items.map((item, idx) => ({
+				user_id: userId,
+				version: 1,
+				activity_name: item.activity,
+				activity_start_time: `${item.time}:00`,
+				activity_end_time: toEndTime(item.time, items[idx + 1]?.time),
+			}));
+			if (rows.length > 0) {
+				await supabase.from('routine').insert(rows);
+			}
+		})();
+	};
 
 	// Update time every minute
 	React.useEffect(() => {
@@ -347,8 +407,9 @@ export default function App() {
 	}, []);
 
 	// Calculate the vertical position of the line
-	const routineStart = timeToMinutes(routine[0].time);
-	const routineEnd = timeToMinutes(routine[routine.length - 1].time);
+	const safeRoutine = routine.length > 0 ? routine : defaultRoutine;
+	const routineStart = timeToMinutes(safeRoutine[0].time);
+	const routineEnd = timeToMinutes(safeRoutine[safeRoutine.length - 1].time);
 	const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
 	// Sleep mode: after last routine until next day's first routine
@@ -357,13 +418,13 @@ export default function App() {
 	// Find which segment the current time is in
 	let lineTopPercent = 0;
 	if (!isSleepMode) {
-		for (let i = 0; i < routine.length - 1; i++) {
-			const t1 = timeToMinutes(routine[i].time);
-			const t2 = timeToMinutes(routine[i + 1].time);
+		for (let i = 0; i < safeRoutine.length - 1; i++) {
+			const t1 = timeToMinutes(safeRoutine[i].time);
+			const t2 = timeToMinutes(safeRoutine[i + 1].time);
 			if (nowMinutes >= t1 && nowMinutes < t2) {
 				// Linear interpolation between t1 and t2
 				const segPercent = (nowMinutes - t1) / (t2 - t1);
-				lineTopPercent = ((i + segPercent) / (routine.length - 1)) * 100;
+				lineTopPercent = ((i + segPercent) / (safeRoutine.length - 1)) * 100;
 				break;
 			}
 			if (nowMinutes < routineStart) lineTopPercent = 0;
@@ -398,6 +459,7 @@ export default function App() {
 
 				{/* Main Content */}
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -439,8 +501,8 @@ export default function App() {
 							flexDirection: 'column',
 							alignItems: 'center',
 							justifyContent: 'flex-start',
-							px: { xs: 2, md: 8 },
-							py: { xs: 3, md: 6 },
+								px: { xs: 2, md: 0 },
+								py: { xs: 3, md: 0 },
 							gap: 3,
 							position: 'relative',
 						}}
@@ -580,7 +642,7 @@ export default function App() {
 								{/* Tracker horizontal line */}
 
 								{/* Routine items */}
-								{routine.map((item, idx) => (
+								{safeRoutine.map((item, idx) => (
 									<React.Fragment key={item.time + idx}>
 										<Box
 											sx={{
@@ -654,7 +716,7 @@ export default function App() {
 												{item.time}
 											</Typography>
 										</Box>
-										{idx < routine.length - 1 && (
+										{idx < safeRoutine.length - 1 && (
 											<Box
 												sx={{
 													width: '100%',
@@ -682,7 +744,7 @@ export default function App() {
 						open={editOpen}
 						onClose={() => setEditOpen(false)}
 						routine={routine}
-						setRoutine={setRoutine}
+						setRoutine={handleRoutineSave}
 					/>
 				</Box>
 			</Box>

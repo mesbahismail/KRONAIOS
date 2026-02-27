@@ -47,6 +47,7 @@ import {
 	ChevronUp,
 } from 'lucide-react';
 import Top from '@/components/Top';
+import { supabase } from '@/lib/supabaseClient';
 
 // Register chart.js components
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -97,6 +98,7 @@ const theme = extendTheme({
 
 // Invoice type
 type Invoice = {
+	id?: string;
 	name: string;
 	type: string;
 	typeEmoji: string;
@@ -190,6 +192,7 @@ export default function App() {
 	const [tab, setTab] = React.useState('0');
 	const [search, setSearch] = React.useState('');
 	const [invoices, setInvoices] = React.useState<Invoice[]>(initialInvoices);
+	const [userId, setUserId] = React.useState<string | null>(null);
 
 	// Modal state
 	const [modalOpen, setModalOpen] = React.useState(false);
@@ -214,6 +217,66 @@ export default function App() {
 	// Sorting state
 	const [sortKey, setSortKey] = React.useState<SortKey>('dueDate');
 	const [sortOrder, setSortOrder] = React.useState<SortOrder>('asc');
+
+	const uiToDbOccurrence = (value: string) => {
+		switch (value.toLowerCase()) {
+			case 'daily':
+				return 'daily';
+			case 'weekly':
+				return 'weekly';
+			case 'monthly':
+				return 'monthly';
+			case 'yearly':
+				return 'yearly';
+			default:
+				return 'none';
+		}
+	};
+
+	const dbToUiOccurrence = (value: string | null) => {
+		switch (value) {
+			case 'daily':
+				return 'Daily';
+			case 'weekly':
+				return 'Weekly';
+			case 'monthly':
+				return 'Monthly';
+			case 'yearly':
+				return 'Yearly';
+			default:
+				return 'Once';
+		}
+	};
+
+	React.useEffect(() => {
+		(async () => {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setInvoices([]);
+				setUserId(null);
+				return;
+			}
+			setUserId(user.id);
+			const { data } = await supabase
+				.from('invoices')
+				.select('id, name, type, due_date, occurrence, amount')
+				.eq('user_id', user.id)
+				.order('created_at', { ascending: true });
+			if (!data) return;
+			setInvoices(
+				data.map((row) => ({
+					id: row.id,
+					name: row.name,
+					type: row.type,
+					typeEmoji: '',
+					occurrence: dbToUiOccurrence(row.occurrence),
+					dueDate: row.due_date ?? '',
+					amount: Number(row.amount ?? 0),
+				})),
+			);
+		})();
+	}, []);
 
 	// Filter and sort invoices
 	const filteredInvoices = invoices
@@ -263,11 +326,47 @@ export default function App() {
 		)
 			return;
 		if (modalEditIdx !== null) {
+			const editing = invoices[modalEditIdx];
+			if (editing?.id && userId) {
+				void supabase
+					.from('invoices')
+					.update({
+						name: form.name,
+						type: form.type,
+						due_date: form.dueDate || null,
+						occurrence: uiToDbOccurrence(form.occurrence),
+						amount: form.amount,
+					})
+					.eq('id', editing.id)
+					.eq('user_id', userId);
+			}
 			setInvoices((prev) =>
-				prev.map((inv, idx) => (idx === modalEditIdx ? { ...form } : inv)),
+				prev.map((inv, idx) =>
+					idx === modalEditIdx ? { ...form, id: inv.id } : inv,
+				),
 			);
 		} else {
-			setInvoices((prev) => [...prev, { ...form }]);
+			if (userId) {
+				void (async () => {
+					const { data } = await supabase
+						.from('invoices')
+						.insert([
+							{
+								user_id: userId,
+								name: form.name,
+								type: form.type,
+								due_date: form.dueDate || null,
+								occurrence: uiToDbOccurrence(form.occurrence),
+								amount: form.amount,
+							},
+						])
+						.select('id')
+						.single();
+					setInvoices((prev) => [...prev, { ...form, id: data?.id }]);
+				})();
+			} else {
+				setInvoices((prev) => [...prev, { ...form }]);
+			}
 		}
 		setModalOpen(false);
 		setModalEditIdx(null);
@@ -275,6 +374,14 @@ export default function App() {
 
 	// Handle delete
 	const handleDeleteInvoice = (idx: number) => {
+		const row = invoices[idx];
+		if (row?.id && userId) {
+			void supabase
+				.from('invoices')
+				.delete()
+				.eq('id', row.id)
+				.eq('user_id', userId);
+		}
 		setInvoices((prev) => prev.filter((_, i) => i !== idx));
 		setRowMenuIdx(null);
 	};
@@ -331,6 +438,7 @@ export default function App() {
 
 				{/* Main Content */}
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -342,7 +450,7 @@ export default function App() {
 					{/* Top Bar */}
 					<Top title="Invoices" />
 
-					<Box sx={{ pr: '24px', pl: '24px' }}>
+						<Box sx={{ pr: { xs: 2, md: 0 }, pl: { xs: 2, md: 0 } }}>
 						{/* Tabs, Search, Add Button */}
 						<Box
 							sx={{
