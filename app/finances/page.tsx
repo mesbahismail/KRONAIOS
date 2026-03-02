@@ -277,8 +277,8 @@ function AnalyticsPieChart({ data }: { data: FinanceRecord[] }) {
 	});
 
 	return (
-		<Box
-			sx={{
+								<Box
+									sx={{
 				display: 'flex',
 				flexDirection: { xs: 'column', md: 'row' },
 				gap: 4,
@@ -795,15 +795,15 @@ function AITipsModal({
 			<SlideSheet>
 				<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-						<Box
-							sx={{
-								width: 48,
-								height: 48,
-								borderRadius: '12px',
-								bgcolor: '#6061F3',
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'center',
+							<Box
+								sx={{
+									width: 48,
+									height: 48,
+									borderRadius: '12px',
+									background: 'var(--krona-accent-gradient)',
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'center',
 							}}
 						>
 							<Lightbulb size={24} color="#fff" />
@@ -1076,10 +1076,10 @@ export default function FinancesPage() {
 									flexWrap: { xs: 'wrap', md: 'nowrap' },
 									background: 'transparent',
 									borderRadius: '100px',
-									border: '1px solid rgba(255,255,255,0.48)',
-									boxShadow: 'none',
-									p: 0.5,
-								}}
+										border: '1px solid rgba(255,255,255,0.24)',
+										boxShadow: 'none',
+										p: 0.5,
+									}}
 							>
 								<Button
 									variant={tab === 0 ? 'solid' : 'plain'}
@@ -1100,12 +1100,12 @@ export default function FinancesPage() {
 											tab === 0
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === 0
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === 0
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab(0)}
 									startDecorator={<ListIcon size={18} />}
@@ -1131,12 +1131,12 @@ export default function FinancesPage() {
 											tab === 1
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === 1
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === 1
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab(1)}
 									startDecorator={<BarChart3 size={18} />}
@@ -1249,15 +1249,15 @@ export default function FinancesPage() {
 										maxHeight: 48,
 										display: 'flex',
 										alignItems: 'center',
-										background: 'var(--krona-accent-gradient)',
-										color: '#fff',
-										width: { xs: '100%', md: 'auto' },
-										'&:hover': {
 											background: 'var(--krona-accent-gradient)',
-										},
-									}}
-									onClick={() => setOpenAddModal(true)}
-								>
+											color: '#fff',
+											width: { xs: '100%', md: 'auto' },
+											'&:hover': {
+												background: 'var(--krona-accent-gradient-hover)',
+											},
+										}}
+										onClick={() => setOpenAddModal(true)}
+									>
 									Add New
 								</Button>
 							)}
@@ -1559,14 +1559,14 @@ export default function FinancesPage() {
 						width: 64,
 						height: 64,
 						borderRadius: '16px',
-						background: 'var(--krona-accent-gradient)',
-						boxShadow: '0 8px 24px rgba(96, 97, 243, 0.32)',
-						zIndex: 1300,
-						'&:hover': {
 							background: 'var(--krona-accent-gradient)',
-							transform: 'scale(1.05)',
-						},
-						transition: 'all 0.2s ease-in-out',
+							boxShadow: '0 8px 24px rgba(96, 97, 243, 0.32)',
+							zIndex: 1300,
+							'&:hover': {
+								background: 'var(--krona-accent-gradient-hover)',
+								transform: 'scale(1.05)',
+							},
+							transition: 'all 0.2s ease-in-out',
 					}}
 				>
 					<Lightbulb size={32} color="#fff" />

@@ -618,15 +618,14 @@ export default function RemindersPage() {
 
 		return (
 			<Box sx={{ width: '100%' }}>
-					<Box
-						className="krona-main-content"
-						sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						mb: 3,
-					}}
-				>
+								<Box
+									sx={{
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							mb: 3,
+						}}
+					>
 					<Button
 						variant="soft"
 						size="sm"
@@ -771,6 +770,7 @@ export default function RemindersPage() {
 				<Background />
 				<Sidemenu />
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -804,10 +804,10 @@ export default function RemindersPage() {
 									flexWrap: { xs: 'wrap', md: 'nowrap' },
 									background: 'transparent',
 									borderRadius: '100px',
-									border: '1px solid rgba(255,255,255,0.48)',
-									boxShadow: 'none',
-									p: 0.5,
-								}}
+										border: '1px solid rgba(255,255,255,0.24)',
+										boxShadow: 'none',
+										p: 0.5,
+									}}
 							>
 								<Button
 									variant={tab === 0 ? 'solid' : 'plain'}
@@ -828,12 +828,12 @@ export default function RemindersPage() {
 											tab === 0
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === 0
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === 0
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab(0)}
 									startDecorator={<ListIcon size={18} />}
@@ -859,12 +859,12 @@ export default function RemindersPage() {
 											tab === 1
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === 1
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === 1
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab(1)}
 									startDecorator={<CalendarIcon size={18} />}
@@ -929,8 +929,8 @@ export default function RemindersPage() {
 									color: '#fff',
 									width: { xs: '100%', md: 'auto' },
 									'&:hover': {
-										background: 'var(--krona-accent-gradient)',
-									},
+background: 'var(--krona-accent-gradient-hover)',
+},
 								}}
 								onClick={() => {
 									setEditIdx(null);

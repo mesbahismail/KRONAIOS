@@ -420,8 +420,8 @@ export default function App() {
 	return (
 		<CssVarsProvider theme={theme}>
 			<CssBaseline />
-			<Box
-				sx={{
+								<Box
+									sx={{
 					display: 'flex',
 					minHeight: '100vh',
 					bgcolor: 'background.body',
@@ -475,10 +475,10 @@ export default function App() {
 									flexWrap: { xs: 'wrap', md: 'nowrap' },
 									background: 'transparent',
 									borderRadius: '100px',
-									border: '1px solid rgba(255,255,255,0.48)',
-									boxShadow: 'none',
-									p: 0.5,
-								}}
+										border: '1px solid rgba(255,255,255,0.24)',
+										boxShadow: 'none',
+										p: 0.5,
+									}}
 							>
 								<Button
 									variant={tab === '0' ? 'solid' : 'plain'}
@@ -499,12 +499,12 @@ export default function App() {
 											tab === '0'
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === '0'
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === '0'
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab('0')}
 									startDecorator={<ListIcon size={18} />}
@@ -530,12 +530,12 @@ export default function App() {
 											tab === '1'
 												? 'var(--krona-accent-gradient)'
 												: 'transparent',
-										'&:hover': {
-											backgroundColor:
-												tab === '1'
-													? 'var(--krona-accent-gradient)'
-													: 'rgba(255,255,255,0.08)',
-										},
+											'&:hover': {
+												backgroundColor:
+													tab === '1'
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 									}}
 									onClick={() => setTab('1')}
 									startDecorator={<BarChart3 size={18} />}
@@ -595,8 +595,8 @@ export default function App() {
 									color: '#fff',
 									width: { xs: '100%', md: 'auto' },
 									'&:hover': {
-										background: 'var(--krona-accent-gradient)',
-									},
+background: 'var(--krona-accent-gradient-hover)',
+},
 								}}
 								onClick={() => handleOpenModal(null)}
 							>

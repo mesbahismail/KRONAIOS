@@ -925,46 +925,94 @@ export default function App() {
 				<Background />
 				<Sidemenu />
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
 						flexDirection: 'column',
 						position: 'relative',
 						zIndex: 1,
+						minWidth: 0,
 					}}
 				>
 					<Top title="Projects" />
 
 					<Box
-						className="krona-main-content"
 						sx={{
 							flex: 1,
 							display: 'flex',
 							flexDirection: { xs: 'column', md: 'row' },
 							overflow: 'auto',
+							minWidth: 0,
 						}}
 						ref={containerRef}
 					>
 						{/* Projects List */}
-						<Box
-							sx={{
-								width: { xs: '100%', md: `${leftPct}%` },
+							<Box
+								sx={{
+									width: { xs: '100%', md: `${leftPct}%` },
 								minWidth: 220,
 								maxWidth: 600,
 								flex: { xs: 'unset', md: `0 0 ${leftPct}%` },
 								display: { xs: mobileDetails ? 'none' : 'flex', md: 'flex' },
 								flexDirection: 'column',
 								gap: 0,
-								pl: { xs: 2, md: '20px' },
-								pr: { xs: 2, md: '20px' },
-								pt: { xs: 2, md: '20px' },
-								pb: { xs: 2, md: '20px' },
-								position: 'relative',
-							}}
-						>
-							{/* Search bar */}
-							<Box sx={{ mb: '20px' }}>
-								<Input
+								pl: { xs: 2, md: 0 },
+								pr: { xs: 2, md: '24px' },
+								pt: { xs: 2, md: 0 },
+								pb: { xs: 2, md: 0 },
+									position: 'relative',
+								}}
+							>
+								{projects.length === 0 ? (
+									<Box
+										sx={{
+											flex: 1,
+											minHeight: 360,
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'center',
+											textAlign: 'center',
+											px: 2,
+										}}
+									>
+										<Box sx={{ maxWidth: 440 }}>
+											<Typography
+												level="h2"
+												sx={{ color: '#fff', fontWeight: 700, mb: 1 }}
+											>
+												No Projects Yet
+											</Typography>
+											<Typography
+												level="body-lg"
+												sx={{ color: 'rgba(255,255,255,0.72)', mb: 3 }}
+											>
+												Create your first project to organize tasks and start
+												tracking progress.
+											</Typography>
+											<Button
+												variant="solid"
+												startDecorator={<Plus size={18} />}
+												onClick={() => setAddProjectOpen(true)}
+												sx={{
+													borderRadius: '999px',
+													px: 3,
+													background: 'var(--krona-accent-gradient)',
+													color: '#fff',
+													'&:hover': {
+														background: 'var(--krona-accent-gradient-hover)',
+													},
+												}}
+											>
+												Create Project
+											</Button>
+										</Box>
+									</Box>
+								) : (
+									<>
+								{/* Search bar */}
+								<Box sx={{ mb: '20px' }}>
+									<Input
 									placeholder="Search projects"
 									startDecorator={
 										<SearchIcon size={18} color="rgba(255,255,255,0.64)" />
@@ -1264,7 +1312,7 @@ export default function App() {
 							)}
 
 							{/* New Project Button at the bottom */}
-							<Box sx={{ mt: 'auto', pt: 2 }}>
+								<Box sx={{ mt: 'auto', pt: 2 }}>
 								<Button
 									fullWidth
 									variant="solid"
@@ -1277,18 +1325,20 @@ export default function App() {
 										background: 'var(--krona-accent-gradient)',
 										color: '#fff',
 										'&:hover': {
-											background: 'var(--krona-accent-gradient)',
-										},
+background: 'var(--krona-accent-gradient-hover)',
+},
 									}}
 									startDecorator={<Plus size={20} />}
 									onClick={() => setAddProjectOpen(true)}
 								>
 									Add Project
 								</Button>
-							</Box>
+								</Box>
+									</>
+								)}
 
-							{/* Modal for adding new project */}
-							<Modal
+								{/* Modal for adding new project */}
+								<Modal
 								open={addProjectOpen}
 								onClose={() => setAddProjectOpen(false)}
 								sx={{
@@ -1403,8 +1453,8 @@ export default function App() {
 													fontWeight: 500,
 													textTransform: 'none',
 													'&:hover': {
-														background: 'var(--krona-accent-gradient)',
-													},
+background: 'var(--krona-accent-gradient-hover)',
+},
 													'&:disabled': {
 														backgroundColor: 'rgba(96,97,243,0.5)',
 													},
@@ -1559,8 +1609,8 @@ export default function App() {
 													fontWeight: 500,
 													textTransform: 'none',
 													'&:hover': {
-														background: 'var(--krona-accent-gradient)',
-													},
+background: 'var(--krona-accent-gradient-hover)',
+},
 													'&:disabled': {
 														backgroundColor: 'rgba(96,97,243,0.5)',
 													},
@@ -1757,8 +1807,8 @@ export default function App() {
 													fontWeight: 500,
 													textTransform: 'none',
 													'&:hover': {
-														background: 'var(--krona-accent-gradient)',
-													},
+background: 'var(--krona-accent-gradient-hover)',
+},
 												}}
 											>
 												Save
@@ -1845,23 +1895,23 @@ export default function App() {
 												mt: 4,
 											}}
 										>
-											<Button
-												variant="solid"
-												onClick={handleSaveProjectTime}
-												fullWidth
-												sx={{
-													backgroundColor: '#6061F3',
-													color: '#fff',
-													borderRadius: '110px',
-													height: '48px',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														backgroundColor: '#534FFF',
-													},
-												}}
-											>
+												<Button
+													variant="solid"
+													onClick={handleSaveProjectTime}
+													fullWidth
+													sx={{
+														background: 'var(--krona-accent-gradient)',
+														color: '#fff',
+														borderRadius: '110px',
+														height: '48px',
+														fontSize: 16,
+														fontWeight: 500,
+														textTransform: 'none',
+														'&:hover': {
+															background: 'var(--krona-accent-gradient-hover)',
+														},
+													}}
+												>
 												Save
 											</Button>
 											<Button
@@ -1959,10 +2009,16 @@ export default function App() {
 									xs: 'unset',
 									md: `0 0 ${Math.max(30, Math.min(70, 100 - leftPct))}%`,
 								},
-								display: { xs: mobileDetails ? 'flex' : 'none', md: 'flex' },
+									display: {
+										xs: projects.length > 0 && mobileDetails ? 'flex' : 'none',
+										md: projects.length > 0 ? 'flex' : 'none',
+									},
 								flexDirection: 'column',
 								gap: 2,
-								p: { xs: 2, md: '24px' },
+								pl: { xs: 2, md: '24px' },
+								pr: { xs: 2, md: 0 },
+								pt: { xs: 2, md: 0 },
+								pb: { xs: 2, md: 0 },
 								minWidth: 0,
 							}}
 						>
@@ -2404,12 +2460,12 @@ function TaskItem({
 					border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
 					color: '#fff',
 					overflow: 'visible',
-					'&:hover': {
-						background: completed
-							? 'var(--krona-accent-gradient)'
-							: 'rgba(255,255,255,0.05)',
-						border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
-					},
+						'&:hover': {
+							background: completed
+								? 'var(--krona-accent-gradient-hover)'
+								: 'rgba(255,255,255,0.05)',
+							border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
+						},
 					'& .MuiCheckbox-checkbox': {
 						width: 24,
 						height: 24,

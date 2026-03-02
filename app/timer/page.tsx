@@ -18,11 +18,8 @@ import Menu from '@mui/joy/Menu';
 import MenuItem from '@mui/joy/MenuItem';
 import {
 	Play,
-	Edit,
-	Search,
 	Clock,
 	FolderPlus,
-	ArrowUpDown,
 	Plus,
 	ChevronDown,
 	MoveHorizontal,
@@ -142,24 +139,12 @@ function TimerPageContent() {
 		resetTimerForMode,
 	} = usePomodoro();
 
-	// Edit modal state
-	const [editOpen, setEditOpen] = useState(false);
-	const [workMinutes, setWorkMinutes] = useState(25);
-	const [breakMinutes, setBreakMinutes] = useState(5);
-	const [longBreakMinutes, setLongBreakMinutes] = useState(15);
-
 	// Tasks state
 	const [tasks, setTasks] = useState<Task[]>(initialTasks);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-	const [taskSearch, setTaskSearch] = useState('');
 	const [elapsedWorkTime, setElapsedWorkTime] = useState(0);
-	const [taskSort, setTaskSort] = useState<'latest' | 'priority' | 'name'>(
-		'latest',
-	);
-	const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
-	const [addTaskOpen, setAddTaskOpen] = useState(false);
-	const [newTaskName, setNewTaskName] = useState('');
-	const [newTaskAssigned, setNewTaskAssigned] = useState<number | ''>('');
+	const [quickTaskName, setQuickTaskName] = useState('');
+	const [quickTaskHours, setQuickTaskHours] = useState<number | ''>('');
 	const [statsRange, setStatsRange] = useState<'daily' | 'monthly' | 'yearly'>(
 		'daily',
 	);
@@ -173,7 +158,7 @@ function TimerPageContent() {
 
 	// Resizable layout state (md+ only)
 	const containerRef = useRef<HTMLDivElement | null>(null);
-	const [leftPct, setLeftPct] = useState<number>(60); // timer section width in % on md+
+	const [leftPct, setLeftPct] = useState<number>(40); // tasks section width in % on md+
 	const [dragging, setDragging] = useState<boolean>(false);
 
 	// Drag handlers for divider
@@ -213,11 +198,6 @@ function TimerPageContent() {
 		amount: 0,
 		dueDate: '',
 	});
-
-	// Save handler for routine edit
-	const handleSave = () => {
-		setEditOpen(false);
-	};
 
 	// Load tasks from Supabase
 	useEffect(() => {
@@ -330,22 +310,9 @@ function TimerPageContent() {
 	const totalWork = daysArray.reduce((sum, d) => sum + (d.work || 0), 0);
 	const totalRest = daysArray.reduce((sum, d) => sum + (d.rest || 0), 0);
 
-	// Filter tasks
-	const filteredTasks = tasks.filter(
-		(task) =>
-			task.name.toLowerCase().includes(taskSearch.toLowerCase()) ||
-			task.project.toLowerCase().includes(taskSearch.toLowerCase()),
-	);
-
 	// Sort tasks based on selection
-	const sortedTasks = [...filteredTasks].sort((a, b) => {
-		if (taskSort === 'latest') {
-			return b.createdAt.getTime() - a.createdAt.getTime();
-		}
-		const rank = { high: 3, medium: 2, low: 1 } as const;
-		const ar = rank[a.priority || 'low'];
-		const br = rank[b.priority || 'low'];
-		if (br !== ar) return br - ar; // high first
+	const sortedTasks = [...tasks].sort((a, b) => {
+		// Keep latest tasks first.
 		return b.createdAt.getTime() - a.createdAt.getTime();
 	});
 
@@ -371,27 +338,31 @@ function TimerPageContent() {
 		} catch {}
 	}, [selectedTaskId]);
 
-	// Add Task modal submit helper
+	// Quick add task helper
 	const handleAddTask = () => {
-		if (!newTaskName.trim()) return;
+		const taskName = quickTaskName.trim();
+		if (!taskName) return;
+		const assignedSeconds =
+			quickTaskHours === '' || Number(quickTaskHours) <= 0
+				? undefined
+				: Math.round(Number(quickTaskHours) * 3600);
 		const t: Task = {
 			id: String(Date.now()),
-			name: newTaskName.trim(),
+			name: taskName,
 			project: 'Unassigned',
 			totalTime: 0,
-			assignedSeconds:
-				newTaskAssigned === '' ? undefined : Number(newTaskAssigned),
+			assignedSeconds,
 			createdAt: new Date(),
 		};
 		setTasks((prev) => [t, ...prev]);
+		setSelectedTaskId(t.id);
 		logEventSync('task_create', {
 			id: t.id,
 			name: t.name,
 			assigned_seconds: t.assignedSeconds ?? null,
 		});
-		setNewTaskName('');
-		setNewTaskAssigned('');
-		setAddTaskOpen(false);
+		setQuickTaskName('');
+		setQuickTaskHours('');
 
 		// Persist to Supabase
 		(async () => {
@@ -462,217 +433,20 @@ function TimerPageContent() {
 				<Sidemenu />
 
 				{/* MAIN */}
-					<Box
-						className="krona-main-content"
-						sx={{
-							flex: 1,
-							display: 'flex',
-							flexDirection: 'column',
-						position: 'relative',
-						zIndex: 1,
-					}}
-				>
+							<Box
+								className="krona-main-content"
+								sx={{
+									flex: 1,
+									display: 'flex',
+									flexDirection: 'column',
+									position: 'relative',
+									zIndex: 1,
+							}}
+						>
 					<Top title="Timer" />
 
-					{/* Floating Edit Routine Button */}
-					<IconButton
-						variant="solid"
-						color="primary"
-						onClick={() => setEditOpen(true)}
-						sx={{
-							position: 'fixed',
-							right: 24,
-							bottom: 24,
-							width: 56,
-							height: 56,
-							borderRadius: '50%',
-							background: 'var(--krona-accent-gradient)',
-							boxShadow: '0 4px 16px 0 rgba(99,102,241,0.18)',
-							zIndex: 1300,
-							'&:hover': {
-								background: 'var(--krona-accent-gradient)',
-							},
-						}}
-					>
-						<Edit size={28} color="#fff" />
-					</IconButton>
-
-					{/* Edit Routine Modal */}
-					<Modal
-						open={editOpen}
-						onClose={() => setEditOpen(false)}
-						sx={{
-							zIndex: 1400,
-							p: 0,
-							m: 0,
-							display: 'flex',
-							alignItems: 'flex-start',
-							justifyContent: 'flex-end',
-						}}
-						slotProps={{
-							backdrop: {
-								sx: {
-									background: 'rgba(0,0,0,0.12)',
-									backdropFilter: 'blur(2px)',
-								},
-							},
-						}}
-					>
-						<SlideSheet>
-							<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
-								<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
-									Edit Pomodoro Routine
-								</Typography>
-								<form
-									onSubmit={(e) => {
-										e.preventDefault();
-										setEditOpen(false);
-										handleSave();
-									}}
-								>
-									<Box
-										sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-									>
-										<FormControl>
-											<FormLabel sx={{ color: '#fff' }}>
-												Work (minutes)
-											</FormLabel>
-											<Input
-												value={workMinutes}
-												onChange={(e) => setWorkMinutes(Number(e.target.value))}
-												required
-												slotProps={{
-													input: {
-														type: 'number',
-														min: 1,
-													},
-												}}
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
-													borderRadius: '110px',
-													height: '48px',
-													color: '#fff',
-													'& input': { color: '#fff' },
-												}}
-											/>
-										</FormControl>
-										<FormControl>
-											<FormLabel sx={{ color: '#fff' }}>
-												Short Break (minutes)
-											</FormLabel>
-											<Input
-												value={breakMinutes}
-												onChange={(e) =>
-													setBreakMinutes(Number(e.target.value))
-												}
-												required
-												slotProps={{
-													input: {
-														type: 'number',
-														min: 1,
-													},
-												}}
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
-													borderRadius: '110px',
-													height: '48px',
-													color: '#fff',
-													'& input': { color: '#fff' },
-												}}
-											/>
-										</FormControl>
-										<FormControl>
-											<FormLabel sx={{ color: '#fff' }}>
-												Long Break (minutes)
-											</FormLabel>
-											<Input
-												value={longBreakMinutes}
-												onChange={(e) =>
-													setLongBreakMinutes(Number(e.target.value))
-												}
-												required
-												slotProps={{
-													input: {
-														type: 'number',
-														min: 1,
-													},
-												}}
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
-													borderRadius: '110px',
-													height: '48px',
-													color: '#fff',
-													'& input': { color: '#fff' },
-												}}
-											/>
-										</FormControl>
-										<Box
-											sx={{
-												display: 'flex',
-												flexDirection: 'column',
-												gap: 1.5,
-												mt: 4,
-											}}
-										>
-											<Button
-												type="submit"
-												variant="solid"
-												color="primary"
-												fullWidth
-												sx={{
-													borderRadius: '110px',
-													height: 48,
-													background: 'var(--krona-accent-gradient)',
-													color: '#fff',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														background: 'var(--krona-accent-gradient)',
-													},
-												}}
-											>
-												Save
-											</Button>
-											<Button
-												type="button"
-												variant="plain"
-												color="neutral"
-												onClick={() => setEditOpen(false)}
-												fullWidth
-												sx={{
-													borderRadius: '110px',
-													height: 48,
-													color: '#fff !important',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														backgroundColor: 'rgba(255,255,255,0.08)',
-														color: '#fff !important',
-													},
-													'&:active': {
-														color: '#fff !important',
-													},
-													'&:focus': {
-														color: '#fff !important',
-													},
-												}}
-											>
-												Cancel
-											</Button>
-										</Box>
-									</Box>
-								</form>
-							</Box>
-						</SlideSheet>
-					</Modal>
-
-					{/* New Invoice Modal */}
-					<Modal
+						{/* New Invoice Modal */}
+						<Modal
 						open={invoiceOpen}
 						onClose={() => setInvoiceOpen(false)}
 						sx={{
@@ -804,14 +578,14 @@ function TimerPageContent() {
 													height: 48,
 													background: 'var(--krona-accent-gradient)',
 													color: '#fff',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														background: 'var(--krona-accent-gradient)',
-													},
-												}}
-											>
+														fontSize: 16,
+														fontWeight: 500,
+														textTransform: 'none',
+														'&:hover': {
+															background: 'var(--krona-accent-gradient-hover)',
+														},
+													}}
+												>
 												Create Invoice
 											</Button>
 											<Button
@@ -849,31 +623,34 @@ function TimerPageContent() {
 					</Modal>
 
 					{/* Main Content - Timer and Tasks Side by Side */}
-					<Box
-						sx={{
-							flex: 1,
-							display: 'flex',
-							flexDirection: { xs: 'column', md: 'row' },
-							px: { xs: 2, md: 3 },
-							pt: { xs: 2, md: 3 },
-							gap: { xs: 2, md: 0 },
-						}}
-						ref={containerRef}
-					>
-						{/* Timer Section - 60% */}
 						<Box
 							sx={{
-								width: { xs: '100%', md: `${leftPct}%` },
+								flex: 1,
 								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								pr: { xs: 0, md: 3 },
-								gap: '24px',
+								flexDirection: { xs: 'column-reverse', md: 'row-reverse' },
+								px: { xs: 2, md: 3 },
+								pt: { xs: 2, md: 3 },
+								gap: { xs: 2, md: 0 },
 							}}
+							ref={containerRef}
 						>
-							{/* Mode Selector */}
+							{/* Timer Section */}
 							<Box
 								sx={{
+									width: {
+										xs: '100%',
+										md: `${Math.max(30, Math.min(70, 100 - leftPct))}%`,
+									},
+									display: 'flex',
+									flexDirection: 'column',
+									alignItems: 'center',
+									pl: { xs: 0, md: 3 },
+									gap: '24px',
+								}}
+							>
+								{/* Mode Selector */}
+								<Box
+									sx={{
 									minWidth: 220,
 									height: 48,
 									display: 'flex',
@@ -907,7 +684,7 @@ function TimerPageContent() {
 										'&:hover': {
 											background:
 												mode === 'work'
-													? 'var(--krona-accent-gradient)'
+													? 'var(--krona-accent-gradient-hover)'
 													: 'rgba(255,255,255,0.08)',
 										},
 									}}
@@ -936,7 +713,7 @@ function TimerPageContent() {
 										'&:hover': {
 											background:
 												mode === 'break'
-													? 'var(--krona-accent-gradient)'
+													? 'var(--krona-accent-gradient-hover)'
 													: 'rgba(255,255,255,0.08)',
 										},
 									}}
@@ -965,7 +742,7 @@ function TimerPageContent() {
 										'&:hover': {
 											background:
 												mode === 'longBreak'
-													? 'var(--krona-accent-gradient)'
+													? 'var(--krona-accent-gradient-hover)'
 													: 'rgba(255,255,255,0.08)',
 										},
 									}}
@@ -1068,92 +845,121 @@ function TimerPageContent() {
 							)}
 
 							{/* Controls */}
-							<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-								{/* Reset (small) */}
-								<IconButton
-									size="lg"
-									onClick={onReset}
-									sx={{
-										width: 56,
-										height: 56,
-										backgroundColor: 'rgba(255,255,255,0.16)',
-										borderRadius: '100px',
-										color: '#fff',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-									}}
-								>
-									<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
-										<path d="M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
-									</svg>
-								</IconButton>
-
-								{/* Play/Pause (large) */}
-								<IconButton
-									size="lg"
-									onClick={running ? onPause : onStart}
-									sx={{
-										width: 80,
-										height: 80,
-										borderRadius: '50%',
-										background: 'var(--krona-accent-gradient)',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-										p: 0,
-										minWidth: 0,
-										minHeight: 0,
-										color: '#fff',
-									}}
-								>
-									{!running ? (
-										<Play size={36} fill="#fff" color="#fff" />
-									) : (
-										<svg width="36" height="36" viewBox="0 0 24 24" fill="#fff">
-											<rect x="5" y="4" width="4" height="16" />
-											<rect x="15" y="4" width="4" height="16" />
-										</svg>
-									)}
-								</IconButton>
-
-								{/* Skip (small) */}
-								<IconButton
-									size="lg"
-									onClick={onSkip}
-									sx={{
-										width: 56,
-										height: 56,
-										backgroundColor: 'rgba(255,255,255,0.16)',
-										borderRadius: '100px',
-										color: '#fff',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-									}}
-								>
-									<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
-										<path d="M5 4v16l11-8L5 4z" />
-										<rect x="18" y="4" width="2" height="16" rx="0.5" />
-									</svg>
-								</IconButton>
-							</Box>
-
-							{/* Stats */}
-							<Box sx={{ width: '100%', maxWidth: 600 }}>
 								<Box
 									sx={{
 										display: 'flex',
 										gap: 2,
-										py: '24px',
-										borderTop: '1px solid rgba(255, 255, 255, 0.24)',
-										borderBottom: '1px solid rgba(255, 255, 255, 0.24)',
+										alignItems: 'center',
+										mt: selectedTask && mode === 'work' ? 0 : '-24px',
 									}}
 								>
-									<Box sx={{ flex: 1, textAlign: 'center' }}>
-										<Typography level="body-md" sx={{ color: '#fff' }}>
-											Worked today
-										</Typography>
+									{/* Reset (small) */}
+										<IconButton
+											className="timer-main-control timer-main-control--secondary"
+											size="lg"
+											onClick={onReset}
+											sx={{
+												width: '58px',
+												height: '58px',
+												minWidth: '58px',
+												minHeight: '58px',
+												backgroundColor: 'rgba(255,255,255,0.16)',
+												borderRadius: '100px',
+												color: '#fff',
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'center',
+										}}
+									>
+										<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
+											<path d="M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+										</svg>
+									</IconButton>
+
+									{/* Play/Pause (large) */}
+										<IconButton
+											className="timer-main-control timer-main-control--primary"
+											size="lg"
+											onClick={running ? onPause : onStart}
+											sx={{
+												width: '72px',
+												height: '72px',
+												minWidth: '72px',
+												minHeight: '72px',
+												borderRadius: '50%',
+												background: 'var(--krona-accent-gradient)',
+												display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'center',
+												p: 0,
+												color: '#fff',
+												'&:hover': {
+													background: 'var(--krona-accent-gradient-hover)',
+													boxShadow: 'var(--krona-accent-shadow)',
+												},
+											}}
+										>
+										{!running ? (
+											<Play size={36} fill="#fff" color="#fff" />
+										) : (
+											<svg width="36" height="36" viewBox="0 0 24 24" fill="#fff">
+												<rect x="5" y="4" width="4" height="16" />
+												<rect x="15" y="4" width="4" height="16" />
+											</svg>
+										)}
+								</IconButton>
+
+									{/* Skip (small) */}
+										<IconButton
+											className="timer-main-control timer-main-control--secondary"
+											size="lg"
+											onClick={onSkip}
+											sx={{
+												width: '58px',
+												height: '58px',
+												minWidth: '58px',
+												minHeight: '58px',
+												backgroundColor: 'rgba(255,255,255,0.16)',
+												borderRadius: '100px',
+												color: '#fff',
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'center',
+										}}
+									>
+										<svg width="24" height="24" viewBox="0 0 24 24" fill="#fff">
+											<path d="M5 4v16l11-8L5 4z" />
+											<rect x="18" y="4" width="2" height="16" rx="0.5" />
+										</svg>
+								</IconButton>
+							</Box>
+
+							{/* Stats */}
+								<Box sx={{ width: '100%', maxWidth: 600 }}>
+									<Box
+										sx={{
+											display: 'flex',
+											height: '80px',
+											minHeight: '80px',
+											maxHeight: '80px',
+											width: '100%',
+											border: '1px solid rgba(255, 255, 255, 0.24)',
+											borderRadius: '999px',
+											overflow: 'hidden',
+										}}
+									>
+										<Box
+											sx={{
+												flex: 1,
+												textAlign: 'center',
+												display: 'flex',
+												flexDirection: 'column',
+												justifyContent: 'center',
+											}}
+										>
+											<Typography level="body-md" sx={{ color: '#fff' }}>
+												Worked today
+											</Typography>
 										<Typography level="h3" sx={{ color: '#fff' }}>
 											{safeTodayTotal.work >= 3600
 												? formatHours(safeTodayTotal.work)
@@ -1161,14 +967,17 @@ function TimerPageContent() {
 										</Typography>
 									</Box>
 
-									<Box
-										sx={{
-											width: '1px',
-											bgcolor: 'rgba(255, 255, 255, 0.24)',
-										}}
-									/>
+										<Box sx={{ width: '1px', bgcolor: 'rgba(255, 255, 255, 0.24)' }} />
 
-									<Box sx={{ flex: 1, textAlign: 'center' }}>
+										<Box
+											sx={{
+												flex: 1,
+												textAlign: 'center',
+												display: 'flex',
+												flexDirection: 'column',
+												justifyContent: 'center',
+											}}
+										>
 										<Typography level="body-md" sx={{ color: '#fff' }}>
 											Rested today
 										</Typography>
@@ -1181,75 +990,84 @@ function TimerPageContent() {
 								</Box>
 							</Box>
 
-							{/* Recorded Days Table */}
-							<Box
-								sx={{
-									display: { xs: 'none', md: 'flex' },
-									alignItems: 'center',
-									justifyContent: 'space-between',
-									width: '100%',
-									maxWidth: 600,
-									mt: 2,
-								}}
-							>
-								<Typography
-									level="h4"
-									sx={{ color: '#fff', fontWeight: 600, fontSize: 18 }}
-								>
-									Recorded days
-								</Typography>
-								<IconButton
-									aria-label="Range"
-									onClick={(e) => setStatsAnchor(e.currentTarget)}
+								{/* Recorded Days Table */}
+								<Box
 									sx={{
-										width: 40,
-										height: 40,
-										borderRadius: 20,
-										bgcolor: 'transparent',
-										border: '1px solid rgba(255,255,255,0.48)',
-										color: '#fff',
-										'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+										display: { xs: 'none', md: 'block' },
+										width: '100%',
+										maxWidth: 600,
+										mt: 2,
+										p: '16px 18px',
+										border: '1px solid rgba(255,255,255,0.24)',
+										borderRadius: '50px',
 									}}
 								>
-									<ChevronDown size={18} />
-								</IconButton>
-								<Menu
-									anchorEl={statsAnchor}
-									open={Boolean(statsAnchor)}
-									onClose={() => setStatsAnchor(null)}
-									placement="bottom-end"
-								>
-									{(['daily', 'monthly', 'yearly'] as const).map((opt) => (
-										<MenuItem
-											key={opt}
-											selected={statsRange === opt}
-											onClick={() => {
-												setStatsRange(opt);
-												setStatsAnchor(null);
-												logEventSync('stats_range_change', { range: opt });
+									<Box
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'space-between',
+											mb: 1.25,
+										}}
+									>
+										<Typography
+											level="h4"
+											sx={{ color: '#fff', fontWeight: 600, fontSize: 18 }}
+										>
+											Recorded days
+										</Typography>
+										<Button
+											variant="plain"
+											onClick={(e) => setStatsAnchor(e.currentTarget)}
+											endDecorator={<ChevronDown size={16} />}
+											sx={{
+												height: 36,
+												maxHeight: 36,
+												minHeight: 36,
+												borderRadius: '999px',
+												bgcolor: 'transparent',
+												border: '1px solid rgba(255,255,255,0.48)',
+												color: '#fff',
+												px: 1.5,
+												'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
 											}}
 										>
-											{opt.charAt(0).toUpperCase() + opt.slice(1)}
-										</MenuItem>
-									))}
-								</Menu>
-							</Box>
-							{/* Desktop/Tablet: always visible stats table */}
-							<Sheet
-								variant="outlined"
-								sx={{
-									width: '100%',
-									maxWidth: 600,
-									borderRadius: 'md',
-									overflow: 'auto',
-									background: 'transparent',
-									border: 'none',
-									display: { xs: 'none', md: 'block' },
-								}}
-							>
-								<Table
-									borderAxis="xBetween"
-									sx={{
+											{statsRange.charAt(0).toUpperCase() + statsRange.slice(1)}
+										</Button>
+										<Menu
+											anchorEl={statsAnchor}
+											open={Boolean(statsAnchor)}
+											onClose={() => setStatsAnchor(null)}
+											placement="bottom-end"
+										>
+											{(['daily', 'monthly', 'yearly'] as const).map((opt) => (
+												<MenuItem
+													key={opt}
+													selected={statsRange === opt}
+													onClick={() => {
+														setStatsRange(opt);
+														setStatsAnchor(null);
+														logEventSync('stats_range_change', { range: opt });
+													}}
+												>
+													{opt.charAt(0).toUpperCase() + opt.slice(1)}
+												</MenuItem>
+											))}
+										</Menu>
+									</Box>
+									<Sheet
+										variant="outlined"
+										sx={{
+											width: '100%',
+											borderRadius: '28px',
+											overflow: 'auto',
+											background: 'transparent',
+											border: 'none',
+										}}
+									>
+									<Table
+										borderAxis="xBetween"
+										sx={{
 										'& th': {
 											color: '#fff',
 											backgroundColor: 'transparent',
@@ -1344,78 +1162,10 @@ function TimerPageContent() {
 												</td>
 											</tr>
 										)}
-									</tbody>
-								</Table>
-							</Sheet>
-
-							{/* Add Task Modal */}
-							<Modal
-								open={addTaskOpen}
-								onClose={() => setAddTaskOpen(false)}
-								sx={{ zIndex: 1400 }}
-							>
-								<SlideSheet>
-									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
-										<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
-											Add Task
-										</Typography>
-										<Box
-											sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-										>
-											<Input
-												placeholder="Task name"
-												value={newTaskName}
-												onChange={(e) => setNewTaskName(e.target.value)}
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
-													borderRadius: '110px',
-													height: 48,
-													color: '#fff',
-													'& input': { color: '#fff' },
-												}}
-											/>
-											<Input
-												placeholder="Assigned seconds (optional)"
-												type="number"
-												value={newTaskAssigned}
-												onChange={(e) =>
-													setNewTaskAssigned(
-														e.target.value === '' ? '' : Number(e.target.value),
-													)
-												}
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
-													borderRadius: '110px',
-													height: 48,
-													color: '#fff',
-													'& input': { color: '#fff' },
-												}}
-											/>
-											<Button
-												onClick={handleAddTask}
-												sx={{
-													borderRadius: '110px',
-													height: 48,
-													background: 'var(--krona-accent-gradient)',
-													color: '#fff',
-													fontWeight: 600,
-												}}
-											>
-												Add
-											</Button>
-											<Button
-												variant="plain"
-												onClick={() => setAddTaskOpen(false)}
-												sx={{ color: '#fff' }}
-											>
-												Cancel
-											</Button>
-										</Box>
-									</Box>
-								</SlideSheet>
-							</Modal>
+										</tbody>
+									</Table>
+									</Sheet>
+								</Box>
 
 							{/* Mobile: stats removed entirely */}
 						</Box>
@@ -1481,20 +1231,22 @@ function TimerPageContent() {
 							</Box>
 						</Box>
 
-						{/* Tasks Section - 40% */}
-						<Box
-							sx={{
-								width: {
-									xs: '100%',
-									md: `${Math.max(30, Math.min(70, 100 - leftPct))}%`,
-								},
-								display: 'flex',
-								flexDirection: 'column',
-								pl: { xs: 0, md: 3 },
-								mt: { xs: 2, md: 0 },
-								gap: 2,
-							}}
-						>
+							{/* Tasks Section */}
+							<Box
+								sx={{
+									width: {
+										xs: '100%',
+										md: `${leftPct}%`,
+									},
+									display: 'flex',
+									flexDirection: 'column',
+									pl: 0,
+									ml: { xs: -2, md: -3 },
+									pr: { xs: 0, md: 3 },
+									mt: { xs: 2, md: 0 },
+									gap: 2,
+								}}
+							>
 							<Box
 								sx={{
 									display: 'flex',
@@ -1503,48 +1255,36 @@ function TimerPageContent() {
 									gap: 1,
 								}}
 							>
-								<Typography
-									level="h4"
-									sx={{ color: '#fff', fontWeight: 600, fontSize: 20 }}
-								>
-									Select a task to work on
-								</Typography>
-								<IconButton
-									aria-label="Add task"
-									onClick={() => setAddTaskOpen(true)}
-									sx={{
-										width: 48,
-										height: 48,
-										borderRadius: '100px',
-										bgcolor: 'transparent',
-										border: '1px solid rgba(255,255,255,0.48)',
-										color: '#fff',
-										'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-									}}
-								>
-									<Plus size={18} />
-								</IconButton>
-							</Box>
+										<Typography
+											level="h4"
+											sx={{ color: '#fff', fontWeight: 600, fontSize: 20 }}
+										>
+											My tasks
+										</Typography>
+									</Box>
 
-							{/* Search + Sort */}
-							<Box
-								sx={{
-									display: 'flex',
+								{/* Quick Add */}
+								<Box
+									sx={{
+										display: 'flex',
 									gap: 1.5,
 									flexWrap: 'wrap',
 									alignItems: 'center',
 								}}
 							>
-								<Input
-									placeholder="Search tasks"
-									startDecorator={
-										<Search size={18} color="rgba(255,255,255,0.64)" />
-									}
-									value={taskSearch}
-									onChange={(e) => setTaskSearch(e.target.value)}
-									sx={{
-										flex: 1,
-										minWidth: 200,
+									<Input
+										placeholder="Add quick task"
+										startDecorator={
+											<Plus size={18} color="rgba(255,255,255,0.64)" />
+										}
+										value={quickTaskName}
+										onChange={(e) => setQuickTaskName(e.target.value)}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter') handleAddTask();
+										}}
+										sx={{
+											flex: 1,
+											minWidth: 200,
 										borderRadius: '100px',
 										bgcolor: 'transparent',
 										border: '1px solid rgba(255,255,255,0.48)',
@@ -1554,49 +1294,61 @@ function TimerPageContent() {
 										'& input': { color: '#fff' },
 										'& input::placeholder': {
 											color: 'rgba(255,255,255,0.64)',
-										},
-									}}
-								/>
-								<IconButton
-									aria-label="Sort"
-									onClick={(e) => setSortAnchor(e.currentTarget)}
-									sx={{
-										width: 48,
-										height: 48,
-										borderRadius: '100px',
-										bgcolor: 'transparent',
-										border: '1px solid rgba(255,255,255,0.48)',
-										color: '#fff',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-										'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-									}}
-								>
-									<ArrowUpDown size={18} />
-								</IconButton>
-								<Menu
-									anchorEl={sortAnchor}
-									open={Boolean(sortAnchor)}
-									onClose={() => setSortAnchor(null)}
-									placement="bottom-end"
-									sx={{ zIndex: 1600 }}
-								>
-									{(['latest', 'priority', 'name'] as const).map((opt) => (
-										<MenuItem
-											key={opt}
-											selected={taskSort === opt}
-											onClick={() => {
-												setTaskSort(opt);
-												setSortAnchor(null);
-												logEventSync('task_sort_change', { sort: opt });
-											}}
-										>
-											{opt.charAt(0).toUpperCase() + opt.slice(1)}
-										</MenuItem>
-									))}
-								</Menu>
-							</Box>
+											},
+										}}
+									/>
+									<Input
+										placeholder="Hours"
+										type="number"
+										startDecorator={
+											<Clock size={18} color="rgba(255,255,255,0.64)" />
+										}
+										value={quickTaskHours}
+										onChange={(e) =>
+											setQuickTaskHours(
+												e.target.value === '' ? '' : Number(e.target.value),
+											)
+										}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter') handleAddTask();
+										}}
+										slotProps={{
+											input: {
+												min: 0,
+												step: 0.5,
+											},
+										}}
+										sx={{
+											width: { xs: '100%', sm: 140 },
+											borderRadius: '100px',
+											bgcolor: 'transparent',
+											border: '1px solid rgba(255,255,255,0.48)',
+											height: '48px',
+											fontSize: 15,
+											color: '#fff',
+											'& input': { color: '#fff' },
+											'& input::placeholder': {
+												color: 'rgba(255,255,255,0.64)',
+											},
+										}}
+									/>
+									<IconButton
+										aria-label="Add task"
+										onClick={handleAddTask}
+										sx={{
+											width: 48,
+											height: 48,
+											borderRadius: '100px',
+											background: 'var(--krona-accent-gradient)',
+											color: '#fff',
+											'&:hover': {
+												background: 'var(--krona-accent-gradient-hover)',
+											},
+										}}
+									>
+										<Plus size={18} />
+									</IconButton>
+								</Box>
 
 							{/* Tasks List */}
 							<Box
@@ -1608,9 +1360,9 @@ function TimerPageContent() {
 									gap: 1,
 								}}
 							>
-								{filteredTasks.length === 0 ? (
-									<Box
-										sx={{
+									{sortedTasks.length === 0 ? (
+										<Box
+											sx={{
 											flex: 1,
 											display: 'flex',
 											flexDirection: 'column',
@@ -1618,71 +1370,53 @@ function TimerPageContent() {
 											justifyContent: 'center',
 											minHeight: 300,
 											color: '#fff',
-											gap: 2,
-											px: 3,
-										}}
-									>
-										<Box
-											sx={{
-												width: 80,
-												height: 80,
-												borderRadius: '50%',
-												bgcolor: 'rgba(96, 97, 243, 0.12)',
-												border: '2px solid rgba(96, 97, 243, 0.24)',
-												display: 'flex',
-												alignItems: 'center',
-												justifyContent: 'center',
+												gap: 2,
+												px: 3,
 											}}
 										>
-											<FolderPlus size={36} color="#6061F3" />
-										</Box>
-										<Box sx={{ textAlign: 'center' }}>
-											<Typography
-												level="h4"
-												sx={{
+											<Box sx={{ textAlign: 'center' }}>
+												<Box
+													sx={{
+														width: 56,
+														height: 56,
+														borderRadius: '50%',
+														bgcolor: 'rgba(96, 97, 243, 0.12)',
+														border: '1px solid rgba(96, 97, 243, 0.24)',
+														display: 'flex',
+														alignItems: 'center',
+														justifyContent: 'center',
+														mb: 1.5,
+														mx: 'auto',
+													}}
+												>
+													<FolderPlus size={24} color="#6061F3" />
+												</Box>
+												<Typography
+													level="h4"
+													sx={{
 													color: '#fff',
 													fontWeight: 600,
 													fontSize: 18,
-													mb: 1,
-												}}
-											>
-												No Tasks Available
-											</Typography>
-											<Typography
-												level="body-md"
-												sx={{
-													color: 'rgba(255,255,255,0.64)',
-													fontSize: 14,
-													lineHeight: 1.6,
-													maxWidth: 280,
-												}}
-											>
-												Create a project with tasks to start tracking your work
-												time
-											</Typography>
+														mb: 1,
+													}}
+												>
+													Create a task to work on
+												</Typography>
+												<Typography
+													level="body-md"
+													sx={{
+														color: 'rgba(255,255,255,0.64)',
+														fontSize: 14,
+														lineHeight: 1.6,
+														maxWidth: 320,
+													}}
+												>
+													Add a task in the input, assign a time, then press add to
+													start tracking it.
+												</Typography>
+											</Box>
 										</Box>
-										<Button
-											variant="solid"
-											startDecorator={<FolderPlus size={20} />}
-											onClick={() => (window.location.href = '/Projects')}
-											sx={{
-												borderRadius: '100px',
-												height: 48,
-												px: 3,
-												background: 'var(--krona-accent-gradient)',
-												color: '#fff',
-												fontSize: 15,
-												fontWeight: 500,
-												textTransform: 'none',
-												'&:hover': {
-													background: 'var(--krona-accent-gradient)',
-												},
-											}}
-										>
-											Go to Projects
-										</Button>
-									</Box>
-								) : (
+									) : (
 									sortedTasks.map((task) => (
 										<Box
 											key={task.id}

@@ -93,23 +93,22 @@ export default function Top({ title = 'Timer' }: TopProps) {
 				display: 'flex',
 				alignItems: 'center',
 				justifyContent: 'space-between',
-				px: { xs: 2, md: 3 },
-				py: 2.5,
-				borderBottom: '1px solid rgba(255,255,255,0.24)',
+					px: '36px',
+				py: 0,
 				bgcolor: 'transparent',
-				height: '72px',
-				minHeight: '72px',
-				maxHeight: '72px',
-				position: 'fixed',
-				top: 0,
-				left: {
-					xs: 0,
-					md: 'calc(var(--krona-sidemenu-width, 0px) + var(--krona-page-gap, 40px))',
-				},
-				right: { xs: 0, md: 'var(--krona-page-gap, 40px)' },
-				zIndex: 1300,
-				backdropFilter: 'blur(6px)',
-				WebkitBackdropFilter: 'blur(6px)',
+				height: '60px',
+				minHeight: '60px',
+				maxHeight: '60px',
+					position: 'fixed',
+					top: 0,
+					left: { xs: 0, md: 'var(--krona-sidemenu-width, 0px)' },
+					right: 0,
+					transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+					borderBottom: '1px solid rgba(255,255,255,0.24)',
+					zIndex: 1300,
+				background: 'rgba(24,24,28,0.42)',
+				backdropFilter: 'blur(20px) saturate(160%)',
+				WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 			}}
 		>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -271,7 +270,7 @@ export default function Top({ title = 'Timer' }: TopProps) {
 										: 'transparent',
 									'&:hover': {
 										background: isActive
-											? 'var(--krona-accent-gradient)'
+											? 'var(--krona-accent-gradient-hover)'
 											: 'rgba(255,255,255,0.08)',
 									},
 								}}

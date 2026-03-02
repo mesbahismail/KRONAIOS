@@ -302,8 +302,8 @@ function EditRoutineModal({
 								fontWeight: 500,
 								textTransform: 'none',
 								'&:hover': {
-									background: 'var(--krona-accent-gradient)',
-								},
+background: 'var(--krona-accent-gradient-hover)',
+},
 							}}
 						>
 							Save
@@ -487,8 +487,8 @@ export default function App() {
 							boxShadow: '0 4px 16px 0 rgba(99,102,241,0.18)',
 							zIndex: 1300,
 							'&:hover': {
-								background: 'var(--krona-accent-gradient)',
-							},
+background: 'var(--krona-accent-gradient-hover)',
+},
 						}}
 					>
 						<Edit size={28} color="#fff" />
@@ -547,8 +547,8 @@ export default function App() {
 										textTransform: 'none',
 										px: 3,
 										'&:hover': {
-											background: 'var(--krona-accent-gradient)',
-										},
+background: 'var(--krona-accent-gradient-hover)',
+},
 									}}
 								>
 									Edit Routine

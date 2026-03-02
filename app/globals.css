@@ -45,10 +45,18 @@
 
 :root {
   --krona-page-gap: 40px;
-  --krona-nav-gap: 24px;
-  --krona-top-height: 72px;
+  --krona-page-gap-mobile: 16px;
+  --krona-nav-gap: 32px;
+  --krona-top-gap: 24px;
+  --krona-top-height: 60px;
+  --krona-agent-height: 60px;
+  --krona-floating-offset: 0px;
+  --krona-control-height: 40px;
+  --krona-accent-gradient: linear-gradient(45deg, #6320DE 0%, #534FFF 34%, #15A1F1 68%, #00BDD3 100%);
+  --krona-accent-gradient-hover: linear-gradient(45deg, #7A3AF3 0%, #6A66FF 34%, #36B7FF 68%, #38D9EC 100%);
+  --krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
+  --background: #111111;
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -82,19 +90,28 @@
 }
 
 .krona-main-content {
-  padding-top: calc(var(--krona-top-height) + var(--krona-nav-gap));
-  padding-bottom: var(--krona-page-gap);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-top: calc(var(--krona-top-height) + var(--krona-top-gap));
+  padding-left: var(--krona-page-gap-mobile);
+  padding-right: var(--krona-page-gap-mobile);
+  padding-bottom: calc(var(--krona-agent-height) + var(--krona-nav-gap));
+  transition: margin-left 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 900px) {
   .krona-main-content {
     margin-left: calc(var(--krona-sidemenu-width, 0px) + var(--krona-page-gap));
     margin-right: var(--krona-page-gap);
+    padding-left: 0;
+    padding-right: 0;
   }
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
+  --background: #111111;
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
@@ -127,11 +144,47 @@
   --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
+/* Force Joy UI page background to the same app background across all providers */
+[data-joy-color-scheme='light'],
+[data-joy-color-scheme='dark'] {
+  --joy-palette-background-body: #111111 !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+  }
+  [class*="MuiButton-root"] {
+    min-height: var(--krona-control-height) !important;
+    height: var(--krona-control-height) !important;
+  }
+  [class*="MuiIconButton-root"] {
+    min-height: var(--krona-control-height) !important;
+    height: var(--krona-control-height) !important;
+    min-width: var(--krona-control-height) !important;
+    width: var(--krona-control-height) !important;
+  }
+  [class*="MuiInput-root"] {
+    min-height: var(--krona-control-height) !important;
+    height: var(--krona-control-height) !important;
+  }
+  .timer-main-control.timer-main-control--secondary {
+    width: 58px !important;
+    height: 58px !important;
+    min-width: 58px !important;
+    min-height: 58px !important;
+    max-width: 58px !important;
+    max-height: 58px !important;
+  }
+  .timer-main-control.timer-main-control--primary {
+    width: 72px !important;
+    height: 72px !important;
+    min-width: 72px !important;
+    min-height: 72px !important;
+    max-width: 72px !important;
+    max-height: 72px !important;
   }
 }

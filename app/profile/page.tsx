@@ -143,16 +143,17 @@ export default async function ProfilePage(props: {
 		? (personal?.working_days as number[])
 		: [];
 
-	return (
-		<div className="relative min-h-screen">
-			<Background />
-			<Sidemenu />
-			<Top title="Profile" />
+		return (
+			<div className="relative min-h-screen">
+				<Background />
+				<Sidemenu />
+				<div className="krona-main-content relative z-[1]">
+					<Top title="Profile" />
 
-			<div className="mx-auto max-w-3xl px-4 pt-28 pb-10 text-white sm:px-6">
-				<h1 className="text-3xl font-semibold">Your profile</h1>
-				<p className="mt-2 text-sm text-white/70">
-					Check your account details and update them anytime.
+					<div className="mx-auto max-w-3xl px-4 pb-10 text-white sm:px-6">
+					<h1 className="text-3xl font-semibold">Your profile</h1>
+					<p className="mt-2 text-sm text-white/70">
+						Check your account details and update them anytime.
 				</p>
 
 				{saved && (
@@ -320,8 +321,9 @@ export default async function ProfilePage(props: {
 					>
 						Save changes
 					</button>
-				</form>
+					</form>
+				</div>
+				</div>
 			</div>
-		</div>
-	);
-}
+		);
+	}

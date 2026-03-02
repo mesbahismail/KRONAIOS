@@ -176,31 +176,30 @@ export default function KronaAgent() {
 		<div
 			style={{
 				position: 'fixed',
-				bottom: 24,
-				left: '50%',
-				transform: 'translateX(-50%)',
+				bottom: 0,
+				left: 'var(--krona-sidemenu-width, 0px)',
+				right: 0,
 				zIndex: 1600,
-				width: 'min(740px, calc(100vw - 24px))',
+				height: '60px',
+				transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
 				pointerEvents: 'none',
+				borderTop: '1px solid rgba(255,255,255,0.24)',
+				background: 'rgba(24,24,28,0.42)',
+				backdropFilter: 'blur(20px) saturate(160%)',
+				WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 			}}
 		>
 			<div
 				style={{
 					pointerEvents: 'auto',
 					position: 'relative',
-					borderRadius: 999,
-					padding: 1,
-					background:
-						'linear-gradient(120deg, rgba(56,189,248,0.95), rgba(59,130,246,0.95), rgba(96,165,250,0.95))',
+					height: '100%',
+						padding: '0 36px',
 				}}
 			>
 				<div
 					style={{
-						background: 'rgba(15,23,42,0.74)',
-						backdropFilter: 'blur(14px)',
-						WebkitBackdropFilter: 'blur(14px)',
-						borderRadius: 999,
-						padding: '8px 12px',
+						height: '100%',
 						display: 'flex',
 						alignItems: 'center',
 						gap: 10,

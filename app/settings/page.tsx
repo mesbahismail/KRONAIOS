@@ -25,6 +25,7 @@ import Divider from '@mui/joy/Divider';
 import Sidemenu from '@/components/Sidemenu';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
+import { usePomodoro } from '@/components/PomodoroContext';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import {
@@ -38,6 +39,7 @@ import {
 	Crown,
 	Zap,
 	Bell,
+	Clock3,
 	Palette,
 } from 'lucide-react';
 
@@ -71,6 +73,7 @@ const SETTINGS_TABS = [
 	{ label: 'Notifications', icon: <Bell size={18} /> },
 	{ label: 'Plans', icon: <CreditCard size={18} /> },
 	{ label: 'Account', icon: <User size={18} /> },
+	{ label: 'Timer', icon: <Clock3 size={18} /> },
 ];
 
 // Mock user data - Replace with actual user context/API
@@ -131,6 +134,7 @@ export default function App() {
 		currentUser.billingCycle as 'monthly' | 'yearly',
 	);
 	const [currentPlan, setCurrentPlan] = React.useState(currentUser.plan);
+	const { durations, setDurations } = usePomodoro();
 
 	// Notification settings
 	// Notification preferences (moved to tab 0)
@@ -141,9 +145,37 @@ export default function App() {
 	const [notifyReminders, setNotifyReminders] = React.useState(true);
 	const [notifyRoutine, setNotifyRoutine] = React.useState(true);
 	const [notifyDeadlines, setNotifyDeadlines] = React.useState(true);
+	const [workMinutes, setWorkMinutes] = React.useState(durations.workMinutes);
+	const [shortBreakMinutes, setShortBreakMinutes] = React.useState(
+		durations.breakMinutes,
+	);
+	const [longBreakMinutes, setLongBreakMinutes] = React.useState(
+		durations.longBreakMinutes,
+	);
+	const [timerSaved, setTimerSaved] = React.useState(false);
+
+	React.useEffect(() => {
+		setWorkMinutes(durations.workMinutes);
+		setShortBreakMinutes(durations.breakMinutes);
+		setLongBreakMinutes(durations.longBreakMinutes);
+	}, [
+		durations.workMinutes,
+		durations.breakMinutes,
+		durations.longBreakMinutes,
+	]);
 
 	const handleUpgrade = (plan: string) => {
 		console.log(`Upgrading to ${plan} - ${billingCycle}`);
+	};
+
+	const handleSaveTimerSettings = () => {
+		setDurations({
+			workMinutes: Math.max(1, Number(workMinutes) || 1),
+			breakMinutes: Math.max(1, Number(shortBreakMinutes) || 1),
+			longBreakMinutes: Math.max(1, Number(longBreakMinutes) || 1),
+		});
+		setTimerSaved(true);
+		window.setTimeout(() => setTimerSaved(false), 1500);
 	};
 
 	const handleToggle = (
@@ -964,6 +996,111 @@ export default function App() {
 										>
 											Sign out
 										</Button>
+									</Box>
+								</>
+							)}
+
+							{/* Timer Tab */}
+							{tab === 3 && (
+								<>
+									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+										Timer Settings
+									</Typography>
+									<Box
+										sx={{
+											display: 'flex',
+											flexDirection: 'column',
+											gap: 2,
+											maxWidth: 360,
+										}}
+									>
+										<Typography
+											level="body-md"
+											sx={{ color: 'rgba(255,255,255,0.9)' }}
+										>
+											Work (minutes)
+										</Typography>
+										<Input
+											type="number"
+											value={workMinutes}
+											onChange={(e) => setWorkMinutes(Number(e.target.value))}
+											slotProps={{ input: { min: 1 } }}
+											sx={{
+												borderRadius: '50px',
+												bgcolor: 'rgba(255,255,255,0.06)',
+												borderColor: 'rgba(255,255,255,0.1)',
+												color: '#fff',
+												'& input': { color: '#fff' },
+												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
+											}}
+										/>
+										<Typography
+											level="body-md"
+											sx={{ color: 'rgba(255,255,255,0.9)' }}
+										>
+											Short break (minutes)
+										</Typography>
+										<Input
+											type="number"
+											value={shortBreakMinutes}
+											onChange={(e) =>
+												setShortBreakMinutes(Number(e.target.value))
+											}
+											slotProps={{ input: { min: 1 } }}
+											sx={{
+												borderRadius: '50px',
+												bgcolor: 'rgba(255,255,255,0.06)',
+												borderColor: 'rgba(255,255,255,0.1)',
+												color: '#fff',
+												'& input': { color: '#fff' },
+												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
+											}}
+										/>
+										<Typography
+											level="body-md"
+											sx={{ color: 'rgba(255,255,255,0.9)' }}
+										>
+											Long break (minutes)
+										</Typography>
+										<Input
+											type="number"
+											value={longBreakMinutes}
+											onChange={(e) => setLongBreakMinutes(Number(e.target.value))}
+											slotProps={{ input: { min: 1 } }}
+											sx={{
+												borderRadius: '50px',
+												bgcolor: 'rgba(255,255,255,0.06)',
+												borderColor: 'rgba(255,255,255,0.1)',
+												color: '#fff',
+												'& input': { color: '#fff' },
+												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
+											}}
+										/>
+										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+											<Button
+												variant="solid"
+												onClick={handleSaveTimerSettings}
+												sx={{
+													mt: 1,
+													borderRadius: '50px',
+													background: 'var(--krona-accent-gradient)',
+													color: '#fff',
+													'&:hover': {
+														background: 'var(--krona-accent-gradient-hover)',
+													},
+												}}
+											>
+												Save Timer
+											</Button>
+											{timerSaved && (
+												<Typography
+													level="body-sm"
+													sx={{ color: 'rgba(134, 239, 172, 0.95)' }}
+												>
+													Saved
+												</Typography>
+											)}
+										</Box>
 									</Box>
 								</>
 							)}

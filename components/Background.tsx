@@ -10,7 +10,7 @@ export default function Background() {
 				inset: 0,
 				zIndex: 0,
 				overflow: 'hidden',
-				background: 'linear-gradient(180deg, #181818 0%, #282828 100%)',
+				background: '#111111',
 				pointerEvents: 'none',
 			}}
 		/>

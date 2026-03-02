@@ -32,13 +32,30 @@ export interface PomodoroState {
 	formatHours: (seconds: number) => string;
 	sessions: Array<{ timestamp: number; duration: number }>;
 	resetTimerForMode: (mode: 'work' | 'break' | 'longBreak') => void;
+	durations: {
+		workMinutes: number;
+		breakMinutes: number;
+		longBreakMinutes: number;
+	};
+	setDurations: (next: {
+		workMinutes: number;
+		breakMinutes: number;
+		longBreakMinutes: number;
+	}) => void;
 }
 
-const WORK_SECONDS = 25 * 60; // 25 minutes
-const BREAK_SECONDS = 5 * 60; // 5 minutes
-const LONG_BREAK_SECONDS = 15 * 60; // 15 minutes
+const DEFAULT_WORK_SECONDS = 25 * 60;
+const DEFAULT_BREAK_SECONDS = 5 * 60;
+const DEFAULT_LONG_BREAK_SECONDS = 15 * 60;
 const SESSIONS_KEY = 'pomodoro_sessions'; // work sessions only
 const REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
+const POMODORO_CONFIG_KEY = 'krona:pomodoro-config';
+
+type PomodoroDurationsSeconds = {
+	work: number;
+	break: number;
+	longBreak: number;
+};
 
 export const PomodoroContext = createContext<PomodoroState | null>(null);
 
@@ -47,8 +64,50 @@ export const PomodoroProvider = ({
 }: {
 	children: React.ReactNode;
 }) => {
+	const [durationsSeconds, setDurationsSeconds] =
+		useState<PomodoroDurationsSeconds>(() => {
+			if (typeof window === 'undefined') {
+				return {
+					work: DEFAULT_WORK_SECONDS,
+					break: DEFAULT_BREAK_SECONDS,
+					longBreak: DEFAULT_LONG_BREAK_SECONDS,
+				};
+			}
+			try {
+				const raw = window.localStorage.getItem(POMODORO_CONFIG_KEY);
+				if (!raw) {
+					return {
+						work: DEFAULT_WORK_SECONDS,
+						break: DEFAULT_BREAK_SECONDS,
+						longBreak: DEFAULT_LONG_BREAK_SECONDS,
+					};
+				}
+				const parsed = JSON.parse(raw) as Partial<PomodoroDurationsSeconds>;
+				return {
+					work:
+						Number.isFinite(parsed.work) && Number(parsed.work) >= 60
+							? Number(parsed.work)
+							: DEFAULT_WORK_SECONDS,
+					break:
+						Number.isFinite(parsed.break) && Number(parsed.break) >= 60
+							? Number(parsed.break)
+							: DEFAULT_BREAK_SECONDS,
+					longBreak:
+						Number.isFinite(parsed.longBreak) && Number(parsed.longBreak) >= 60
+							? Number(parsed.longBreak)
+							: DEFAULT_LONG_BREAK_SECONDS,
+				};
+			} catch {
+				return {
+					work: DEFAULT_WORK_SECONDS,
+					break: DEFAULT_BREAK_SECONDS,
+					longBreak: DEFAULT_LONG_BREAK_SECONDS,
+				};
+			}
+		});
+
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
-	const [remaining, setRemaining] = useState<number>(WORK_SECONDS);
+	const [remaining, setRemaining] = useState<number>(durationsSeconds.work);
 	const [running, setRunning] = useState<boolean>(false);
 	const [todayKey, setTodayKey] = useState<string>('1970-01-01');
 
@@ -70,6 +129,9 @@ export const PomodoroProvider = ({
 
 	const modeRef = useRef(mode);
 	modeRef.current = mode;
+
+	const durationsRef = useRef(durationsSeconds);
+	durationsRef.current = durationsSeconds;
 
 	// Track active work segment start time to flush partials on pause/skip/reset
 	const activeStartAtRef = useRef<number | null>(null);
@@ -171,13 +233,40 @@ export const PomodoroProvider = ({
 		}
 	}, [restSessions]);
 
+	// Persist timer configuration when changed
+	useEffect(() => {
+		if (typeof window === 'undefined') return;
+		localStorage.setItem(POMODORO_CONFIG_KEY, JSON.stringify(durationsSeconds));
+	}, [durationsSeconds]);
+
 	// utility to get seconds for a mode
-	const secondsForMode = (m: 'work' | 'break' | 'longBreak') =>
-		m === 'work'
-			? WORK_SECONDS
-			: m === 'break'
-				? BREAK_SECONDS
-				: LONG_BREAK_SECONDS;
+	const secondsForMode = (
+		m: 'work' | 'break' | 'longBreak',
+		values: PomodoroDurationsSeconds = durationsRef.current,
+	) =>
+		m === 'work' ? values.work : m === 'break' ? values.break : values.longBreak;
+
+	const setDurations = (next: {
+		workMinutes: number;
+		breakMinutes: number;
+		longBreakMinutes: number;
+	}) => {
+		const work = Math.max(60, Math.round(Number(next.workMinutes || 0) * 60));
+		const shortBreak = Math.max(
+			60,
+			Math.round(Number(next.breakMinutes || 0) * 60),
+		);
+		const longBreak = Math.max(
+			60,
+			Math.round(Number(next.longBreakMinutes || 0) * 60),
+		);
+		const updated = { work, break: shortBreak, longBreak };
+		setDurationsSeconds(updated);
+		const nextRemaining = secondsForMode(modeRef.current, updated);
+		setRemaining((current) =>
+			runningRef.current ? Math.min(current, nextRemaining) : nextRemaining,
+		);
+	};
 
 	// Sync state with localStorage
 	useEffect(() => {
@@ -217,12 +306,13 @@ export const PomodoroProvider = ({
 	useEffect(() => {
 		if (remaining > 0) return;
 
+		const currentDurations = durationsRef.current;
 		// Only trigger transition when timer just ended
 		if (modeRef.current === 'work') {
 			// flush current work segment in addition to session insert
-			flushActiveWork(WORK_SECONDS);
+			flushActiveWork(currentDurations.work);
 			// record work session
-			const finishedDuration = WORK_SECONDS; // or compute based on actual elapsed if you prefer
+			const finishedDuration = currentDurations.work;
 			const newSession = { timestamp: Date.now(), duration: finishedDuration };
 			setSessions((s) => [newSession, ...s].slice(0, 500)); // keep limit
 			logEventSync('session_completed', {
@@ -267,9 +357,7 @@ export const PomodoroProvider = ({
 			// pick break type
 			const nextMode = (workCycleCount + 1) % 4 === 0 ? 'longBreak' : 'break';
 			setMode(nextMode);
-			setRemaining(
-				nextMode === 'longBreak' ? LONG_BREAK_SECONDS : BREAK_SECONDS,
-			);
+			setRemaining(secondsForMode(nextMode, currentDurations));
 
 			// stop or auto-start depending on UX; here we'll auto-start breaks
 			setRunning(true);
@@ -280,7 +368,9 @@ export const PomodoroProvider = ({
 		if (modeRef.current === 'break' || modeRef.current === 'longBreak') {
 			// record rest session
 			const finishedDuration =
-				modeRef.current === 'longBreak' ? LONG_BREAK_SECONDS : BREAK_SECONDS;
+				modeRef.current === 'longBreak'
+					? currentDurations.longBreak
+					: currentDurations.break;
 			const newRest = { timestamp: Date.now(), duration: finishedDuration };
 			setRestSessions((s) => [newRest, ...s].slice(0, 500));
 			logEventSync('session_completed', {
@@ -314,7 +404,7 @@ export const PomodoroProvider = ({
 				} catch {}
 			})();
 			setMode('work');
-			setRemaining(WORK_SECONDS);
+			setRemaining(currentDurations.work);
 			setRunning(false); // or true if you want to auto-start work
 		}
 	}, [remaining]);
@@ -399,11 +489,13 @@ export const PomodoroProvider = ({
 			flushActiveWork();
 			setMode((workCycleCount + 1) % 4 === 0 ? 'longBreak' : 'break');
 			setRemaining(
-				(workCycleCount + 1) % 4 === 0 ? LONG_BREAK_SECONDS : BREAK_SECONDS,
+				(workCycleCount + 1) % 4 === 0
+					? durationsRef.current.longBreak
+					: durationsRef.current.break,
 			);
 		} else {
 			setMode('work');
-			setRemaining(WORK_SECONDS);
+			setRemaining(durationsRef.current.work);
 			// reset any previous segment; will start again when user presses play
 			activeStartAtRef.current = null;
 		}
@@ -441,12 +533,7 @@ export const PomodoroProvider = ({
 
 	// Reset timer for a given mode
 	const resetTimerForMode = (mode: 'work' | 'break' | 'longBreak') => {
-		let seconds = WORK_SECONDS;
-		if (mode === 'break') {
-			seconds = BREAK_SECONDS;
-		} else if (mode === 'longBreak') {
-			seconds = LONG_BREAK_SECONDS;
-		}
+		const seconds = secondsForMode(mode, durationsRef.current);
 		setRemaining(seconds);
 		setModeState(mode);
 		setRunning(false);
@@ -469,6 +556,12 @@ export const PomodoroProvider = ({
 				formatHours,
 				sessions,
 				resetTimerForMode,
+				durations: {
+					workMinutes: Math.round(durationsSeconds.work / 60),
+					breakMinutes: Math.round(durationsSeconds.break / 60),
+					longBreakMinutes: Math.round(durationsSeconds.longBreak / 60),
+				},
+				setDurations,
 			}}
 		>
 			{children}

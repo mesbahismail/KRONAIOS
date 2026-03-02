@@ -49,8 +49,8 @@ const theme = extendTheme({
 
 function UpArrow() {
 	return (
-		<Box
-			sx={{
+								<Box
+									sx={{
 				width: 50,
 				height: 50,
 				overflow: 'hidden',
@@ -154,7 +154,6 @@ function StatCard({
 				</Typography>
 				{showUpArrow && (
 					<Box
-						className="krona-main-content"
 						sx={{
 							display: 'flex',
 							alignItems: 'center',
@@ -499,6 +498,7 @@ export default function App() {
 
 				{/* Main Content */}
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -543,9 +543,9 @@ export default function App() {
 									width: { xs: '100%', md: '600px' },
 									background: 'transparent',
 									borderRadius: '100px',
-									border: '1px solid rgba(255,255,255,0.48)',
-									boxShadow: 'none',
-									p: 0.5,
+										border: '1px solid rgba(255,255,255,0.24)',
+										boxShadow: 'none',
+										p: 0.5,
 									height: 48,
 									minHeight: 48,
 									maxHeight: 48,
@@ -566,17 +566,17 @@ export default function App() {
 											maxHeight: 40,
 											borderRadius: '100px',
 											px: 2.5,
-											color: '#fff',
-											backgroundColor:
-												selectedPeriod === period.key
-													? '#6061F3'
-													: 'transparent',
-											'&:hover': {
-												backgroundColor:
+												color: '#fff',
+												background:
 													selectedPeriod === period.key
-														? '#534FFF'
-														: 'rgba(255,255,255,0.08)',
-											},
+														? 'var(--krona-accent-gradient)'
+														: 'transparent',
+												'&:hover': {
+													background:
+														selectedPeriod === period.key
+															? 'var(--krona-accent-gradient-hover)'
+															: 'rgba(255,255,255,0.08)',
+												},
 										}}
 									>
 										{period.label}
@@ -606,7 +606,7 @@ export default function App() {
 									href="/boost"
 									startDecorator={<Lightbulb color="#fff" size={20} />}
 									sx={{
-										bgcolor: '#6061F3',
+										background: 'var(--krona-accent-gradient)',
 										color: '#fff',
 										height: '48px',
 										borderRadius: '24px',
@@ -616,7 +616,7 @@ export default function App() {
 										fontSize: '16px',
 										boxShadow: '0 2px 8px 0 rgba(96,97,243,0.18)',
 										'&:hover': {
-											bgcolor: '#4b4be0',
+											background: 'var(--krona-accent-gradient-hover)',
 										},
 									}}
 									fullWidth
