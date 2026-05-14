@@ -5,7 +5,7 @@ import { getErrorRedirect } from '@/utils/helpers';
 
 function sanitizeNext(next: string | null): string {
 	if (!next || !next.startsWith('/') || next.startsWith('//')) {
-		return '/timer';
+		return '/';
 	}
 	return next;
 }

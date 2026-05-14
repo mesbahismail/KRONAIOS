@@ -243,16 +243,8 @@ export async function signUpStep1(formData: FormData): Promise<{
 		}
 
 		if (data.session) {
-			cookieStore.set('krona_signup_step2', '1', {
-				path: '/',
-				maxAge: 60 * 60,
-				httpOnly: true,
-				sameSite: 'lax',
-				secure: process.env.NODE_ENV === 'production',
-			});
 			return {
-				message:
-					'Account created. Add a few details about how you work — or skip to the timer.',
+				message: 'Account created. Welcome to Krona!',
 				type: 'success',
 				needsEmailVerification: false,
 				data: { email, name: fullName, userId: data.user?.id || '' },
@@ -388,7 +380,7 @@ export async function completeSignUpProfile(formData: FormData): Promise<{
 		});
 
 		cookieStore.delete('krona_signup_step2');
-		revalidatePath('/timer');
+		revalidatePath('/');
 		return { type: 'success', message: 'Your profile is saved. Welcome to Krona!' };
 	} catch (error) {
 		const msg = error instanceof Error ? error.message : 'An unknown error occurred';

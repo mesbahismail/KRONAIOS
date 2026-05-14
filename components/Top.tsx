@@ -2,67 +2,42 @@
 
 import * as React from 'react';
 import {
-	Stack,
 	Button,
 	Typography,
 	Sheet,
-	Avatar,
 	Box,
 	IconButton,
-	List,
-	ListItem,
-	ListItemButton,
-	ListItemContent,
-	ListItemDecorator,
-	Menu,
 	Chip,
-	ToggleButtonGroup,
 } from '@mui/joy';
 import { useRouter, usePathname } from 'next/navigation';
-import Link from '@mui/joy/Link';
 import {
 	ChevronLeft,
-	Clock,
-	FileText,
-	BarChart3,
-	Calendar,
-	FileCheck,
-	DollarSign,
-	Bell,
-	MessageSquare,
-	Lightbulb,
-	Settings,
-	Sun,
-	Moon as MoonIcon,
+	Menu as MenuIcon,
 } from 'lucide-react';
-import Logo from './Logo';
-import { Menu as MenuIcon } from 'lucide-react';
-import { usePomodoro } from './PomodoroContext';
 import PomodoroMiniWidget from './PomodoroMiniWidget';
 import { logEventSync } from '@/lib/telemetry';
+import UserAccountControls from '@/components/UserAccountControls';
 
 type TopProps = {
 	title?: string;
 };
 
-export default function Top({ title = 'Timer' }: TopProps) {
+export default function Top({ title = '' }: TopProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const [openMenu, setOpenMenu] = React.useState(false);
 	const [dateLabel, setDateLabel] = React.useState('');
 
-	// This ensures the component is always in sync with the main Pomodoro timer
-	usePomodoro();
+	const showBack = pathname !== '/';
 
-	// Mobile nav items (mirror Sidemenu)
 	const navItems = [
-		{ path: '/timer', label: 'Timer' },
+		{ path: '/', label: 'Home' },
 		{ path: '/projects', label: 'Projects' },
 		{ path: '/performance', label: 'Performance' },
 		{ path: '/routine', label: 'Routine' },
-		{ path: '/invoices', label: 'Invoices' },
-		{ path: '/finances', label: 'Finances' },
 		{ path: '/reminders', label: 'Reminders' },
+		{ path: '/settings', label: 'Settings' },
+		{ path: '/help', label: 'Help' },
 	];
 
 	React.useEffect(() => {
@@ -75,7 +50,6 @@ export default function Top({ title = 'Timer' }: TopProps) {
 		);
 	}, []);
 
-	// Close on Escape
 	React.useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
@@ -89,37 +63,79 @@ export default function Top({ title = 'Timer' }: TopProps) {
 	return (
 		<Sheet
 			sx={{
-				display: 'flex',
+				display: 'grid',
+				gridTemplateColumns: {
+					xs: 'auto 1fr auto',
+					sm: 'minmax(0,1fr) auto minmax(0,1fr)',
+				},
 				alignItems: 'center',
-				justifyContent: 'space-between',
-					px: '36px',
+				gap: { xs: 1, sm: 2 },
+				px: { xs: 2, sm: '36px' },
 				py: 0,
 				bgcolor: 'transparent',
 				height: '60px',
 				minHeight: '60px',
 				maxHeight: '60px',
-					position: 'fixed',
-					top: 0,
-					left: { xs: 0, md: 'var(--krona-sidemenu-width, 0px)' },
-					right: 0,
-					transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
-					borderBottom: '1px solid rgba(255,255,255,0.24)',
-					zIndex: 1300,
+				position: 'fixed',
+				top: 0,
+				left: 0,
+				right: 0,
+				transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+				borderBottom: '1px solid rgba(255,255,255,0.24)',
+				zIndex: 1300,
 				background: 'rgba(24,24,28,0.42)',
 				backdropFilter: 'blur(20px) saturate(160%)',
 				WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 			}}
 		>
-			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					gap: 1,
+					minWidth: 0,
+					justifySelf: 'start',
+				}}
+			>
+				{showBack && (
+					<IconButton
+						size="sm"
+						aria-label="Back to dashboard"
+						onClick={() => router.push('/')}
+						sx={{
+							borderRadius: '999px',
+							color: '#fff',
+							border: '1px solid rgba(255,255,255,0.22)',
+							background: 'rgba(255,255,255,0.06)',
+							'&:hover': { background: 'rgba(255,255,255,0.12)' },
+						}}
+					>
+						<ChevronLeft size={20} />
+					</IconButton>
+				)}
 				<Typography
 					level="title-lg"
-					sx={{ color: '#fff', fontSize: { xs: 18, sm: 22 } }}
+					sx={{
+						color: '#fff',
+						fontSize: { xs: 17, sm: 22 },
+						fontWeight: 700,
+						overflow: 'hidden',
+						textOverflow: 'ellipsis',
+						whiteSpace: 'nowrap',
+					}}
 				>
 					{title}
 				</Typography>
 			</Box>
 
-			<Box sx={{ display: 'block' }}>
+			<Box
+				sx={{
+					display: { xs: 'none', sm: 'flex' },
+					justifyContent: 'center',
+					minWidth: 0,
+					justifySelf: 'center',
+				}}
+			>
 				<PomodoroMiniWidget />
 			</Box>
 
@@ -127,7 +143,8 @@ export default function Top({ title = 'Timer' }: TopProps) {
 				sx={{
 					display: 'flex',
 					alignItems: 'center',
-					gap: { xs: 1.5, md: '40px' },
+					gap: { xs: 1, md: 2 },
+					justifySelf: 'end',
 				}}
 			>
 				<Chip
@@ -139,14 +156,17 @@ export default function Top({ title = 'Timer' }: TopProps) {
 						fontSize: '16px',
 						boxShadow: 'none',
 						color: '#fff',
-						display: { xs: 'none', sm: 'inline-flex' },
+						display: { xs: 'none', md: 'inline-flex' },
 						'&:hover': { background: 'none' },
 					}}
 				>
 					{dateLabel || '—'}
 				</Chip>
 
-				{/* Mobile: Menu */}
+				<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+					<UserAccountControls />
+				</Box>
+
 				<IconButton
 					size="sm"
 					aria-label="Open menu"
@@ -155,7 +175,7 @@ export default function Top({ title = 'Timer' }: TopProps) {
 						logEventSync('mobile_menu_open');
 					}}
 					sx={{
-						display: { xs: 'inline-flex', md: 'none' },
+						display: { xs: 'inline-flex', sm: 'none' },
 						color: '#fff',
 						borderRadius: '48px',
 						background: '#ffffff24',
@@ -166,7 +186,6 @@ export default function Top({ title = 'Timer' }: TopProps) {
 				</IconButton>
 			</Box>
 
-			{/* Menu backdrop */}
 			{openMenu && (
 				<Box
 					onClick={() => setOpenMenu(false)}
@@ -180,7 +199,6 @@ export default function Top({ title = 'Timer' }: TopProps) {
 				/>
 			)}
 
-			{/* Sliding menu with navigation */}
 			<Box
 				role="dialog"
 				aria-hidden={!openMenu}
@@ -198,7 +216,7 @@ export default function Top({ title = 'Timer' }: TopProps) {
 					zIndex: 1650,
 					transform: openMenu ? 'translateX(0)' : 'translateX(-100%)',
 					transition: 'transform 300ms ease',
-					display: { xs: 'flex', md: 'none' },
+					display: { xs: 'flex', sm: 'none' },
 					flexDirection: 'column',
 					overflowY: 'auto',
 				}}
@@ -219,15 +237,9 @@ export default function Top({ title = 'Timer' }: TopProps) {
 						zIndex: 1,
 					}}
 				>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-						<Logo />
-						<Typography
-							level="title-md"
-							sx={{ color: '#fff', fontWeight: 700 }}
-						>
-							KRONA
-						</Typography>
-					</Box>
+					<Typography level="title-md" sx={{ color: '#fff', fontWeight: 700 }}>
+						Menu
+					</Typography>
 					<IconButton
 						onClick={() => setOpenMenu(false)}
 						size="sm"
@@ -240,15 +252,10 @@ export default function Top({ title = 'Timer' }: TopProps) {
 					</IconButton>
 				</Box>
 
-				<Box
-					sx={{
-						display: 'flex',
-						flexDirection: 'column',
-						gap: 1,
-						px: 2,
-						pb: 1,
-					}}
-				>
+				<Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+					<Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+						<PomodoroMiniWidget />
+					</Box>
 					{navItems.map(({ path, label }) => {
 						const isActive = pathname === path;
 						return (

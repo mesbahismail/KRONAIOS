@@ -1,22 +1,21 @@
 import Background from '@/components/Background';
-import Sidemenu from '@/components/Sidemenu';
 import Top from '@/components/Top';
 
 const faqs = [
 	{
 		question: 'How do I start a focus session?',
 		answer:
-			'Open Timer, choose a mode, and press Start. Sessions are tracked automatically.',
+			'Open your dashboard from Home, pick Work or a break mode, and press Start. Sessions are tracked automatically.',
 	},
 	{
 		question: 'How do I edit my profile details?',
 		answer:
-			'Open the thumbnail menu in the sidebar and click Profile to edit personal details.',
+			'Use the profile avatar (top right), or open the mobile menu and choose Profile.',
 	},
 	{
 		question: 'Where can I update account and password settings?',
 		answer:
-			'Open the thumbnail menu and click Settings. You can manage account preferences there.',
+			'Use the profile avatar (top right) and choose Settings, or pick Settings from the mobile menu.',
 	},
 ];
 
@@ -24,7 +23,6 @@ export default function HelpPage() {
 	return (
 		<div className="relative min-h-screen">
 			<Background />
-			<Sidemenu />
 			<div className="krona-main-content relative z-[1]">
 				<Top title="Help" />
 

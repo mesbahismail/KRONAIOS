@@ -39,7 +39,6 @@ import {
 	Undo2,
 } from 'lucide-react';
 import Top from '@/components/Top';
-import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
@@ -768,7 +767,6 @@ export default function RemindersPage() {
 				}}
 			>
 				<Background />
-				<Sidemenu />
 				<Box
 					className="krona-main-content"
 					sx={{
@@ -836,9 +834,9 @@ export default function RemindersPage() {
 											},
 									}}
 									onClick={() => setTab(0)}
-									startDecorator={<ListIcon size={18} />}
+									startDecorator={<CalendarIcon size={18} />}
 								>
-									List
+									Calendar
 								</Button>
 								<Button
 									variant={tab === 1 ? 'solid' : 'plain'}
@@ -867,9 +865,9 @@ export default function RemindersPage() {
 											},
 									}}
 									onClick={() => setTab(1)}
-									startDecorator={<CalendarIcon size={18} />}
+									startDecorator={<ListIcon size={18} />}
 								>
-									Calendar
+									List
 								</Button>
 							</Box>
 							{/* Centered Search */}
@@ -880,7 +878,7 @@ export default function RemindersPage() {
 									justifyContent: { xs: 'stretch', md: 'center' },
 								}}
 							>
-								{tab === 0 ? (
+								{tab === 1 ? (
 									<Input
 										placeholder="Search reminders…"
 										value={search}
@@ -983,7 +981,7 @@ background: 'var(--krona-accent-gradient-hover)',
 								</Button>
 							</Sheet>
 						</Snackbar>
-						{tab === 0 && (
+						{tab === 1 && (
 							<Box sx={{ overflowX: { xs: 'auto', md: 'visible' } }}>
 								<Table
 									borderAxis="xBetween"
@@ -1213,7 +1211,7 @@ background: 'var(--krona-accent-gradient-hover)',
 								</Table>
 							</Box>
 						)}
-						{tab === 1 && (
+						{tab === 0 && (
 							<Box
 								sx={{
 									borderRadius: '16px',

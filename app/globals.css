@@ -102,7 +102,7 @@
 
 @media (min-width: 900px) {
   .krona-main-content {
-    margin-left: calc(var(--krona-sidemenu-width, 0px) + var(--krona-page-gap));
+    margin-left: var(--krona-page-gap);
     margin-right: var(--krona-page-gap);
     padding-left: 0;
     padding-right: 0;

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Suspense, useEffect } from 'react';
 import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
 import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
@@ -22,12 +23,11 @@ import CardContent from '@mui/joy/CardContent';
 import Switch from '@mui/joy/Switch';
 import Divider from '@mui/joy/Divider';
 
-import Sidemenu from '@/components/Sidemenu';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
 import { usePomodoro } from '@/components/PomodoroContext';
 import { createClient } from '@/utils/supabase/client';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
 	Sun,
 	MoonIcon,
@@ -75,6 +75,18 @@ const SETTINGS_TABS = [
 	{ label: 'Account', icon: <User size={18} /> },
 	{ label: 'Timer', icon: <Clock3 size={18} /> },
 ];
+
+const SETTINGS_TIMER_TAB_INDEX = 3;
+
+function OpenTimerTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
+	const searchParams = useSearchParams();
+	useEffect(() => {
+		if (searchParams.get('tab') === 'timer') {
+			setTab(SETTINGS_TIMER_TAB_INDEX);
+		}
+	}, [searchParams, setTab]);
+	return null;
+}
 
 // Mock user data - Replace with actual user context/API
 const currentUser = {
@@ -206,6 +218,9 @@ export default function App() {
 	return (
 		<CssVarsProvider theme={joyTheme} defaultMode={colorMode}>
 			<CssBaseline />
+			<Suspense fallback={null}>
+				<OpenTimerTabFromQuery setTab={setTab} />
+			</Suspense>
 			<Box
 				sx={{
 					display: 'flex',
@@ -218,11 +233,9 @@ export default function App() {
 				{/* Background */}
 				<Background />
 
-				{/* Sidebar */}
-				<Sidemenu />
-
 				{/* Main Content */}
 				<Box
+					className="krona-main-content"
 					sx={{
 						flex: 1,
 						display: 'flex',

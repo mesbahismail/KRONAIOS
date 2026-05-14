@@ -69,7 +69,7 @@ export default function LoginPage() {
 			}
 
 			if (data.user) {
-				router.push('/timer');
+				router.push('/');
 			}
 		} catch (err: unknown) {
 			const message =

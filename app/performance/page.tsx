@@ -14,7 +14,6 @@ import Tabs from '@mui/joy/Tabs';
 import TabList from '@mui/joy/TabList';
 import Tab from '@mui/joy/Tab';
 import TabPanel from '@mui/joy/TabPanel';
-import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { Sun, MoonIcon } from 'lucide-react';
@@ -494,8 +493,6 @@ export default function App() {
 				<Background />
 
 				{/* Sidebar */}
-				<Sidemenu />
-
 				{/* Main Content */}
 				<Box
 					className="krona-main-content"

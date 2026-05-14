@@ -1,0 +1,847 @@
+'use client';
+
+import * as React from 'react';
+import NextLink from 'next/link';
+import {
+	Box,
+	Typography,
+	Button,
+	Input,
+	Checkbox,
+	IconButton,
+	Chip,
+} from '@mui/joy';
+import { Plus, Search as SearchIcon, ArrowUpRight, Zap, Clock3 } from 'lucide-react';
+import Logo from '@/components/Logo';
+import Background from '@/components/Background';
+import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
+import UserAccountControls from '@/components/UserAccountControls';
+import { usePomodoro } from '@/components/PomodoroContext';
+import { createClient } from '@/utils/supabase/client';
+import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
+import { useDashboardTasks } from '@/components/dashboard/useDashboardTasks';
+
+const typeEmojiMap: Record<string, string> = {
+	Health: '🩺',
+	Work: '💼',
+	Personal: '🛒',
+	Family: '👩‍👧',
+	Finance: '🏠',
+};
+
+function daysUntilLabel(dateIso: string) {
+	const now = new Date();
+	const due = new Date(dateIso);
+	const diff = due.getTime() - now.getTime();
+	if (diff < 0) return 'Overdue';
+	const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+	if (days === 0) return 'Today';
+	if (days === 1) return '1 day left';
+	return `${days} days left`;
+}
+
+function greetingPrefix() {
+	const h = new Date().getHours();
+	if (h < 12) return 'Morning';
+	if (h < 17) return 'Afternoon';
+	return 'Evening';
+}
+
+const cardSx = {
+	borderRadius: '20px',
+	border: '1px solid rgba(255,255,255,0.12)',
+	background: 'rgba(18, 18, 18, 0.72)',
+	backdropFilter: 'blur(16px)',
+	WebkitBackdropFilter: 'blur(16px)',
+	boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
+	display: 'flex',
+	flexDirection: 'column' as const,
+	minHeight: 0,
+	overflow: 'hidden',
+	height: { md: '100%' },
+};
+
+function WidgetTitle({
+	href,
+	children,
+}: {
+	href?: string;
+	children: React.ReactNode;
+}) {
+	const inner = (
+		<Typography
+			level="title-lg"
+			component={href ? 'span' : 'div'}
+			sx={{
+				color: '#fff',
+				fontWeight: 700,
+				fontFamily: 'Poppins, sans-serif',
+				...(href
+					? {
+							cursor: 'pointer',
+							width: 'fit-content',
+							borderRadius: '10px',
+							px: 0.5,
+							mx: -0.5,
+							transition: 'color 0.2s, background 0.2s',
+							'&:hover': {
+								color: 'rgba(200, 210, 255, 1)',
+								background: 'rgba(255,255,255,0.06)',
+							},
+						}
+					: {}),
+			}}
+		>
+			{children}
+		</Typography>
+	);
+	if (!href) return inner;
+	return (
+		<NextLink href={href} style={{ textDecoration: 'none' }}>
+			{inner}
+		</NextLink>
+	);
+}
+
+export default function DashboardHome() {
+	const pomodoro = usePomodoro();
+	const {
+		format,
+		formatHours,
+		todayTotal,
+		last7Days,
+		running,
+		mode,
+	} = pomodoro;
+	const { sortedTasks, selectedTask, selectedTaskId, setSelectedTaskId } =
+		useDashboardTasks({ running, mode });
+
+	const [firstName, setFirstName] = React.useState('');
+	const [taskSearch, setTaskSearch] = React.useState('');
+	const [routinePreview, setRoutinePreview] = React.useState<{
+		label: string;
+		range: string;
+	}>({ label: '🥞 Breakfast', range: '8:00 – 9:00' });
+	const [reminderPreview, setReminderPreview] = React.useState<{
+		emoji: string;
+		name: string;
+		due: string;
+		badge: string;
+	} | null>(null);
+	const [dateLabel, setDateLabel] = React.useState('');
+
+	React.useEffect(() => {
+		setDateLabel(
+			new Date().toLocaleDateString('en-US', {
+				weekday: 'short',
+				month: 'short',
+				day: 'numeric',
+			}),
+		);
+	}, []);
+
+	React.useEffect(() => {
+		(async () => {
+			try {
+				const supabase = createClient();
+				const { data: userRes } = await supabase.auth.getUser();
+				const user = userRes.user;
+				if (!user) return;
+				const { data: personal } = await supabase
+					.from('personal')
+					.select('first_name')
+					.eq('user_id', user.id)
+					.maybeSingle();
+				const fn = personal?.first_name?.trim();
+				if (fn) setFirstName(fn);
+				else {
+					const meta = user.user_metadata as Record<string, unknown> | undefined;
+					const fromMeta =
+						(typeof meta?.first_name === 'string' && meta.first_name) || '';
+					setFirstName(fromMeta || user.email?.split('@')[0] || 'there');
+				}
+
+				const { data: rRows } = await supabase
+					.from('routine')
+					.select('activity_name, activity_start_time')
+					.eq('user_id', user.id)
+					.order('activity_start_time', { ascending: true });
+				if (rRows && rRows.length > 0) {
+					const first = rRows[0];
+					const start = first.activity_start_time.slice(0, 5);
+					const next = rRows[1]?.activity_start_time?.slice(0, 5) ?? '—';
+					setRoutinePreview({
+						label: first.activity_name,
+						range: `${start} – ${next}`,
+					});
+				} else {
+					setRoutinePreview({
+						label: '🥞 Breakfast',
+						range: '8:00 – 9:00',
+					});
+				}
+
+				const { data: rem } = await supabase
+					.from('reminders')
+					.select('name, type, due_date, date_created')
+					.eq('user_id', user.id)
+					.order('due_date', { ascending: true })
+					.limit(1);
+				if (rem && rem[0]) {
+					const row = rem[0];
+					const due = row.due_date ?? row.date_created;
+					setReminderPreview({
+						emoji: typeEmojiMap[row.type] || '💼',
+						name: row.name,
+						due: new Date(due).toLocaleDateString('en-US', {
+							weekday: 'long',
+							month: '2-digit',
+							day: '2-digit',
+							year: 'numeric',
+						}),
+						badge: daysUntilLabel(due),
+					});
+				} else setReminderPreview(null);
+			} catch {
+				/* ignore */
+			}
+		})();
+	}, []);
+
+	React.useEffect(() => {
+		const html = document.documentElement;
+		const body = document.body;
+		const prevHtml = html.style.overflow;
+		const prevBody = body.style.overflow;
+		html.style.overflow = 'hidden';
+		body.style.overflow = 'hidden';
+		return () => {
+			html.style.overflow = prevHtml;
+			body.style.overflow = prevBody;
+		};
+	}, []);
+
+	const safeToday =
+		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
+			? todayTotal
+			: { work: 0, rest: 0 };
+
+	const daysForChart = React.useMemo(() => {
+		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
+		return arr.reverse();
+	}, [last7Days]);
+
+	const maxBar = Math.max(
+		1,
+		...daysForChart.map((d) => Math.max(d.work || 0, d.rest || 0)),
+	);
+
+	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
+	const restWeekSeconds = daysForChart.reduce((s, d) => s + (d.rest || 0), 0);
+	const avgDailyWork = workWeekSeconds / 7;
+	const avgHours = (avgDailyWork / 3600).toFixed(2);
+
+	const filteredTasks = sortedTasks.filter((t) =>
+		t.name.toLowerCase().includes(taskSearch.trim().toLowerCase()),
+	);
+	const displayTasks = filteredTasks.slice(0, 8);
+
+	return (
+		<Box
+			sx={{
+				position: 'relative',
+				height: '100%',
+				maxHeight: '100%',
+				minHeight: 0,
+				overflow: 'hidden',
+				color: '#fff',
+				display: 'flex',
+				flexDirection: 'column',
+			}}
+		>
+			<Background />
+			{/* Mobile header */}
+			<Box
+				component="header"
+				sx={{
+					display: { xs: 'flex', sm: 'none' },
+					flexDirection: 'column',
+					gap: 1,
+					position: 'fixed',
+					top: 0,
+					left: 0,
+					right: 0,
+					zIndex: 1300,
+					px: 2,
+					py: 1.25,
+					borderBottom: '1px solid rgba(255,255,255,0.2)',
+					background: 'rgba(24,24,28,0.55)',
+					backdropFilter: 'blur(20px) saturate(160%)',
+					WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'space-between',
+						gap: 1.5,
+						width: '100%',
+						minWidth: 0,
+					}}
+				>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+						<Logo width={32} height={32} />
+						<Typography
+							level="h4"
+							sx={{
+								color: '#fff',
+								fontWeight: 700,
+								fontFamily: 'Poppins, sans-serif',
+								fontSize: '1rem',
+								whiteSpace: 'nowrap',
+								overflow: 'hidden',
+								textOverflow: 'ellipsis',
+							}}
+						>
+							{greetingPrefix()}, {firstName || 'there'}!
+						</Typography>
+					</Box>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+						<NextLink href="/settings" style={{ display: 'inline-flex' }}>
+							<IconButton
+								component="span"
+								size="sm"
+								aria-label="Settings"
+								sx={{
+									borderRadius: '999px',
+									color: '#fff',
+									border: '1px solid rgba(255,255,255,0.2)',
+									'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+								}}
+							>
+								⚙️
+							</IconButton>
+						</NextLink>
+						<UserAccountControls />
+					</Box>
+				</Box>
+				<Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+					<PomodoroMiniWidget />
+				</Box>
+			</Box>
+
+			{/* Tablet/desktop header */}
+			<Box
+				component="header"
+				sx={{
+					display: { xs: 'none', sm: 'flex' },
+					alignItems: 'center',
+					justifyContent: 'space-between',
+					gap: 2,
+					position: 'fixed',
+					top: 0,
+					left: 0,
+					right: 0,
+					zIndex: 1300,
+					minHeight: 'var(--krona-top-height, 60px)',
+					px: 3,
+					py: 1.25,
+					borderBottom: '1px solid rgba(255,255,255,0.2)',
+					background: 'rgba(24,24,28,0.55)',
+					backdropFilter: 'blur(20px) saturate(160%)',
+					WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+				}}
+			>
+				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: '0 1 auto' }}>
+					<Logo width={32} height={32} />
+					<Typography
+						level="h4"
+						sx={{
+							color: '#fff',
+							fontWeight: 700,
+							fontFamily: 'Poppins, sans-serif',
+							fontSize: { sm: '1.1rem', md: '1.25rem' },
+							whiteSpace: 'nowrap',
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+						}}
+					>
+						{greetingPrefix()}, {firstName || 'there'}!
+					</Typography>
+				</Box>
+				<Box
+					sx={{
+						flex: '1 1 auto',
+						display: 'flex',
+						justifyContent: 'center',
+						minWidth: 0,
+						px: 1,
+					}}
+				>
+					<PomodoroMiniWidget />
+				</Box>
+				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+					<Chip
+						variant="soft"
+						color="neutral"
+						startDecorator={<span>🗓️</span>}
+						sx={{
+							display: { xs: 'none', md: 'inline-flex' },
+							background: 'none',
+							color: '#fff',
+							fontSize: 15,
+						}}
+					>
+						{dateLabel || '—'}
+					</Chip>
+					<NextLink href="/settings" style={{ display: 'inline-flex' }}>
+						<IconButton
+							component="span"
+							size="sm"
+							aria-label="Settings"
+							sx={{
+								borderRadius: '999px',
+								color: '#fff',
+								border: '1px solid rgba(255,255,255,0.2)',
+								'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+							}}
+						>
+							⚙️
+						</IconButton>
+					</NextLink>
+					<UserAccountControls />
+				</Box>
+			</Box>
+
+			<Box
+				sx={{
+					pt: {
+						xs: 'calc(118px + 24px)',
+						sm: 'calc(var(--krona-top-height, 60px) + 24px)',
+					},
+					pb: '32px',
+					px: '40px',
+					width: '100%',
+					boxSizing: 'border-box',
+					flex: 1,
+					minHeight: 0,
+					display: 'flex',
+					flexDirection: 'column',
+					overflow: 'hidden',
+				}}
+			>
+				<Box
+					sx={{
+						display: 'grid',
+						gap: 2,
+						width: '100%',
+						flex: 1,
+						minHeight: 0,
+						maxHeight: '100%',
+						height: { md: '100%' },
+						overflowY: { xs: 'auto', md: 'hidden' },
+						overflowX: 'hidden',
+						gridTemplateColumns: {
+							xs: '1fr',
+							md: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
+						},
+						gridTemplateRows: {
+							xs: 'none',
+							md: 'repeat(3, minmax(0, 1fr))',
+						},
+					}}
+				>
+					{/* Tasks */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '1' },
+							gridRow: { md: '1 / 4' },
+							order: { xs: 1, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+						}}
+					>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								mb: 1.5,
+							}}
+						>
+							<WidgetTitle href="/projects">Tasks</WidgetTitle>
+							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+								<NextLink href="/projects" style={{ display: 'inline-flex' }}>
+									<IconButton
+										component="span"
+										size="sm"
+										aria-label="Add task"
+										sx={{
+											borderRadius: '999px',
+											background: 'var(--krona-accent-gradient)',
+											color: '#fff',
+											'&:hover': {
+												background: 'var(--krona-accent-gradient-hover)',
+											},
+										}}
+									>
+										<Plus size={18} />
+									</IconButton>
+								</NextLink>
+							</Box>
+						</Box>
+						<Input
+							startDecorator={<SearchIcon size={16} />}
+							placeholder="Search for a task"
+							value={taskSearch}
+							onChange={(e) => setTaskSearch(e.target.value)}
+							sx={{
+								mb: 1.5,
+								'--Input-radius': '14px',
+								bgcolor: 'rgba(0,0,0,0.35)',
+								borderColor: 'rgba(255,255,255,0.12)',
+								color: '#fff',
+							}}
+						/>
+						<Box
+							sx={{
+								display: 'flex',
+								flexDirection: 'column',
+								gap: 1.25,
+								flex: 1,
+								minHeight: 0,
+								overflow: 'auto',
+							}}
+						>
+							{displayTasks.length === 0 ? (
+								<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+									No tasks yet.{' '}
+									<NextLink href="/projects" style={{ color: '#a5b8fc' }}>
+										Add tasks in Projects
+									</NextLink>
+									.
+								</Typography>
+							) : (
+								displayTasks.map((task) => {
+									const checked = task.id === selectedTaskId;
+									return (
+										<Box
+											key={task.id}
+											onClick={() =>
+												setSelectedTaskId(checked ? null : task.id)
+											}
+											sx={{
+												borderRadius: '14px',
+												border: checked
+													? '1px solid rgba(96, 97, 243, 0.5)'
+													: '1px solid rgba(255,255,255,0.08)',
+												p: 1.25,
+												cursor: 'pointer',
+												bgcolor: checked
+													? 'rgba(96, 97, 243, 0.12)'
+													: 'rgba(255,255,255,0.04)',
+												'&:hover': { bgcolor: 'rgba(255,255,255,0.07)' },
+											}}
+										>
+											<Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+												<Checkbox
+													size="sm"
+													checked={checked}
+													onClick={(e) => e.stopPropagation()}
+													onChange={() =>
+														setSelectedTaskId(checked ? null : task.id)
+													}
+													sx={{ mt: 0.25 }}
+												/>
+												<Box sx={{ minWidth: 0 }}>
+													<Typography
+														level="title-sm"
+														sx={{ color: '#fff', fontWeight: 600 }}
+													>
+														{task.name}
+													</Typography>
+													<Typography
+														level="body-xs"
+														sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
+													>
+														🕒{' '}
+														{task.assignedSeconds
+															? task.assignedSeconds >= 3600
+																? formatHours(task.assignedSeconds)
+																: format(task.assignedSeconds)
+															: '—'}{' '}
+														assigned • ✓{' '}
+														{task.totalTime >= 3600
+															? formatHours(task.totalTime)
+															: format(task.totalTime)}{' '}
+														worked
+													</Typography>
+												</Box>
+											</Box>
+										</Box>
+									);
+								})
+							)}
+						</Box>
+					</Box>
+
+					{/* Timer */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '2' },
+							gridRow: { md: '1 / 3' },
+							order: { xs: 2, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+						}}
+					>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								mb: 1,
+								gap: 1,
+							}}
+						>
+							<WidgetTitle>Timer</WidgetTitle>
+							<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
+								<IconButton
+									component="span"
+									size="sm"
+									aria-label="Timer duration settings"
+									sx={{
+										borderRadius: '999px',
+										color: '#fff',
+										border: '1px solid rgba(255,255,255,0.22)',
+										background: 'rgba(255,255,255,0.06)',
+										'&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
+									}}
+								>
+									<Clock3 size={18} />
+								</IconButton>
+							</NextLink>
+						</Box>
+						<Box
+							sx={{
+								flex: 1,
+								display: 'flex',
+								flexDirection: 'column',
+								justifyContent: 'center',
+								minHeight: 0,
+							}}
+						>
+							<DashboardTimerWidget selectedTaskLabel={selectedTask?.name} />
+						</Box>
+					</Box>
+
+					{/* Routine */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '3' },
+							gridRow: { md: '1' },
+							order: { xs: 3, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+							justifyContent: 'space-between',
+						}}
+					>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								mb: 1,
+							}}
+						>
+							<WidgetTitle href="/routine">Routine</WidgetTitle>
+							<NextLink href="/routine" style={{ display: 'inline-flex' }}>
+								<IconButton
+									component="span"
+									size="sm"
+									aria-label="Routine settings"
+									sx={{ color: 'rgba(255,255,255,0.7)' }}
+								>
+									⚙️
+								</IconButton>
+							</NextLink>
+						</Box>
+						<Typography level="title-md" sx={{ color: '#fff' }}>
+							{routinePreview.label}
+						</Typography>
+						<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.65)' }}>
+							{routinePreview.range}
+						</Typography>
+					</Box>
+
+					{/* Work hours */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '2' },
+							gridRow: { md: '3' },
+							order: { xs: 4, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+						}}
+					>
+						<Box sx={{ mb: 1.5 }}>
+							<WidgetTitle href="/performance">Work hours</WidgetTitle>
+						</Box>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'flex-end',
+								justifyContent: 'space-between',
+								gap: 1,
+								height: 120,
+								px: 0.5,
+							}}
+						>
+							{daysForChart.map((d, idx) => {
+								const h = Math.round((d.work / maxBar) * 100);
+								const barKey =
+									typeof d.key === 'string'
+										? d.key
+										: d.date instanceof Date
+											? d.date.toISOString().slice(0, 10)
+											: `d-${idx}`;
+								return (
+									<Box
+										key={barKey}
+										title={barKey}
+										sx={{
+											flex: 1,
+											minWidth: 8,
+											height: `${Math.max(8, h)}%`,
+											borderRadius: '10px',
+											background: 'var(--krona-accent-gradient)',
+											opacity: 0.85,
+										}}
+									/>
+								);
+							})}
+						</Box>
+						<Typography level="body-sm" sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)' }}>
+							Work: {(safeToday.work / 3600).toFixed(2)} hrs today · Rest:{' '}
+							{(safeToday.rest / 3600).toFixed(2)} hrs
+						</Typography>
+						<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5 }}>
+							Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
+							{(restWeekSeconds / 3600).toFixed(2)} hrs
+						</Typography>
+					</Box>
+
+					{/* Reminders */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '3' },
+							gridRow: { md: '2' },
+							order: { xs: 5, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+							justifyContent: 'space-between',
+						}}
+					>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								mb: 1,
+							}}
+						>
+							<WidgetTitle href="/reminders">Reminders</WidgetTitle>
+							<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
+								<Button
+									component="span"
+									size="sm"
+									sx={{
+										minHeight: 36,
+										borderRadius: '999px',
+										background: 'var(--krona-accent-gradient)',
+										color: '#fff',
+									}}
+								>
+									<Plus size={16} />
+								</Button>
+							</NextLink>
+						</Box>
+						{reminderPreview ? (
+							<Box>
+								<Typography level="title-sm" sx={{ color: '#fff' }}>
+									{reminderPreview.emoji} {reminderPreview.name}
+								</Typography>
+								<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.55)' }}>
+									{reminderPreview.due}
+								</Typography>
+								<Chip
+									size="sm"
+									color="danger"
+									variant="soft"
+									sx={{ mt: 1, fontWeight: 600 }}
+								>
+									{reminderPreview.badge}
+								</Chip>
+							</Box>
+						) : (
+							<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+								No upcoming reminders.{' '}
+								<NextLink href="/reminders" style={{ color: '#a5b8fc' }}>
+									Add one
+								</NextLink>
+								.
+							</Typography>
+						)}
+					</Box>
+
+					{/* Performance */}
+					<Box
+						sx={{
+							...cardSx,
+							gridColumn: { xs: '1', md: '3' },
+							gridRow: { md: '3' },
+							order: { xs: 6, md: 'unset' },
+							p: 2,
+							minHeight: 0,
+							justifyContent: 'space-between',
+						}}
+					>
+						<Box sx={{ mb: 1 }}>
+							<WidgetTitle href="/performance">Performance</WidgetTitle>
+						</Box>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+							<Typography
+								level="h2"
+								sx={{
+									color: '#fff',
+									fontWeight: 700,
+									background:
+										'linear-gradient(to bottom, #fff, rgba(220,220,220,0.75))',
+									WebkitBackgroundClip: 'text',
+									WebkitTextFillColor: 'transparent',
+								}}
+							>
+								{avgHours} Hrs
+							</Typography>
+							<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
+								<ArrowUpRight size={28} strokeWidth={2.5} />
+							</Typography>
+						</Box>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+							<Zap size={18} color="#c4b5fd" />
+							<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.7)' }}>
+								Average daily working time (7d)
+							</Typography>
+						</Box>
+					</Box>
+				</Box>
+			</Box>
+		</Box>
+	);
+}

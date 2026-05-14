@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
 import Background from '@/components/Background';
-import Sidemenu from '@/components/Sidemenu';
 import Top from '@/components/Top';
 import { createClient } from '@/utils/supabase/server';
 
@@ -146,7 +145,6 @@ export default async function ProfilePage(props: {
 		return (
 			<div className="relative min-h-screen">
 				<Background />
-				<Sidemenu />
 				<div className="krona-main-content relative z-[1]">
 					<Top title="Profile" />
 

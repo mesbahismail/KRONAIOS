@@ -41,7 +41,6 @@ import {
 	MoveHorizontal,
 } from 'lucide-react';
 
-import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { logEventSync } from '@/lib/telemetry';
@@ -923,7 +922,6 @@ export default function App() {
 				}}
 			>
 				<Background />
-				<Sidemenu />
 				<Box
 					className="krona-main-content"
 					sx={{

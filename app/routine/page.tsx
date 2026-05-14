@@ -19,7 +19,6 @@ import List from '@mui/joy/List';
 import ListItem from '@mui/joy/ListItem';
 import ListItemDecorator from '@mui/joy/ListItemDecorator';
 import ListItemContent from '@mui/joy/ListItemContent';
-import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import { Sun, MoonIcon, Edit, Plus, Trash2, GripVertical } from 'lucide-react';
 import { Divider } from '@mui/joy';
@@ -455,8 +454,6 @@ export default function App() {
 				<Background />
 
 				{/* Sidebar */}
-				<Sidemenu />
-
 				{/* Main Content */}
 				<Box
 					className="krona-main-content"

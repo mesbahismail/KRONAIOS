@@ -34,7 +34,7 @@ export default function UpdatePassword({
 				toast.error(result.message.toString());
 			} else {
 				toast.success(result.message.toString());
-				router.push('/timer');
+				router.push('/');
 			}
 		},
 	});
