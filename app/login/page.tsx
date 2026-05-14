@@ -20,6 +20,7 @@ import { FaXTwitter } from 'react-icons/fa6';
 import { TbCheck } from 'react-icons/tb';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
+import { getURL } from '@/utils/helpers';
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -86,7 +87,7 @@ export default function LoginPage() {
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
-				redirectTo: `${window.location.origin}/auth/callback`,
+				redirectTo: getURL('/auth/callback'),
 			},
 		});
 
@@ -102,7 +103,7 @@ export default function LoginPage() {
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'twitter',
 			options: {
-				redirectTo: `${window.location.origin}/auth/callback`,
+				redirectTo: getURL('/auth/callback'),
 			},
 		});
 

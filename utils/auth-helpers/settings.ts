@@ -1,6 +1,6 @@
 // Boolean toggles to determine which auth types are allowed
-//const allowOauth = true
-const allowOauth = process.env.ALLOW_OAUTH === 'true';
+// OAuth on by default (set ALLOW_OAUTH=false to hide Google etc. on /signin)
+const allowOauth = process.env.ALLOW_OAUTH !== 'false';
 const allowEmail = process.env.ALLOW_EMAIL === 'true';
 // Default on when unset so CI/Vercel builds succeed without copying .env (set ALLOW_PASSWORD=false to disable)
 const allowPassword = process.env.ALLOW_PASSWORD !== 'false';

@@ -23,15 +23,28 @@ export default function OauthSignIn({ view }: { view: string }) {
 		},
 	];
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [oauthError, setOauthError] = useState<string | null>(null);
 
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-		setIsSubmitting(true); // Disable the button while the request is being handled
-		await signInWithOAuth(e);
-		setIsSubmitting(false);
+		setOauthError(null);
+		setIsSubmitting(true);
+		try {
+			const { error } = await signInWithOAuth(e);
+			if (error) {
+				setOauthError(error);
+			}
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	return (
 		<div className="flex flex-col space-y-2 mt-6">
+			{oauthError ? (
+				<p className="text-center text-sm text-destructive" role="alert">
+					{oauthError}
+				</p>
+			) : null}
 			{oAuthProviders.map((provider) => (
 				<div key={`provider-${provider.name}`}>
 					<form key={provider.name} onSubmit={(e) => handleSubmit(e)}>
