@@ -32,11 +32,6 @@ export async function updateSession(request: NextRequest) {
 					return request.cookies.getAll();
 				},
 				setAll(cookiesToSet) {
-					// Do not call request.cookies.set — it throws on some runtimes (e.g. Edge).
-					// Refresh session via response cookies only; recreate response so Set-Cookie applies.
-					supabaseResponse = NextResponse.next({
-						request,
-					});
 					for (const { name, value, options } of cookiesToSet) {
 						supabaseResponse.cookies.set(name, value, options);
 					}
@@ -70,16 +65,20 @@ export async function updateSession(request: NextRequest) {
 				.eq('user_id', user.id)
 				.maybeSingle();
 
-			const birthdayMissing = !!error || !personal?.birthday;
-			const isAllowedPath =
-				pathname.startsWith('/signin') || pathname.startsWith('/auth');
+			if (error) {
+				console.warn('[middleware] personal row lookup failed:', error.message);
+			} else {
+				const birthdayMissing = !personal?.birthday;
+				const isAllowedPath =
+					pathname.startsWith('/signin') || pathname.startsWith('/auth');
 
-			if (birthdayMissing && !isAllowedPath) {
-				const redirect = NextResponse.redirect(
-					new URL('/complete-profile', request.nextUrl.origin),
-				);
-				copyCookies(supabaseResponse, redirect);
-				return redirect;
+				if (birthdayMissing && !isAllowedPath) {
+					const redirect = NextResponse.redirect(
+						new URL('/complete-profile', request.nextUrl.origin),
+					);
+					copyCookies(supabaseResponse, redirect);
+					return redirect;
+				}
 			}
 		}
 

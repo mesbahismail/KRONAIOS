@@ -19,7 +19,7 @@ import { FcGoogle } from 'react-icons/fc';
 import { FaXTwitter } from 'react-icons/fa6';
 import { TbCheck } from 'react-icons/tb';
 import { createClient } from '@/utils/supabase/client';
-import TopLanding from '@/components/TopLanding';
+import AuthPageShell from '@/components/AuthPageShell';
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -138,68 +138,21 @@ export default function LoginPage() {
 	};
 
 	return (
-		<Box
-			sx={{
-				bgcolor: '#040D13',
-				minHeight: '100vh',
-				position: 'relative',
-				display: 'flex',
-				flexDirection: 'column',
-				overflow: 'hidden',
-				margin: 0,
-				padding: 0,
-				width: '100vw',
-				maxWidth: '100vw',
-			}}
-		>
-			{/* Background Image */}
+		<AuthPageShell topBarTitle="Login">
 			<Box
 				sx={{
-					position: 'fixed',
-					inset: 0,
 					width: '100%',
-					height: '100%',
-					backgroundImage:
-						'url(https://images.unsplash.com/photo-1557683316-973673baf926?w=1920&q=80)',
-					backgroundSize: 'cover',
-					backgroundPosition: 'center',
-					backgroundRepeat: 'no-repeat',
-					zIndex: 0,
-					'&::after': {
-						content: '""',
-						position: 'absolute',
-						inset: 0,
-						background: 'rgba(4, 13, 19, 0.7)',
-						backdropFilter: 'blur(4px)',
-					},
-				}}
-			/>
-			<TopLanding />
-			<Box
-				sx={{
-					flex: 1,
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					px: 2,
-					position: 'relative',
-					zIndex: 1,
-					pt: 8,
+					maxWidth: 483,
+					flexShrink: 0,
+					bgcolor: 'rgba(255, 255, 255, 0.04)',
+					backdropFilter: 'blur(16px)',
+					WebkitBackdropFilter: 'blur(16px)',
+					borderRadius: '20px',
+					border: '1px solid rgba(255, 255, 255, 0.08)',
+					boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+					p: 4,
 				}}
 			>
-				<Box
-					sx={{
-						width: '100%',
-						maxWidth: 483,
-						bgcolor: 'rgba(255, 255, 255, 0.04)',
-						backdropFilter: 'blur(16px)',
-						WebkitBackdropFilter: 'blur(16px)',
-						borderRadius: '20px',
-						border: '1px solid rgba(255, 255, 255, 0.08)',
-						boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
-						p: 4,
-					}}
-				>
 					{submitted ? (
 						<Stack
 							sx={{ flex: 1 }}
@@ -340,8 +293,7 @@ export default function LoginPage() {
 							</Stack>
 						</>
 					)}
-				</Box>
 			</Box>
-		</Box>
+		</AuthPageShell>
 	);
 }

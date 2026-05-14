@@ -57,7 +57,7 @@ export default async function SignInView(props: {
 	}
 
 	return (
-		<div className="sm:mx-auto sm:w-full sm:max-w-sm">
+		<div className="w-full sm:mx-auto sm:max-w-sm">
 			<div className="space-y-2 text-center">
 				{allowPassword &&
 					(viewProp === 'password_signin' ||
