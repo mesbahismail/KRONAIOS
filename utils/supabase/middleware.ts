@@ -9,10 +9,11 @@ function copyCookies(from: NextResponse, to: NextResponse) {
 }
 
 export async function updateSession(request: NextRequest) {
-	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-	const supabaseKey =
+	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+	const supabaseKey = (
 		process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-		process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+		process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+	)?.trim();
 
 	if (!supabaseUrl || !supabaseKey) {
 		console.error(
