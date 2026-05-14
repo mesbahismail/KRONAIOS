@@ -5,6 +5,7 @@ import Footer from '@/components/footer';
 
 const HIDE_FOOTER_PATHS = new Set([
 	'/',
+	'/landing',
 	'/about',
 	'/contact',
 	'/terms',

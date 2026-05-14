@@ -18,6 +18,7 @@ import {
 import { FcGoogle } from 'react-icons/fc';
 import { FaXTwitter } from 'react-icons/fa6';
 import { TbCheck } from 'react-icons/tb';
+import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
 import { getURL } from '@/utils/helpers';
@@ -113,31 +114,6 @@ export default function LoginPage() {
 		}
 	};
 
-	const handleForgotPassword = async () => {
-		if (!email) {
-			setError('Enter your email above first');
-			return;
-		}
-		try {
-			setLoading(true);
-			const supabase = createClient();
-			const { error } = await supabase.auth.resetPasswordForEmail(email, {
-				redirectTo: `${window.location.origin}/auth/update-password`,
-			});
-			if (error) {
-				setError(error.message);
-			} else {
-				setSubmitted(true);
-			}
-		} catch (err: unknown) {
-			const message =
-				err instanceof Error ? err.message : 'Failed to send reset link';
-			setError(message);
-		} finally {
-			setLoading(false);
-		}
-	};
-
 	return (
 		<AuthPageShell topBarTitle="Login">
 			<Box
@@ -145,12 +121,12 @@ export default function LoginPage() {
 					width: '100%',
 					maxWidth: 483,
 					flexShrink: 0,
-					bgcolor: 'rgba(255, 255, 255, 0.04)',
+					bgcolor: 'var(--km-surface)',
 					backdropFilter: 'blur(16px)',
 					WebkitBackdropFilter: 'blur(16px)',
-					borderRadius: '20px',
-					border: '1px solid rgba(255, 255, 255, 0.08)',
-					boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+					borderRadius: 'var(--km-radius-xl, 28px)',
+					border: '1px solid var(--km-border)',
+					boxShadow: 'var(--km-shadow, 0 24px 80px rgba(15,18,35,0.25))',
 					p: 4,
 				}}
 			>
@@ -165,35 +141,40 @@ export default function LoginPage() {
 							<Box
 								sx={{
 									p: 3,
-									border: '2px solid #6366f1',
+									border: '2px solid #534fff',
 									borderRadius: '50%',
 									display: 'flex',
 									justifyContent: 'center',
 									alignItems: 'center',
 								}}
 							>
-								<TbCheck size={36} style={{ color: '#6366f1' }} />
+								<TbCheck size={36} style={{ color: '#534fff' }} />
 							</Box>
 							<Stack direction="column" spacing={1.5}>
 								<Typography
 									level="h2"
 									fontWeight={700}
-									sx={{ color: '#6366f1' }}
+									sx={{
+										background: 'var(--km-gradient)',
+										WebkitBackgroundClip: 'text',
+										backgroundClip: 'text',
+										color: 'transparent',
+									}}
 								>
 									Check your email!
 								</Typography>
-								<Typography level="body-md" sx={{ color: '#fff' }}>
+								<Typography level="body-md" sx={{ color: 'var(--km-text)' }}>
 									We&apos;ve sent a login link to{' '}
-									<strong style={{ color: '#6366f1' }}>{email}</strong>. Please
+									<strong style={{ color: '#534fff' }}>{email}</strong>. Please
 									check your inbox and click the link to access your account.
 								</Typography>
-								<Typography level="body-sm" sx={{ color: '#fff', mt: 2 }}>
+								<Typography level="body-sm" sx={{ color: 'var(--km-text-muted)', mt: 2 }}>
 									Didn&apos;t receive the email?{' '}
 									<Link
 										onClick={() => setSubmitted(false)}
 										sx={{
 											cursor: 'pointer',
-											color: '#6366f1',
+											color: '#534fff',
 											fontWeight: 500,
 											'&:hover': { textDecoration: 'none', opacity: 0.8 },
 										}}
@@ -208,13 +189,13 @@ export default function LoginPage() {
 							<Typography
 								level="h2"
 								fontWeight={700}
-								sx={{ color: '#fff', mb: 2, textAlign: 'center' }}
+								sx={{ color: 'var(--km-text)', mb: 2, textAlign: 'center' }}
 							>
 								Login to your account
 							</Typography>
 
 							{error && (
-								<Typography level="body-sm" sx={{ color: '#ffb4b4', mb: 1 }}>
+								<Typography level="body-sm" sx={{ color: '#f87171', mb: 1 }}>
 									{error}
 								</Typography>
 							)}
@@ -222,7 +203,7 @@ export default function LoginPage() {
 							<form onSubmit={handleSubmit}>
 								<Stack spacing={1.5}>
 									<FormControl>
-										<FormLabel sx={{ color: '#fff' }}>Email</FormLabel>
+										<FormLabel sx={{ color: 'var(--km-text-muted)' }}>Email</FormLabel>
 										<Input
 											type="email"
 											value={email}
@@ -231,7 +212,7 @@ export default function LoginPage() {
 										/>
 									</FormControl>
 									<FormControl>
-										<FormLabel sx={{ color: '#fff' }}>Password</FormLabel>
+										<FormLabel sx={{ color: 'var(--km-text-muted)' }}>Password</FormLabel>
 										<Input
 											type="password"
 											value={password}
@@ -241,18 +222,30 @@ export default function LoginPage() {
 									</FormControl>
 									<Button
 										type="submit"
-										variant="solid"
-										color="primary"
 										disabled={loading}
-										sx={{ mt: 1 }}
+										sx={{
+											mt: 1,
+											background: 'var(--km-gradient)',
+											color: '#fff',
+											fontWeight: 600,
+											border: 'none',
+											'&:hover': { background: 'var(--km-gradient-hover)' },
+										}}
 									>
 										{loading ? <CircularProgress size="sm" /> : 'Login'}
 									</Button>
 								</Stack>
 							</form>
 
-							<Divider sx={{ my: 2 }}>
-								<Typography level="body-sm" sx={{ color: '#fff' }}>
+							<Typography level="body-sm" sx={{ textAlign: 'center', mt: 2, color: 'var(--km-text-muted)' }}>
+								New here?{' '}
+								<Link component={NextLink} href="/signin/signup" fontWeight={600} sx={{ color: 'var(--km-text)' }}>
+									Create an account
+								</Link>
+							</Typography>
+
+							<Divider sx={{ my: 2, borderColor: 'var(--km-border)' }}>
+								<Typography level="body-sm" sx={{ color: 'var(--km-text-muted)' }}>
 									OR
 								</Typography>
 							</Divider>
@@ -263,18 +256,28 @@ export default function LoginPage() {
 									color="neutral"
 									onClick={handleGoogleSignIn}
 									startDecorator={<FcGoogle size={18} />}
-									sx={{ flex: 1, color: '#fff' }}
+									sx={{
+										flex: 1,
+										color: 'var(--km-text)',
+										bgcolor: 'var(--km-bg-elevated)',
+										border: '1px solid var(--km-border)',
+									}}
 								>
-									Continue with Google
+									Google
 								</Button>
 								<Button
 									variant="soft"
 									color="neutral"
 									onClick={handleTwitterSignIn}
 									startDecorator={<FaXTwitter size={18} />}
-									sx={{ flex: 1, color: '#fff' }}
+									sx={{
+										flex: 1,
+										color: 'var(--km-text)',
+										bgcolor: 'var(--km-bg-elevated)',
+										border: '1px solid var(--km-border)',
+									}}
 								>
-									Continue with X
+									X
 								</Button>
 							</Stack>
 
@@ -284,10 +287,11 @@ export default function LoginPage() {
 								alignItems="center"
 								sx={{ mt: 2 }}
 							>
-								<Checkbox label="Remember me" sx={{ color: '#fff' }} />
+								<Checkbox label="Remember me" sx={{ color: 'var(--km-text-muted)' }} />
 								<Link
-									onClick={handleForgotPassword}
-									sx={{ cursor: 'pointer', color: '#6366f1' }}
+									component={NextLink}
+									href="/signin/forgot_password"
+									sx={{ cursor: 'pointer', color: '#534fff', fontWeight: 500 }}
 								>
 									Forgot password?
 								</Link>

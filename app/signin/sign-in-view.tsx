@@ -57,36 +57,36 @@ export default async function SignInView(props: {
 	}
 
 	return (
-		<div className="w-full sm:mx-auto sm:max-w-sm">
+		<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] p-8 shadow-2xl sm:p-10">
 			<div className="space-y-2 text-center">
 				{allowPassword &&
 					(viewProp === 'password_signin' ||
 						viewProp === 'email_signin' ||
 						viewProp === 'signup') && (
-						<div className="mx-auto mb-4 inline-flex rounded-md border border-border p-1">
+						<div className="mx-auto mb-4 inline-flex rounded-full border border-[var(--km-border)] bg-[var(--km-bg-elevated)] p-1">
 							<Link
 								href="/signin/password_signin"
-								className={`rounded px-3 py-1.5 text-sm ${
+								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
 									viewProp !== 'signup'
-										? 'bg-foreground text-background'
-										: 'text-muted-foreground hover:text-foreground'
+										? 'krona-btn-gradient text-white shadow-md'
+										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
 								}`}
 							>
 								Login
 							</Link>
 							<Link
 								href="/signin/signup"
-								className={`rounded px-3 py-1.5 text-sm ${
+								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
 									viewProp === 'signup'
-										? 'bg-foreground text-background'
-										: 'text-muted-foreground hover:text-foreground'
+										? 'krona-btn-gradient text-white shadow-md'
+										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
 								}`}
 							>
 								Sign up
 							</Link>
 						</div>
 					)}
-				<h1 className="text-3xl font-semibold text-foreground">
+				<h1 className="text-3xl font-semibold text-[var(--km-text)]">
 					{viewProp === 'forgot_password'
 						? 'Forgot your password?'
 						: viewProp === 'update_password'
@@ -98,31 +98,31 @@ export default async function SignInView(props: {
 									: 'Welcome back!'}
 				</h1>
 				{viewProp === 'forgot_password' && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-[var(--km-text-muted)]">
 						{"Enter your email and we'll send you a code to reset the password"}
 					</p>
 				)}
 				{viewProp === 'signup' && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-[var(--km-text-muted)]">
 						{'Already have an account?'}{' '}
-						<Link href="/signin" className="text-foreground hover:underline">
+						<Link href="/signin" className="font-medium text-[var(--km-text)] hover:underline">
 							{'Login now'}
 						</Link>
 					</p>
 				)}
 				{viewProp === 'password_signin' && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-[var(--km-text-muted)]">
 						{'First time here?'}{' '}
 						<Link
 							href="/signin/signup"
-							className="text-foreground hover:underline"
+							className="font-medium text-[var(--km-text)] hover:underline"
 						>
 							{'Sign up now'}
 						</Link>
 					</p>
 				)}
 				{viewProp === 'email_signin' && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-sm text-[var(--km-text-muted)]">
 						{
 							'Enter your email and we’ll email you a magic link for a password-free sign in.'
 						}
@@ -169,7 +169,7 @@ export default async function SignInView(props: {
 								<Separator className="w-full" />
 							</div>
 							<div className="relative flex justify-center text-xs uppercase">
-								<span className="bg-background px-2 text-muted-foreground">
+								<span className="bg-[var(--km-surface)] px-2 text-[var(--km-text-muted)]">
 									or
 								</span>
 							</div>
@@ -178,19 +178,13 @@ export default async function SignInView(props: {
 					</div>
 				)}
 
-			<p className="mt-6 text-center text-xs text-muted-foreground dark:text-muted-foreground">
+			<p className="mt-6 text-center text-xs text-[var(--km-text-muted)]">
 				By signing in, you agree to our{' '}
-				<a
-					href="#"
-					className="capitalize text-primary hover:text-primary/90 dark:text-primary hover:dark:text-primary/90"
-				>
+				<a href="/terms" className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline">
 					Terms of use
 				</a>{' '}
 				and{' '}
-				<a
-					href="#"
-					className="capitalize text-primary hover:text-primary/90 dark:text-primary hover:dark:text-primary/90"
-				>
+				<a href="/terms" className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline">
 					Privacy policy
 				</a>
 			</p>

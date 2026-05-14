@@ -2,25 +2,19 @@
 
 import * as React from 'react';
 import { Box } from '@mui/joy';
-import Background from '@/components/Background';
 import AuthTopBar from '@/components/AuthTopBar';
 
 type AuthPageShellProps = {
 	children: React.ReactNode;
-	/** Optional subtitle next to KRONA in the top bar */
 	topBarTitle?: string;
 };
 
-/**
- * Shared full-page shell for login / sign-in: timer-style #111 background, fixed logo bar, scrollable main.
- */
 export default function AuthPageShell({
 	children,
 	topBarTitle,
 }: AuthPageShellProps) {
 	return (
 		<Box
-			className="dark"
 			sx={{
 				position: 'relative',
 				minHeight: '100dvh',
@@ -28,12 +22,23 @@ export default function AuthPageShell({
 				maxWidth: '100%',
 				overflowX: 'hidden',
 				overflowY: 'auto',
-				bgcolor: '#111111',
+				backgroundColor: 'var(--km-bg)',
+				color: 'var(--km-text)',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
 		>
-			<Background />
+			<Box
+				sx={{
+					pointerEvents: 'none',
+					position: 'fixed',
+					inset: 0,
+					zIndex: 0,
+					opacity: 0.5,
+					background:
+						'radial-gradient(600px 400px at 15% 10%, rgba(99,32,222,0.12), transparent), radial-gradient(500px 360px at 90% 20%, rgba(0,189,211,0.1), transparent)',
+				}}
+			/>
 			<AuthTopBar title={topBarTitle} />
 			<Box
 				component="main"
@@ -44,7 +49,8 @@ export default function AuthPageShell({
 					width: '100%',
 					maxWidth: '100%',
 					minWidth: 0,
-					minHeight: 'calc(100dvh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px) - 48px)',
+					minHeight:
+						'calc(100dvh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px) - 48px)',
 					boxSizing: 'border-box',
 					pt: 'calc(var(--krona-top-height, 60px) + var(--krona-top-gap, 24px))',
 					pb: { xs: 4, md: 6 },

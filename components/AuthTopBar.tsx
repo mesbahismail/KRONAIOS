@@ -1,26 +1,25 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Sheet, Typography, Link as JoyLink } from '@mui/joy';
+import { Box, Typography, Link as JoyLink } from '@mui/joy';
 import NextLink from 'next/link';
-import Logo from '@/components/Logo';
+import { ThemeToggleButton } from '@/components/krona-marketing/MarketingThemeShell';
 
 type AuthTopBarProps = {
-	/** Shown next to the brand (e.g. "Login", "Sign in") */
 	title?: string;
 };
 
 export default function AuthTopBar({ title }: AuthTopBarProps) {
 	return (
-		<Sheet
+		<Box
 			component="header"
+			className="krona-glass-nav"
 			sx={{
 				display: 'flex',
 				alignItems: 'center',
 				justifyContent: 'space-between',
 				px: { xs: 2, sm: '36px' },
 				py: 0,
-				bgcolor: 'transparent',
 				height: 'var(--krona-top-height, 60px)',
 				minHeight: 'var(--krona-top-height, 60px)',
 				maxHeight: 'var(--krona-top-height, 60px)',
@@ -28,11 +27,7 @@ export default function AuthTopBar({ title }: AuthTopBarProps) {
 				top: 0,
 				left: 0,
 				right: 0,
-				borderBottom: '1px solid rgba(255,255,255,0.24)',
 				zIndex: 1300,
-				background: 'rgba(24,24,28,0.42)',
-				backdropFilter: 'blur(20px) saturate(160%)',
-				WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 			}}
 		>
 			<JoyLink
@@ -43,11 +38,18 @@ export default function AuthTopBar({ title }: AuthTopBarProps) {
 					display: 'flex',
 					alignItems: 'center',
 					gap: 1,
-					color: '#fff',
+					color: 'var(--km-text)',
 					'&:hover': { opacity: 0.92 },
 				}}
 			>
-				<Logo width={40} height={40} />
+				<span
+					className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white"
+					style={{
+						background: 'var(--km-gradient)',
+					}}
+				>
+					K
+				</span>
 				<Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
 					<Typography
 						level="title-lg"
@@ -55,17 +57,17 @@ export default function AuthTopBar({ title }: AuthTopBarProps) {
 							fontFamily: "'Poppins', Poppins, sans-serif",
 							fontWeight: 700,
 							letterSpacing: '0.5px',
-							color: '#fff',
+							color: 'var(--km-text)',
 							fontSize: { xs: 18, sm: 20 },
 						}}
 					>
-						KRONA
+						Krona
 					</Typography>
 					{title ? (
 						<Typography
 							level="body-md"
 							sx={{
-								color: 'rgba(255,255,255,0.72)',
+								color: 'var(--km-text-muted)',
 								fontWeight: 500,
 								display: { xs: 'none', sm: 'inline' },
 							}}
@@ -76,15 +78,18 @@ export default function AuthTopBar({ title }: AuthTopBarProps) {
 				</Box>
 			</JoyLink>
 
-			<JoyLink
-				component={NextLink}
-				href="/landing"
-				level="body-sm"
-				fontWeight={600}
-				sx={{ color: 'rgba(255,255,255,0.88)' }}
-			>
-				Home
-			</JoyLink>
-		</Sheet>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+				<ThemeToggleButton />
+				<JoyLink
+					component={NextLink}
+					href="/landing"
+					level="body-sm"
+					fontWeight={600}
+					sx={{ color: 'var(--km-text-muted)', '&:hover': { color: 'var(--km-text)' } }}
+				>
+					Home
+				</JoyLink>
+			</Box>
+		</Box>
 	);
 }
