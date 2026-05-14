@@ -120,7 +120,6 @@ const plans = {
 
 export default function App() {
 	const router = useRouter();
-	const supabase = createClient();
 	const [tab, setTab] = React.useState(0);
 	const [name, setName] = React.useState('John Doe');
 	const [email, setEmail] = React.useState('john@example.com');
@@ -979,6 +978,7 @@ export default function App() {
 											color="neutral"
 											onClick={async () => {
 												try {
+													const supabase = createClient();
 													await supabase.auth.signOut();
 													router.push('/login');
 												} catch {}

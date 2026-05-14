@@ -23,7 +23,6 @@ import TopLanding from '@/components/TopLanding';
 
 export default function LoginPage() {
 	const router = useRouter();
-	const supabase = createClient();
 	const [email, setEmail] = React.useState('');
 	const [password, setPassword] = React.useState('');
 	const [submitted, setSubmitted] = React.useState(false);
@@ -55,6 +54,7 @@ export default function LoginPage() {
 		setLoading(true);
 
 		try {
+			const supabase = createClient();
 			const { data, error } = await supabase.auth.signInWithPassword({
 				email,
 				password,
@@ -82,6 +82,7 @@ export default function LoginPage() {
 		setLoading(true);
 		setError('');
 
+		const supabase = createClient();
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
@@ -97,6 +98,7 @@ export default function LoginPage() {
 
 	const handleTwitterSignIn = async () => {
 		setLoading(true);
+		const supabase = createClient();
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'twitter',
 			options: {
@@ -117,6 +119,7 @@ export default function LoginPage() {
 		}
 		try {
 			setLoading(true);
+			const supabase = createClient();
 			const { error } = await supabase.auth.resetPasswordForEmail(email, {
 				redirectTo: `${window.location.origin}/auth/update-password`,
 			});

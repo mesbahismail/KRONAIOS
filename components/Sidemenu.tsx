@@ -73,7 +73,6 @@ const TRANSITION = `0.36s ${EASE}`;
 export default function Sidemenu() {
 	const router = useRouter();
 	const pathname = usePathname();
-	const supabase = createClient();
 
 	const [collapsed, setCollapsed] = usePersistentCollapsedState();
 	const [menuAnchorEl, setMenuAnchorEl] = React.useState<HTMLElement | null>(
@@ -125,6 +124,7 @@ export default function Sidemenu() {
 
 	const handleLogout = async () => {
 		closeUserMenu();
+		const supabase = createClient();
 		await supabase.auth.signOut();
 		router.push('/landing');
 		router.refresh();

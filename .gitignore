@@ -36,6 +36,10 @@ yarn-error.log*
 # vercel
 .vercel
 
-# typescript
+# caches
+.turbo
+.eslintcache
 *.tsbuildinfo
+
+# typescript
 next-env.d.ts
