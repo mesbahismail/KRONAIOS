@@ -2,7 +2,8 @@
 //const allowOauth = true
 const allowOauth = process.env.ALLOW_OAUTH === 'true';
 const allowEmail = process.env.ALLOW_EMAIL === 'true';
-const allowPassword = process.env.ALLOW_PASSWORD === 'true';
+// Default on when unset so CI/Vercel builds succeed without copying .env (set ALLOW_PASSWORD=false to disable)
+const allowPassword = process.env.ALLOW_PASSWORD !== 'false';
 
 // Boolean toggle to determine whether auth interface should route through server or client
 // (Currently set to false because screen sometimes flickers with server redirects)

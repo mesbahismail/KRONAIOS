@@ -28,9 +28,10 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html className="dark" lang="en">
+		<html className="dark" lang="en" suppressHydrationWarning>
 			<body
 				className={`${poppins.variable} ${poppinsMono.variable} antialiased`}
+				suppressHydrationWarning
 			>
 				<Providers>
 					<div className="flex min-h-screen flex-col">
