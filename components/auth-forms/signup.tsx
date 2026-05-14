@@ -12,9 +12,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 
-import { signUp } from '@/utils/auth-helpers/server';
+import { completeSignUpProfile, signUpStep1 } from '@/utils/auth-helpers/server';
 
-// Define prop type with allowEmail boolean
 interface SignUpProps {
 	allowEmail: boolean;
 	redirectMethod: string;
@@ -23,7 +22,7 @@ interface SignUpProps {
 export default function SignUp(props: SignUpProps) {
 	void props;
 	const router = useRouter();
-	const [step, setStep] = React.useState<1 | 2>(1);
+	const [phase, setPhase] = React.useState<'essentials' | 'profile'>('essentials');
 	const [firstName, setFirstName] = React.useState('');
 	const [lastName, setLastName] = React.useState('');
 	const [email, setEmail] = React.useState('');
@@ -35,28 +34,46 @@ export default function SignUp(props: SignUpProps) {
 	const [vacationDays, setVacationDays] = React.useState('');
 	const [workingDays, setWorkingDays] = React.useState<number[]>([1, 2, 3, 4, 5]);
 
-	const { mutate: submit, isPending } = useMutation({
-		mutationFn: signUp,
+	const { mutate: submitStep1, isPending: isCreating } = useMutation({
+		mutationFn: signUpStep1,
 		onError: () => {
 			toast.error('Something went wrong. Please try again.');
 		},
-		onSuccess: async (result: {
+		onSuccess: (result: {
 			type: string;
 			message: string;
+			needsEmailVerification?: boolean;
 			data?: { email: string; name: string; userId: string };
 		}) => {
 			if (result.type === 'error') {
-				toast.error(result.message.toString());
-			} else {
-				toast.success(result.message.toString());
-				if (result.message.toLowerCase().includes('confirmation link')) {
-					router.push('/signin/email_verification');
-					return;
-				}
-				router.push('/timer');
+				toast.error(result.message);
+				return;
 			}
+			toast.success(result.message);
+			if (result.needsEmailVerification) {
+				router.push('/signin/email_verification');
+				return;
+			}
+			setPhase('profile');
 		},
 	});
+
+	const { mutate: submitProfile, isPending: isSavingProfile } = useMutation({
+		mutationFn: completeSignUpProfile,
+		onError: () => {
+			toast.error('Something went wrong. Please try again.');
+		},
+		onSuccess: (result: { type: string; message: string }) => {
+			if (result.type === 'error') {
+				toast.error(result.message);
+				return;
+			}
+			toast.success(result.message);
+			router.push('/timer');
+		},
+	});
+
+	const isPending = isCreating || isSavingProfile;
 
 	const dayOptions = [
 		{ value: 1, label: 'Mon' },
@@ -75,32 +92,43 @@ export default function SignUp(props: SignUpProps) {
 		});
 	};
 
+	function buildProfileFormData(): FormData {
+		const formData = new FormData();
+		formData.set('job', job);
+		formData.set('daily_work_hours', dailyWorkHours);
+		formData.set('goal', goal);
+		formData.set('vacation_days', vacationDays);
+		workingDays.forEach((day) => formData.append('working_days', String(day)));
+		return formData;
+	}
+
 	return (
 		<div>
 			<form
 				className="mt-6"
 				onSubmit={(e) => {
 					e.preventDefault();
-					const formData = new FormData();
-					formData.set('first_name', firstName);
-					formData.set('last_name', lastName);
-					formData.set('email', email);
-					formData.set('birth_date', birthDate);
-					formData.set('password', password);
-					formData.set('job', job);
-					formData.set('daily_work_hours', dailyWorkHours);
-					formData.set('goal', goal);
-					formData.set('vacation_days', vacationDays);
-					workingDays.forEach((day) => formData.append('working_days', String(day)));
-					submit(formData);
+					if (phase === 'essentials') {
+						const formData = new FormData();
+						formData.set('first_name', firstName);
+						formData.set('last_name', lastName);
+						formData.set('email', email);
+						formData.set('birth_date', birthDate);
+						formData.set('password', password);
+						submitStep1(formData);
+						return;
+					}
+					submitProfile(buildProfileFormData());
 				}}
 			>
 				<FieldGroup>
 					<FieldSet>
-						<p className="text-xs text-muted-foreground">
-							Step {step} of 2 {step === 1 ? '(required)' : '(optional)'}
+						<p className="text-xs text-[var(--km-text-muted)]">
+							{phase === 'essentials'
+								? 'Step 1 of 2 — Create your account'
+								: 'Step 2 of 2 — Personalize your workspace (optional)'}
 						</p>
-						{step === 1 && (
+						{phase === 'essentials' && (
 							<>
 								<Field>
 									<FieldLabel>{'First Name'}</FieldLabel>
@@ -174,8 +202,12 @@ export default function SignUp(props: SignUpProps) {
 								</Field>
 							</>
 						)}
-						{step === 2 && (
+						{phase === 'profile' && (
 							<>
+								<p className="mb-4 text-sm leading-relaxed text-[var(--km-text-muted)]">
+									Add your work rhythm so Krona can tailor your dashboard. You can change
+									this anytime in settings.
+								</p>
 								<Field>
 									<FieldLabel>{'Job'}</FieldLabel>
 									<Input
@@ -221,7 +253,7 @@ export default function SignUp(props: SignUpProps) {
 											<Label
 												key={day.value}
 												htmlFor={`working_day_${day.value}`}
-												className="flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs"
+												className="flex items-center gap-2 rounded-md border border-[var(--km-border)] px-2.5 py-2 text-xs"
 											>
 												<Checkbox
 													id={`working_day_${day.value}`}
@@ -236,7 +268,7 @@ export default function SignUp(props: SignUpProps) {
 									</div>
 								</Field>
 								<Field>
-									<FieldLabel>{'Vacation days'}</FieldLabel>
+									<FieldLabel>{'Vacation days per year'}</FieldLabel>
 									<Input
 										disabled={isPending}
 										id="vacation_days"
@@ -253,20 +285,20 @@ export default function SignUp(props: SignUpProps) {
 							</>
 						)}
 					</FieldSet>
-					<div className="flex items-center gap-2">
-						{step === 2 && (
+					<div className="flex flex-wrap items-center gap-2">
+						{phase === 'profile' && (
 							<Button
 								disabled={isPending}
 								type="button"
 								variant="outline"
-								onClick={() => setStep(1)}
+								onClick={() => setPhase('essentials')}
 							>
 								{'Back'}
 							</Button>
 						)}
-						{step === 1 ? (
+						{phase === 'essentials' ? (
 							<Button
-								type="button"
+								type="submit"
 								disabled={
 									isPending ||
 									!firstName.trim() ||
@@ -275,17 +307,21 @@ export default function SignUp(props: SignUpProps) {
 									!birthDate ||
 									!password.trim()
 								}
-								onClick={() => setStep(2)}
 							>
-								{'Next'}
+								{isCreating ? 'Creating account…' : 'Create account & continue'}
 							</Button>
 						) : (
 							<>
 								<Button disabled={isPending} type="submit">
-									{'Create account'}
+									{isSavingProfile ? 'Saving…' : 'Save & go to timer'}
 								</Button>
-								<Button disabled={isPending} type="submit" variant="ghost">
-									{'Skip optional & create'}
+								<Button
+									disabled={isPending}
+									type="button"
+									variant="ghost"
+									onClick={() => submitProfile(buildProfileFormData())}
+								>
+									{'Skip for now'}
 								</Button>
 							</>
 						)}

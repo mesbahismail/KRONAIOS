@@ -173,9 +173,10 @@ export async function signInWithPassword(
 	}
 }
 
-export async function signUp(formData: FormData): Promise<{
+export async function signUpStep1(formData: FormData): Promise<{
 	message: string;
 	type: string;
+	needsEmailVerification?: boolean;
 	data?: { email: string; name: string; userId: string };
 }> {
 	const callbackURL = getURL('/auth/callback');
@@ -186,14 +187,6 @@ export async function signUp(formData: FormData): Promise<{
 	const email = String(formData.get('email')).trim();
 	const birthDate = String(formData.get('birth_date')).trim();
 	const password = String(formData.get('password')).trim();
-	const job = String(formData.get('job') ?? '').trim();
-	const dailyWorkHoursRaw = String(formData.get('daily_work_hours') ?? '').trim();
-	const goal = String(formData.get('goal') ?? '').trim();
-	const vacationDaysRaw = String(formData.get('vacation_days') ?? '').trim();
-	const workingDays = formData
-		.getAll('working_days')
-		.map((day) => Number(String(day)))
-		.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
 
 	const fullName = `${firstName} ${lastName}`.trim();
 
@@ -213,27 +206,10 @@ export async function signUp(formData: FormData): Promise<{
 		return { type: 'error', message: 'Password must be at least 6 characters.' };
 	}
 
-	let dailyWorkHours: number | null = null;
-	if (dailyWorkHoursRaw) {
-		const parsed = Number(dailyWorkHoursRaw);
-		if (Number.isNaN(parsed) || parsed < 0 || parsed > 24) {
-			return { type: 'error', message: 'Daily work hours must be between 0 and 24.' };
-		}
-		dailyWorkHours = parsed;
-	}
-
-	let vacationDays: number | null = null;
-	if (vacationDaysRaw) {
-		const parsed = Number(vacationDaysRaw);
-		if (Number.isNaN(parsed) || parsed < 0 || parsed > 366) {
-			return { type: 'error', message: 'Vacation days must be between 0 and 366.' };
-		}
-		vacationDays = parsed;
-	}
-
 	try {
 		const supabase = await createClient();
 
+		// Core metadata only — DB trigger `handle_new_krona_user` creates `public.personal` row
 		const { error, data } = await supabase.auth.signUp({
 			email,
 			password,
@@ -244,11 +220,7 @@ export async function signUp(formData: FormData): Promise<{
 					first_name: firstName,
 					last_name: lastName,
 					birth_date: birthDate,
-					job: job || null,
-					daily_work_hours: dailyWorkHours,
-					goal: goal || null,
-					working_days: workingDays,
-					vacation_days: vacationDays,
+					working_days: [1, 2, 3, 4, 5],
 				},
 			},
 		});
@@ -271,16 +243,26 @@ export async function signUp(formData: FormData): Promise<{
 		}
 
 		if (data.session) {
+			cookieStore.set('krona_signup_step2', '1', {
+				path: '/',
+				maxAge: 60 * 60,
+				httpOnly: true,
+				sameSite: 'lax',
+				secure: process.env.NODE_ENV === 'production',
+			});
 			return {
-				message: 'Your account has been created.',
+				message:
+					'Account created. Add a few details about how you work — or skip to the timer.',
 				type: 'success',
-				data: { email: email, name: fullName, userId: data.user?.id || '' },
+				needsEmailVerification: false,
+				data: { email, name: fullName, userId: data.user?.id || '' },
 			};
 		}
+
 		if (
 			data.user &&
 			data.user.identities &&
-			data.user.identities.length == 0
+			data.user.identities.length === 0
 		) {
 			return {
 				type: 'error',
@@ -288,15 +270,18 @@ export async function signUp(formData: FormData): Promise<{
 					'There is already an account associated with this email address. Try resetting your password.',
 			};
 		}
+
 		if (data.user) {
 			cookieStore.set('signupEmail', email, { path: '/' });
 			return {
 				message:
-					'Please check your email for a confirmation link. You may now close this tab.',
+					'Please check your email for a confirmation link. After verifying, sign in to finish setup.',
 				type: 'success',
-				data: { email: email, name: fullName, userId: data.user.id },
+				needsEmailVerification: true,
+				data: { email, name: fullName, userId: data.user.id },
 			};
 		}
+
 		return {
 			type: 'error',
 			message: 'Something went wrong. You could not be signed up.',
@@ -308,6 +293,106 @@ export async function signUp(formData: FormData): Promise<{
 			return { type: 'error', message: mapped };
 		}
 		return { type: 'error', message: `Sign up failed. ${mapped}` };
+	}
+}
+
+export async function completeSignUpProfile(formData: FormData): Promise<{
+	message: string;
+	type: string;
+}> {
+	const cookieStore = await cookies();
+
+	const job = String(formData.get('job') ?? '').trim();
+	const dailyWorkHoursRaw = String(formData.get('daily_work_hours') ?? '').trim();
+	const goal = String(formData.get('goal') ?? '').trim();
+	const vacationDaysRaw = String(formData.get('vacation_days') ?? '').trim();
+	const workingDays = formData
+		.getAll('working_days')
+		.map((day) => Number(String(day)))
+		.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+
+	let dailyWorkHours = 0;
+	if (dailyWorkHoursRaw) {
+		const parsed = Number(dailyWorkHoursRaw);
+		if (Number.isNaN(parsed) || parsed < 0 || parsed > 24) {
+			return { type: 'error', message: 'Daily work hours must be between 0 and 24.' };
+		}
+		dailyWorkHours = parsed;
+	}
+
+	let vacationDays = 0;
+	if (vacationDaysRaw) {
+		const parsed = Number(vacationDaysRaw);
+		if (Number.isNaN(parsed) || parsed < 0 || parsed > 366) {
+			return { type: 'error', message: 'Vacation days must be between 0 and 366.' };
+		}
+		vacationDays = Math.round(parsed);
+	}
+
+	const workingDaysFinal =
+		workingDays.length > 0 ? workingDays : [1, 2, 3, 4, 5];
+
+	try {
+		const supabase = await createClient();
+		const {
+			data: { user },
+		} = await supabase.auth.getUser();
+
+		if (!user) {
+			return {
+				type: 'error',
+				message: 'You must be signed in to save your profile. Please sign in again.',
+			};
+		}
+
+		const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+		const fn = String(meta.first_name ?? '').trim() || 'User';
+		const ln = String(meta.last_name ?? '').trim();
+		const bd =
+			typeof meta.birth_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.birth_date)
+				? meta.birth_date
+				: null;
+
+		const row = {
+			user_id: user.id,
+			email_address: user.email ?? '',
+			first_name: fn,
+			last_name: ln,
+			birthday: bd,
+			profession: job || null,
+			work_hours_target_daily: dailyWorkHours,
+			goal: goal || null,
+			working_days: workingDaysFinal,
+			vacation_days: vacationDays,
+		};
+
+		const { error: personalError } = await supabase
+			.from('personal')
+			.upsert(row, { onConflict: 'user_id' });
+
+		if (personalError) {
+			return {
+				type: 'error',
+				message: `Could not save profile: ${personalError.message}`,
+			};
+		}
+
+		await supabase.auth.updateUser({
+			data: {
+				job: job || null,
+				daily_work_hours: dailyWorkHours,
+				goal: goal || null,
+				vacation_days: vacationDays,
+				working_days: workingDaysFinal,
+			},
+		});
+
+		cookieStore.delete('krona_signup_step2');
+		revalidatePath('/timer');
+		return { type: 'success', message: 'Your profile is saved. Welcome to Krona!' };
+	} catch (error) {
+		const msg = error instanceof Error ? error.message : 'An unknown error occurred';
+		return { type: 'error', message: formatAuthNetworkError(msg) };
 	}
 }
 

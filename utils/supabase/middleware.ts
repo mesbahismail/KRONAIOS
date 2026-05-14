@@ -83,12 +83,17 @@ export async function updateSession(request: NextRequest) {
 			}
 		}
 
+		// Let new users finish signup step 2 on /signin/signup before sending them to /timer
+		const finishingSignupStep2 =
+			request.cookies.get('krona_signup_step2')?.value === '1' &&
+			pathname.startsWith('/signin/signup');
+
 		if (
 			user &&
 			(pathname === '/' ||
 				pathname.startsWith('/landing') ||
-				pathname.startsWith('/signin') ||
-				pathname.startsWith('/login'))
+				pathname.startsWith('/login') ||
+				(pathname.startsWith('/signin') && !finishingSignupStep2))
 		) {
 			const redirect = NextResponse.redirect(
 				new URL('/timer', request.nextUrl.origin),
