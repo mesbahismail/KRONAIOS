@@ -26,6 +26,30 @@ export const getURL = (path: string = '') => {
 	return path ? `${url}/${path}` : url;
 };
 
+/** Turn generic Node/fetch errors from Supabase into actionable copy for server actions */
+export function formatAuthNetworkError(message: string): string {
+	const m = message.toLowerCase();
+	if (
+		m.includes('fetch failed') ||
+		m.includes('failed to fetch') ||
+		m.includes('networkerror') ||
+		m.includes('network request failed') ||
+		m.includes('econnrefused') ||
+		m.includes('enotfound') ||
+		m.includes('getaddrinfo') ||
+		m.includes('certificate') ||
+		m.includes('ssl')
+	) {
+		return (
+			'Cannot reach Supabase from the server. Check Vercel → Environment Variables: ' +
+			'NEXT_PUBLIC_SUPABASE_URL must be your exact Project URL (https://<ref>.supabase.co from Supabase → Settings → API), ' +
+			'and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY must match that project. ' +
+			'Redeploy after saving env. A wrong hostname causes DNS errors and "fetch failed".'
+		);
+	}
+	return message;
+}
+
 export const calculateTrialEndUnixTimestamp = (
 	trialPeriodDays: number | null | undefined,
 ) => {

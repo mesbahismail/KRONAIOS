@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { createClient } from '@/utils/supabase/server';
-import { getURL, getErrorRedirect, getStatusRedirect } from '@/utils/helpers';
+import { getURL, getErrorRedirect, getStatusRedirect, formatAuthNetworkError } from '@/utils/helpers';
 import { getAuthTypes } from '@/utils/auth-helpers/settings';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
@@ -198,26 +198,26 @@ export async function signUp(formData: FormData): Promise<{
 	const fullName = `${firstName} ${lastName}`.trim();
 
 	if (!isValidEmail(email)) {
-		throw new Error('Invalid email address.');
+		return { type: 'error', message: 'Invalid email address.' };
 	}
 	if (!firstName || !lastName) {
-		throw new Error('First name and last name are required.');
+		return { type: 'error', message: 'First name and last name are required.' };
 	}
 	if (!birthDate) {
-		throw new Error('Birth date is required.');
+		return { type: 'error', message: 'Birth date is required.' };
 	}
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
-		throw new Error('Birth date format is invalid.');
+		return { type: 'error', message: 'Birth date format is invalid.' };
 	}
 	if (!password || password.length < 6) {
-		throw new Error('Password must be at least 6 characters.');
+		return { type: 'error', message: 'Password must be at least 6 characters.' };
 	}
 
 	let dailyWorkHours: number | null = null;
 	if (dailyWorkHoursRaw) {
 		const parsed = Number(dailyWorkHoursRaw);
 		if (Number.isNaN(parsed) || parsed < 0 || parsed > 24) {
-			throw new Error('Daily work hours must be between 0 and 24.');
+			return { type: 'error', message: 'Daily work hours must be between 0 and 24.' };
 		}
 		dailyWorkHours = parsed;
 	}
@@ -226,15 +226,14 @@ export async function signUp(formData: FormData): Promise<{
 	if (vacationDaysRaw) {
 		const parsed = Number(vacationDaysRaw);
 		if (Number.isNaN(parsed) || parsed < 0 || parsed > 366) {
-			throw new Error('Vacation days must be between 0 and 366.');
+			return { type: 'error', message: 'Vacation days must be between 0 and 366.' };
 		}
 		vacationDays = parsed;
 	}
 
-	const supabase = await createClient();
-
 	try {
-		// Sign up the user
+		const supabase = await createClient();
+
 		const { error, data } = await supabase.auth.signUp({
 			email,
 			password,
@@ -255,24 +254,41 @@ export async function signUp(formData: FormData): Promise<{
 		});
 
 		if (error) {
-			const message =
+			const raw =
 				error.message === 'Database error saving new user' ? '' : error.message;
-			throw new Error('Sign up failed. ' + message);
-		} else if (data.session) {
+			const mapped = raw ? formatAuthNetworkError(raw) : '';
+			if (mapped && !mapped.startsWith('Cannot reach')) {
+				return { type: 'error', message: `Sign up failed. ${mapped}` };
+			}
+			if (mapped) {
+				return { type: 'error', message: mapped };
+			}
+			return {
+				type: 'error',
+				message:
+					'Sign up failed. Database error while saving your profile. If this persists, contact support.',
+			};
+		}
+
+		if (data.session) {
 			return {
 				message: 'Your account has been created.',
 				type: 'success',
 				data: { email: email, name: fullName, userId: data.user?.id || '' },
 			};
-		} else if (
+		}
+		if (
 			data.user &&
 			data.user.identities &&
 			data.user.identities.length == 0
 		) {
-			throw new Error(
-				'There is already an account associated with this email address. Try resetting your password.',
-			);
-		} else if (data.user) {
+			return {
+				type: 'error',
+				message:
+					'There is already an account associated with this email address. Try resetting your password.',
+			};
+		}
+		if (data.user) {
 			cookieStore.set('signupEmail', email, { path: '/' });
 			return {
 				message:
@@ -280,15 +296,18 @@ export async function signUp(formData: FormData): Promise<{
 				type: 'success',
 				data: { email: email, name: fullName, userId: data.user.id },
 			};
-		} else {
-			throw new Error('Something went wrong. You could not be signed up.');
 		}
+		return {
+			type: 'error',
+			message: 'Something went wrong. You could not be signed up.',
+		};
 	} catch (error) {
-		if (error instanceof Error) {
-			return { message: error.message, type: 'error' };
-		} else {
-			return { message: 'An unknown error occurred', type: 'error' };
+		const msg = error instanceof Error ? error.message : 'An unknown error occurred';
+		const mapped = formatAuthNetworkError(msg);
+		if (mapped.startsWith('Cannot reach')) {
+			return { type: 'error', message: mapped };
 		}
+		return { type: 'error', message: `Sign up failed. ${mapped}` };
 	}
 }
 
