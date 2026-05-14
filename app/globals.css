@@ -49,7 +49,6 @@
   --krona-nav-gap: 32px;
   --krona-top-gap: 24px;
   --krona-top-height: 60px;
-  --krona-agent-height: 60px;
   --krona-floating-offset: 0px;
   --krona-control-height: 40px;
   --krona-accent-gradient: linear-gradient(45deg, #6320DE 0%, #534FFF 34%, #15A1F1 68%, #00BDD3 100%);
@@ -97,7 +96,7 @@
   padding-top: calc(var(--krona-top-height) + var(--krona-top-gap));
   padding-left: var(--krona-page-gap-mobile);
   padding-right: var(--krona-page-gap-mobile);
-  padding-bottom: calc(var(--krona-agent-height) + var(--krona-nav-gap));
+  padding-bottom: var(--krona-nav-gap);
   transition: margin-left 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

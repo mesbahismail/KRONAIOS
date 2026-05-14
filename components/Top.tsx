@@ -58,7 +58,6 @@ export default function Top({ title = 'Timer' }: TopProps) {
 	const navItems = [
 		{ path: '/timer', label: 'Timer' },
 		{ path: '/projects', label: 'Projects' },
-		{ path: '/boost', label: 'Boost' },
 		{ path: '/performance', label: 'Performance' },
 		{ path: '/routine', label: 'Routine' },
 		{ path: '/invoices', label: 'Invoices' },

@@ -16,7 +16,6 @@ const HIDE_FOOTER_PATHS = new Set([
 const HIDE_FOOTER_PREFIXES = [
 	'/timer',
 	'/projects',
-	'/boost',
 	'/performance',
 	'/routine',
 	'/invoices',

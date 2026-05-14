@@ -27,7 +27,6 @@ import {
 	DollarSign,
 	Bell,
 	Settings,
-	Zap,
 	Folder,
 	User,
 	CircleHelp,
@@ -85,7 +84,6 @@ export default function Sidemenu() {
 	const navItems = [
 		{ path: '/timer', icon: <Clock size={20} />, label: 'Timer' },
 		{ path: '/projects', icon: <Folder size={20} />, label: 'Projects' },
-		{ path: '/boost', icon: <Zap size={20} />, label: 'Boost' },
 		{ path: '/performance', icon: <BarChart3 size={20} />, label: 'Performance' },
 		{ path: '/routine', icon: <Calendar size={20} />, label: 'Routine' },
 		{ path: '/invoices', icon: <FileCheck size={20} />, label: 'Invoices' },

@@ -17,7 +17,7 @@ import TabPanel from '@mui/joy/TabPanel';
 import Sidemenu from '@/components/Sidemenu';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
-import { Sun, MoonIcon, Lightbulb } from 'lucide-react';
+import { Sun, MoonIcon } from 'lucide-react';
 import { usePomodoro } from '@/components/PomodoroContext';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
@@ -517,35 +517,25 @@ export default function App() {
 							sx={{
 								display: 'flex',
 								flexDirection: { xs: 'column', md: 'row' },
-								justifyContent: { xs: 'flex-start', md: 'space-between' },
-								alignItems: { xs: 'stretch', md: 'center' },
+								justifyContent: 'center',
+								alignItems: 'center',
 								width: '100%',
 								mb: 4,
 							}}
 						>
-							{/* Left spacer (10%) */}
 							<Box
 								sx={{
-									width: { xs: 0, md: '10%' },
-									display: { xs: 'none', md: 'block' },
-								}}
-							/>
-
-							{/* Tabs (centered in remaining 80%) */}
-							<Box
-								sx={{
-									flex: { xs: '1 1 auto', md: '0 0 40%' },
 									display: 'flex',
-									justifyContent: { xs: 'center', md: 'flex-start' },
+									justifyContent: 'center',
 									alignItems: 'center',
 									flexWrap: { xs: 'wrap', md: 'nowrap' },
 									gap: '8px',
 									width: { xs: '100%', md: '600px' },
 									background: 'transparent',
 									borderRadius: '100px',
-										border: '1px solid rgba(255,255,255,0.24)',
-										boxShadow: 'none',
-										p: 0.5,
+									border: '1px solid rgba(255,255,255,0.24)',
+									boxShadow: 'none',
+									p: 0.5,
 									height: 48,
 									minHeight: 48,
 									maxHeight: 48,
@@ -566,63 +556,22 @@ export default function App() {
 											maxHeight: 40,
 											borderRadius: '100px',
 											px: 2.5,
-												color: '#fff',
+											color: '#fff',
+											background:
+												selectedPeriod === period.key
+													? 'var(--krona-accent-gradient)'
+													: 'transparent',
+											'&:hover': {
 												background:
 													selectedPeriod === period.key
-														? 'var(--krona-accent-gradient)'
-														: 'transparent',
-												'&:hover': {
-													background:
-														selectedPeriod === period.key
-															? 'var(--krona-accent-gradient-hover)'
-															: 'rgba(255,255,255,0.08)',
-												},
+														? 'var(--krona-accent-gradient-hover)'
+														: 'rgba(255,255,255,0.08)',
+											},
 										}}
 									>
 										{period.label}
 									</Button>
 								))}
-							</Box>
-
-							{/* Spacer between tabs and button (10%) */}
-							<Box
-								sx={{
-									width: { xs: 0, md: '10%' },
-									display: { xs: 'none', md: 'block' },
-								}}
-							/>
-
-							{/* Improve Productivity Button (right edge, 20%) */}
-							<Box
-								sx={{
-									flex: { xs: '1 1 auto', md: '0 0 20%' },
-									display: 'flex',
-									justifyContent: { xs: 'stretch', md: 'flex-end' },
-									mt: { xs: 2, md: 0 },
-								}}
-							>
-								<Button
-									component="a"
-									href="/boost"
-									startDecorator={<Lightbulb color="#fff" size={20} />}
-									sx={{
-										background: 'var(--krona-accent-gradient)',
-										color: '#fff',
-										height: '48px',
-										borderRadius: '24px',
-										px: 2.5,
-										py: 1.2,
-										fontWeight: 500,
-										fontSize: '16px',
-										boxShadow: '0 2px 8px 0 rgba(96,97,243,0.18)',
-										'&:hover': {
-											background: 'var(--krona-accent-gradient-hover)',
-										},
-									}}
-									fullWidth
-								>
-									Improve Productivity
-								</Button>
 							</Box>
 						</Box>
 
