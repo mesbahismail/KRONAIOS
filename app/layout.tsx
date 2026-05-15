@@ -30,6 +30,13 @@ export default function RootLayout({
 }>) {
 	return (
 		<html className="dark" lang="en" suppressHydrationWarning>
+			<head>
+				<script
+					dangerouslySetInnerHTML={{
+						__html: `(function(){try{var t=localStorage.getItem('krona-theme');var r=document.documentElement;if(t==='light')r.classList.remove('dark');else if(t==='dark')r.classList.add('dark');}catch(e){}})();`,
+					}}
+				/>
+			</head>
 			<body
 				className={`${poppins.variable} ${poppinsMono.variable} antialiased`}
 				suppressHydrationWarning

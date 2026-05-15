@@ -16,8 +16,8 @@ import Tab from '@mui/joy/Tab';
 import TabPanel from '@mui/joy/TabPanel';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
-import { Sun, MoonIcon } from 'lucide-react';
 import { usePomodoroStats } from '@/components/PomodoroContext';
+import { kronaTabBarSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -230,29 +230,58 @@ function PomodoroPerformanceStats() {
 	);
 }
 
-function GraphPlaceholder() {
+function WorkHoursChart({
+	days,
+}: {
+	days: Array<{ label: string; workHours: number }>;
+}) {
+	const max = Math.max(...days.map((d) => d.workHours), 0.25);
 	return (
-		<Sheet
-			sx={{
-				mt: 4,
-				mb: 4,
-				p: 6,
-				borderRadius: 'md',
-				bgcolor: 'background.level1',
-				maxWidth: 600,
-				mx: 'auto',
-				textAlign: 'center',
-				color: 'text.secondary',
-				fontSize: 22,
-				fontWeight: 500,
-				letterSpacing: 0.5,
-			}}
-		>
-			<span role="img" aria-label="chart" style={{ fontSize: 32 }}>
-				📈
-			</span>
-			&nbsp;Graph coming soon!
-		</Sheet>
+		<Box sx={{ ...kronaWidgetCardSx, mt: 3, p: 3, height: 'auto' }}>
+			<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 2 }}>
+				Focus time (timer · last 7 days)
+			</Typography>
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'flex-end',
+					gap: 1,
+					height: 140,
+				}}
+			>
+				{days.map((d) => (
+					<Box
+						key={d.label}
+						sx={{
+							flex: 1,
+							display: 'flex',
+							flexDirection: 'column',
+							alignItems: 'center',
+							gap: 0.75,
+							height: '100%',
+							justifyContent: 'flex-end',
+						}}
+					>
+						<Box
+							sx={{
+								width: '100%',
+								maxWidth: 48,
+								height: `${Math.max(4, (d.workHours / max) * 100)}%`,
+								borderRadius: '8px',
+								background: 'var(--krona-accent-gradient)',
+								opacity: d.workHours > 0 ? 1 : 0.25,
+							}}
+						/>
+						<Typography
+							level="body-xs"
+							sx={{ color: 'var(--krona-text-muted)', fontSize: 11 }}
+						>
+							{d.label}
+						</Typography>
+					</Box>
+				))}
+			</Box>
+		</Box>
 	);
 }
 
@@ -260,6 +289,7 @@ export default function App() {
 	const [selectedPeriod, setSelectedPeriod] = React.useState<
 		'week' | 'month' | 'quarter' | 'year'
 	>('week');
+	const { last7Days, todayTotal, sessions } = usePomodoroStats();
 	const [metrics, setMetrics] = React.useState({
 		avgDailyWorkHours: 0,
 		avgDailyRestHours: 0,
@@ -269,7 +299,18 @@ export default function App() {
 		taskDeliveryAvgHours: 0,
 		projectDeliveryAvgHours: 0,
 		productivityScore: 'N/A',
+		timerSessions: 0,
+		totalFocusHours: 0,
+		activeProjects: 0,
 	});
+
+	const chartDays = React.useMemo(() => {
+		const arr = Array.isArray(last7Days) ? [...last7Days].reverse() : [];
+		return arr.map((d) => ({
+			label: dayjs(d.date).format('ddd'),
+			workHours: Number((d.work / 3600).toFixed(2)),
+		}));
+	}, [last7Days]);
 
 	const periods = [
 		{ key: 'week' as const, label: 'Last week' },
@@ -461,8 +502,30 @@ export default function App() {
 								? 'Fair'
 								: 'Needs work';
 
+				const workSessionRows = (sessionRows || []).filter(
+					(r) => r.session_kind === 'work',
+				);
+				const timerSessions = workSessionRows.length;
+				const totalFocusHours =
+					workSessionRows.reduce(
+						(s, r) => s + Number(r.duration_seconds || 0),
+						0,
+					) / 3600;
+				const activeProjects = (projectRows || []).length;
+
 			setMetrics({
-				avgDailyWorkHours,
+				avgDailyWorkHours:
+					avgDailyWorkHours > 0
+						? avgDailyWorkHours
+						: totalFocusHours /
+								Math.max(
+									1,
+									new Set(
+										workSessionRows.map((r) =>
+											dayjs(r.started_at).format('YYYY-MM-DD'),
+										),
+									).size,
+								),
 				avgDailyRestHours,
 				bestFocusPeriod,
 				tasksFinished,
@@ -470,6 +533,9 @@ export default function App() {
 				taskDeliveryAvgHours,
 				projectDeliveryAvgHours,
 				productivityScore,
+				timerSessions,
+				totalFocusHours,
+				activeProjects,
 			});
 		} catch {
 			/* ignore */
@@ -478,12 +544,14 @@ export default function App() {
 
 	React.useEffect(() => {
 		void loadMetrics();
-		const onSessions = () => void loadMetrics();
-		window.addEventListener('krona:sessions-updated', onSessions);
-		window.addEventListener('focus', onSessions);
+		const refresh = () => void loadMetrics();
+		window.addEventListener('krona:sessions-updated', refresh);
+		window.addEventListener('krona:tasks-updated', refresh);
+		window.addEventListener('focus', refresh);
 		return () => {
-			window.removeEventListener('krona:sessions-updated', onSessions);
-			window.removeEventListener('focus', onSessions);
+			window.removeEventListener('krona:sessions-updated', refresh);
+			window.removeEventListener('krona:tasks-updated', refresh);
+			window.removeEventListener('focus', refresh);
 		};
 	}, [loadMetrics]);
 
@@ -530,40 +598,24 @@ export default function App() {
 								mb: 4,
 							}}
 						>
-							<Box
-								sx={{
-									display: 'flex',
-									justifyContent: 'center',
-									alignItems: 'center',
-									flexWrap: { xs: 'wrap', md: 'nowrap' },
-									gap: '8px',
-									width: { xs: '100%', md: '600px' },
-									background: 'transparent',
-									borderRadius: '100px',
-									border: '1px solid rgba(255,255,255,0.24)',
-									boxShadow: 'none',
-									p: 0.5,
-									height: 48,
-									minHeight: 48,
-									maxHeight: 48,
-								}}
-							>
+							<Box sx={{ ...kronaTabBarSx, width: { xs: '100%', md: 600 } }}>
 								{periods.map((period) => (
-									<Button
+									<Box
 										key={period.key}
-										variant={selectedPeriod === period.key ? 'solid' : 'plain'}
+										component="button"
+										type="button"
+										className="krona-timer-tab"
 										onClick={() => setSelectedPeriod(period.key)}
 										sx={{
+											flex: 1,
+											border: 'none',
+											cursor: 'pointer',
 											fontWeight: 600,
-											fontSize: 16,
-											display: 'flex',
-											alignItems: 'center',
-											height: 40,
-											minHeight: 40,
-											maxHeight: 40,
-											borderRadius: '100px',
-											px: 2.5,
-											color: '#fff',
+											fontSize: 13,
+											borderRadius: '999px',
+											px: 1.5,
+											color: 'var(--krona-text)',
+											fontFamily: 'Poppins, sans-serif',
 											background:
 												selectedPeriod === period.key
 													? 'var(--krona-accent-gradient)'
@@ -572,12 +624,12 @@ export default function App() {
 												background:
 													selectedPeriod === period.key
 														? 'var(--krona-accent-gradient-hover)'
-														: 'rgba(255,255,255,0.08)',
+														: 'var(--krona-secondary-bg)',
 											},
 										}}
 									>
 										{period.label}
-									</Button>
+									</Box>
 								))}
 							</Box>
 						</Box>
@@ -648,6 +700,58 @@ export default function App() {
 								value={metrics.productivityScore}
 							/>
 						</Box>
+
+						<WorkHoursChart days={chartDays} />
+
+						<Box
+							sx={{
+								display: 'grid',
+								gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
+								gap: 2,
+								mt: 3,
+							}}
+						>
+							<Sheet sx={{ ...kronaWidgetCardSx, p: 2, height: 'auto' }}>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+									Timer sessions ({selectedPeriod})
+								</Typography>
+								<Typography level="h3" sx={{ color: 'var(--krona-text)', mt: 0.5 }}>
+									{metrics.timerSessions}
+								</Typography>
+							</Sheet>
+							<Sheet sx={{ ...kronaWidgetCardSx, p: 2, height: 'auto' }}>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+									Total focus (period)
+								</Typography>
+								<Typography level="h3" sx={{ color: 'var(--krona-text)', mt: 0.5 }}>
+									{metrics.totalFocusHours.toFixed(1)} hrs
+								</Typography>
+							</Sheet>
+							<Sheet sx={{ ...kronaWidgetCardSx, p: 2, height: 'auto' }}>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+									Today (live timer)
+								</Typography>
+								<Typography level="h3" sx={{ color: 'var(--krona-text)', mt: 0.5 }}>
+									{(todayTotal.work / 3600).toFixed(1)} hrs work ·{' '}
+									{(todayTotal.rest / 3600).toFixed(1)} hrs rest
+								</Typography>
+							</Sheet>
+						</Box>
+
+						<Sheet sx={{ ...kronaWidgetCardSx, mt: 3, p: 3, height: 'auto' }}>
+							<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 1 }}>
+								Projects & tasks
+							</Typography>
+							<Typography level="body-md" sx={{ color: 'var(--krona-text-muted)' }}>
+								{metrics.activeProjects} active projects · {metrics.tasksFinished}{' '}
+								tasks completed in period · avg delivery{' '}
+								{metrics.taskDeliveryAvgHours.toFixed(1)} hrs per task
+							</Typography>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
+								{Array.isArray(sessions) ? sessions.length : 0} recent sessions in
+								local tracker (synced with Supabase on focus)
+							</Typography>
+						</Sheet>
 					</Box>
 				</Box>
 			</Box>

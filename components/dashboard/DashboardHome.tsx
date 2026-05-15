@@ -154,6 +154,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		null,
 	);
 	const [newTaskHours, setNewTaskHours] = React.useState('1');
+	const [newTaskHasTime, setNewTaskHasTime] = React.useState(true);
+	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
+	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
 
 	const filteredTasks = React.useMemo(
@@ -168,16 +171,27 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const handleCreateTask = async () => {
 		if (!newTaskName.trim()) return;
 		setSavingTask(true);
+		const deadline = newTaskDeadline
+			? new Date(`${newTaskDeadline}T23:59:59`)
+			: null;
 		const id = await createTask({
 			name: newTaskName,
 			projectId: newTaskProjectId,
-			assignedHours: Number(newTaskHours) || 0,
+			assignedHours:
+				newTaskHasTime && newTaskHours.trim()
+					? Number(newTaskHours) || 0
+					: null,
+			deadline,
+			addToReminders: newTaskReminder && Boolean(deadline),
 		});
 		setSavingTask(false);
 		if (id) {
 			setAddOpen(false);
 			setNewTaskName('');
 			setNewTaskHours('1');
+			setNewTaskHasTime(true);
+			setNewTaskDeadline('');
+			setNewTaskReminder(false);
 			setNewTaskProjectId(null);
 		}
 	};
@@ -351,16 +365,51 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							))}
 						</Select>
 					</FormControl>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+						<Checkbox
+							checked={newTaskHasTime}
+							onChange={(e) => setNewTaskHasTime(e.target.checked)}
+							sx={{ color: 'var(--krona-text)' }}
+						/>
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+							Assign estimated time
+						</Typography>
+					</Box>
+					{newTaskHasTime && (
+						<FormControl sx={{ mb: 2 }}>
+							<FormLabel sx={{ color: 'var(--krona-text)' }}>
+								Assigned time (hours)
+							</FormLabel>
+							<Input
+								type="number"
+								slotProps={{ input: { min: 0, step: 0.25 } }}
+								value={newTaskHours}
+								onChange={(e) => setNewTaskHours(e.target.value)}
+								placeholder="Optional"
+								sx={kronaInputSx}
+							/>
+						</FormControl>
+					)}
 					<FormControl sx={{ mb: 2 }}>
-						<FormLabel sx={{ color: '#fff' }}>Assigned time (hours)</FormLabel>
+						<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
 						<Input
-							type="number"
-							slotProps={{ input: { min: 0, step: 0.25 } }}
-							value={newTaskHours}
-							onChange={(e) => setNewTaskHours(e.target.value)}
+							type="date"
+							value={newTaskDeadline}
+							onChange={(e) => setNewTaskDeadline(e.target.value)}
 							sx={kronaInputSx}
 						/>
 					</FormControl>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+						<Checkbox
+							checked={newTaskReminder}
+							disabled={!newTaskDeadline}
+							onChange={(e) => setNewTaskReminder(e.target.checked)}
+							sx={{ color: 'var(--krona-text)' }}
+						/>
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+							Add to reminders
+						</Typography>
+					</Box>
 					<Button
 						fullWidth
 						loading={savingTask}
@@ -388,7 +437,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'space-between',
-						mb: 1,
+						mb: 1.5,
 						gap: 1,
 						flexShrink: 0,
 					}}

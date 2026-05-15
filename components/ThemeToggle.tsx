@@ -3,9 +3,11 @@
 import * as React from 'react';
 import { IconButton, Tooltip } from '@mui/joy';
 import { Moon, Sun } from 'lucide-react';
+import { useColorScheme } from '@mui/joy/styles';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 
 export default function ThemeToggle() {
+	const { setMode } = useColorScheme();
 	const [dark, setDark] = React.useState(true);
 
 	React.useEffect(() => {
@@ -33,6 +35,7 @@ export default function ThemeToggle() {
 		const next = !root.classList.contains('dark');
 		root.classList.toggle('dark', next);
 		setDark(next);
+		setMode(next ? 'dark' : 'light');
 		try {
 			localStorage.setItem('krona-theme', next ? 'dark' : 'light');
 		} catch {

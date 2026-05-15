@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 import { secondsToWorkedMinutes } from '@/lib/taskTime';
+import { createReminderForTask } from '@/lib/createTaskReminder';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -218,10 +219,15 @@ export function useDashboardTasks({
 		async (input: {
 			name: string;
 			projectId: string | null;
-			assignedHours: number;
+			assignedHours: number | null;
+			deadline: Date | null;
+			addToReminders: boolean;
 		}) => {
 			const uid = userIdRef.current;
 			if (!uid || !input.name.trim()) return null;
+			const hasAssigned =
+				input.assignedHours != null && input.assignedHours > 0;
+			const hasDeadline = input.deadline != null;
 			const { data, error } = await supabase
 				.from('tasks')
 				.insert([
@@ -229,17 +235,30 @@ export function useDashboardTasks({
 						user_id: uid,
 						project_id: input.projectId || null,
 						name: input.name.trim(),
-						time_assigned_minutes: Math.round(
-							Math.max(0, input.assignedHours) * 60,
-						),
+						time_assigned_minutes: hasAssigned
+							? Math.round(input.assignedHours! * 60)
+							: 0,
+						deadline: hasDeadline ? input.deadline!.toISOString() : null,
 						status: 'pending',
-						schedule_mode: 'manual',
+						schedule_mode: hasDeadline ? 'deadline' : 'manual',
 						daily_goal_minutes: 0,
+						reminder: input.addToReminders && hasDeadline,
 					},
 				])
 				.select('id')
 				.single();
 			if (error || !data?.id) return null;
+			if (input.addToReminders && hasDeadline) {
+				try {
+					await createReminderForTask(
+						uid,
+						input.name.trim(),
+						input.deadline!,
+					);
+				} catch {
+					/* ignore */
+				}
+			}
 			await reloadTasks();
 			window.dispatchEvent(new Event('krona:tasks-updated'));
 			return data.id as string;

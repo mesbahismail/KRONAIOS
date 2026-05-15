@@ -6,12 +6,12 @@ import { Play, SkipForward, RotateCcw } from 'lucide-react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 import {
-	kronaPrimaryButtonSx,
-	kronaSecondaryIconButtonSx,
+	kronaTabBarSx,
+	kronaTimerPlayButtonSx,
+	kronaTimerSecondaryControlSx,
 } from '@/lib/kronaStyles';
 
-const SECONDARY_SIZE = 48;
-const PRIMARY_SIZE = Math.round(SECONDARY_SIZE * 1.5);
+const TIMER_STACK_GAP = 3; // 24px
 
 export default function DashboardTimerWidget({
 	selectedTaskLabel,
@@ -87,24 +87,13 @@ export default function DashboardTimerWidget({
 				display: 'flex',
 				flexDirection: 'column',
 				alignItems: 'center',
-				gap: 1.5,
+				gap: TIMER_STACK_GAP,
 				width: '100%',
 				minHeight: 0,
 				justifyContent: 'center',
 			}}
 		>
-			<Box
-				sx={{
-					width: '100%',
-					display: 'flex',
-					alignItems: 'stretch',
-					gap: 0.5,
-					borderRadius: '999px',
-					border: '1px solid rgba(255,255,255,0.24)',
-					p: 0.5,
-					boxSizing: 'border-box',
-				}}
-			>
+			<Box sx={kronaTabBarSx}>
 				{(['work', 'break', 'longBreak'] as const).map((m) => {
 					const label =
 						m === 'work' ? 'Work' : m === 'break' ? 'Short break' : 'Long break';
@@ -114,6 +103,7 @@ export default function DashboardTimerWidget({
 							key={m}
 							component="button"
 							type="button"
+							className="krona-timer-tab"
 							onClick={() => setMode(m)}
 							sx={{
 								flex: '1 1 33.333%',
@@ -121,11 +111,10 @@ export default function DashboardTimerWidget({
 								border: 'none',
 								cursor: 'pointer',
 								fontWeight: 600,
-								fontSize: { xs: 11, sm: 13 },
+								fontSize: { xs: 12, sm: 13 },
 								borderRadius: '999px',
 								px: 1,
-								py: 1,
-								color: '#fff',
+								color: 'var(--krona-text)',
 								fontFamily: 'Poppins, sans-serif',
 								background: active
 									? 'var(--krona-accent-gradient)'
@@ -134,7 +123,7 @@ export default function DashboardTimerWidget({
 								'&:hover': {
 									background: active
 										? 'var(--krona-accent-gradient-hover)'
-										: 'rgba(255,255,255,0.08)',
+										: 'var(--krona-secondary-bg)',
 								},
 							}}
 						>
@@ -147,13 +136,15 @@ export default function DashboardTimerWidget({
 			<Box sx={{ textAlign: 'center', width: '100%' }}>
 				<Typography
 					sx={{
-						fontSize: '0.95rem',
+						fontSize: { xs: '1.1rem', sm: '1.2rem' },
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'center',
 						gap: 1,
-						color: 'rgba(255,255,255,0.92)',
-						mb: 0.25,
+						color: 'var(--krona-text)',
+						opacity: 0.92,
+						mb: 0.5,
+						fontWeight: 500,
 					}}
 				>
 					{statusLine}
@@ -161,13 +152,14 @@ export default function DashboardTimerWidget({
 				<Typography
 					level="h1"
 					sx={{
-						fontSize: { xs: '44px', sm: '56px', md: '64px' },
+						fontSize: { xs: '52px', sm: '64px', md: '72px' },
 						lineHeight: 1.05,
 						background:
-							'linear-gradient(to bottom, #ffffffff, rgba(220, 220, 220, 0.64))',
+							'linear-gradient(to bottom, var(--krona-text), color-mix(in srgb, var(--krona-text) 64%, transparent))',
 						WebkitBackgroundClip: 'text',
 						WebkitTextFillColor: 'transparent',
 						letterSpacing: '-1px',
+						fontWeight: 600,
 					}}
 				>
 					{format(remaining)}
@@ -178,7 +170,7 @@ export default function DashboardTimerWidget({
 				<Typography
 					level="body-sm"
 					sx={{
-						color: 'rgba(255,255,255,0.75)',
+						color: 'var(--krona-text-muted)',
 						textAlign: 'center',
 						maxWidth: '100%',
 						px: 1,
@@ -188,30 +180,23 @@ export default function DashboardTimerWidget({
 				</Typography>
 			)}
 
-			<Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mt: 0.5 }}>
+			<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
 				<IconButton
+					className="krona-timer-control"
 					onClick={onReset}
-					sx={{
-						...kronaSecondaryIconButtonSx,
-						width: SECONDARY_SIZE,
-						height: SECONDARY_SIZE,
-					}}
+					sx={kronaTimerSecondaryControlSx}
 				>
-					<RotateCcw size={22} />
+					<RotateCcw size={18} />
 				</IconButton>
 				<IconButton
+					className="krona-timer-control--primary"
 					onClick={running ? onPause : onStart}
-					sx={{
-						...kronaPrimaryButtonSx,
-						width: PRIMARY_SIZE,
-						height: PRIMARY_SIZE,
-						borderRadius: '50%',
-					}}
+					sx={kronaTimerPlayButtonSx}
 				>
 					{!running ? (
-						<Play size={36} fill="#fff" color="#fff" />
+						<Play size={28} fill="#fff" color="#fff" />
 					) : (
-						<svg width={32} height={32} viewBox="0 0 24 24" fill="#fff">
+						<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">
 							<title>Pause</title>
 							<rect x="5" y="4" width="4" height="16" />
 							<rect x="15" y="4" width="4" height="16" />
@@ -219,14 +204,11 @@ export default function DashboardTimerWidget({
 					)}
 				</IconButton>
 				<IconButton
+					className="krona-timer-control"
 					onClick={onSkip}
-					sx={{
-						...kronaSecondaryIconButtonSx,
-						width: SECONDARY_SIZE,
-						height: SECONDARY_SIZE,
-					}}
+					sx={kronaTimerSecondaryControlSx}
 				>
-					<SkipForward size={22} />
+					<SkipForward size={18} />
 				</IconButton>
 			</Box>
 		</Box>

@@ -54,9 +54,10 @@ const theme = extendTheme({
 			styleOverrides: {
 				root: ({ ownerState }) => ({
 					fontFamily: poppins.style.fontFamily,
-					borderRadius: '999px', // fully rounded
-					minHeight: '44px',
-					height: '44px',
+					borderRadius: '999px',
+					minHeight: 'var(--krona-control-height, 32px)',
+					height: 'var(--krona-control-height, 32px)',
+					maxHeight: 'var(--krona-control-height, 32px)',
 					...(ownerState.color === 'primary' &&
 						ownerState.variant === 'solid' && {
 							backgroundColor: '#34B3F1',
@@ -136,9 +137,10 @@ const theme = extendTheme({
 			styleOverrides: {
 				root: {
 					fontFamily: poppins.style.fontFamily,
-					borderRadius: '999px', // fully rounded
-					minHeight: '44px',
-					height: '44px',
+					borderRadius: '999px',
+					minHeight: 'var(--krona-control-height, 32px)',
+					height: 'var(--krona-control-height, 32px)',
+					maxHeight: 'var(--krona-control-height, 32px)',
 				},
 			},
 		},

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { PomodoroProvider } from '@/components/PomodoroContext';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
+import KronaThemeSync from '@/components/KronaThemeSync';
 
 const queryClient = new QueryClient();
 
@@ -10,7 +11,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<PomodoroProvider>
-				<ThemeRegistry options={{ key: 'joy' }}>{children}</ThemeRegistry>
+				<ThemeRegistry options={{ key: 'joy' }}>
+					<KronaThemeSync />
+					{children}
+				</ThemeRegistry>
 				<Toaster
 					position="top-center"
 					reverseOrder={false}

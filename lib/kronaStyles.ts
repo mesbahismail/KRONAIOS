@@ -3,8 +3,8 @@ import type { SxProps } from '@mui/joy/styles/types';
 /** Nav-matching glass panel (widgets, cards). */
 export const kronaWidgetCardSx: SxProps = {
 	borderRadius: '20px',
-	border: '1px solid rgba(255,255,255,0.2)',
-	background: 'rgba(24,24,28,0.55)',
+	border: '1px solid var(--krona-surface-border)',
+	background: 'var(--krona-surface-bg)',
 	backdropFilter: 'blur(20px) saturate(160%)',
 	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 	boxShadow: 'none',
@@ -13,21 +13,27 @@ export const kronaWidgetCardSx: SxProps = {
 	minHeight: 0,
 	overflow: 'hidden',
 	height: { md: '100%' },
+	color: 'var(--krona-text)',
 };
 
 export const kronaInputSx: SxProps = {
 	'--Input-radius': '999px',
+	'--Input-minHeight': 'var(--krona-control-height)',
+	minHeight: 'var(--krona-control-height)',
 	borderRadius: '999px',
-	bgcolor: 'rgba(0,0,0,0.25)',
-	borderColor: 'rgba(255,255,255,0.2)',
-	color: '#fff',
-	'& input': { color: '#fff' },
-	'& input::placeholder': { color: 'rgba(255,255,255,0.55)' },
+	bgcolor: 'var(--krona-input-bg)',
+	borderColor: 'var(--krona-input-border)',
+	color: 'var(--krona-text)',
+	'& input': { color: 'var(--krona-text)' },
+	'& input::placeholder': { color: 'var(--krona-text-muted)' },
 };
 
 export const kronaPrimaryButtonSx: SxProps = {
 	borderRadius: '999px',
 	fontWeight: 600,
+	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	maxHeight: 'var(--krona-control-height)',
 	background: 'var(--krona-accent-gradient)',
 	color: '#fff',
 	'&:hover': {
@@ -36,17 +42,66 @@ export const kronaPrimaryButtonSx: SxProps = {
 	},
 };
 
+export const kronaSecondaryButtonSx: SxProps = {
+	borderRadius: '999px',
+	fontWeight: 600,
+	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	maxHeight: 'var(--krona-control-height)',
+	color: 'var(--krona-text)',
+	border: '1px solid var(--krona-secondary-border)',
+	background: 'var(--krona-secondary-bg)',
+	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
+};
+
 export const kronaSecondaryIconButtonSx: SxProps = {
 	borderRadius: '999px',
-	color: '#fff',
-	border: '1px solid rgba(255,255,255,0.2)',
-	background: 'rgba(255,255,255,0.06)',
-	'&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
+	color: 'var(--krona-text)',
+	border: '1px solid var(--krona-secondary-border)',
+	background: 'var(--krona-secondary-bg)',
+	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	width: 'var(--krona-control-height)',
+	minWidth: 'var(--krona-control-height)',
+	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
 };
 
 export const kronaHeaderBarSx: SxProps = {
-	borderBottom: '1px solid rgba(255,255,255,0.2)',
-	background: 'rgba(24,24,28,0.55)',
+	borderBottom: '1px solid var(--krona-surface-border)',
+	background: 'var(--krona-surface-bg)',
 	backdropFilter: 'blur(20px) saturate(160%)',
 	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+};
+
+export const kronaTabBarSx: SxProps = {
+	width: '100%',
+	display: 'flex',
+	alignItems: 'stretch',
+	gap: 0.5,
+	borderRadius: '999px',
+	border: '1px solid var(--krona-surface-border)',
+	p: 0.5,
+	boxSizing: 'border-box',
+	minHeight: 'calc(var(--krona-control-height) + 4px)',
+};
+
+export const kronaTimerPlayButtonSx: SxProps = {
+	...kronaPrimaryButtonSx,
+	minHeight: 64,
+	height: 64,
+	width: 64,
+	minWidth: 64,
+	maxHeight: 64,
+	maxWidth: 64,
+	borderRadius: '50%',
+};
+
+export const kronaTimerSecondaryControlSx: SxProps = {
+	...kronaSecondaryIconButtonSx,
+	minHeight: 32,
+	height: 32,
+	width: 32,
+	minWidth: 32,
+	maxHeight: 32,
+	maxWidth: 32,
 };
