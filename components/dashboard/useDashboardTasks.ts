@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { createClient } from '@/utils/supabase/client';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 
 export type DashboardTask = {
@@ -39,7 +39,6 @@ export function useDashboardTasks({
 	useEffect(() => {
 		(async () => {
 			try {
-				const supabase = createClient();
 				const { data: userRes } = await supabase.auth.getUser();
 				if (!userRes.user) return;
 				const { data, error } = await supabase
@@ -131,8 +130,9 @@ export function useDashboardTasks({
 		}
 	}, [selectedTaskId]);
 
-	const sortedTasks = [...tasks].sort(
-		(a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+	const sortedTasks = useMemo(
+		() => [...tasks].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+		[tasks],
 	);
 
 	const selectedTask = tasks.find((t) => t.id === selectedTaskId);

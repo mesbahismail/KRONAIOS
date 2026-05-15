@@ -12,7 +12,7 @@ import {
 } from '@mui/joy';
 import { CircleHelp, LogOut, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/utils/supabase/client';
+import { supabase } from '@/lib/supabaseClient';
 
 export default function UserAccountControls() {
 	const router = useRouter();
@@ -24,7 +24,6 @@ export default function UserAccountControls() {
 	React.useEffect(() => {
 		(async () => {
 			try {
-				const supabase = createClient();
 				const {
 					data: { user },
 				} = await supabase.auth.getUser();
@@ -63,7 +62,6 @@ export default function UserAccountControls() {
 
 	const handleLogout = async () => {
 		close();
-		const supabase = createClient();
 		await supabase.auth.signOut();
 		router.push('/landing');
 		router.refresh();

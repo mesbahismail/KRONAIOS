@@ -17,7 +17,7 @@ import TabPanel from '@mui/joy/TabPanel';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { Sun, MoonIcon } from 'lucide-react';
-import { usePomodoro } from '@/components/PomodoroContext';
+import { usePomodoroStats } from '@/components/PomodoroContext';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -168,7 +168,7 @@ function StatCard({
 }
 
 function PomodoroPerformanceStats() {
-	const { sessions } = usePomodoro();
+	const { sessions } = usePomodoroStats();
 
 	// Group by date
 	const grouped: Record<string, number> = sessions.reduce(

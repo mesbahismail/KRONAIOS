@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Box, Typography, Button, IconButton } from '@mui/joy';
 import { Play, SkipForward, RotateCcw } from 'lucide-react';
-import { usePomodoro } from '@/components/PomodoroContext';
+import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 
 export default function DashboardTimerWidget({
@@ -21,7 +21,7 @@ export default function DashboardTimerWidget({
 		skip,
 		reset,
 		format,
-	} = usePomodoro();
+	} = usePomodoroTimer();
 
 	const onStart = () => {
 		logEventSync('timer_start', { mode });

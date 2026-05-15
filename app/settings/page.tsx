@@ -25,7 +25,7 @@ import Divider from '@mui/joy/Divider';
 
 import Top from '@/components/Top';
 import Background from '@/components/Background';
-import { usePomodoro } from '@/components/PomodoroContext';
+import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -142,7 +142,7 @@ export default function App() {
 		currentUser.billingCycle as 'monthly' | 'yearly',
 	);
 	const [currentPlan, setCurrentPlan] = React.useState(currentUser.plan);
-	const { durations, setDurations } = usePomodoro();
+	const { durations, setDurations } = usePomodoroTimer();
 
 	// Notification settings
 	// Notification preferences (moved to tab 0)

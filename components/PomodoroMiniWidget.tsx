@@ -1,11 +1,11 @@
 import React from 'react';
-import { usePomodoro } from '@/components/PomodoroContext';
+import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
 import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
 
 export default function PomodoroMiniWidget() {
 	// Global provider guarantees presence; no conditional hook usage
-	const pomodoro = usePomodoro();
+	const pomodoro = usePomodoroTimer();
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		pomodoro;
 

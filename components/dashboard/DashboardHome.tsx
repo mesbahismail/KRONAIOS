@@ -16,8 +16,8 @@ import Logo from '@/components/Logo';
 import Background from '@/components/Background';
 import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
 import UserAccountControls from '@/components/UserAccountControls';
-import { usePomodoro } from '@/components/PomodoroContext';
-import { createClient } from '@/utils/supabase/client';
+import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
+import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import { useDashboardTasks } from '@/components/dashboard/useDashboardTasks';
 
@@ -103,21 +103,343 @@ function WidgetTitle({
 	);
 }
 
-export default function DashboardHome() {
-	const pomodoro = usePomodoro();
-	const {
-		format,
-		formatHours,
-		todayTotal,
-		last7Days,
-		running,
-		mode,
-	} = pomodoro;
+const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
+	const { format, formatHours, running, mode } = usePomodoroTimer();
 	const { sortedTasks, selectedTask, selectedTaskId, setSelectedTaskId } =
 		useDashboardTasks({ running, mode });
-
-	const [firstName, setFirstName] = React.useState('');
 	const [taskSearch, setTaskSearch] = React.useState('');
+
+	const filteredTasks = React.useMemo(
+		() =>
+			sortedTasks.filter((t) =>
+				t.name.toLowerCase().includes(taskSearch.trim().toLowerCase()),
+			),
+		[sortedTasks, taskSearch],
+	);
+	const displayTasks = filteredTasks.slice(0, 8);
+
+	return (
+		<>
+			<Box
+				sx={{
+					...cardSx,
+					gridColumn: { xs: '1', md: '1' },
+					gridRow: { md: '1 / 4' },
+					order: { xs: 1, md: 'unset' },
+					p: 2,
+					minHeight: 0,
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'space-between',
+						mb: 1.5,
+					}}
+				>
+					<WidgetTitle href="/projects">Tasks</WidgetTitle>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+						<NextLink href="/projects" style={{ display: 'inline-flex' }}>
+							<IconButton
+								component="span"
+								size="sm"
+								aria-label="Add task"
+								sx={{
+									borderRadius: '999px',
+									background: 'var(--krona-accent-gradient)',
+									color: '#fff',
+									'&:hover': {
+										background: 'var(--krona-accent-gradient-hover)',
+									},
+								}}
+							>
+								<Plus size={18} />
+							</IconButton>
+						</NextLink>
+					</Box>
+				</Box>
+				<Input
+					startDecorator={<SearchIcon size={16} />}
+					placeholder="Search for a task"
+					value={taskSearch}
+					onChange={(e) => setTaskSearch(e.target.value)}
+					sx={{
+						mb: 1.5,
+						'--Input-radius': '14px',
+						bgcolor: 'rgba(0,0,0,0.35)',
+						borderColor: 'rgba(255,255,255,0.12)',
+						color: '#fff',
+					}}
+				/>
+				<Box
+					sx={{
+						display: 'flex',
+						flexDirection: 'column',
+						gap: 1.25,
+						flex: 1,
+						minHeight: 0,
+						overflow: 'auto',
+					}}
+				>
+					{displayTasks.length === 0 ? (
+						<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+							No tasks yet.{' '}
+							<NextLink href="/projects" style={{ color: '#a5b8fc' }}>
+								Add tasks in Projects
+							</NextLink>
+							.
+						</Typography>
+					) : (
+						displayTasks.map((task) => {
+							const checked = task.id === selectedTaskId;
+							return (
+								<Box
+									key={task.id}
+									onClick={() => setSelectedTaskId(checked ? null : task.id)}
+									sx={{
+										borderRadius: '14px',
+										border: checked
+											? '1px solid rgba(96, 97, 243, 0.5)'
+											: '1px solid rgba(255,255,255,0.08)',
+										p: 1.25,
+										cursor: 'pointer',
+										bgcolor: checked
+											? 'rgba(96, 97, 243, 0.12)'
+											: 'rgba(255,255,255,0.04)',
+										'&:hover': { bgcolor: 'rgba(255,255,255,0.07)' },
+									}}
+								>
+									<Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+										<Checkbox
+											size="sm"
+											checked={checked}
+											onClick={(e) => e.stopPropagation()}
+											onChange={() =>
+												setSelectedTaskId(checked ? null : task.id)
+											}
+											sx={{ mt: 0.25 }}
+										/>
+										<Box sx={{ minWidth: 0 }}>
+											<Typography
+												level="title-sm"
+												sx={{ color: '#fff', fontWeight: 600 }}
+											>
+												{task.name}
+											</Typography>
+											<Typography
+												level="body-xs"
+												sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
+											>
+												🕒{' '}
+												{task.assignedSeconds
+													? task.assignedSeconds >= 3600
+														? formatHours(task.assignedSeconds)
+														: format(task.assignedSeconds)
+													: '—'}{' '}
+												assigned • ✓{' '}
+												{task.totalTime >= 3600
+													? formatHours(task.totalTime)
+													: format(task.totalTime)}{' '}
+												worked
+											</Typography>
+										</Box>
+									</Box>
+								</Box>
+							);
+						})
+					)}
+				</Box>
+			</Box>
+
+			<Box
+				sx={{
+					...cardSx,
+					gridColumn: { xs: '1', md: '2' },
+					gridRow: { md: '1 / 3' },
+					order: { xs: 2, md: 'unset' },
+					p: 2,
+					minHeight: 0,
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'space-between',
+						mb: 1,
+						gap: 1,
+					}}
+				>
+					<WidgetTitle>Timer</WidgetTitle>
+					<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
+						<IconButton
+							component="span"
+							size="sm"
+							aria-label="Timer duration settings"
+							sx={{
+								borderRadius: '999px',
+								color: '#fff',
+								border: '1px solid rgba(255,255,255,0.22)',
+								background: 'rgba(255,255,255,0.06)',
+								'&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
+							}}
+						>
+							<Clock3 size={18} />
+						</IconButton>
+					</NextLink>
+				</Box>
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						flexDirection: 'column',
+						justifyContent: 'center',
+						minHeight: 0,
+					}}
+				>
+					<DashboardTimerWidget selectedTaskLabel={selectedTask?.name} />
+				</Box>
+			</Box>
+		</>
+	);
+});
+
+const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
+	const { todayTotal, last7Days } = usePomodoroStats();
+	const safeToday =
+		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
+			? todayTotal
+			: { work: 0, rest: 0 };
+
+	const daysForChart = React.useMemo(() => {
+		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
+		return arr.reverse();
+	}, [last7Days]);
+
+	const maxBar = Math.max(
+		1,
+		...daysForChart.map((d) => Math.max(d.work || 0, d.rest || 0)),
+	);
+
+	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
+	const restWeekSeconds = daysForChart.reduce((s, d) => s + (d.rest || 0), 0);
+
+	return (
+		<Box
+			sx={{
+				...cardSx,
+				gridColumn: { xs: '1', md: '2' },
+				gridRow: { md: '3' },
+				order: { xs: 4, md: 'unset' },
+				p: 2,
+				minHeight: 0,
+			}}
+		>
+			<Box sx={{ mb: 1.5 }}>
+				<WidgetTitle href="/performance">Work hours</WidgetTitle>
+			</Box>
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'flex-end',
+					justifyContent: 'space-between',
+					gap: 1,
+					height: 120,
+					px: 0.5,
+				}}
+			>
+				{daysForChart.map((d, idx) => {
+					const h = Math.round((d.work / maxBar) * 100);
+					const barKey =
+						typeof d.key === 'string'
+							? d.key
+							: d.date instanceof Date
+								? d.date.toISOString().slice(0, 10)
+								: `d-${idx}`;
+					return (
+						<Box
+							key={barKey}
+							title={barKey}
+							sx={{
+								flex: 1,
+								minWidth: 8,
+								height: `${Math.max(8, h)}%`,
+								borderRadius: '10px',
+								background: 'var(--krona-accent-gradient)',
+								opacity: 0.85,
+							}}
+						/>
+					);
+				})}
+			</Box>
+			<Typography level="body-sm" sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)' }}>
+				Work: {(safeToday.work / 3600).toFixed(2)} hrs today · Rest:{' '}
+				{(safeToday.rest / 3600).toFixed(2)} hrs
+			</Typography>
+			<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5 }}>
+				Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
+				{(restWeekSeconds / 3600).toFixed(2)} hrs
+			</Typography>
+		</Box>
+	);
+});
+
+const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() {
+	const { last7Days } = usePomodoroStats();
+	const daysForChart = React.useMemo(() => {
+		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
+		return arr.reverse();
+	}, [last7Days]);
+	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
+	const avgDailyWork = workWeekSeconds / 7;
+	const avgHours = (avgDailyWork / 3600).toFixed(2);
+
+	return (
+		<Box
+			sx={{
+				...cardSx,
+				gridColumn: { xs: '1', md: '3' },
+				gridRow: { md: '3' },
+				order: { xs: 6, md: 'unset' },
+				p: 2,
+				minHeight: 0,
+				justifyContent: 'space-between',
+			}}
+		>
+			<Box sx={{ mb: 1 }}>
+				<WidgetTitle href="/performance">Performance</WidgetTitle>
+			</Box>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+				<Typography
+					level="h2"
+					sx={{
+						color: '#fff',
+						fontWeight: 700,
+						background:
+							'linear-gradient(to bottom, #fff, rgba(220,220,220,0.75))',
+						WebkitBackgroundClip: 'text',
+						WebkitTextFillColor: 'transparent',
+					}}
+				>
+					{avgHours} Hrs
+				</Typography>
+				<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
+					<ArrowUpRight size={28} strokeWidth={2.5} />
+				</Typography>
+			</Box>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+				<Zap size={18} color="#c4b5fd" />
+				<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.7)' }}>
+					Average daily working time (7d)
+				</Typography>
+			</Box>
+		</Box>
+	);
+});
+
+export default function DashboardHome() {
+	const [firstName, setFirstName] = React.useState('');
 	const [routinePreview, setRoutinePreview] = React.useState<{
 		label: string;
 		range: string;
@@ -143,7 +465,6 @@ export default function DashboardHome() {
 	React.useEffect(() => {
 		(async () => {
 			try {
-				const supabase = createClient();
 				const { data: userRes } = await supabase.auth.getUser();
 				const user = userRes.user;
 				if (!user) return;
@@ -220,31 +541,6 @@ export default function DashboardHome() {
 			body.style.overflow = prevBody;
 		};
 	}, []);
-
-	const safeToday =
-		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
-			? todayTotal
-			: { work: 0, rest: 0 };
-
-	const daysForChart = React.useMemo(() => {
-		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
-		return arr.reverse();
-	}, [last7Days]);
-
-	const maxBar = Math.max(
-		1,
-		...daysForChart.map((d) => Math.max(d.work || 0, d.rest || 0)),
-	);
-
-	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
-	const restWeekSeconds = daysForChart.reduce((s, d) => s + (d.rest || 0), 0);
-	const avgDailyWork = workWeekSeconds / 7;
-	const avgHours = (avgDailyWork / 3600).toFixed(2);
-
-	const filteredTasks = sortedTasks.filter((t) =>
-		t.name.toLowerCase().includes(taskSearch.trim().toLowerCase()),
-	);
-	const displayTasks = filteredTasks.slice(0, 8);
 
 	return (
 		<Box
@@ -452,191 +748,7 @@ export default function DashboardHome() {
 						},
 					}}
 				>
-					{/* Tasks */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '1' },
-							gridRow: { md: '1 / 4' },
-							order: { xs: 1, md: 'unset' },
-							p: 2,
-							minHeight: 0,
-						}}
-					>
-						<Box
-							sx={{
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'space-between',
-								mb: 1.5,
-							}}
-						>
-							<WidgetTitle href="/projects">Tasks</WidgetTitle>
-							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-								<NextLink href="/projects" style={{ display: 'inline-flex' }}>
-									<IconButton
-										component="span"
-										size="sm"
-										aria-label="Add task"
-										sx={{
-											borderRadius: '999px',
-											background: 'var(--krona-accent-gradient)',
-											color: '#fff',
-											'&:hover': {
-												background: 'var(--krona-accent-gradient-hover)',
-											},
-										}}
-									>
-										<Plus size={18} />
-									</IconButton>
-								</NextLink>
-							</Box>
-						</Box>
-						<Input
-							startDecorator={<SearchIcon size={16} />}
-							placeholder="Search for a task"
-							value={taskSearch}
-							onChange={(e) => setTaskSearch(e.target.value)}
-							sx={{
-								mb: 1.5,
-								'--Input-radius': '14px',
-								bgcolor: 'rgba(0,0,0,0.35)',
-								borderColor: 'rgba(255,255,255,0.12)',
-								color: '#fff',
-							}}
-						/>
-						<Box
-							sx={{
-								display: 'flex',
-								flexDirection: 'column',
-								gap: 1.25,
-								flex: 1,
-								minHeight: 0,
-								overflow: 'auto',
-							}}
-						>
-							{displayTasks.length === 0 ? (
-								<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
-									No tasks yet.{' '}
-									<NextLink href="/projects" style={{ color: '#a5b8fc' }}>
-										Add tasks in Projects
-									</NextLink>
-									.
-								</Typography>
-							) : (
-								displayTasks.map((task) => {
-									const checked = task.id === selectedTaskId;
-									return (
-										<Box
-											key={task.id}
-											onClick={() =>
-												setSelectedTaskId(checked ? null : task.id)
-											}
-											sx={{
-												borderRadius: '14px',
-												border: checked
-													? '1px solid rgba(96, 97, 243, 0.5)'
-													: '1px solid rgba(255,255,255,0.08)',
-												p: 1.25,
-												cursor: 'pointer',
-												bgcolor: checked
-													? 'rgba(96, 97, 243, 0.12)'
-													: 'rgba(255,255,255,0.04)',
-												'&:hover': { bgcolor: 'rgba(255,255,255,0.07)' },
-											}}
-										>
-											<Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-												<Checkbox
-													size="sm"
-													checked={checked}
-													onClick={(e) => e.stopPropagation()}
-													onChange={() =>
-														setSelectedTaskId(checked ? null : task.id)
-													}
-													sx={{ mt: 0.25 }}
-												/>
-												<Box sx={{ minWidth: 0 }}>
-													<Typography
-														level="title-sm"
-														sx={{ color: '#fff', fontWeight: 600 }}
-													>
-														{task.name}
-													</Typography>
-													<Typography
-														level="body-xs"
-														sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
-													>
-														🕒{' '}
-														{task.assignedSeconds
-															? task.assignedSeconds >= 3600
-																? formatHours(task.assignedSeconds)
-																: format(task.assignedSeconds)
-															: '—'}{' '}
-														assigned • ✓{' '}
-														{task.totalTime >= 3600
-															? formatHours(task.totalTime)
-															: format(task.totalTime)}{' '}
-														worked
-													</Typography>
-												</Box>
-											</Box>
-										</Box>
-									);
-								})
-							)}
-						</Box>
-					</Box>
-
-					{/* Timer */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '2' },
-							gridRow: { md: '1 / 3' },
-							order: { xs: 2, md: 'unset' },
-							p: 2,
-							minHeight: 0,
-						}}
-					>
-						<Box
-							sx={{
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'space-between',
-								mb: 1,
-								gap: 1,
-							}}
-						>
-							<WidgetTitle>Timer</WidgetTitle>
-							<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
-								<IconButton
-									component="span"
-									size="sm"
-									aria-label="Timer duration settings"
-									sx={{
-										borderRadius: '999px',
-										color: '#fff',
-										border: '1px solid rgba(255,255,255,0.22)',
-										background: 'rgba(255,255,255,0.06)',
-										'&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
-									}}
-								>
-									<Clock3 size={18} />
-								</IconButton>
-							</NextLink>
-						</Box>
-						<Box
-							sx={{
-								flex: 1,
-								display: 'flex',
-								flexDirection: 'column',
-								justifyContent: 'center',
-								minHeight: 0,
-							}}
-						>
-							<DashboardTimerWidget selectedTaskLabel={selectedTask?.name} />
-						</Box>
-					</Box>
+					<DashboardTasksAndTimer />
 
 					{/* Routine */}
 					<Box
@@ -678,63 +790,7 @@ export default function DashboardHome() {
 						</Typography>
 					</Box>
 
-					{/* Work hours */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '2' },
-							gridRow: { md: '3' },
-							order: { xs: 4, md: 'unset' },
-							p: 2,
-							minHeight: 0,
-						}}
-					>
-						<Box sx={{ mb: 1.5 }}>
-							<WidgetTitle href="/performance">Work hours</WidgetTitle>
-						</Box>
-						<Box
-							sx={{
-								display: 'flex',
-								alignItems: 'flex-end',
-								justifyContent: 'space-between',
-								gap: 1,
-								height: 120,
-								px: 0.5,
-							}}
-						>
-							{daysForChart.map((d, idx) => {
-								const h = Math.round((d.work / maxBar) * 100);
-								const barKey =
-									typeof d.key === 'string'
-										? d.key
-										: d.date instanceof Date
-											? d.date.toISOString().slice(0, 10)
-											: `d-${idx}`;
-								return (
-									<Box
-										key={barKey}
-										title={barKey}
-										sx={{
-											flex: 1,
-											minWidth: 8,
-											height: `${Math.max(8, h)}%`,
-											borderRadius: '10px',
-											background: 'var(--krona-accent-gradient)',
-											opacity: 0.85,
-										}}
-									/>
-								);
-							})}
-						</Box>
-						<Typography level="body-sm" sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)' }}>
-							Work: {(safeToday.work / 3600).toFixed(2)} hrs today · Rest:{' '}
-							{(safeToday.rest / 3600).toFixed(2)} hrs
-						</Typography>
-						<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5 }}>
-							Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
-							{(restWeekSeconds / 3600).toFixed(2)} hrs
-						</Typography>
-					</Box>
+					<DashboardWorkHoursCard />
 
 					{/* Reminders */}
 					<Box
@@ -800,46 +856,7 @@ export default function DashboardHome() {
 						)}
 					</Box>
 
-					{/* Performance */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '3' },
-							gridRow: { md: '3' },
-							order: { xs: 6, md: 'unset' },
-							p: 2,
-							minHeight: 0,
-							justifyContent: 'space-between',
-						}}
-					>
-						<Box sx={{ mb: 1 }}>
-							<WidgetTitle href="/performance">Performance</WidgetTitle>
-						</Box>
-						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-							<Typography
-								level="h2"
-								sx={{
-									color: '#fff',
-									fontWeight: 700,
-									background:
-										'linear-gradient(to bottom, #fff, rgba(220,220,220,0.75))',
-									WebkitBackgroundClip: 'text',
-									WebkitTextFillColor: 'transparent',
-								}}
-							>
-								{avgHours} Hrs
-							</Typography>
-							<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
-								<ArrowUpRight size={28} strokeWidth={2.5} />
-							</Typography>
-						</Box>
-						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-							<Zap size={18} color="#c4b5fd" />
-							<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.7)' }}>
-								Average daily working time (7d)
-							</Typography>
-						</Box>
-					</Box>
+					<DashboardPerformanceCard />
 				</Box>
 			</Box>
 		</Box>
