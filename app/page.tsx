@@ -11,7 +11,7 @@ export default async function HomePage() {
 		redirect('/landing');
 	}
 	return (
-		<div className="flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-col overflow-hidden">
+		<div className="flex min-h-[100dvh] w-full flex-col md:h-[100dvh] md:max-h-[100dvh] md:min-h-0 md:overflow-hidden">
 			<DashboardHome />
 		</div>
 	);

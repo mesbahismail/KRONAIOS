@@ -10,12 +10,34 @@ import {
 	Checkbox,
 	IconButton,
 	Chip,
+	Modal,
+	ModalDialog,
+	FormControl,
+	FormLabel,
+	Select,
+	Option,
 } from '@mui/joy';
-import { Plus, Search as SearchIcon, ArrowUpRight, Zap, Clock3 } from 'lucide-react';
+import {
+	Plus,
+	Search as SearchIcon,
+	ArrowUpRight,
+	Zap,
+	Clock3,
+	ArrowRight,
+} from 'lucide-react';
 import Logo from '@/components/Logo';
 import Background from '@/components/Background';
 import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
 import UserAccountControls from '@/components/UserAccountControls';
+import ThemeToggle from '@/components/ThemeToggle';
+import {
+	kronaWidgetCardSx,
+	kronaInputSx,
+	kronaPrimaryButtonSx,
+	kronaSecondaryIconButtonSx,
+	kronaHeaderBarSx,
+} from '@/lib/kronaStyles';
+import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
@@ -47,19 +69,7 @@ function greetingPrefix() {
 	return 'Evening';
 }
 
-const cardSx = {
-	borderRadius: '20px',
-	border: '1px solid rgba(255,255,255,0.12)',
-	background: 'rgba(18, 18, 18, 0.72)',
-	backdropFilter: 'blur(16px)',
-	WebkitBackdropFilter: 'blur(16px)',
-	boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-	display: 'flex',
-	flexDirection: 'column' as const,
-	minHeight: 0,
-	overflow: 'hidden',
-	height: { md: '100%' },
-};
+const cardSx = kronaWidgetCardSx;
 
 function WidgetTitle({
 	href,
@@ -98,16 +108,53 @@ function WidgetTitle({
 	if (!href) return inner;
 	return (
 		<NextLink href={href} style={{ textDecoration: 'none' }}>
-			{inner}
+			<Box
+				sx={{
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: 0.5,
+					'& .krona-widget-title-arrow': {
+						opacity: 0,
+						transform: 'translateX(-4px)',
+						transition: 'opacity 0.2s, transform 0.2s',
+					},
+					'&:hover .krona-widget-title-arrow': {
+						opacity: 1,
+						transform: 'translateX(0)',
+					},
+				}}
+			>
+				{inner}
+				<ArrowRight
+					className="krona-widget-title-arrow"
+					size={18}
+					color="rgba(200, 210, 255, 0.95)"
+				/>
+			</Box>
 		</NextLink>
 	);
 }
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
-	const { sortedTasks, selectedTask, selectedTaskId, setSelectedTaskId } =
-		useDashboardTasks({ running, mode });
+	const {
+		sortedTasks,
+		selectedTask,
+		selectedTaskId,
+		setSelectedTaskId,
+		sortBy,
+		setSortBy,
+		createTask,
+		projects,
+	} = useDashboardTasks({ running, mode });
 	const [taskSearch, setTaskSearch] = React.useState('');
+	const [addOpen, setAddOpen] = React.useState(false);
+	const [newTaskName, setNewTaskName] = React.useState('');
+	const [newTaskProjectId, setNewTaskProjectId] = React.useState<string | null>(
+		null,
+	);
+	const [newTaskHours, setNewTaskHours] = React.useState('1');
+	const [savingTask, setSavingTask] = React.useState(false);
 
 	const filteredTasks = React.useMemo(
 		() =>
@@ -116,7 +163,24 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			),
 		[sortedTasks, taskSearch],
 	);
-	const displayTasks = filteredTasks.slice(0, 8);
+	const displayTasks = filteredTasks.slice(0, 12);
+
+	const handleCreateTask = async () => {
+		if (!newTaskName.trim()) return;
+		setSavingTask(true);
+		const id = await createTask({
+			name: newTaskName,
+			projectId: newTaskProjectId,
+			assignedHours: Number(newTaskHours) || 0,
+		});
+		setSavingTask(false);
+		if (id) {
+			setAddOpen(false);
+			setNewTaskName('');
+			setNewTaskHours('1');
+			setNewTaskProjectId(null);
+		}
+	};
 
 	return (
 		<>
@@ -126,7 +190,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					gridColumn: { xs: '1', md: '1' },
 					gridRow: { md: '1 / 4' },
 					order: { xs: 1, md: 'unset' },
-					p: 2,
+					p: 3,
 					minHeight: 0,
 				}}
 			>
@@ -136,42 +200,38 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						alignItems: 'center',
 						justifyContent: 'space-between',
 						mb: 1.5,
+						gap: 1,
 					}}
 				>
 					<WidgetTitle href="/projects">Tasks</WidgetTitle>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-						<NextLink href="/projects" style={{ display: 'inline-flex' }}>
-							<IconButton
-								component="span"
-								size="sm"
-								aria-label="Add task"
-								sx={{
-									borderRadius: '999px',
-									background: 'var(--krona-accent-gradient)',
-									color: '#fff',
-									'&:hover': {
-										background: 'var(--krona-accent-gradient-hover)',
-									},
-								}}
-							>
-								<Plus size={18} />
-							</IconButton>
-						</NextLink>
-					</Box>
+					<IconButton
+						size="sm"
+						aria-label="Add task"
+						onClick={() => setAddOpen(true)}
+						sx={kronaPrimaryButtonSx}
+					>
+						<Plus size={18} />
+					</IconButton>
 				</Box>
-				<Input
-					startDecorator={<SearchIcon size={16} />}
-					placeholder="Search for a task"
-					value={taskSearch}
-					onChange={(e) => setTaskSearch(e.target.value)}
-					sx={{
-						mb: 1.5,
-						'--Input-radius': '14px',
-						bgcolor: 'rgba(0,0,0,0.35)',
-						borderColor: 'rgba(255,255,255,0.12)',
-						color: '#fff',
-					}}
-				/>
+				<Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+					<Input
+						startDecorator={<SearchIcon size={16} />}
+						placeholder="Search for a task"
+						value={taskSearch}
+						onChange={(e) => setTaskSearch(e.target.value)}
+						sx={{ ...kronaInputSx, flex: 1, minWidth: 140 }}
+					/>
+					<Select
+						value={sortBy}
+						onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
+						sx={{ ...kronaInputSx, minWidth: 130 }}
+					>
+						<Option value="newest">Newest</Option>
+						<Option value="oldest">Oldest</Option>
+						<Option value="name">Name</Option>
+						<Option value="timeWorked">Time worked</Option>
+					</Select>
+				</Box>
 				<Box
 					sx={{
 						display: 'flex',
@@ -227,22 +287,22 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 											>
 												{task.name}
 											</Typography>
-											<Typography
-												level="body-xs"
-												sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
-											>
-												🕒{' '}
-												{task.assignedSeconds
-													? task.assignedSeconds >= 3600
-														? formatHours(task.assignedSeconds)
-														: format(task.assignedSeconds)
-													: '—'}{' '}
-												assigned • ✓{' '}
-												{task.totalTime >= 3600
-													? formatHours(task.totalTime)
-													: format(task.totalTime)}{' '}
-												worked
-											</Typography>
+													<Typography
+														level="body-xs"
+														sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
+													>
+														{task.project} · 🕒{' '}
+														{task.assignedSeconds
+															? task.assignedSeconds >= 3600
+																? formatHours(task.assignedSeconds)
+																: format(task.assignedSeconds)
+															: '—'}{' '}
+														assigned • ✓{' '}
+														{task.totalTime >= 3600
+															? formatHours(task.totalTime)
+															: format(task.totalTime)}{' '}
+														worked
+													</Typography>
 										</Box>
 									</Box>
 								</Box>
@@ -252,14 +312,75 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				</Box>
 			</Box>
 
+			<Modal open={addOpen} onClose={() => setAddOpen(false)}>
+				<ModalDialog
+					sx={{
+						borderRadius: '20px',
+						border: '1px solid rgba(255,255,255,0.2)',
+						background: 'rgba(24,24,28,0.92)',
+						color: '#fff',
+						maxWidth: 400,
+					}}
+				>
+					<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+						New task
+					</Typography>
+					<FormControl sx={{ mb: 2 }}>
+						<FormLabel sx={{ color: '#fff' }}>Task name</FormLabel>
+						<Input
+							value={newTaskName}
+							onChange={(e) => setNewTaskName(e.target.value)}
+							sx={kronaInputSx}
+						/>
+					</FormControl>
+					<FormControl sx={{ mb: 2 }}>
+						<FormLabel sx={{ color: '#fff' }}>Project</FormLabel>
+						<Select
+							value={newTaskProjectId ?? ''}
+							onChange={(_, v) =>
+								setNewTaskProjectId(v ? String(v) : null)
+							}
+							placeholder="Unassigned"
+							sx={kronaInputSx}
+						>
+							<Option value="">Unassigned</Option>
+							{projects.map((p) => (
+								<Option key={p.id} value={p.id}>
+									{p.name}
+								</Option>
+							))}
+						</Select>
+					</FormControl>
+					<FormControl sx={{ mb: 2 }}>
+						<FormLabel sx={{ color: '#fff' }}>Assigned time (hours)</FormLabel>
+						<Input
+							type="number"
+							slotProps={{ input: { min: 0, step: 0.25 } }}
+							value={newTaskHours}
+							onChange={(e) => setNewTaskHours(e.target.value)}
+							sx={kronaInputSx}
+						/>
+					</FormControl>
+					<Button
+						fullWidth
+						loading={savingTask}
+						onClick={() => void handleCreateTask()}
+						sx={kronaPrimaryButtonSx}
+					>
+						Create task
+					</Button>
+				</ModalDialog>
+			</Modal>
+
 			<Box
 				sx={{
 					...cardSx,
 					gridColumn: { xs: '1', md: '2' },
 					gridRow: { md: '1 / 3' },
 					order: { xs: 2, md: 'unset' },
-					p: 2,
+					p: 3,
 					minHeight: 0,
+					justifyContent: 'flex-start',
 				}}
 			>
 				<Box
@@ -269,6 +390,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						justifyContent: 'space-between',
 						mb: 1,
 						gap: 1,
+						flexShrink: 0,
 					}}
 				>
 					<WidgetTitle>Timer</WidgetTitle>
@@ -277,13 +399,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							component="span"
 							size="sm"
 							aria-label="Timer duration settings"
-							sx={{
-								borderRadius: '999px',
-								color: '#fff',
-								border: '1px solid rgba(255,255,255,0.22)',
-								background: 'rgba(255,255,255,0.06)',
-								'&:hover': { bgcolor: 'rgba(255,255,255,0.12)' },
-							}}
+							sx={kronaSecondaryIconButtonSx}
 						>
 							<Clock3 size={18} />
 						</IconButton>
@@ -296,6 +412,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						flexDirection: 'column',
 						justifyContent: 'center',
 						minHeight: 0,
+						width: '100%',
 					}}
 				>
 					<DashboardTimerWidget selectedTaskLabel={selectedTask?.name} />
@@ -332,7 +449,7 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 				gridColumn: { xs: '1', md: '2' },
 				gridRow: { md: '3' },
 				order: { xs: 4, md: 'unset' },
-				p: 2,
+				p: 3,
 				minHeight: 0,
 			}}
 		>
@@ -402,7 +519,7 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 				gridColumn: { xs: '1', md: '3' },
 				gridRow: { md: '3' },
 				order: { xs: 6, md: 'unset' },
-				p: 2,
+				p: 3,
 				minHeight: 0,
 				justifyContent: 'space-between',
 			}}
@@ -530,15 +647,25 @@ export default function DashboardHome() {
 	}, []);
 
 	React.useEffect(() => {
+		if (typeof window === 'undefined') return;
+		const mq = window.matchMedia('(min-width: 900px)');
 		const html = document.documentElement;
 		const body = document.body;
-		const prevHtml = html.style.overflow;
-		const prevBody = body.style.overflow;
-		html.style.overflow = 'hidden';
-		body.style.overflow = 'hidden';
+		const apply = () => {
+			if (mq.matches) {
+				html.style.overflow = 'hidden';
+				body.style.overflow = 'hidden';
+			} else {
+				html.style.overflow = '';
+				body.style.overflow = '';
+			}
+		};
+		apply();
+		mq.addEventListener('change', apply);
 		return () => {
-			html.style.overflow = prevHtml;
-			body.style.overflow = prevBody;
+			mq.removeEventListener('change', apply);
+			html.style.overflow = '';
+			body.style.overflow = '';
 		};
 	}, []);
 
@@ -546,10 +673,10 @@ export default function DashboardHome() {
 		<Box
 			sx={{
 				position: 'relative',
-				height: '100%',
-				maxHeight: '100%',
-				minHeight: 0,
-				overflow: 'hidden',
+				height: { xs: 'auto', md: '100%' },
+				maxHeight: { xs: 'none', md: '100%' },
+				minHeight: { xs: '100dvh', md: 0 },
+				overflow: { xs: 'auto', md: 'hidden' },
 				color: '#fff',
 				display: 'flex',
 				flexDirection: 'column',
@@ -570,10 +697,7 @@ export default function DashboardHome() {
 					zIndex: 1300,
 					px: 2,
 					py: 1.25,
-					borderBottom: '1px solid rgba(255,255,255,0.2)',
-					background: 'rgba(24,24,28,0.55)',
-					backdropFilter: 'blur(20px) saturate(160%)',
-					WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+					...kronaHeaderBarSx,
 				}}
 			>
 				<Box
@@ -604,21 +728,7 @@ export default function DashboardHome() {
 						</Typography>
 					</Box>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-						<NextLink href="/settings" style={{ display: 'inline-flex' }}>
-							<IconButton
-								component="span"
-								size="sm"
-								aria-label="Settings"
-								sx={{
-									borderRadius: '999px',
-									color: '#fff',
-									border: '1px solid rgba(255,255,255,0.2)',
-									'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-								}}
-							>
-								⚙️
-							</IconButton>
-						</NextLink>
+						<ThemeToggle />
 						<UserAccountControls />
 					</Box>
 				</Box>
@@ -643,10 +753,7 @@ export default function DashboardHome() {
 					minHeight: 'var(--krona-top-height, 60px)',
 					px: 3,
 					py: 1.25,
-					borderBottom: '1px solid rgba(255,255,255,0.2)',
-					background: 'rgba(24,24,28,0.55)',
-					backdropFilter: 'blur(20px) saturate(160%)',
-					WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+					...kronaHeaderBarSx,
 				}}
 			>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: '0 1 auto' }}>
@@ -691,21 +798,7 @@ export default function DashboardHome() {
 					>
 						{dateLabel || '—'}
 					</Chip>
-					<NextLink href="/settings" style={{ display: 'inline-flex' }}>
-						<IconButton
-							component="span"
-							size="sm"
-							aria-label="Settings"
-							sx={{
-								borderRadius: '999px',
-								color: '#fff',
-								border: '1px solid rgba(255,255,255,0.2)',
-								'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-							}}
-						>
-							⚙️
-						</IconButton>
-					</NextLink>
+					<ThemeToggle />
 					<UserAccountControls />
 				</Box>
 			</Box>
@@ -716,8 +809,8 @@ export default function DashboardHome() {
 						xs: 'calc(118px + 24px)',
 						sm: 'calc(var(--krona-top-height, 60px) + 24px)',
 					},
-					pb: '32px',
-					px: '40px',
+					pb: 3,
+					px: 3,
 					width: '100%',
 					boxSizing: 'border-box',
 					flex: 1,
@@ -736,7 +829,8 @@ export default function DashboardHome() {
 						minHeight: 0,
 						maxHeight: '100%',
 						height: { md: '100%' },
-						overflowY: { xs: 'auto', md: 'hidden' },
+						overflowY: { xs: 'visible', md: 'hidden' },
+						pb: { xs: 4, md: 0 },
 						overflowX: 'hidden',
 						gridTemplateColumns: {
 							xs: '1fr',
@@ -757,7 +851,7 @@ export default function DashboardHome() {
 							gridColumn: { xs: '1', md: '3' },
 							gridRow: { md: '1' },
 							order: { xs: 3, md: 'unset' },
-							p: 2,
+							p: 3,
 							minHeight: 0,
 							justifyContent: 'space-between',
 						}}
@@ -776,7 +870,7 @@ export default function DashboardHome() {
 									component="span"
 									size="sm"
 									aria-label="Routine settings"
-									sx={{ color: 'rgba(255,255,255,0.7)' }}
+									sx={kronaSecondaryIconButtonSx}
 								>
 									⚙️
 								</IconButton>
@@ -799,7 +893,7 @@ export default function DashboardHome() {
 							gridColumn: { xs: '1', md: '3' },
 							gridRow: { md: '2' },
 							order: { xs: 5, md: 'unset' },
-							p: 2,
+							p: 3,
 							minHeight: 0,
 							justifyContent: 'space-between',
 						}}
@@ -814,18 +908,14 @@ export default function DashboardHome() {
 						>
 							<WidgetTitle href="/reminders">Reminders</WidgetTitle>
 							<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
-								<Button
+								<IconButton
 									component="span"
 									size="sm"
-									sx={{
-										minHeight: 36,
-										borderRadius: '999px',
-										background: 'var(--krona-accent-gradient)',
-										color: '#fff',
-									}}
+									aria-label="Add reminder"
+									sx={kronaPrimaryButtonSx}
 								>
 									<Plus size={16} />
-								</Button>
+								</IconButton>
 							</NextLink>
 						</Box>
 						{reminderPreview ? (

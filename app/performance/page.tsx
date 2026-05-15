@@ -284,12 +284,10 @@ export default function App() {
 	const clamp = (value: number, min: number, max: number) =>
 		Math.max(min, Math.min(max, value));
 
-	// Load and compute KPI metrics from Supabase data
-	React.useEffect(() => {
-		(async () => {
-			try {
-				const { data: userRes } = await supabase.auth.getUser();
-				if (!userRes.user) return;
+	const loadMetrics = React.useCallback(async () => {
+		try {
+			const { data: userRes } = await supabase.auth.getUser();
+			if (!userRes.user) return;
 
 				const now = dayjs();
 				let start = now.subtract(7, 'day');
@@ -463,19 +461,31 @@ export default function App() {
 								? 'Fair'
 								: 'Needs work';
 
-				setMetrics({
-					avgDailyWorkHours,
-					avgDailyRestHours,
-					bestFocusPeriod,
-					tasksFinished,
-					projectsFinished,
-					taskDeliveryAvgHours,
-					projectDeliveryAvgHours,
-					productivityScore,
-				});
-			} catch {}
-		})();
+			setMetrics({
+				avgDailyWorkHours,
+				avgDailyRestHours,
+				bestFocusPeriod,
+				tasksFinished,
+				projectsFinished,
+				taskDeliveryAvgHours,
+				projectDeliveryAvgHours,
+				productivityScore,
+			});
+		} catch {
+			/* ignore */
+		}
 	}, [selectedPeriod]);
+
+	React.useEffect(() => {
+		void loadMetrics();
+		const onSessions = () => void loadMetrics();
+		window.addEventListener('krona:sessions-updated', onSessions);
+		window.addEventListener('focus', onSessions);
+		return () => {
+			window.removeEventListener('krona:sessions-updated', onSessions);
+			window.removeEventListener('focus', onSessions);
+		};
+	}, [loadMetrics]);
 
 	return (
 		<CssVarsProvider theme={theme}>

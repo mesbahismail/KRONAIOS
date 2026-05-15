@@ -1,28 +1,34 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
+import { secondsToWorkedMinutes } from '@/lib/taskTime';
+
+export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
 export type DashboardTask = {
 	id: string;
 	name: string;
+	projectId: string | null;
 	project: string;
 	totalTime: number;
 	assignedSeconds?: number;
-	priority?: 'low' | 'medium' | 'high';
 	createdAt: Date;
+	status: string;
 };
 
 type TaskRow = {
 	id: string;
 	name: string;
-	assigned_seconds: number | null;
-	total_time_seconds: number | null;
-	priority: 'low' | 'medium' | 'high' | null;
+	time_assigned_minutes: number | null;
+	total_time_worked_minutes: number | null;
 	created_at: string;
 	project_id: string | null;
+	status: string | null;
 };
+
+export type DashboardProject = { id: string; name: string };
 
 export function useDashboardTasks({
 	running,
@@ -32,39 +38,99 @@ export function useDashboardTasks({
 	mode: 'work' | 'break' | 'longBreak';
 }) {
 	const [tasks, setTasks] = useState<DashboardTask[]>([]);
+	const [projects, setProjects] = useState<DashboardProject[]>([]);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [elapsedWorkTime, setElapsedWorkTime] = useState(0);
+	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
 	const prevModeRef = useRef(mode);
+	const userIdRef = useRef<string | null>(null);
 
-	useEffect(() => {
-		(async () => {
-			try {
-				const { data: userRes } = await supabase.auth.getUser();
-				if (!userRes.user) return;
-				const { data, error } = await supabase
+	const mapRows = useCallback(
+		(rows: TaskRow[], projectMap: Map<string, string>) =>
+			rows.map((t) => ({
+				id: t.id,
+				name: t.name,
+				projectId: t.project_id,
+				project: t.project_id
+					? projectMap.get(t.project_id) || 'Project'
+					: 'Unassigned',
+				totalTime: Number(t.total_time_worked_minutes || 0) * 60,
+				assignedSeconds:
+					Number(t.time_assigned_minutes || 0) > 0
+						? Number(t.time_assigned_minutes) * 60
+						: undefined,
+				createdAt: new Date(t.created_at),
+				status: t.status || 'pending',
+			})),
+		[],
+	);
+
+	const reloadTasks = useCallback(async () => {
+		try {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) return;
+			userIdRef.current = user.id;
+
+			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
+				supabase.from('projects').select('id,name').eq('user_id', user.id),
+				supabase
 					.from('tasks')
 					.select(
-						'id,name,assigned_seconds,total_time_seconds,priority,created_at,project_id',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
 					)
-					.order('created_at', { ascending: false });
-				if (error) return;
-				const mapped: DashboardTask[] = ((data as TaskRow[] | null) || []).map(
-					(t) => ({
-						id: t.id,
-						name: t.name,
-						project: t.project_id ? 'Project' : 'Unassigned',
-						totalTime: Number(t.total_time_seconds || 0),
-						assignedSeconds: t.assigned_seconds ?? undefined,
-						priority: t.priority ?? undefined,
-						createdAt: new Date(t.created_at),
-					}),
-				);
-				setTasks(mapped);
-			} catch {
-				/* ignore */
-			}
-		})();
-	}, []);
+					.eq('user_id', user.id)
+					.order('created_at', { ascending: false }),
+			]);
+
+			if (error) return;
+			setProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
+			const projectMap = new Map(
+				(projectRows || []).map((p) => [p.id, p.name] as const),
+			);
+			setTasks(mapRows((taskRows as TaskRow[]) || [], projectMap));
+		} catch {
+			/* ignore */
+		}
+	}, [mapRows]);
+
+	useEffect(() => {
+		void reloadTasks();
+		const onFocus = () => void reloadTasks();
+		const onTasksUpdated = () => void reloadTasks();
+		window.addEventListener('focus', onFocus);
+		window.addEventListener('krona:tasks-updated', onTasksUpdated);
+		return () => {
+			window.removeEventListener('focus', onFocus);
+			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
+		};
+	}, [reloadTasks]);
+
+	const addTaskWorkedSeconds = useCallback(
+		async (taskId: string, seconds: number): Promise<number | null> => {
+			const uid = userIdRef.current;
+			if (!uid || seconds <= 0) return null;
+			const addedMinutes = secondsToWorkedMinutes(seconds);
+			if (addedMinutes <= 0) return null;
+			const { data: t } = await supabase
+				.from('tasks')
+				.select('id,total_time_worked_minutes')
+				.eq('id', taskId)
+				.eq('user_id', uid)
+				.maybeSingle();
+			if (!t) return null;
+			const current = Number(t.total_time_worked_minutes || 0);
+			const newTotalMinutes = current + addedMinutes;
+			await supabase
+				.from('tasks')
+				.update({ total_time_worked_minutes: newTotalMinutes })
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			window.dispatchEvent(new Event('krona:tasks-updated'));
+			return newTotalMinutes;
+		},
+		[],
+	);
 
 	useEffect(() => {
 		if (running && mode === 'work' && selectedTaskId) {
@@ -75,18 +141,27 @@ export function useDashboardTasks({
 		}
 	}, [running, mode, selectedTaskId]);
 
-	useEffect(() => {
-		if (!running && elapsedWorkTime > 0 && selectedTaskId) {
+	const flushElapsedToTask = useCallback(
+		async (taskId: string, seconds: number) => {
+			if (seconds <= 0) return;
+			const newTotalMinutes = await addTaskWorkedSeconds(taskId, seconds);
+			if (newTotalMinutes == null) return;
+			const totalSeconds = newTotalMinutes * 60;
 			setTasks((prev) =>
 				prev.map((task) =>
-					task.id === selectedTaskId
-						? { ...task, totalTime: task.totalTime + elapsedWorkTime }
-						: task,
+					task.id !== taskId ? task : { ...task, totalTime: totalSeconds },
 				),
 			);
+		},
+		[addTaskWorkedSeconds],
+	);
+
+	useEffect(() => {
+		if (!running && elapsedWorkTime > 0 && selectedTaskId) {
+			void flushElapsedToTask(selectedTaskId, elapsedWorkTime);
 			setElapsedWorkTime(0);
 		}
-	}, [running, selectedTaskId, elapsedWorkTime]);
+	}, [running, selectedTaskId, elapsedWorkTime, flushElapsedToTask]);
 
 	useEffect(() => {
 		const prevMode = prevModeRef.current;
@@ -96,17 +171,11 @@ export function useDashboardTasks({
 			elapsedWorkTime > 0 &&
 			selectedTaskId
 		) {
-			setTasks((prev) =>
-				prev.map((task) =>
-					task.id === selectedTaskId
-						? { ...task, totalTime: task.totalTime + elapsedWorkTime }
-						: task,
-				),
-			);
+			void flushElapsedToTask(selectedTaskId, elapsedWorkTime);
 			setElapsedWorkTime(0);
 		}
 		prevModeRef.current = mode;
-	}, [mode, elapsedWorkTime, selectedTaskId]);
+	}, [mode, elapsedWorkTime, selectedTaskId, flushElapsedToTask]);
 
 	useEffect(() => {
 		try {
@@ -130,18 +199,66 @@ export function useDashboardTasks({
 		}
 	}, [selectedTaskId]);
 
-	const sortedTasks = useMemo(
-		() => [...tasks].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
-		[tasks],
+	const sortedTasks = useMemo(() => {
+		const list = [...tasks];
+		switch (sortBy) {
+			case 'oldest':
+				return list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+			case 'name':
+				return list.sort((a, b) => a.name.localeCompare(b.name));
+			case 'timeWorked':
+				return list.sort((a, b) => b.totalTime - a.totalTime);
+			case 'newest':
+			default:
+				return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+		}
+	}, [tasks, sortBy]);
+
+	const createTask = useCallback(
+		async (input: {
+			name: string;
+			projectId: string | null;
+			assignedHours: number;
+		}) => {
+			const uid = userIdRef.current;
+			if (!uid || !input.name.trim()) return null;
+			const { data, error } = await supabase
+				.from('tasks')
+				.insert([
+					{
+						user_id: uid,
+						project_id: input.projectId || null,
+						name: input.name.trim(),
+						time_assigned_minutes: Math.round(
+							Math.max(0, input.assignedHours) * 60,
+						),
+						status: 'pending',
+						schedule_mode: 'manual',
+						daily_goal_minutes: 0,
+					},
+				])
+				.select('id')
+				.single();
+			if (error || !data?.id) return null;
+			await reloadTasks();
+			window.dispatchEvent(new Event('krona:tasks-updated'));
+			return data.id as string;
+		},
+		[reloadTasks],
 	);
 
 	const selectedTask = tasks.find((t) => t.id === selectedTaskId);
 
 	return {
 		tasks,
+		projects,
 		sortedTasks,
 		selectedTask,
 		selectedTaskId,
 		setSelectedTaskId,
+		sortBy,
+		setSortBy,
+		createTask,
+		reloadTasks,
 	};
 }

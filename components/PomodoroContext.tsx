@@ -12,6 +12,7 @@ import React, {
 } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
+import { secondsToWorkedMinutes } from '@/lib/taskTime';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -204,22 +205,59 @@ export const PomodoroProvider = ({
 					if (!user) return;
 					const { data: t } = await supabase
 						.from('tasks')
-						.select('id,total_time_seconds')
+						.select('id,total_time_worked_minutes')
 						.eq('id', taskId)
 						.eq('user_id', user.id)
 						.maybeSingle();
 					if (!t) return;
-					const current = Number(t.total_time_seconds || 0);
+					const current = Number(t.total_time_worked_minutes || 0);
+					const addedMinutes = secondsToWorkedMinutes(duration);
 					await supabase
 						.from('tasks')
-						.update({ total_time_seconds: current + duration })
+						.update({
+							total_time_worked_minutes: current + addedMinutes,
+						})
 						.eq('id', taskId)
 						.eq('user_id', user.id);
+					window.dispatchEvent(new Event('krona:tasks-updated'));
 				} catch {}
 			})();
 		}
 		activeStartAtRef.current = null;
 	};
+
+	const hydrateSessionsFromDb = useCallback(async () => {
+		try {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (!user) return;
+			const since = new Date();
+			since.setDate(since.getDate() - 30);
+			const { data: rows } = await supabase
+				.from('sessions')
+				.select('duration_seconds,session_kind,started_at')
+				.eq('user_id', user.id)
+				.gte('started_at', since.toISOString())
+				.order('started_at', { ascending: false });
+			if (!rows?.length) return;
+			const work: Array<{ timestamp: number; duration: number }> = [];
+			const rest: Array<{ timestamp: number; duration: number }> = [];
+			for (const row of rows) {
+				const entry = {
+					timestamp: new Date(row.started_at).getTime(),
+					duration: Number(row.duration_seconds || 0),
+				};
+				if (row.session_kind === 'work') work.push(entry);
+				else rest.push(entry);
+			}
+			if (work.length) setSessions(work.slice(0, 500));
+			if (rest.length) setRestSessions(rest.slice(0, 500));
+			window.dispatchEvent(new Event('krona:sessions-updated'));
+		} catch {
+			/* ignore */
+		}
+	}, []);
 
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
@@ -239,7 +277,11 @@ export const PomodoroProvider = ({
 				setRestSessions([]);
 			}
 		}
-	}, []);
+		void hydrateSessionsFromDb();
+		const onFocus = () => void hydrateSessionsFromDb();
+		window.addEventListener('focus', onFocus);
+		return () => window.removeEventListener('focus', onFocus);
+	}, [hydrateSessionsFromDb]);
 
 	useEffect(() => {
 		const now = new Date();
@@ -305,6 +347,7 @@ export const PomodoroProvider = ({
 			const finishedDuration = currentDurations.work;
 			const newSession = { timestamp: Date.now(), duration: finishedDuration };
 			setSessions((s) => [newSession, ...s].slice(0, 500));
+			window.dispatchEvent(new Event('krona:sessions-updated'));
 			logEventSync('session_completed', {
 				kind: 'work',
 				duration_seconds: finishedDuration,
@@ -351,6 +394,7 @@ export const PomodoroProvider = ({
 					: currentDurations.break;
 			const newRest = { timestamp: Date.now(), duration: finishedDuration };
 			setRestSessions((s) => [newRest, ...s].slice(0, 500));
+			window.dispatchEvent(new Event('krona:sessions-updated'));
 			logEventSync('session_completed', {
 				kind: 'rest',
 				duration_seconds: finishedDuration,
