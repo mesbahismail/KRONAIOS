@@ -1,7 +1,7 @@
 import React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
-import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
+import { Play, Pause, SkipForward, RotateCcw, Dumbbell, Battery, Coffee } from 'lucide-react';
 
 export default function PomodoroMiniWidget() {
 	// Global provider guarantees presence; no conditional hook usage
@@ -30,10 +30,22 @@ export default function PomodoroMiniWidget() {
 						color: '#fff',
 					}}
 				>
-					<span>
-						{mode === 'work' && '💪 Work'}
-						{mode === 'break' && '🔋 Short Break'}
-						{mode === 'longBreak' && '☕ Long Break'}
+					<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+						{mode === 'work' && (
+							<>
+								<Dumbbell size={16} aria-hidden /> Work
+							</>
+						)}
+						{mode === 'break' && (
+							<>
+								<Battery size={16} aria-hidden /> Short Break
+							</>
+						)}
+						{mode === 'longBreak' && (
+							<>
+								<Coffee size={16} aria-hidden /> Long Break
+							</>
+						)}
 					</span>
 				</Typography>
 			</Box>

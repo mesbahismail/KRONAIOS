@@ -79,18 +79,18 @@ const SlideSheet = styled(Sheet)(({ theme }) => ({
 
 // Default routine
 const defaultRoutine = [
-	{ time: '07:00', activity: '🌅 Wake up' },
-	{ time: '07:30', activity: '🚿 Shower' },
-	{ time: '08:00', activity: '🥞 Breakfast' },
-	{ time: '09:00', activity: '💻 Work/Study' },
-	{ time: '10:30', activity: '💪 Workout' },
-	{ time: '12:00', activity: '🍽️ Lunch' },
-	{ time: '13:00', activity: '💻 Work/Study' },
-	{ time: '16:00', activity: '☕ Break' },
-	{ time: '18:00', activity: '🏃 Walk' },
-	{ time: '19:00', activity: '🍽️ Dinner' },
-	{ time: '20:00', activity: '📚 Reading' },
-	{ time: '22:00', activity: '🛏️ Sleep' },
+	{ time: '07:00', activity: 'Wake up' },
+	{ time: '07:30', activity: 'Shower' },
+	{ time: '08:00', activity: 'Breakfast' },
+	{ time: '09:00', activity: 'Work/Study' },
+	{ time: '10:30', activity: 'Workout' },
+	{ time: '12:00', activity: 'Lunch' },
+	{ time: '13:00', activity: 'Work/Study' },
+	{ time: '16:00', activity: 'Break' },
+	{ time: '18:00', activity: 'Walk' },
+	{ time: '19:00', activity: 'Dinner' },
+	{ time: '20:00', activity: 'Reading' },
+	{ time: '22:00', activity: 'Sleep' },
 ];
 
 type RoutineItem = {
@@ -517,7 +517,7 @@ background: 'var(--krona-accent-gradient-hover)',
 									gap: 3,
 								}}
 							>
-								<span style={{ fontSize: 90, marginBottom: 16 }}>😴</span>
+								<MoonIcon size={90} style={{ marginBottom: 16 }} aria-hidden />
 								<Typography
 									level="h2"
 									sx={{

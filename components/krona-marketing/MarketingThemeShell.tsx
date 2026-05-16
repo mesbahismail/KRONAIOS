@@ -3,7 +3,7 @@
 import * as React from 'react';
 import './krona-marketing.css';
 
-const STORAGE_KEY = 'krona-marketing-theme';
+const STORAGE_KEY = 'krona-theme';
 
 type MarketingTheme = 'dark' | 'light';
 
@@ -43,14 +43,22 @@ export default function MarketingThemeShell({
 		}
 	}, []);
 
-	const setTheme = React.useCallback((t: MarketingTheme) => {
-		setThemeState(t);
-		try {
-			localStorage.setItem(STORAGE_KEY, t);
-		} catch {
-			/* ignore */
-		}
+	const applyDomTheme = React.useCallback((t: MarketingTheme) => {
+		document.documentElement.classList.toggle('dark', t === 'dark');
 	}, []);
+
+	const setTheme = React.useCallback(
+		(t: MarketingTheme) => {
+			setThemeState(t);
+			try {
+				localStorage.setItem(STORAGE_KEY, t);
+			} catch {
+				/* ignore */
+			}
+			applyDomTheme(t);
+		},
+		[applyDomTheme],
+	);
 
 	const toggleTheme = React.useCallback(() => {
 		setThemeState((prev) => {
@@ -60,9 +68,15 @@ export default function MarketingThemeShell({
 			} catch {
 				/* ignore */
 			}
+			applyDomTheme(next);
 			return next;
 		});
-	}, []);
+	}, [applyDomTheme]);
+
+	React.useEffect(() => {
+		if (!mounted) return;
+		applyDomTheme(theme);
+	}, [mounted, theme, applyDomTheme]);
 
 	const value = React.useMemo(
 		() => ({ theme, setTheme, toggleTheme }),
@@ -75,7 +89,8 @@ export default function MarketingThemeShell({
 				className="krona-marketing min-h-dvh w-full max-w-full overflow-x-hidden transition-colors duration-300"
 				data-krona-theme={mounted ? theme : 'dark'}
 				style={{
-					backgroundColor: 'var(--km-bg)',
+					background: 'var(--krona-bg-gradient)',
+					backgroundAttachment: 'fixed',
 					color: 'var(--km-text)',
 				}}
 			>

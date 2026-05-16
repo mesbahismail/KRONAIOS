@@ -13,10 +13,12 @@ import { useRouter, usePathname } from 'next/navigation';
 import {
 	ChevronLeft,
 	Menu as MenuIcon,
+	CalendarDays,
 } from 'lucide-react';
 import PomodoroMiniWidget from './PomodoroMiniWidget';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
+import { kronaNavBarSx } from '@/lib/kronaStyles';
 
 type TopProps = {
 	title?: string;
@@ -81,11 +83,8 @@ export default function Top({ title = '' }: TopProps) {
 				left: 0,
 				right: 0,
 				transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
-				borderBottom: '1px solid rgba(255,255,255,0.24)',
 				zIndex: 1300,
-				background: 'rgba(24,24,28,0.42)',
-				backdropFilter: 'blur(20px) saturate(160%)',
-				WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+				...kronaNavBarSx,
 			}}
 		>
 			<Box
@@ -150,7 +149,7 @@ export default function Top({ title = '' }: TopProps) {
 				<Chip
 					variant="soft"
 					color="neutral"
-					startDecorator={<span>🗓️</span>}
+					startDecorator={<CalendarDays size={16} aria-hidden />}
 					sx={{
 						background: 'none',
 						fontSize: '16px',

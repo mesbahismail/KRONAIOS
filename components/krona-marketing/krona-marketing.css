@@ -143,8 +143,12 @@
 }
 
 .krona-glass-nav {
-	background: var(--km-glass);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--krona-surface-bg) 92%, transparent) 0%,
+		color-mix(in srgb, var(--krona-surface-bg) 72%, transparent) 100%
+	);
 	backdrop-filter: blur(20px) saturate(160%);
 	-webkit-backdrop-filter: blur(20px) saturate(160%);
-	border-bottom: 1px solid var(--km-nav-border);
+	border-bottom: 1px solid var(--krona-surface-border);
 }

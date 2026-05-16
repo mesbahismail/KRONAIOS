@@ -42,6 +42,7 @@ import Top from '@/components/Top';
 import Background from '@/components/Background';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
+import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -76,7 +77,6 @@ type Reminder = {
 	id?: string;
 	name: string;
 	type: string;
-	typeEmoji: string;
 	date: string;
 	created: string;
 	occurrence: string;
@@ -87,7 +87,6 @@ const reminders: Reminder[] = [
 	{
 		name: 'Doctor Appointment',
 		type: 'Health',
-		typeEmoji: '🩺',
 		date: '2025-11-05T10:00:00.000Z',
 		created: '2025-10-25T09:00:00.000Z',
 		occurrence: 'One time',
@@ -95,7 +94,6 @@ const reminders: Reminder[] = [
 	{
 		name: 'Project Deadline',
 		type: 'Work',
-		typeEmoji: '💼',
 		date: '2025-11-10T12:00:00.000Z',
 		created: '2025-10-26T09:00:00.000Z',
 		occurrence: 'Monthly',
@@ -103,7 +101,6 @@ const reminders: Reminder[] = [
 	{
 		name: 'Buy Groceries',
 		type: 'Personal',
-		typeEmoji: '🛒',
 		date: '2025-10-30T18:00:00.000Z',
 		created: '2025-10-24T09:00:00.000Z',
 		occurrence: 'Weekly',
@@ -111,7 +108,6 @@ const reminders: Reminder[] = [
 	{
 		name: 'Call Mom',
 		type: 'Family',
-		typeEmoji: '👩‍👧',
 		date: '2025-10-29T20:00:00.000Z',
 		created: '2025-10-23T09:00:00.000Z',
 		occurrence: 'Yearly',
@@ -119,21 +115,12 @@ const reminders: Reminder[] = [
 	{
 		name: 'Pay Rent',
 		type: 'Finance',
-		typeEmoji: '🏠',
 		date: '2025-11-01T09:00:00.000Z',
 		created: '2025-10-22T09:00:00.000Z',
 		occurrence: 'One time',
 	},
 ];
 type DeletedReminder = Reminder & { idx: number };
-
-const typeEmojiMap: Record<string, string> = {
-	Health: '🩺',
-	Work: '💼',
-	Personal: '🛒',
-	Family: '👩‍👧',
-	Finance: '🏠',
-};
 
 const toDbOccurrence = (value: string) => {
 	switch (value.toLowerCase()) {
@@ -194,7 +181,6 @@ function AddEditReminderModal({
 	const [date, setDate] = React.useState(
 		initial?.date ? initial.date.slice(0, 10) : '',
 	);
-	const [typeEmoji, setTypeEmoji] = React.useState(initial?.typeEmoji || '🛒');
 	const [occurrence, setOccurrence] = React.useState(
 		initial?.occurrence || 'One time',
 	);
@@ -204,18 +190,11 @@ function AddEditReminderModal({
 		setName(initial?.name || '');
 		setType(initial?.type || 'Personal');
 		setDate(initial?.date ? initial.date.slice(0, 10) : '');
-		setTypeEmoji(initial?.typeEmoji || '🛒');
 		setOccurrence(initial?.occurrence || 'One time');
 		setError('');
 	}, [open, initial]);
 
-	const typeOptions = [
-		{ value: 'Health', emoji: '🩺' },
-		{ value: 'Work', emoji: '💼' },
-		{ value: 'Personal', emoji: '🛒' },
-		{ value: 'Family', emoji: '👩‍👧' },
-		{ value: 'Finance', emoji: '🏠' },
-	];
+	const typeOptions = ['Health', 'Work', 'Personal', 'Family', 'Finance'];
 
 	const occurrenceOptions = [
 		'One time',
@@ -235,7 +214,6 @@ function AddEditReminderModal({
 			...initial,
 			name,
 			type,
-			typeEmoji,
 			date: new Date(date).toISOString(),
 			created: initial?.created || new Date().toISOString(),
 			occurrence,
@@ -265,16 +243,14 @@ function AddEditReminderModal({
 					<FormLabel sx={{ color: '#fff' }}>Type</FormLabel>
 					<Select
 						value={type}
-						onChange={(_, v) => {
-							const found = typeOptions.find((opt) => opt.value === v);
-							setType(v || 'Personal');
-							setTypeEmoji(found ? found.emoji : '🛒');
-						}}
+						onChange={(_, v) => setType(v || 'Personal')}
 					>
 						{typeOptions.map((opt) => (
-							<Option key={opt.value} value={opt.value}>
-								<span style={{ marginRight: 8 }}>{opt.emoji}</span>
-								{opt.value}
+							<Option key={opt} value={opt}>
+								<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+									<ReminderTypeIcon type={opt} size={16} />
+									{opt}
+								</Box>
 							</Option>
 						))}
 					</Select>
@@ -357,7 +333,6 @@ export default function RemindersPage() {
 					id: row.id,
 					name: row.name,
 					type: row.type,
-					typeEmoji: typeEmojiMap[row.type] || '🛒',
 					date: row.due_date ?? new Date(row.date_created).toISOString(),
 					created: new Date(row.date_created).toISOString(),
 					occurrence: fromDbOccurrence(row.occurrence),
@@ -741,7 +716,11 @@ export default function RemindersPage() {
 										}}
 										title={rem.name}
 									>
-										<span style={{ marginRight: 4 }}>{rem.typeEmoji}</span>
+										<ReminderTypeIcon
+											type={rem.type}
+											size={14}
+											className="shrink-0"
+										/>
 										{rem.name}
 									</Box>
 								))}
@@ -1144,10 +1123,16 @@ background: 'var(--krona-accent-gradient-hover)',
 											<tr key={rem.name + idx}>
 												<td style={{ width: '30%' }}>{rem.name}</td>
 												<td>
-													<span style={{ fontSize: 20, marginRight: 8 }}>
-														{rem.typeEmoji}
-													</span>
-													{rem.type}
+													<Box
+														sx={{
+															display: 'inline-flex',
+															alignItems: 'center',
+															gap: 1,
+														}}
+													>
+														<ReminderTypeIcon type={rem.type} size={18} />
+														{rem.type}
+													</Box>
 												</td>
 												<td>{rem.occurrence}</td>
 												<td>

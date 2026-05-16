@@ -6,6 +6,7 @@ import Button from '@mui/joy/Button';
 import Typography from '@mui/joy/Typography';
 import Link from '@mui/joy/Link';
 import Logo from '@/components/Logo';
+import { kronaNavBarSx } from '@/lib/kronaStyles';
 import { useRouter } from 'next/navigation';
 
 export default function TopLanding() {
@@ -35,11 +36,8 @@ export default function TopLanding() {
 				left: 0,
 				right: 0,
 				zIndex: 10,
-				bgcolor: isScrolled ? 'rgba(26, 29, 38, 0.24)' : 'transparent',
-				backdropFilter: isScrolled ? 'blur(16px)' : 'none',
-				WebkitBackdropFilter: isScrolled ? 'blur(16px)' : 'none',
-				transition:
-					'background-color 0.3s, backdrop-filter 0.3s, box-shadow 0.2s',
+				...kronaNavBarSx,
+				transition: 'box-shadow 0.2s',
 				boxShadow: isScrolled ? '0 2px 16px 0 rgba(0,0,0,0.08)' : 'none',
 				boxSizing: 'border-box',
 			}}

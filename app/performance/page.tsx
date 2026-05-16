@@ -20,6 +20,16 @@ import { usePomodoroStats } from '@/components/PomodoroContext';
 import { kronaTabBarSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
+import type { LucideIcon } from 'lucide-react';
+import {
+	Zap,
+	Coffee,
+	Brain,
+	CheckCircle2,
+	Trophy,
+	Clock,
+	Dumbbell,
+} from 'lucide-react';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -68,7 +78,7 @@ function UpArrow() {
 }
 
 interface StatCardProps {
-	emoji: string;
+	icon: LucideIcon;
 	label: string;
 	value: string;
 	showUpArrow?: boolean;
@@ -88,7 +98,7 @@ type TaskMetricRow = {
 };
 
 function StatCard({
-	emoji,
+	icon: Icon,
 	label,
 	value,
 	showUpArrow = false,
@@ -115,9 +125,7 @@ function StatCard({
 			}}
 		>
 			<Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-				<Typography level="h3" sx={{ fontSize: '26px', lineHeight: '30px' }}>
-					{emoji}
-				</Typography>
+				<Icon size={26} color="var(--krona-text)" aria-hidden />
 				<Typography
 					level="body-md"
 					sx={{
@@ -644,7 +652,7 @@ export default function App() {
 							}}
 						>
 							<StatCard
-								emoji="⚡️"
+								icon={Zap}
 								label="Average daily working time"
 								value={`${metrics.avgDailyWorkHours.toFixed(2)} Hrs`}
 								showUpArrow
@@ -652,28 +660,28 @@ export default function App() {
 								borderBottom
 							/>
 							<StatCard
-								emoji="☕️️"
+								icon={Coffee}
 								label="Average daily resting time"
 								value={`${metrics.avgDailyRestHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
-								emoji="🧠"
+								icon={Brain}
 								label="Best focus period"
 								value={metrics.bestFocusPeriod}
 								borderRight
 								borderBottom
 							/>
 							<StatCard
-								emoji="✅"
+								icon={CheckCircle2}
 								label="Tasks finished"
 								value={String(metrics.tasksFinished)}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
-								emoji="🏆️"
+								icon={Trophy}
 								label="Projects finished"
 								value={String(metrics.projectsFinished)}
 								showUpArrow
@@ -681,21 +689,21 @@ export default function App() {
 								borderBottom
 							/>
 							<StatCard
-								emoji="🕐"
+								icon={Clock}
 								label="Task delivery average time"
 								value={`${metrics.taskDeliveryAvgHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderBottom
 							/>
 							<StatCard
-								emoji="🕐"
+								icon={Clock}
 								label="Project delivery average time"
 								value={`${metrics.projectDeliveryAvgHours.toFixed(2)} Hrs`}
 								showUpArrow
 								borderRight
 							/>
 							<StatCard
-								emoji="💪"
+								icon={Dumbbell}
 								label="Productivity score"
 								value={metrics.productivityScore}
 							/>

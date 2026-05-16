@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { resolveBirthday } from '@/lib/profileBirthday';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function ProfilePage(props: {
@@ -19,10 +20,15 @@ export default async function ProfilePage(props: {
 	const { data: personal } = await supabase
 		.from('personal')
 		.select(
-			'first_name,last_name,birthday,job,goal,daily_work_hours,vacation_days,working_days',
+			'first_name,last_name,birthday,profession,goal,work_hours_target_daily,vacation_days,working_days',
 		)
 		.eq('user_id', user.id)
 		.maybeSingle();
+
+	const birthdayValue = resolveBirthday(
+		personal?.birthday,
+		user.user_metadata as Record<string, unknown>,
+	);
 
 	async function updateProfile(formData: FormData) {
 		'use server';
@@ -88,10 +94,10 @@ export default async function ProfilePage(props: {
 				first_name: firstName,
 				last_name: lastName,
 				birthday,
-				job: job || null,
+				profession: job || null,
 				goal: goal || null,
-				daily_work_hours: parsedDailyHours,
-				vacation_days: parsedVacationDays,
+				work_hours_target_daily: parsedDailyHours ?? 0,
+				vacation_days: parsedVacationDays ?? 0,
 				working_days: workingDays,
 			},
 			{ onConflict: 'user_id' },
@@ -219,7 +225,7 @@ export default async function ProfilePage(props: {
 								name="birthday"
 								type="date"
 								required
-								defaultValue={personal?.birthday ?? ''}
+								defaultValue={birthdayValue}
 								className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
 							/>
 						</div>
@@ -232,7 +238,7 @@ export default async function ProfilePage(props: {
 						<input
 							id="job"
 							name="job"
-							defaultValue={personal?.job ?? ''}
+							defaultValue={personal?.profession ?? ''}
 							placeholder="Designer, Developer, Marketer..."
 							className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
 						/>
@@ -264,7 +270,11 @@ export default async function ProfilePage(props: {
 								min={0}
 								max={24}
 								step="0.5"
-								defaultValue={personal?.daily_work_hours ?? ''}
+								defaultValue={
+									personal?.work_hours_target_daily != null
+										? String(personal.work_hours_target_daily)
+										: ''
+								}
 								className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
 							/>
 						</div>

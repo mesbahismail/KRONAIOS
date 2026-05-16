@@ -23,6 +23,10 @@ import {
 	ArrowUpRight,
 	Zap,
 	Clock3,
+	Clock,
+	CheckCircle2,
+	CalendarDays,
+	Settings,
 	ArrowRight,
 } from 'lucide-react';
 import Logo from '@/components/Logo';
@@ -41,15 +45,8 @@ import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
+import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import { useDashboardTasks } from '@/components/dashboard/useDashboardTasks';
-
-const typeEmojiMap: Record<string, string> = {
-	Health: '🩺',
-	Work: '💼',
-	Personal: '🛒',
-	Family: '👩‍👧',
-	Finance: '🏠',
-};
 
 function daysUntilLabel(dateIso: string) {
 	const now = new Date();
@@ -202,7 +199,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				sx={{
 					...cardSx,
 					gridColumn: { xs: '1', md: '1' },
-					gridRow: { md: '1 / 4' },
+					gridRow: { md: '1 / 5' },
 					order: { xs: 1, md: 'unset' },
 					p: 3,
 					minHeight: 0,
@@ -305,13 +302,23 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 														level="body-xs"
 														sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
 													>
-														{task.project} · 🕒{' '}
+														{task.project} ·{' '}
+														<Clock
+															size={12}
+															style={{ verticalAlign: 'middle', marginRight: 2 }}
+															aria-hidden
+														/>
 														{task.assignedSeconds
 															? task.assignedSeconds >= 3600
 																? formatHours(task.assignedSeconds)
 																: format(task.assignedSeconds)
 															: '—'}{' '}
-														assigned • ✓{' '}
+														assigned •{' '}
+														<CheckCircle2
+															size={12}
+															style={{ verticalAlign: 'middle', marginRight: 2 }}
+															aria-hidden
+														/>{' '}
 														{task.totalTime >= 3600
 															? formatHours(task.totalTime)
 															: format(task.totalTime)}{' '}
@@ -429,6 +436,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					order: { xs: 2, md: 'unset' },
 					p: 3,
 					minHeight: 0,
+					height: { md: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
 					justifyContent: 'flex-start',
 				}}
 			>
@@ -459,7 +469,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						flex: 1,
 						display: 'flex',
 						flexDirection: 'column',
-						justifyContent: 'center',
+						justifyContent: 'flex-start',
 						minHeight: 0,
 						width: '100%',
 					}}
@@ -496,13 +506,16 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 			sx={{
 				...cardSx,
 				gridColumn: { xs: '1', md: '2' },
-				gridRow: { md: '3' },
+				gridRow: { md: '3 / 5' },
 				order: { xs: 4, md: 'unset' },
 				p: 3,
 				minHeight: 0,
+				height: { md: '100%' },
+				display: 'flex',
+				flexDirection: 'column',
 			}}
 		>
-			<Box sx={{ mb: 1.5 }}>
+			<Box sx={{ mb: 1.5, flexShrink: 0 }}>
 				<WidgetTitle href="/performance">Work hours</WidgetTitle>
 			</Box>
 			<Box
@@ -511,7 +524,8 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 					alignItems: 'flex-end',
 					justifyContent: 'space-between',
 					gap: 1,
-					height: 120,
+					flex: 1,
+					minHeight: 80,
 					px: 0.5,
 				}}
 			>
@@ -539,11 +553,17 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 					);
 				})}
 			</Box>
-			<Typography level="body-sm" sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)' }}>
+			<Typography
+				level="body-sm"
+				sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)', flexShrink: 0 }}
+			>
 				Work: {(safeToday.work / 3600).toFixed(2)} hrs today · Rest:{' '}
 				{(safeToday.rest / 3600).toFixed(2)} hrs
 			</Typography>
-			<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5 }}>
+			<Typography
+				level="body-xs"
+				sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5, flexShrink: 0 }}
+			>
 				Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
 				{(restWeekSeconds / 3600).toFixed(2)} hrs
 			</Typography>
@@ -566,7 +586,7 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 			sx={{
 				...cardSx,
 				gridColumn: { xs: '1', md: '3' },
-				gridRow: { md: '3' },
+				gridRow: { md: '3 / 5' },
 				order: { xs: 6, md: 'unset' },
 				p: 3,
 				minHeight: 0,
@@ -609,9 +629,9 @@ export default function DashboardHome() {
 	const [routinePreview, setRoutinePreview] = React.useState<{
 		label: string;
 		range: string;
-	}>({ label: '🥞 Breakfast', range: '8:00 – 9:00' });
+	}>({ label: 'Breakfast', range: '8:00 – 9:00' });
 	const [reminderPreview, setReminderPreview] = React.useState<{
-		emoji: string;
+		type: string;
 		name: string;
 		due: string;
 		badge: string;
@@ -663,7 +683,7 @@ export default function DashboardHome() {
 					});
 				} else {
 					setRoutinePreview({
-						label: '🥞 Breakfast',
+						label: 'Breakfast',
 						range: '8:00 – 9:00',
 					});
 				}
@@ -678,7 +698,7 @@ export default function DashboardHome() {
 					const row = rem[0];
 					const due = row.due_date ?? row.date_created;
 					setReminderPreview({
-						emoji: typeEmojiMap[row.type] || '💼',
+						type: row.type || 'Work',
 						name: row.name,
 						due: new Date(due).toLocaleDateString('en-US', {
 							weekday: 'long',
@@ -837,7 +857,7 @@ export default function DashboardHome() {
 					<Chip
 						variant="soft"
 						color="neutral"
-						startDecorator={<span>🗓️</span>}
+						startDecorator={<CalendarDays size={16} aria-hidden />}
 						sx={{
 							display: { xs: 'none', md: 'inline-flex' },
 							background: 'none',
@@ -887,7 +907,7 @@ export default function DashboardHome() {
 						},
 						gridTemplateRows: {
 							xs: 'none',
-							md: 'repeat(3, minmax(0, 1fr))',
+							md: 'repeat(4, minmax(0, 1fr))',
 						},
 					}}
 				>
@@ -921,7 +941,7 @@ export default function DashboardHome() {
 									aria-label="Routine settings"
 									sx={kronaSecondaryIconButtonSx}
 								>
-									⚙️
+									<Settings size={18} />
 								</IconButton>
 							</NextLink>
 						</Box>
@@ -940,7 +960,7 @@ export default function DashboardHome() {
 						sx={{
 							...cardSx,
 							gridColumn: { xs: '1', md: '3' },
-							gridRow: { md: '2' },
+							gridRow: { md: '2 / 3' },
 							order: { xs: 5, md: 'unset' },
 							p: 3,
 							minHeight: 0,
@@ -969,8 +989,17 @@ export default function DashboardHome() {
 						</Box>
 						{reminderPreview ? (
 							<Box>
-								<Typography level="title-sm" sx={{ color: '#fff' }}>
-									{reminderPreview.emoji} {reminderPreview.name}
+								<Typography
+									level="title-sm"
+									sx={{
+										color: '#fff',
+										display: 'flex',
+										alignItems: 'center',
+										gap: 0.75,
+									}}
+								>
+									<ReminderTypeIcon type={reminderPreview.type} size={16} />
+									{reminderPreview.name}
 								</Typography>
 								<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.55)' }}>
 									{reminderPreview.due}

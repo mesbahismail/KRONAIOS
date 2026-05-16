@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { createClient } from '@/utils/supabase/server';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,9 +21,14 @@ export default async function CompleteProfilePage() {
 		.eq('user_id', user.id)
 		.maybeSingle();
 
-	if (personal?.birthday) {
+	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
 		redirect('/');
 	}
+
+	const birthDefault = resolveBirthday(
+		personal?.birthday,
+		user.user_metadata as Record<string, unknown>,
+	);
 
 	async function completeProfile(formData: FormData) {
 		'use server';
@@ -129,6 +135,7 @@ export default async function CompleteProfilePage() {
 						name="birth_date"
 						required
 						type="date"
+						defaultValue={birthDefault}
 					/>
 				</div>
 

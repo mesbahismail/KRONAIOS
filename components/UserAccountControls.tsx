@@ -13,6 +13,7 @@ import {
 import { CircleHelp, LogOut, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 
 export default function UserAccountControls() {
 	const router = useRouter();
@@ -46,7 +47,7 @@ export default function UserAccountControls() {
 					(typeof meta?.avatar_url === 'string' && meta.avatar_url) ||
 					(typeof meta?.picture === 'string' && meta.picture) ||
 					undefined;
-				setAvatarUrl(av);
+				setAvatarUrl(av || defaultAvatarUrl(user.id || email));
 			} catch {
 				/* ignore */
 			}
@@ -86,10 +87,8 @@ export default function UserAccountControls() {
 					src={avatarUrl}
 					alt=""
 					size="sm"
-					sx={{ width: 36, height: 36 }}
-				>
-					{label ? label.slice(0, 1).toUpperCase() : '?'}
-				</Avatar>
+					sx={{ width: 36, height: 36, bgcolor: 'transparent' }}
+				/>
 			</IconButton>
 			<Menu
 				anchorEl={anchorEl}

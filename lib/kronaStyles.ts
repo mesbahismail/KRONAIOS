@@ -66,11 +66,17 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
 };
 
-export const kronaHeaderBarSx: SxProps = {
+/** Fixed top nav / header bars — gradient glass over page background. */
+export const kronaNavBarSx: SxProps = {
 	borderBottom: '1px solid var(--krona-surface-border)',
-	background: 'var(--krona-surface-bg)',
+	background:
+		'linear-gradient(180deg, color-mix(in srgb, var(--krona-surface-bg) 92%, transparent) 0%, color-mix(in srgb, var(--krona-surface-bg) 72%, transparent) 100%)',
 	backdropFilter: 'blur(20px) saturate(160%)',
 	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+};
+
+export const kronaHeaderBarSx: SxProps = {
+	...kronaNavBarSx,
 };
 
 export const kronaTabBarSx: SxProps = {

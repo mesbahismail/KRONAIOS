@@ -39,6 +39,7 @@ import {
 	Clock,
 	ChevronLeft,
 	MoveHorizontal,
+	Sparkles,
 } from 'lucide-react';
 
 import Background from '@/components/Background';
@@ -2087,9 +2088,7 @@ background: 'var(--krona-accent-gradient-hover)',
 										<Box
 											sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
 										>
-											<span role="img" aria-label="deadline">
-												📅
-											</span>
+											<CalendarIcon size={16} aria-label="deadline" />
 											<Typography level="body-md" sx={{ color: '#fff' }}>
 												{new Date(
 													selectedProject.deadline,
@@ -2223,13 +2222,7 @@ background: 'var(--krona-accent-gradient-hover)',
 											gap: 1,
 										}}
 									>
-										<span
-											style={{ fontSize: 48 }}
-											role="img"
-											aria-label="empty"
-										>
-											✨
-										</span>
+										<Sparkles size={48} aria-label="empty" />
 										<Typography
 											level="body-lg"
 											sx={{

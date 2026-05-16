@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, Typography, IconButton } from '@mui/joy';
-import { Play, SkipForward, RotateCcw } from 'lucide-react';
+import { Play, SkipForward, RotateCcw, Dumbbell, Battery, Coffee } from 'lucide-react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 import {
@@ -52,27 +52,21 @@ export default function DashboardTimerWidget({
 			case 'work':
 				return (
 					<>
-						<span role="img" aria-label="work">
-							💪
-						</span>
+						<Dumbbell size={18} aria-hidden />
 						Working hard!
 					</>
 				);
 			case 'break':
 				return (
 					<>
-						<span role="img" aria-label="break">
-							🔋
-						</span>
+						<Battery size={18} aria-hidden />
 						Short break
 					</>
 				);
 			case 'longBreak':
 				return (
 					<>
-						<span role="img" aria-label="long break">
-							☕
-						</span>
+						<Coffee size={18} aria-hidden />
 						Long break
 					</>
 				);
@@ -90,7 +84,7 @@ export default function DashboardTimerWidget({
 				gap: TIMER_STACK_GAP,
 				width: '100%',
 				minHeight: 0,
-				justifyContent: 'center',
+				justifyContent: 'flex-start',
 			}}
 		>
 			<Box sx={kronaTabBarSx}>
