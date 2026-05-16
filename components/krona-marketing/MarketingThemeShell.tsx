@@ -101,33 +101,25 @@ export default function MarketingThemeShell({
 }
 
 export function ThemeToggleButton({ className = '' }: { className?: string }) {
-	const { theme, toggleTheme } = useMarketingTheme();
+	const { theme, setTheme } = useMarketingTheme();
+	const dark = theme === 'dark';
 	return (
-		<button
-			type="button"
-			onClick={toggleTheme}
-			className={`inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--km-border)] bg-[var(--km-surface)] text-[var(--km-text)] transition hover:bg-[var(--km-surface-hover)] ${className}`}
-			aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+		<label
+			className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--krona-surface-border)] bg-[var(--krona-secondary-bg)] px-2.5 py-1.5 ${className}`}
 		>
-			{theme === 'dark' ? (
-				<svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-					<path
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						strokeWidth={1.5}
-						d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-					/>
-				</svg>
-			) : (
-				<svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-					<path
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						strokeWidth={1.5}
-						d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-					/>
-				</svg>
-			)}
-		</button>
+			<span className="text-[10px] font-medium text-[var(--krona-text-muted)]">Light</span>
+			<span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+				<input
+					type="checkbox"
+					className="peer sr-only"
+					checked={dark}
+					onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')}
+					aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+				/>
+				<span className="absolute inset-0 rounded-full bg-[var(--krona-input-bg)] transition peer-checked:bg-[var(--km-gradient)]" />
+				<span className="relative ml-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+			</span>
+			<span className="text-[10px] font-medium text-[var(--krona-text-muted)]">Dark</span>
+		</label>
 	);
 }

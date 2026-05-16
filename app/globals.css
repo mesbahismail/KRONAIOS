@@ -52,8 +52,8 @@
   --krona-floating-offset: 0px;
   --krona-control-height: 32px;
   --krona-bg-gradient: linear-gradient(45deg, #f4f4f4 0%, #e4e4e4 100%);
-  --krona-text: #111111;
-  --krona-text-muted: rgba(0, 0, 0, 0.55);
+  --krona-text: #0f0f12;
+  --krona-text-muted: rgba(15, 15, 18, 0.72);
   --krona-surface-bg: rgba(255, 255, 255, 0.72);
   --krona-surface-border: rgba(0, 0, 0, 0.12);
   --krona-input-bg: rgba(0, 0, 0, 0.06);

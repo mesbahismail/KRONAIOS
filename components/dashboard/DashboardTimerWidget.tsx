@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, Typography, IconButton } from '@mui/joy';
-import { Play, SkipForward, RotateCcw, Dumbbell, Battery, Coffee } from 'lucide-react';
+import { Play, SkipForward, RotateCcw } from 'lucide-react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 import {
@@ -50,26 +50,11 @@ export default function DashboardTimerWidget({
 	const statusLine = (() => {
 		switch (mode) {
 			case 'work':
-				return (
-					<>
-						<Dumbbell size={18} aria-hidden />
-						Working hard!
-					</>
-				);
+				return <>💪 Working hard!</>;
 			case 'break':
-				return (
-					<>
-						<Battery size={18} aria-hidden />
-						Short break
-					</>
-				);
+				return <>🔋 Short break</>;
 			case 'longBreak':
-				return (
-					<>
-						<Coffee size={18} aria-hidden />
-						Long break
-					</>
-				);
+				return <>☕ Long break</>;
 			default:
 				return null;
 		}

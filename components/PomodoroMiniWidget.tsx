@@ -1,7 +1,7 @@
 import React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
-import { Play, Pause, SkipForward, RotateCcw, Dumbbell, Battery, Coffee } from 'lucide-react';
+import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
 
 export default function PomodoroMiniWidget() {
 	// Global provider guarantees presence; no conditional hook usage
@@ -27,25 +27,13 @@ export default function PomodoroMiniWidget() {
 						display: 'flex',
 						alignItems: 'center',
 						gap: '0.5em',
-						color: '#fff',
+						color: 'var(--krona-text)',
 					}}
 				>
-					<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-						{mode === 'work' && (
-							<>
-								<Dumbbell size={16} aria-hidden /> Work
-							</>
-						)}
-						{mode === 'break' && (
-							<>
-								<Battery size={16} aria-hidden /> Short Break
-							</>
-						)}
-						{mode === 'longBreak' && (
-							<>
-								<Coffee size={16} aria-hidden /> Long Break
-							</>
-						)}
+					<span>
+						{mode === 'work' && '💪 Work'}
+						{mode === 'break' && '🔋 Short Break'}
+						{mode === 'longBreak' && '☕ Long Break'}
 					</span>
 				</Typography>
 			</Box>
@@ -55,7 +43,7 @@ export default function PomodoroMiniWidget() {
 					fontFamily: 'Poppins, sans-serif',
 					fontSize: 16,
 					fontWeight: 600,
-					color: '#fff',
+					color: 'var(--krona-text)',
 					minWidth: 64,
 					textAlign: 'center',
 				}}

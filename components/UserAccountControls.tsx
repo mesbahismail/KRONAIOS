@@ -15,12 +15,27 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 
+const LOGOUT_RED = '#f87171';
+
 export default function UserAccountControls() {
 	const router = useRouter();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
+
+	React.useEffect(() => {
+		if (!open) return;
+		const onPointerDown = (e: PointerEvent) => {
+			const target = e.target as HTMLElement | null;
+			if (!target) return;
+			if (anchorEl?.contains(target)) return;
+			if (target.closest('[role="menu"]')) return;
+			close();
+		};
+		document.addEventListener('pointerdown', onPointerDown, true);
+		return () => document.removeEventListener('pointerdown', onPointerDown, true);
+	}, [open, anchorEl]);
 
 	React.useEffect(() => {
 		(async () => {
@@ -69,67 +84,82 @@ export default function UserAccountControls() {
 	};
 
 	return (
-		<>
-			<IconButton
-				variant="plain"
-				size="sm"
-				aria-haspopup="true"
-				aria-expanded={open ? 'true' : undefined}
-				onClick={(e) => setAnchorEl(anchorEl ? null : e.currentTarget)}
-				sx={{
-					borderRadius: '999px',
-					p: 0.25,
-					border: '1px solid rgba(255,255,255,0.2)',
-					'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-				}}
-			>
-				<Avatar
-					src={avatarUrl}
-					alt=""
+		<Box sx={{ display: 'inline-flex' }}>
+				<IconButton
+					variant="plain"
 					size="sm"
-					sx={{ width: 36, height: 36, bgcolor: 'transparent' }}
-				/>
-			</IconButton>
-			<Menu
-				anchorEl={anchorEl}
-				open={open}
-				onClose={close}
-				placement="bottom-end"
-				sx={{
-					minWidth: 220,
-					background: 'rgba(8, 14, 24, 0.96)',
-					border: '1px solid rgba(255,255,255,0.16)',
-					color: '#fff',
-					backdropFilter: 'blur(10px)',
-				}}
-			>
-				<Box sx={{ px: 2, py: 1.25 }}>
-					<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.6)' }}>
-						Signed in as
-					</Typography>
-					<Typography level="title-sm" sx={{ color: '#fff', fontWeight: 600 }}>
-						{label || '—'}
-					</Typography>
-				</Box>
-				<Divider sx={{ borderColor: 'rgba(255,255,255,0.12)' }} />
-				<MenuItem onClick={() => goTo('/profile')} sx={{ color: '#fff' }}>
-					<User size={16} style={{ marginRight: 8 }} />
-					Profile
-				</MenuItem>
-				<MenuItem onClick={() => goTo('/settings')} sx={{ color: '#fff' }}>
-					<Settings size={16} style={{ marginRight: 8 }} />
-					Settings
-				</MenuItem>
-				<MenuItem onClick={() => goTo('/help')} sx={{ color: '#fff' }}>
-					<CircleHelp size={16} style={{ marginRight: 8 }} />
-					Help
-				</MenuItem>
-				<Divider sx={{ borderColor: 'rgba(255,255,255,0.12)' }} />
-				<MenuItem color="danger" variant="soft" onClick={handleLogout}>
-					<LogOut size={16} style={{ marginRight: 8 }} />
-					Log out
-				</MenuItem>
-			</Menu>
-		</>
+					aria-haspopup="true"
+					aria-expanded={open ? 'true' : undefined}
+					onClick={(e) => setAnchorEl(anchorEl ? null : e.currentTarget)}
+					sx={{
+						borderRadius: '999px',
+						p: 0.25,
+						border: '1px solid var(--krona-surface-border)',
+						'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+					}}
+				>
+					<Avatar
+						src={avatarUrl}
+						alt=""
+						size="sm"
+						sx={{ width: 36, height: 36, bgcolor: 'transparent' }}
+					/>
+				</IconButton>
+				<Menu
+					anchorEl={anchorEl}
+					open={open}
+					onClose={() => close()}
+					placement="bottom-end"
+					sx={{
+						minWidth: 220,
+						background: 'var(--krona-surface-bg)',
+						border: '1px solid var(--krona-surface-border)',
+						color: 'var(--krona-text)',
+						backdropFilter: 'blur(20px) saturate(160%)',
+					}}
+				>
+					<Box sx={{ px: 2, py: 1.25 }}>
+						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+							Signed in as
+						</Typography>
+						<Typography
+							level="title-sm"
+							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+						>
+							{label || '—'}
+						</Typography>
+					</Box>
+					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
+					<MenuItem
+						onClick={() => goTo('/profile')}
+						sx={{ color: 'var(--krona-text)' }}
+					>
+						<User size={16} style={{ marginRight: 8 }} />
+						Profile
+					</MenuItem>
+					<MenuItem
+						onClick={() => goTo('/settings')}
+						sx={{ color: 'var(--krona-text)' }}
+					>
+						<Settings size={16} style={{ marginRight: 8 }} />
+						Settings
+					</MenuItem>
+					<MenuItem onClick={() => goTo('/help')} sx={{ color: 'var(--krona-text)' }}>
+						<CircleHelp size={16} style={{ marginRight: 8 }} />
+						Help
+					</MenuItem>
+					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
+					<MenuItem
+						onClick={() => void handleLogout()}
+						sx={{
+							color: LOGOUT_RED,
+							'&:hover': { bgcolor: 'rgba(248, 113, 113, 0.12)' },
+						}}
+					>
+						<LogOut size={16} style={{ marginRight: 8, color: LOGOUT_RED }} />
+						Log out
+					</MenuItem>
+				</Menu>
+		</Box>
 	);
 }

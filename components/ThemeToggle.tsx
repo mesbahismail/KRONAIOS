@@ -1,10 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { IconButton, Tooltip } from '@mui/joy';
+import { Box, Switch, Typography } from '@mui/joy';
 import { Moon, Sun } from 'lucide-react';
 import { useColorScheme } from '@mui/joy/styles';
-import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 
 export default function ThemeToggle() {
 	const { setMode } = useColorScheme();
@@ -30,9 +29,9 @@ export default function ThemeToggle() {
 		setDark(root.classList.contains('dark'));
 	}, []);
 
-	const toggle = () => {
+	const onChange = (checked: boolean) => {
+		const next = checked;
 		const root = document.documentElement;
-		const next = !root.classList.contains('dark');
 		root.classList.toggle('dark', next);
 		setDark(next);
 		setMode(next ? 'dark' : 'light');
@@ -44,15 +43,25 @@ export default function ThemeToggle() {
 	};
 
 	return (
-		<Tooltip title={dark ? 'Light mode' : 'Dark mode'}>
-			<IconButton
+		<Box
+			sx={{
+				display: 'inline-flex',
+				alignItems: 'center',
+				gap: 0.75,
+			}}
+			aria-label={dark ? 'Dark mode on' : 'Light mode on'}
+		>
+			<Sun size={14} color="var(--krona-text-muted)" aria-hidden />
+			<Switch
 				size="sm"
-				aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-				onClick={toggle}
-				sx={kronaSecondaryIconButtonSx}
-			>
-				{dark ? <Sun size={18} /> : <Moon size={18} />}
-			</IconButton>
-		</Tooltip>
+				checked={dark}
+				onChange={(e) => onChange(e.target.checked)}
+				sx={{
+					'--Switch-trackBackground': 'var(--krona-secondary-bg)',
+					'--Switch-thumbBackground': 'var(--krona-text)',
+				}}
+			/>
+			<Moon size={14} color="var(--krona-text-muted)" aria-hidden />
+		</Box>
 	);
 }

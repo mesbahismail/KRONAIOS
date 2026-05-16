@@ -28,7 +28,9 @@ import {
 	CalendarDays,
 	Settings,
 	ArrowRight,
+	ClipboardList,
 } from 'lucide-react';
+import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
 import Logo from '@/components/Logo';
 import Background from '@/components/Background';
 import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
@@ -80,7 +82,7 @@ function WidgetTitle({
 			level="title-lg"
 			component={href ? 'span' : 'div'}
 			sx={{
-				color: '#fff',
+				color: 'var(--krona-text)',
 				fontWeight: 700,
 				fontFamily: 'Poppins, sans-serif',
 				...(href
@@ -92,8 +94,8 @@ function WidgetTitle({
 							mx: -0.5,
 							transition: 'color 0.2s, background 0.2s',
 							'&:hover': {
-								color: 'rgba(200, 210, 255, 1)',
-								background: 'rgba(255,255,255,0.06)',
+								color: 'var(--krona-text)',
+								background: 'var(--krona-secondary-bg)',
 							},
 						}
 					: {}),
@@ -199,10 +201,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				sx={{
 					...cardSx,
 					gridColumn: { xs: '1', md: '1' },
-					gridRow: { md: '1 / 5' },
+					gridRow: { md: '1 / 3' },
 					order: { xs: 1, md: 'unset' },
 					p: 3,
 					minHeight: 0,
+					height: { md: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
 				}}
 			>
 				<Box
@@ -254,13 +259,32 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					}}
 				>
 					{displayTasks.length === 0 ? (
-						<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
-							No tasks yet.{' '}
-							<NextLink href="/projects" style={{ color: '#a5b8fc' }}>
-								Add tasks in Projects
-							</NextLink>
-							.
-						</Typography>
+						<Box
+							sx={{
+								flex: 1,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'center',
+								textAlign: 'center',
+								gap: 1.5,
+								py: 2,
+							}}
+						>
+							<ClipboardList
+								size={48}
+								strokeWidth={1.25}
+								color="var(--krona-text)"
+								style={{ opacity: 0.48 }}
+								aria-hidden
+							/>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}>
+								No tasks yet. Add one to track time and stay on top of your work.
+							</Typography>
+							<Button size="sm" onClick={() => setAddOpen(true)} sx={kronaPrimaryButtonSx}>
+								Add task
+							</Button>
+						</Box>
 					) : (
 						displayTasks.map((task) => {
 							const checked = task.id === selectedTaskId;
@@ -506,8 +530,8 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 			sx={{
 				...cardSx,
 				gridColumn: { xs: '1', md: '2' },
-				gridRow: { md: '3 / 5' },
-				order: { xs: 4, md: 'unset' },
+				gridRow: { md: '3' },
+				order: { xs: 5, md: 'unset' },
 				p: 3,
 				minHeight: 0,
 				height: { md: '100%' },
@@ -586,8 +610,8 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 			sx={{
 				...cardSx,
 				gridColumn: { xs: '1', md: '3' },
-				gridRow: { md: '3 / 5' },
-				order: { xs: 6, md: 'unset' },
+				gridRow: { md: '3' },
+				order: { xs: 7, md: 'unset' },
 				p: 3,
 				minHeight: 0,
 				justifyContent: 'space-between',
@@ -746,7 +770,7 @@ export default function DashboardHome() {
 				maxHeight: { xs: 'none', md: '100%' },
 				minHeight: { xs: '100dvh', md: 0 },
 				overflow: { xs: 'auto', md: 'hidden' },
-				color: '#fff',
+				color: 'var(--krona-text)',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -784,7 +808,7 @@ export default function DashboardHome() {
 						<Typography
 							level="h4"
 							sx={{
-								color: '#fff',
+								color: 'var(--krona-text)',
 								fontWeight: 700,
 								fontFamily: 'Poppins, sans-serif',
 								fontSize: '1rem',
@@ -830,7 +854,7 @@ export default function DashboardHome() {
 					<Typography
 						level="h4"
 						sx={{
-							color: '#fff',
+							color: 'var(--krona-text)',
 							fontWeight: 700,
 							fontFamily: 'Poppins, sans-serif',
 							fontSize: { sm: '1.1rem', md: '1.25rem' },
@@ -861,7 +885,7 @@ export default function DashboardHome() {
 						sx={{
 							display: { xs: 'none', md: 'inline-flex' },
 							background: 'none',
-							color: '#fff',
+							color: 'var(--krona-text)',
 							fontSize: 15,
 						}}
 					>
@@ -907,11 +931,12 @@ export default function DashboardHome() {
 						},
 						gridTemplateRows: {
 							xs: 'none',
-							md: 'repeat(4, minmax(0, 1fr))',
+							md: 'repeat(3, minmax(0, 1fr))',
 						},
 					}}
 				>
 					<DashboardTasksAndTimer />
+					<DashboardNotesWidget />
 
 					{/* Routine */}
 					<Box
@@ -960,8 +985,8 @@ export default function DashboardHome() {
 						sx={{
 							...cardSx,
 							gridColumn: { xs: '1', md: '3' },
-							gridRow: { md: '2 / 3' },
-							order: { xs: 5, md: 'unset' },
+							gridRow: { md: '2' },
+							order: { xs: 6, md: 'unset' },
 							p: 3,
 							minHeight: 0,
 							justifyContent: 'space-between',

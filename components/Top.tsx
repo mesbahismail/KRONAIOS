@@ -35,6 +35,7 @@ export default function Top({ title = '' }: TopProps) {
 	const navItems = [
 		{ path: '/', label: 'Home' },
 		{ path: '/projects', label: 'Projects' },
+		{ path: '/notes', label: 'Notes' },
 		{ path: '/performance', label: 'Performance' },
 		{ path: '/routine', label: 'Routine' },
 		{ path: '/reminders', label: 'Reminders' },
@@ -103,7 +104,7 @@ export default function Top({ title = '' }: TopProps) {
 						onClick={() => router.push('/')}
 						sx={{
 							borderRadius: '999px',
-							color: '#fff',
+							color: 'var(--krona-text)',
 							border: '1px solid rgba(255,255,255,0.22)',
 							background: 'rgba(255,255,255,0.06)',
 							'&:hover': { background: 'rgba(255,255,255,0.12)' },
@@ -115,7 +116,7 @@ export default function Top({ title = '' }: TopProps) {
 				<Typography
 					level="title-lg"
 					sx={{
-						color: '#fff',
+						color: 'var(--krona-text)',
 						fontSize: { xs: 17, sm: 22 },
 						fontWeight: 700,
 						overflow: 'hidden',
@@ -154,7 +155,7 @@ export default function Top({ title = '' }: TopProps) {
 						background: 'none',
 						fontSize: '16px',
 						boxShadow: 'none',
-						color: '#fff',
+						color: 'var(--krona-text)',
 						display: { xs: 'none', md: 'inline-flex' },
 						'&:hover': { background: 'none' },
 					}}
@@ -175,7 +176,7 @@ export default function Top({ title = '' }: TopProps) {
 					}}
 					sx={{
 						display: { xs: 'inline-flex', sm: 'none' },
-						color: '#fff',
+						color: 'var(--krona-text)',
 						borderRadius: '48px',
 						background: '#ffffff24',
 						'&:hover': { background: 'rgba(255,255,255,0.08)' },
@@ -236,14 +237,14 @@ export default function Top({ title = '' }: TopProps) {
 						zIndex: 1,
 					}}
 				>
-					<Typography level="title-md" sx={{ color: '#fff', fontWeight: 700 }}>
+					<Typography level="title-md" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
 						Menu
 					</Typography>
 					<IconButton
 						onClick={() => setOpenMenu(false)}
 						size="sm"
 						sx={{
-							color: '#fff',
+							color: 'var(--krona-text)',
 							'&:hover': { background: 'rgba(255,255,255,0.08)' },
 						}}
 					>
@@ -269,7 +270,7 @@ export default function Top({ title = '' }: TopProps) {
 									justifyContent: 'flex-start',
 									borderRadius: '40px',
 									height: 48,
-									color: '#fff',
+									color: 'var(--krona-text)',
 									background: isActive
 										? 'var(--krona-accent-gradient)'
 										: 'transparent',
