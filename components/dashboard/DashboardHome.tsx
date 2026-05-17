@@ -53,6 +53,11 @@ import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import { useDashboardTasks } from '@/components/dashboard/useDashboardTasks';
+import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
+import {
+	DashboardWidgetHeader,
+	DashboardWidgetShell,
+} from '@/components/dashboard/DashboardWidgetChrome';
 
 function daysUntilLabel(dateIso: string) {
 	const now = new Date();
@@ -241,12 +246,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 
 	return (
 		<>
-			<Box
+			<DashboardWidgetShell
+				id="tasks"
 				sx={{
-					...cardSx,
-					gridColumn: { xs: '1', md: '1' },
-					gridRow: { md: '1 / 3' },
-					order: { xs: 1, md: 'unset' },
 					p: 3,
 					minHeight: 0,
 					height: { md: '100%' },
@@ -254,25 +256,21 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					flexDirection: 'column',
 				}}
 			>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						mb: 1.5,
-						gap: 1,
-					}}
-				>
-					<WidgetTitle href="/projects">Tasks</WidgetTitle>
-					<IconButton
-						size="sm"
-						aria-label="Add task"
-						onClick={() => setAddOpen(true)}
-						sx={kronaPrimaryIconButtonSx}
-					>
-						<Plus size={18} />
-					</IconButton>
-				</Box>
+				<DashboardWidgetHeader
+					widgetId="tasks"
+					title="Tasks"
+					href="/projects"
+					actions={
+						<IconButton
+							size="sm"
+							aria-label="Add task"
+							onClick={() => setAddOpen(true)}
+							sx={kronaPrimaryIconButtonSx}
+						>
+							<Plus size={18} />
+						</IconButton>
+					}
+				/>
 				<Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
 					<Input
 						startDecorator={<SearchIcon size={16} />}
@@ -460,7 +458,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						})
 					)}
 				</Box>
-			</Box>
+			</DashboardWidgetShell>
 
 			<Modal
 				open={addOpen}
@@ -568,12 +566,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				</ModalDialog>
 			</Modal>
 
-			<Box
+			<DashboardWidgetShell
+				id="timer"
 				sx={{
-					...cardSx,
-					gridColumn: { xs: '1', md: '2' },
-					gridRow: { md: '1 / 3' },
-					order: { xs: 2, md: 'unset' },
 					p: 3,
 					minHeight: 0,
 					height: { md: '100%' },
@@ -582,28 +577,22 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					flex: 1,
 				}}
 			>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						mb: 1.5,
-						gap: 1,
-						flexShrink: 0,
-					}}
-				>
-					<WidgetTitle>Timer</WidgetTitle>
-					<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
-						<IconButton
-							component="span"
-							size="sm"
-							aria-label="Timer duration settings"
-							sx={kronaSecondaryIconButtonSx}
-						>
-							<Clock3 size={18} />
-						</IconButton>
-					</NextLink>
-				</Box>
+				<DashboardWidgetHeader
+					widgetId="timer"
+					title="Timer"
+					actions={
+						<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
+							<IconButton
+								component="span"
+								size="sm"
+								aria-label="Timer duration settings"
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<Clock3 size={18} />
+							</IconButton>
+						</NextLink>
+					}
+				/>
 				<Box
 					sx={{
 						flex: 1,
@@ -616,7 +605,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				>
 					<DashboardTimerWidget selectedTaskLabel={selectedTask?.name} />
 				</Box>
-			</Box>
+			</DashboardWidgetShell>
 		</>
 	);
 });
@@ -642,12 +631,9 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 	const restWeekSeconds = daysForChart.reduce((s, d) => s + (d.rest || 0), 0);
 
 	return (
-		<Box
+		<DashboardWidgetShell
+			id="work-hours"
 			sx={{
-				...cardSx,
-				gridColumn: { xs: '1', md: '2' },
-				gridRow: { md: '3' },
-				order: { xs: 5, md: 'unset' },
 				p: 3,
 				minHeight: 0,
 				height: { md: '100%' },
@@ -655,9 +641,12 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 				flexDirection: 'column',
 			}}
 		>
-			<Box sx={{ mb: 1.5, flexShrink: 0 }}>
-				<WidgetTitle href="/performance">Work hours</WidgetTitle>
-			</Box>
+			<DashboardWidgetHeader
+				widgetId="work-hours"
+				title="Work hours"
+				href="/performance"
+				mb={1.5}
+			/>
 			<Box
 				sx={{
 					display: 'flex',
@@ -707,7 +696,7 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 				Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
 				{(restWeekSeconds / 3600).toFixed(2)} hrs
 			</Typography>
-		</Box>
+		</DashboardWidgetShell>
 	);
 });
 
@@ -722,20 +711,20 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 	const avgHours = (avgDailyWork / 3600).toFixed(2);
 
 	return (
-		<Box
+		<DashboardWidgetShell
+			id="performance"
 			sx={{
-				...cardSx,
-				gridColumn: { xs: '1', md: '3' },
-				gridRow: { md: '3' },
-				order: { xs: 7, md: 'unset' },
 				p: 3,
 				minHeight: 0,
 				justifyContent: 'space-between',
 			}}
 		>
-			<Box sx={{ mb: 1 }}>
-				<WidgetTitle href="/performance">Performance</WidgetTitle>
-			</Box>
+			<DashboardWidgetHeader
+				widgetId="performance"
+				title="Performance"
+				href="/performance"
+				mb={1}
+			/>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 				<Typography
 					level="h2"
@@ -760,7 +749,7 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 					Average daily working time (7d)
 				</Typography>
 			</Box>
-		</Box>
+		</DashboardWidgetShell>
 	);
 });
 
@@ -1051,83 +1040,74 @@ export default function DashboardHome() {
 						},
 					}}
 				>
-					<DashboardTasksAndTimer />
-					<DashboardNotesWidget />
+					<DashboardLayoutProvider>
+						<DashboardTasksAndTimer />
+						<DashboardNotesWidget />
 
-					{/* Routine */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '3' },
-							gridRow: { md: '1' },
-							order: { xs: 3, md: 'unset' },
-							p: 3,
-							minHeight: 0,
-							justifyContent: 'space-between',
-						}}
-					>
-						<Box
+						{/* Routine */}
+						<DashboardWidgetShell
+							id="routine"
 							sx={{
-								display: 'flex',
-								alignItems: 'center',
+								p: 3,
+								minHeight: 0,
 								justifyContent: 'space-between',
-								mb: 1,
 							}}
 						>
-							<WidgetTitle href="/routine">Routine</WidgetTitle>
-							<NextLink href="/routine" style={{ display: 'inline-flex' }}>
-								<IconButton
-									component="span"
-									size="sm"
-									aria-label="Routine settings"
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<Settings size={18} />
-								</IconButton>
-							</NextLink>
-						</Box>
+							<DashboardWidgetHeader
+								widgetId="routine"
+								title="Routine"
+								href="/routine"
+								mb={1}
+								actions={
+									<NextLink href="/routine" style={{ display: 'inline-flex' }}>
+										<IconButton
+											component="span"
+											size="sm"
+											aria-label="Routine settings"
+											sx={kronaSecondaryIconButtonSx}
+										>
+											<Settings size={18} />
+										</IconButton>
+									</NextLink>
+								}
+							/>
 						<Typography level="title-md" sx={{ color: '#fff' }}>
 							{routinePreview.label}
 						</Typography>
 						<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.65)' }}>
 							{routinePreview.range}
 						</Typography>
-					</Box>
+						</DashboardWidgetShell>
 
-					<DashboardWorkHoursCard />
+						<DashboardWorkHoursCard />
 
-					{/* Reminders */}
-					<Box
-						sx={{
-							...cardSx,
-							gridColumn: { xs: '1', md: '3' },
-							gridRow: { md: '2' },
-							order: { xs: 6, md: 'unset' },
-							p: 3,
-							minHeight: 0,
-							justifyContent: 'space-between',
-						}}
-					>
-						<Box
+						{/* Reminders */}
+						<DashboardWidgetShell
+							id="reminders"
 							sx={{
-								display: 'flex',
-								alignItems: 'center',
+								p: 3,
+								minHeight: 0,
 								justifyContent: 'space-between',
-								mb: 1,
 							}}
 						>
-							<WidgetTitle href="/reminders">Reminders</WidgetTitle>
-							<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
-								<IconButton
-									component="span"
-									size="sm"
-									aria-label="Add reminder"
-									sx={kronaPrimaryIconButtonSx}
-								>
-									<Plus size={16} />
-								</IconButton>
-							</NextLink>
-						</Box>
+							<DashboardWidgetHeader
+								widgetId="reminders"
+								title="Reminders"
+								href="/reminders"
+								mb={1}
+								actions={
+									<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
+										<IconButton
+											component="span"
+											size="sm"
+											aria-label="Add reminder"
+											sx={kronaPrimaryIconButtonSx}
+										>
+											<Plus size={16} />
+										</IconButton>
+									</NextLink>
+								}
+							/>
 						{reminderPreview ? (
 							<Box>
 								<Typography
@@ -1163,9 +1143,10 @@ export default function DashboardHome() {
 								.
 							</Typography>
 						)}
-					</Box>
+						</DashboardWidgetShell>
 
-					<DashboardPerformanceCard />
+						<DashboardPerformanceCard />
+					</DashboardLayoutProvider>
 				</Box>
 			</Box>
 		</Box>

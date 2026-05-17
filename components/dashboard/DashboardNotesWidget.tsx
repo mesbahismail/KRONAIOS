@@ -6,22 +6,11 @@ import { Box, Typography, Button, IconButton } from '@mui/joy';
 import { Plus, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
-import { kronaPrimaryIconButtonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
-
-function WidgetTitle({ children }: { children: React.ReactNode }) {
-	return (
-		<Typography
-			level="title-lg"
-			sx={{
-				color: 'var(--krona-text)',
-				fontWeight: 700,
-				fontFamily: 'Poppins, sans-serif',
-			}}
-		>
-			{children}
-		</Typography>
-	);
-}
+import { kronaPrimaryIconButtonSx } from '@/lib/kronaStyles';
+import {
+	DashboardWidgetHeader,
+	DashboardWidgetShell,
+} from '@/components/dashboard/DashboardWidgetChrome';
 
 export default function DashboardNotesWidget() {
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
@@ -56,12 +45,9 @@ export default function DashboardNotesWidget() {
 	}, []);
 
 	return (
-		<Box
+		<DashboardWidgetShell
+			id="notes"
 			sx={{
-				...kronaWidgetCardSx,
-				gridColumn: { xs: '1', md: '1' },
-				gridRow: { md: '3' },
-				order: { xs: 4, md: 'unset' },
 				p: 3,
 				minHeight: 0,
 				height: { md: '100%' },
@@ -69,24 +55,19 @@ export default function DashboardNotesWidget() {
 				flexDirection: 'column',
 			}}
 		>
-			<Box
-				sx={{
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'space-between',
-					mb: 1,
-					flexShrink: 0,
-				}}
-			>
-				<NextLink href="/notes" style={{ textDecoration: 'none' }}>
-					<WidgetTitle>Notes</WidgetTitle>
-				</NextLink>
-				<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
-					<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
-						<Plus size={16} />
-					</IconButton>
-				</NextLink>
-			</Box>
+			<DashboardWidgetHeader
+				widgetId="notes"
+				title="Notes"
+				href="/notes"
+				mb={1}
+				actions={
+					<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
+						<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
+							<Plus size={16} />
+						</IconButton>
+					</NextLink>
+				}
+			/>
 
 			{loading ? (
 				<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
@@ -119,7 +100,7 @@ export default function DashboardNotesWidget() {
 									flexDirection: 'column',
 									gap: 0.35,
 									'&:hover': {
-										bgcolor: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
+										bgcolor: 'var(--krona-secondary-bg)',
 									},
 								}}
 							>
@@ -184,6 +165,6 @@ export default function DashboardNotesWidget() {
 					</Typography>
 				</Box>
 			)}
-		</Box>
+		</DashboardWidgetShell>
 	);
 }
