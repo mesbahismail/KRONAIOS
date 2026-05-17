@@ -92,7 +92,7 @@ export default function Top({ title = '' }: TopProps) {
 				sx={{
 					display: 'flex',
 					alignItems: 'center',
-					gap: 1,
+					gap: 2,
 					minWidth: 0,
 					justifySelf: 'start',
 				}}
@@ -143,7 +143,7 @@ export default function Top({ title = '' }: TopProps) {
 				sx={{
 					display: 'flex',
 					alignItems: 'center',
-					gap: { xs: 1, md: 2 },
+					gap: { xs: 2, md: 4 },
 					justifySelf: 'end',
 				}}
 			>

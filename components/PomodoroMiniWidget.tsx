@@ -2,9 +2,18 @@ import React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
 import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
+import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+
+const navControlSx = {
+	...kronaSecondaryIconButtonSx,
+	color: 'var(--krona-text)',
+	'&:hover': {
+		bgcolor: 'var(--krona-secondary-bg)',
+		opacity: 0.92,
+	},
+};
 
 export default function PomodoroMiniWidget() {
-	// Global provider guarantees presence; no conditional hook usage
 	const pomodoro = usePomodoroTimer();
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		pomodoro;
@@ -52,68 +61,24 @@ export default function PomodoroMiniWidget() {
 			</Typography>
 			{running ? (
 				<Tooltip title="Pause">
-					<IconButton
-						size="sm"
-						variant="soft"
-						color="primary"
-						onClick={pause}
-						sx={{
-							borderRadius: '999px',
-							background: 'rgba(255,255,255,0.12)',
-							color: '#fff',
-							'&:hover': { background: 'rgba(255,255,255,0.24)' },
-						}}
-					>
+					<IconButton size="sm" variant="plain" onClick={pause} sx={navControlSx}>
 						<Pause size={18} />
 					</IconButton>
 				</Tooltip>
 			) : (
 				<Tooltip title="Start">
-					<IconButton
-						size="sm"
-						variant="soft"
-						color="primary"
-						onClick={start}
-						sx={{
-							borderRadius: '999px',
-							background: 'rgba(255,255,255,0.12)',
-							color: '#fff',
-							'&:hover': { background: 'rgba(255,255,255,0.24)' },
-						}}
-					>
+					<IconButton size="sm" variant="plain" onClick={start} sx={navControlSx}>
 						<Play size={18} />
 					</IconButton>
 				</Tooltip>
 			)}
 			<Tooltip title="Skip">
-				<IconButton
-					size="sm"
-					variant="soft"
-					color="neutral"
-					onClick={skip}
-					sx={{
-						borderRadius: '999px',
-						background: 'rgba(255,255,255,0.12)',
-						color: '#fff',
-						'&:hover': { background: 'rgba(255,255,255,0.24)' },
-					}}
-				>
+				<IconButton size="sm" variant="plain" onClick={skip} sx={navControlSx}>
 					<SkipForward size={18} />
 				</IconButton>
 			</Tooltip>
 			<Tooltip title="Reset">
-				<IconButton
-					size="sm"
-					variant="soft"
-					color="neutral"
-					onClick={reset}
-					sx={{
-						borderRadius: '999px',
-						background: 'rgba(255,255,255,0.12)',
-						color: '#fff',
-						'&:hover': { background: 'rgba(255,255,255,0.24)' },
-					}}
-				>
+				<IconButton size="sm" variant="plain" onClick={reset} sx={navControlSx}>
 					<RotateCcw size={18} />
 				</IconButton>
 			</Tooltip>

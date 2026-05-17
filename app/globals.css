@@ -51,15 +51,22 @@
   --krona-top-height: 60px;
   --krona-floating-offset: 0px;
   --krona-control-height: 32px;
-  --krona-bg-gradient: linear-gradient(45deg, #f4f4f4 0%, #e4e4e4 100%);
-  --krona-text: #0f0f12;
-  --krona-text-muted: rgba(15, 15, 18, 0.72);
-  --krona-surface-bg: rgba(255, 255, 255, 0.72);
-  --krona-surface-border: rgba(0, 0, 0, 0.12);
-  --krona-input-bg: rgba(0, 0, 0, 0.06);
-  --krona-input-border: rgba(0, 0, 0, 0.14);
-  --krona-secondary-bg: rgba(0, 0, 0, 0.08);
-  --krona-secondary-border: rgba(0, 0, 0, 0.14);
+  --krona-bg-gradient: linear-gradient(
+    135deg,
+    #faf8ff 0%,
+    #f3effc 24%,
+    #ebe4f8 48%,
+    #e4edf8 72%,
+    #dce8f4 100%
+  );
+  --krona-text: #1a102e;
+  --krona-text-muted: rgba(26, 16, 46, 0.68);
+  --krona-surface-bg: rgba(255, 255, 255, 0.78);
+  --krona-surface-border: rgba(26, 16, 46, 0.12);
+  --krona-input-bg: rgba(26, 16, 46, 0.06);
+  --krona-input-border: rgba(26, 16, 46, 0.14);
+  --krona-secondary-bg: rgba(26, 16, 46, 0.08);
+  --krona-secondary-border: rgba(26, 16, 46, 0.14);
   --krona-accent-gradient: linear-gradient(45deg, #6320DE 0%, #534FFF 34%, #15A1F1 68%, #00BDD3 100%);
   --krona-accent-gradient-hover: linear-gradient(45deg, #7A3AF3 0%, #6A66FF 34%, #36B7FF 68%, #38D9EC 100%);
   --krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
@@ -98,7 +105,14 @@
 }
 
 .dark {
-  --krona-bg-gradient: linear-gradient(45deg, #080808 0%, #181818 100%);
+  --krona-bg-gradient: linear-gradient(
+    135deg,
+    #2a1848 0%,
+    #221538 28%,
+    #1a102e 52%,
+    #171528 78%,
+    #141a2e 100%
+  );
   --krona-text: #ffffff;
   --krona-text-muted: rgba(255, 255, 255, 0.55);
   --krona-surface-bg: rgba(24, 24, 28, 0.55);
@@ -219,5 +233,22 @@ body {
     min-height: 64px !important;
     max-width: 64px !important;
     max-height: 64px !important;
+  }
+
+  [class*='MuiCheckbox-root'] .MuiCheckbox-checkbox {
+    border-color: var(--krona-surface-border) !important;
+    background-color: transparent !important;
+  }
+
+  [class*='MuiCheckbox-root'].Mui-checked .MuiCheckbox-checkbox,
+  [class*='MuiCheckbox-root'] .MuiCheckbox-checkbox[data-checked='true'] {
+    background: var(--krona-accent-gradient) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+  }
+
+  [class*='MuiCheckbox-root'].Mui-checked .MuiCheckbox-icon,
+  [class*='MuiCheckbox-root'] .MuiCheckbox-checkbox[data-checked='true'] svg {
+    color: #fff !important;
   }
 }

@@ -215,6 +215,56 @@ export function useDashboardTasks({
 		}
 	}, [tasks, sortBy]);
 
+	const updateTask = useCallback(
+		async (
+			taskId: string,
+			input: {
+				name: string;
+				projectId: string | null;
+				assignedHours: number | null;
+			},
+		) => {
+			const uid = userIdRef.current;
+			if (!uid || !input.name.trim()) return false;
+			const hasAssigned =
+				input.assignedHours != null && input.assignedHours > 0;
+			const { error } = await supabase
+				.from('tasks')
+				.update({
+					name: input.name.trim(),
+					project_id: input.projectId || null,
+					time_assigned_minutes: hasAssigned
+						? Math.round(input.assignedHours! * 60)
+						: 0,
+				})
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			if (error) return false;
+			await reloadTasks();
+			window.dispatchEvent(new Event('krona:tasks-updated'));
+			return true;
+		},
+		[reloadTasks],
+	);
+
+	const deleteTask = useCallback(
+		async (taskId: string) => {
+			const uid = userIdRef.current;
+			if (!uid) return false;
+			const { error } = await supabase
+				.from('tasks')
+				.delete()
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			if (error) return false;
+			setSelectedTaskId((prev) => (prev === taskId ? null : prev));
+			await reloadTasks();
+			window.dispatchEvent(new Event('krona:tasks-updated'));
+			return true;
+		},
+		[reloadTasks],
+	);
+
 	const createTask = useCallback(
 		async (input: {
 			name: string;
@@ -278,6 +328,8 @@ export function useDashboardTasks({
 		sortBy,
 		setSortBy,
 		createTask,
+		updateTask,
+		deleteTask,
 		reloadTasks,
 	};
 }

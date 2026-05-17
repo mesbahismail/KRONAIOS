@@ -6,7 +6,7 @@ import { Box, Typography, Button, IconButton } from '@mui/joy';
 import { Plus, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
-import { kronaPrimaryButtonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
+import { kronaPrimaryIconButtonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 
 function WidgetTitle({ children }: { children: React.ReactNode }) {
 	return (
@@ -24,7 +24,7 @@ function WidgetTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function DashboardNotesWidget() {
-	const [latest, setLatest] = React.useState<NoteRow | null>(null);
+	const [notes, setNotes] = React.useState<NoteRow[]>([]);
 	const [loading, setLoading] = React.useState(true);
 
 	React.useEffect(() => {
@@ -40,9 +40,8 @@ export default function DashboardNotesWidget() {
 						.select('id, title, body, created_at, updated_at')
 						.eq('user_id', user.id)
 						.order('updated_at', { ascending: false })
-						.limit(1)
-						.maybeSingle();
-					if (!cancelled && data) setLatest(data as NoteRow);
+						.limit(3);
+					if (!cancelled && data) setNotes(data as NoteRow[]);
 				}
 			} catch {
 				/* table may not exist yet */
@@ -83,7 +82,7 @@ export default function DashboardNotesWidget() {
 					<WidgetTitle>Notes</WidgetTitle>
 				</NextLink>
 				<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
-					<IconButton size="sm" aria-label="New note" sx={kronaPrimaryButtonSx}>
+					<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
 						<Plus size={16} />
 					</IconButton>
 				</NextLink>
@@ -93,58 +92,73 @@ export default function DashboardNotesWidget() {
 				<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
 					Loading…
 				</Typography>
-			) : latest ? (
-				<NextLink
-					href={`/notes?id=${latest.id}`}
-					style={{ textDecoration: 'none', flex: 1, minHeight: 0, display: 'flex' }}
+			) : notes.length > 0 ? (
+				<Box
+					sx={{
+						flex: 1,
+						minHeight: 0,
+						display: 'flex',
+						flexDirection: 'column',
+						gap: 1,
+						overflow: 'auto',
+					}}
 				>
-					<Box
-						sx={{
-							flex: 1,
-							minHeight: 0,
-							borderRadius: '14px',
-							border: '1px solid var(--krona-surface-border)',
-							bgcolor: 'var(--krona-input-bg)',
-							p: 1.5,
-							display: 'flex',
-							flexDirection: 'column',
-							gap: 0.5,
-							'&:hover': { borderColor: 'var(--krona-input-border)' },
-						}}
+					{notes.map((note) => (
+						<NextLink
+							key={note.id}
+							href={`/notes?id=${note.id}`}
+							style={{ textDecoration: 'none' }}
+						>
+							<Box
+								sx={{
+									borderRadius: '12px',
+									border: '1px solid var(--krona-surface-border)',
+									bgcolor: 'var(--krona-surface-bg)',
+									p: 1.25,
+									display: 'flex',
+									flexDirection: 'column',
+									gap: 0.35,
+									'&:hover': {
+										bgcolor: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
+									},
+								}}
+							>
+								<Typography
+									level="title-sm"
+									sx={{
+										color: 'var(--krona-text)',
+										fontWeight: 600,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{noteTitle(note.title, note.body)}
+								</Typography>
+								<Typography
+									level="body-xs"
+									sx={{
+										color: 'var(--krona-text-muted)',
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{notePreview(note.body, 64)}
+								</Typography>
+							</Box>
+						</NextLink>
+					))}
+					<Button
+						component={NextLink}
+						href="/notes"
+						size="sm"
+						variant="plain"
+						sx={{ color: 'var(--krona-text-muted)', mt: 'auto' }}
 					>
-						<Typography
-							level="title-sm"
-							sx={{
-								color: 'var(--krona-text)',
-								fontWeight: 600,
-								overflow: 'hidden',
-								textOverflow: 'ellipsis',
-								whiteSpace: 'nowrap',
-							}}
-						>
-							{noteTitle(latest.title, latest.body)}
-						</Typography>
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								overflow: 'hidden',
-								display: '-webkit-box',
-								WebkitLineClamp: 3,
-								WebkitBoxOrient: 'vertical',
-								flex: 1,
-							}}
-						>
-							{notePreview(latest.body)}
-						</Typography>
-						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', opacity: 0.8 }}>
-							{new Date(latest.updated_at).toLocaleDateString(undefined, {
-								month: 'short',
-								day: 'numeric',
-							})}
-						</Typography>
-					</Box>
-				</NextLink>
+						View all notes
+					</Button>
+				</Box>
 			) : (
 				<Box
 					sx={{
@@ -165,12 +179,9 @@ export default function DashboardNotesWidget() {
 						style={{ opacity: 0.48 }}
 						aria-hidden
 					/>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 220 }}>
+					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}>
 						Capture ideas, specs, and meeting notes in one place.
 					</Typography>
-					<Button component={NextLink} href="/notes?new=1" size="sm" sx={kronaPrimaryButtonSx}>
-						New note
-					</Button>
 				</Box>
 			)}
 		</Box>

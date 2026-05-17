@@ -25,6 +25,7 @@ import { Divider } from '@mui/joy';
 import Top from '@/components/Top';
 import { styled } from '@mui/joy/styles';
 import { supabase } from '@/lib/supabaseClient';
+import { kronaPrimaryButtonSx, kronaPrimaryFabSx } from '@/lib/kronaStyles';
 
 // Theme
 const theme = extendTheme({
@@ -468,28 +469,23 @@ export default function App() {
 					{/* Top Bar */}
 					<Top title="Routine" />
 
-					{/* Floating Edit Routine Button */}
-					<IconButton
-						variant="solid"
-						color="primary"
-						onClick={() => setEditOpen(true)}
-						sx={{
-							position: 'fixed',
-							right: 24,
-							bottom: 24,
-							width: 56,
-							height: 56,
-							borderRadius: '50%',
-							background: 'var(--krona-accent-gradient)',
-							boxShadow: '0 4px 16px 0 rgba(99,102,241,0.18)',
-							zIndex: 1300,
-							'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-						}}
-					>
-						<Edit size={28} color="#fff" />
-					</IconButton>
+					{!isSleepMode && (
+						<IconButton
+							variant="solid"
+							color="primary"
+							aria-label="Edit routine"
+							onClick={() => setEditOpen(true)}
+							sx={{
+								...kronaPrimaryFabSx,
+								position: 'fixed',
+								right: 24,
+								bottom: 24,
+								zIndex: 1300,
+							}}
+						>
+							<Edit size={28} />
+						</IconButton>
+					)}
 					{/* Routine Section */}
 					<Box
 						sx={{
@@ -533,20 +529,7 @@ background: 'var(--krona-accent-gradient-hover)',
 									color="primary"
 									startDecorator={<Edit size={18} />}
 									onClick={() => setEditOpen(true)}
-									sx={{
-										mt: 4,
-										borderRadius: '110px',
-										height: 48,
-										background: 'var(--krona-accent-gradient)',
-										color: '#fff',
-										fontSize: 16,
-										fontWeight: 500,
-										textTransform: 'none',
-										px: 3,
-										'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-									}}
+									sx={{ ...kronaPrimaryButtonSx, mt: 4, height: 48, minHeight: 48, px: 3 }}
 								>
 									Edit Routine
 								</Button>

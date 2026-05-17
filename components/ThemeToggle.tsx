@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Switch, Typography } from '@mui/joy';
+import { Box } from '@mui/joy';
 import { Moon, Sun } from 'lucide-react';
 import { useColorScheme } from '@mui/joy/styles';
 
@@ -29,8 +29,8 @@ export default function ThemeToggle() {
 		setDark(root.classList.contains('dark'));
 	}, []);
 
-	const onChange = (checked: boolean) => {
-		const next = checked;
+	const toggle = () => {
+		const next = !dark;
 		const root = document.documentElement;
 		root.classList.toggle('dark', next);
 		setDark(next);
@@ -44,24 +44,43 @@ export default function ThemeToggle() {
 
 	return (
 		<Box
+			component="button"
+			type="button"
+			role="switch"
+			aria-checked={dark}
+			aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+			onClick={toggle}
 			sx={{
-				display: 'inline-flex',
+				width: 52,
+				height: 28,
+				borderRadius: '999px',
+				border: 'none',
+				p: '2px',
+				cursor: 'pointer',
+				flexShrink: 0,
+				background: 'var(--krona-accent-gradient)',
+				display: 'flex',
 				alignItems: 'center',
-				gap: 0.75,
+				justifyContent: dark ? 'flex-end' : 'flex-start',
+				transition: 'justify-content 0.22s ease',
+				boxShadow: 'var(--krona-accent-shadow)',
 			}}
-			aria-label={dark ? 'Dark mode on' : 'Light mode on'}
 		>
-			<Sun size={14} color="var(--krona-text-muted)" aria-hidden />
-			<Switch
-				size="sm"
-				checked={dark}
-				onChange={(e) => onChange(e.target.checked)}
+			<Box
 				sx={{
-					'--Switch-trackBackground': 'var(--krona-secondary-bg)',
-					'--Switch-thumbBackground': 'var(--krona-text)',
+					width: 24,
+					height: 24,
+					borderRadius: '50%',
+					bgcolor: '#fff',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					color: '#6320de',
+					boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
 				}}
-			/>
-			<Moon size={14} color="var(--krona-text-muted)" aria-hidden />
+			>
+				{dark ? <Moon size={14} strokeWidth={2.25} /> : <Sun size={14} strokeWidth={2.25} />}
+			</Box>
 		</Box>
 	);
 }

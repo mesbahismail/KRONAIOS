@@ -16,6 +16,10 @@ import {
 	FormLabel,
 	Select,
 	Option,
+	Dropdown,
+	Menu,
+	MenuButton,
+	MenuItem,
 } from '@mui/joy';
 import {
 	Plus,
@@ -23,12 +27,11 @@ import {
 	ArrowUpRight,
 	Zap,
 	Clock3,
-	Clock,
-	CheckCircle2,
 	CalendarDays,
 	Settings,
 	ArrowRight,
 	ClipboardList,
+	MoreVertical,
 } from 'lucide-react';
 import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
 import Logo from '@/components/Logo';
@@ -40,6 +43,7 @@ import {
 	kronaWidgetCardSx,
 	kronaInputSx,
 	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
 	kronaSecondaryIconButtonSx,
 	kronaHeaderBarSx,
 } from '@/lib/kronaStyles';
@@ -144,10 +148,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		sortBy,
 		setSortBy,
 		createTask,
+		updateTask,
+		deleteTask,
 		projects,
 	} = useDashboardTasks({ running, mode });
 	const [taskSearch, setTaskSearch] = React.useState('');
 	const [addOpen, setAddOpen] = React.useState(false);
+	const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
 	const [newTaskName, setNewTaskName] = React.useState('');
 	const [newTaskProjectId, setNewTaskProjectId] = React.useState<string | null>(
 		null,
@@ -167,9 +174,51 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	);
 	const displayTasks = filteredTasks.slice(0, 12);
 
-	const handleCreateTask = async () => {
+	const resetTaskForm = () => {
+		setEditingTaskId(null);
+		setNewTaskName('');
+		setNewTaskHours('1');
+		setNewTaskHasTime(true);
+		setNewTaskDeadline('');
+		setNewTaskReminder(false);
+		setNewTaskProjectId(null);
+	};
+
+	const openEditTask = (task: (typeof sortedTasks)[number]) => {
+		setEditingTaskId(task.id);
+		setNewTaskName(task.name);
+		setNewTaskProjectId(task.projectId);
+		if (task.assignedSeconds && task.assignedSeconds > 0) {
+			setNewTaskHasTime(true);
+			setNewTaskHours(String(task.assignedSeconds / 3600));
+		} else {
+			setNewTaskHasTime(false);
+			setNewTaskHours('');
+		}
+		setNewTaskDeadline('');
+		setNewTaskReminder(false);
+		setAddOpen(true);
+	};
+
+	const handleSaveTask = async () => {
 		if (!newTaskName.trim()) return;
 		setSavingTask(true);
+		if (editingTaskId) {
+			const ok = await updateTask(editingTaskId, {
+				name: newTaskName,
+				projectId: newTaskProjectId,
+				assignedHours:
+					newTaskHasTime && newTaskHours.trim()
+						? Number(newTaskHours) || 0
+						: null,
+			});
+			setSavingTask(false);
+			if (ok) {
+				setAddOpen(false);
+				resetTaskForm();
+			}
+			return;
+		}
 		const deadline = newTaskDeadline
 			? new Date(`${newTaskDeadline}T23:59:59`)
 			: null;
@@ -186,12 +235,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setSavingTask(false);
 		if (id) {
 			setAddOpen(false);
-			setNewTaskName('');
-			setNewTaskHours('1');
-			setNewTaskHasTime(true);
-			setNewTaskDeadline('');
-			setNewTaskReminder(false);
-			setNewTaskProjectId(null);
+			resetTaskForm();
 		}
 	};
 
@@ -224,7 +268,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						size="sm"
 						aria-label="Add task"
 						onClick={() => setAddOpen(true)}
-						sx={kronaPrimaryButtonSx}
+						sx={kronaPrimaryIconButtonSx}
 					>
 						<Plus size={18} />
 					</IconButton>
@@ -288,6 +332,17 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					) : (
 						displayTasks.map((task) => {
 							const checked = task.id === selectedTaskId;
+							const assignedLabel = task.assignedSeconds
+								? task.assignedSeconds >= 3600
+									? formatHours(task.assignedSeconds)
+									: format(task.assignedSeconds)
+								: '—';
+							const workedLabel =
+								task.totalTime >= 3600
+									? formatHours(task.totalTime)
+									: format(task.totalTime);
+							const metaLine = `${task.project} · ${assignedLabel} assigned • ${workedLabel} worked`;
+
 							return (
 								<Box
 									key={task.id}
@@ -295,17 +350,28 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									sx={{
 										borderRadius: '14px',
 										border: checked
-											? '1px solid rgba(96, 97, 243, 0.5)'
-											: '1px solid rgba(255,255,255,0.08)',
+											? '1px solid color-mix(in srgb, #534fff 50%, transparent)'
+											: '1px solid var(--krona-surface-border)',
 										p: 1.25,
 										cursor: 'pointer',
 										bgcolor: checked
-											? 'rgba(96, 97, 243, 0.12)'
-											: 'rgba(255,255,255,0.04)',
-										'&:hover': { bgcolor: 'rgba(255,255,255,0.07)' },
+											? 'color-mix(in srgb, #534fff 14%, transparent)'
+											: 'var(--krona-surface-bg)',
+										'&:hover': {
+											bgcolor: checked
+												? 'color-mix(in srgb, #534fff 18%, transparent)'
+												: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
+										},
 									}}
 								>
-									<Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+									<Box
+										sx={{
+											display: 'flex',
+											gap: 1,
+											alignItems: 'flex-start',
+											minWidth: 0,
+										}}
+									>
 										<Checkbox
 											size="sm"
 											checked={checked}
@@ -313,42 +379,81 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 											onChange={() =>
 												setSelectedTaskId(checked ? null : task.id)
 											}
-											sx={{ mt: 0.25 }}
+											sx={{ mt: 0.25, flexShrink: 0 }}
 										/>
-										<Box sx={{ minWidth: 0 }}>
+										<Box sx={{ minWidth: 0, flex: 1 }}>
 											<Typography
 												level="title-sm"
-												sx={{ color: '#fff', fontWeight: 600 }}
+												sx={{
+													color: 'var(--krona-text)',
+													fontWeight: 600,
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+													whiteSpace: 'nowrap',
+												}}
 											>
 												{task.name}
 											</Typography>
-													<Typography
-														level="body-xs"
-														sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25 }}
-													>
-														{task.project} ·{' '}
-														<Clock
-															size={12}
-															style={{ verticalAlign: 'middle', marginRight: 2 }}
-															aria-hidden
-														/>
-														{task.assignedSeconds
-															? task.assignedSeconds >= 3600
-																? formatHours(task.assignedSeconds)
-																: format(task.assignedSeconds)
-															: '—'}{' '}
-														assigned •{' '}
-														<CheckCircle2
-															size={12}
-															style={{ verticalAlign: 'middle', marginRight: 2 }}
-															aria-hidden
-														/>{' '}
-														{task.totalTime >= 3600
-															? formatHours(task.totalTime)
-															: format(task.totalTime)}{' '}
-														worked
-													</Typography>
+											<Typography
+												level="body-xs"
+												sx={{
+													color: 'var(--krona-text-muted)',
+													mt: 0.25,
+													whiteSpace: 'nowrap',
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+												}}
+												title={metaLine}
+											>
+												{metaLine}
+											</Typography>
 										</Box>
+										<Dropdown>
+											<MenuButton
+												slots={{ root: IconButton }}
+												slotProps={{
+													root: {
+														size: 'sm',
+														variant: 'plain',
+														sx: {
+															...kronaSecondaryIconButtonSx,
+															flexShrink: 0,
+															mt: 0.125,
+														},
+														onClick: (e: React.MouseEvent) =>
+															e.stopPropagation(),
+													},
+												}}
+											>
+												<MoreVertical size={16} />
+											</MenuButton>
+											<Menu
+												placement="bottom-end"
+												onClick={(e) => e.stopPropagation()}
+												sx={{
+													background: 'var(--krona-surface-bg)',
+													border: '1px solid var(--krona-surface-border)',
+													backdropFilter: 'blur(20px)',
+												}}
+											>
+												<MenuItem
+													onClick={(e) => {
+														e.stopPropagation();
+														openEditTask(task);
+													}}
+												>
+													Edit
+												</MenuItem>
+												<MenuItem
+													onClick={(e) => {
+														e.stopPropagation();
+														void deleteTask(task.id);
+													}}
+												>
+													Delete
+												</MenuItem>
+											</Menu>
+										</Dropdown>
 									</Box>
 								</Box>
 							);
@@ -357,18 +462,25 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				</Box>
 			</Box>
 
-			<Modal open={addOpen} onClose={() => setAddOpen(false)}>
+			<Modal
+				open={addOpen}
+				onClose={() => {
+					setAddOpen(false);
+					resetTaskForm();
+				}}
+			>
 				<ModalDialog
 					sx={{
 						borderRadius: '20px',
-						border: '1px solid rgba(255,255,255,0.2)',
-						background: 'rgba(24,24,28,0.92)',
-						color: '#fff',
+						border: '1px solid var(--krona-surface-border)',
+						background: 'color-mix(in srgb, #1a102e 92%, transparent)',
+						backdropFilter: 'blur(20px)',
+						color: 'var(--krona-text)',
 						maxWidth: 400,
 					}}
 				>
-					<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
-						New task
+					<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
+						{editingTaskId ? 'Edit task' : 'New task'}
 					</Typography>
 					<FormControl sx={{ mb: 2 }}>
 						<FormLabel sx={{ color: '#fff' }}>Task name</FormLabel>
@@ -421,33 +533,37 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							/>
 						</FormControl>
 					)}
-					<FormControl sx={{ mb: 2 }}>
-						<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
-						<Input
-							type="date"
-							value={newTaskDeadline}
-							onChange={(e) => setNewTaskDeadline(e.target.value)}
-							sx={kronaInputSx}
-						/>
-					</FormControl>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-						<Checkbox
-							checked={newTaskReminder}
-							disabled={!newTaskDeadline}
-							onChange={(e) => setNewTaskReminder(e.target.checked)}
-							sx={{ color: 'var(--krona-text)' }}
-						/>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
-							Add to reminders
-						</Typography>
-					</Box>
+					{!editingTaskId && (
+						<>
+							<FormControl sx={{ mb: 2 }}>
+								<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
+								<Input
+									type="date"
+									value={newTaskDeadline}
+									onChange={(e) => setNewTaskDeadline(e.target.value)}
+									sx={kronaInputSx}
+								/>
+							</FormControl>
+							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+								<Checkbox
+									checked={newTaskReminder}
+									disabled={!newTaskDeadline}
+									onChange={(e) => setNewTaskReminder(e.target.checked)}
+									sx={{ color: 'var(--krona-text)' }}
+								/>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+									Add to reminders
+								</Typography>
+							</Box>
+						</>
+					)}
 					<Button
 						fullWidth
 						loading={savingTask}
-						onClick={() => void handleCreateTask()}
+						onClick={() => void handleSaveTask()}
 						sx={kronaPrimaryButtonSx}
 					>
-						Create task
+						{editingTaskId ? 'Save changes' : 'Create task'}
 					</Button>
 				</ModalDialog>
 			</Modal>
@@ -463,7 +579,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					height: { md: '100%' },
 					display: 'flex',
 					flexDirection: 'column',
-					justifyContent: 'flex-start',
+					flex: 1,
 				}}
 			>
 				<Box
@@ -493,7 +609,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						flex: 1,
 						display: 'flex',
 						flexDirection: 'column',
-						justifyContent: 'flex-start',
+						justifyContent: 'center',
 						minHeight: 0,
 						width: '100%',
 					}}
@@ -820,7 +936,7 @@ export default function DashboardHome() {
 							{greetingPrefix()}, {firstName || 'there'}!
 						</Typography>
 					</Box>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
 						<ThemeToggle />
 						<UserAccountControls />
 					</Box>
@@ -877,7 +993,7 @@ export default function DashboardHome() {
 				>
 					<PomodoroMiniWidget />
 				</Box>
-				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+				<Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
 					<Chip
 						variant="soft"
 						color="neutral"
@@ -1006,7 +1122,7 @@ export default function DashboardHome() {
 									component="span"
 									size="sm"
 									aria-label="Add reminder"
-									sx={kronaPrimaryButtonSx}
+									sx={kronaPrimaryIconButtonSx}
 								>
 									<Plus size={16} />
 								</IconButton>

@@ -66,13 +66,12 @@ export default function DashboardTimerWidget({
 				display: 'flex',
 				flexDirection: 'column',
 				alignItems: 'center',
-				gap: TIMER_STACK_GAP,
 				width: '100%',
 				minHeight: 0,
-				justifyContent: 'flex-start',
+				flex: 1,
 			}}
 		>
-			<Box sx={kronaTabBarSx}>
+			<Box sx={{ ...kronaTabBarSx, flexShrink: 0, width: '100%' }}>
 				{(['work', 'break', 'longBreak'] as const).map((m) => {
 					const label =
 						m === 'work' ? 'Work' : m === 'break' ? 'Short break' : 'Long break';
@@ -112,83 +111,97 @@ export default function DashboardTimerWidget({
 				})}
 			</Box>
 
-			<Box sx={{ textAlign: 'center', width: '100%' }}>
-				<Typography
-					sx={{
-						fontSize: { xs: '1.1rem', sm: '1.2rem' },
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						gap: 1,
-						color: 'var(--krona-text)',
-						opacity: 0.92,
-						mb: 0.5,
-						fontWeight: 500,
-					}}
-				>
-					{statusLine}
-				</Typography>
-				<Typography
-					level="h1"
-					sx={{
-						fontSize: { xs: '52px', sm: '64px', md: '72px' },
-						lineHeight: 1.05,
-						background:
-							'linear-gradient(to bottom, var(--krona-text), color-mix(in srgb, var(--krona-text) 64%, transparent))',
-						WebkitBackgroundClip: 'text',
-						WebkitTextFillColor: 'transparent',
-						letterSpacing: '-1px',
-						fontWeight: 600,
-					}}
-				>
-					{format(remaining)}
-				</Typography>
-			</Box>
+			<Box
+				sx={{
+					flex: 1,
+					display: 'flex',
+					flexDirection: 'column',
+					alignItems: 'center',
+					justifyContent: 'center',
+					gap: TIMER_STACK_GAP,
+					width: '100%',
+					minHeight: 0,
+					py: 1,
+				}}
+			>
+				<Box sx={{ textAlign: 'center', width: '100%' }}>
+					<Typography
+						sx={{
+							fontSize: { xs: '1.1rem', sm: '1.2rem' },
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'center',
+							gap: 1,
+							color: 'var(--krona-text)',
+							opacity: 0.92,
+							mb: 0.5,
+							fontWeight: 500,
+						}}
+					>
+						{statusLine}
+					</Typography>
+					<Typography
+						level="h1"
+						sx={{
+							fontSize: { xs: '52px', sm: '64px', md: '72px' },
+							lineHeight: 1.05,
+							background:
+								'linear-gradient(to bottom, var(--krona-text), color-mix(in srgb, var(--krona-text) 64%, transparent))',
+							WebkitBackgroundClip: 'text',
+							WebkitTextFillColor: 'transparent',
+							letterSpacing: '-1px',
+							fontWeight: 600,
+						}}
+					>
+						{format(remaining)}
+					</Typography>
+				</Box>
 
-			{selectedTaskLabel && mode === 'work' && (
-				<Typography
-					level="body-sm"
-					sx={{
-						color: 'var(--krona-text-muted)',
-						textAlign: 'center',
-						maxWidth: '100%',
-						px: 1,
-					}}
-				>
-					Tracking: {selectedTaskLabel}
-				</Typography>
-			)}
+				{selectedTaskLabel && mode === 'work' && (
+					<Typography
+						level="body-sm"
+						sx={{
+							color: 'var(--krona-text-muted)',
+							textAlign: 'center',
+							maxWidth: '100%',
+							px: 1,
+						}}
+					>
+						Tracking: {selectedTaskLabel}
+					</Typography>
+				)}
 
-			<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-				<IconButton
-					className="krona-timer-control"
-					onClick={onReset}
-					sx={kronaTimerSecondaryControlSx}
-				>
-					<RotateCcw size={18} />
-				</IconButton>
-				<IconButton
-					className="krona-timer-control--primary"
-					onClick={running ? onPause : onStart}
-					sx={kronaTimerPlayButtonSx}
-				>
-					{!running ? (
-						<Play size={28} fill="#fff" color="#fff" />
-					) : (
-						<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">
-							<title>Pause</title>
-							<rect x="5" y="4" width="4" height="16" />
-							<rect x="15" y="4" width="4" height="16" />
-						</svg>
-					)}
-				</IconButton>
-				<IconButton
-					className="krona-timer-control"
-					onClick={onSkip}
-					sx={kronaTimerSecondaryControlSx}
-				>
-					<SkipForward size={18} />
-				</IconButton>
+				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+					<IconButton
+						className="krona-timer-control"
+						onClick={onReset}
+						sx={kronaTimerSecondaryControlSx}
+					>
+						<RotateCcw size={18} />
+					</IconButton>
+					<IconButton
+						className="krona-timer-control--primary"
+						onClick={running ? onPause : onStart}
+						sx={kronaTimerPlayButtonSx}
+					>
+						{!running ? (
+							<Play size={28} fill="#fff" color="#fff" />
+						) : (
+							<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">
+								<title>Pause</title>
+								<rect x="5" y="4" width="4" height="16" />
+								<rect x="15" y="4" width="4" height="16" />
+							</svg>
+						)}
+					</IconButton>
+					<IconButton
+						className="krona-timer-control"
+						onClick={onSkip}
+						sx={kronaTimerSecondaryControlSx}
+					>
+						<SkipForward size={18} />
+					</IconButton>
+				</Box>
 			</Box>
 		</Box>
 	);

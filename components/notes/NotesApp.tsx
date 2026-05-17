@@ -7,26 +7,64 @@ import {
 	Input,
 	Textarea,
 	IconButton,
-	List,
-	ListItem,
-	ListItemButton,
-	ListItemContent,
 	Button,
+	Divider,
+	Tooltip,
 } from '@mui/joy';
-import { Plus, Search, Trash2, FileText } from 'lucide-react';
+import {
+	Plus,
+	Search,
+	Trash2,
+	FileText,
+	ChevronLeft,
+	List,
+	ListChecks,
+	SquarePen,
+} from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import { noteTitle, type NoteRow } from '@/lib/notes';
+import {
+	groupNotesByDate,
+	formatNoteEditorTimestamp,
+	formatNoteListMeta,
+	noteListPreview,
+	noteTitle,
+	type NoteRow,
+} from '@/lib/notes';
 import {
 	kronaInputSx,
+	kronaListItemSelectedSx,
 	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
 	kronaSecondaryIconButtonSx,
-	kronaWidgetCardSx,
 } from '@/lib/kronaStyles';
+
+const SIDEBAR_WIDTH = 320;
+
+function insertAtCursor(
+	textarea: HTMLTextAreaElement,
+	prefix: string,
+) {
+	const start = textarea.selectionStart;
+	const end = textarea.selectionEnd;
+	const before = textarea.value.slice(0, start);
+	const after = textarea.value.slice(end);
+	const lineStart = before.lastIndexOf('\n') + 1;
+	const needsNewline = lineStart > 0 && before[lineStart - 1] !== '\n' && start > 0;
+	const insert = `${needsNewline ? '\n' : ''}${prefix}`;
+	const next = before + insert + after;
+	textarea.value = next;
+	const pos = start + insert.length;
+	textarea.selectionStart = textarea.selectionEnd = pos;
+	textarea.focus();
+	return next;
+}
 
 export default function NotesApp() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
+	const bodyRef = React.useRef<HTMLTextAreaElement>(null);
+
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
 	const [activeId, setActiveId] = React.useState<string | null>(null);
 	const [title, setTitle] = React.useState('');
@@ -35,13 +73,17 @@ export default function NotesApp() {
 	const [loading, setLoading] = React.useState(true);
 	const [saving, setSaving] = React.useState(false);
 	const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-	/** Prevents duplicate creates for one `?new=1` visit; cleared when `new` leaves the URL. */
 	const creatingFromNewRef = React.useRef(false);
+
+	const activeNote = notes.find((n) => n.id === activeId) ?? null;
 
 	const loadNotes = React.useCallback(async () => {
 		const { data: userRes } = await supabase.auth.getUser();
 		const user = userRes.user;
-		if (!user) return;
+		if (!user) {
+			setLoading(false);
+			return;
+		}
 		const { data, error } = await supabase
 			.from('notes')
 			.select('id, title, body, created_at, updated_at')
@@ -60,12 +102,15 @@ export default function NotesApp() {
 		void loadNotes();
 	}, [loadNotes]);
 
-	const selectNote = React.useCallback((note: NoteRow) => {
-		setActiveId(note.id);
-		setTitle(note.title);
-		setBody(note.body);
-		router.replace(`/notes?id=${note.id}`, { scroll: false });
-	}, [router]);
+	const selectNote = React.useCallback(
+		(note: NoteRow) => {
+			setActiveId(note.id);
+			setTitle(note.title);
+			setBody(note.body);
+			router.replace(`/notes?id=${note.id}`, { scroll: false });
+		},
+		[router],
+	);
 
 	const createNote = React.useCallback(async () => {
 		const { data: userRes } = await supabase.auth.getUser();
@@ -154,6 +199,17 @@ export default function NotesApp() {
 		scheduleSave(title, v);
 	};
 
+	const insertBodyPrefix = (prefix: string) => {
+		const el = bodyRef.current;
+		if (!el) {
+			const next = body ? `${body}\n${prefix}` : prefix;
+			onBodyChange(next);
+			return;
+		}
+		const next = insertAtCursor(el, prefix);
+		onBodyChange(next);
+	};
+
 	const deleteActive = async () => {
 		if (!activeId) return;
 		await supabase.from('notes').delete().eq('id', activeId);
@@ -168,189 +224,426 @@ export default function NotesApp() {
 		}
 	};
 
+	const backToList = () => {
+		setActiveId(null);
+		router.replace('/notes', { scroll: false });
+	};
+
 	const filtered = notes.filter((n) => {
 		const q = query.trim().toLowerCase();
 		if (!q) return true;
 		return (
 			n.title.toLowerCase().includes(q) ||
-			n.body.toLowerCase().includes(q)
+			n.body.toLowerCase().includes(q) ||
+			noteTitle(n.title, n.body).toLowerCase().includes(q)
 		);
 	});
+
+	const grouped = groupNotesByDate(filtered);
+	const sidebarDisplay = { xs: activeId ? 'none' : 'flex', md: 'flex' } as const;
+	const editorDisplay = { xs: activeId ? 'flex' : 'none', md: 'flex' } as const;
 
 	return (
 		<Box
 			sx={{
-				display: 'flex',
 				flex: 1,
+				display: 'flex',
+				flexDirection: 'row',
 				minHeight: 0,
-				gap: 2,
-				height: '100%',
+				minWidth: 0,
+				width: '100%',
+				maxWidth: '100%',
+				overflow: 'hidden',
 			}}
 		>
+			{/* Sidebar */}
 			<Box
 				sx={{
-					...kronaWidgetCardSx,
-					width: { xs: '100%', md: 300 },
-					flexShrink: 0,
-					p: 2,
-					display: { xs: activeId ? 'none' : 'flex', md: 'flex' },
+					width: { xs: '100%', md: SIDEBAR_WIDTH },
+					maxWidth: { xs: '100%', md: SIDEBAR_WIDTH },
+					flex: { xs: '1 1 auto', md: `0 0 ${SIDEBAR_WIDTH}px` },
+					display: sidebarDisplay,
 					flexDirection: 'column',
 					minHeight: 0,
-					height: { md: '100%' },
+					minWidth: 0,
+					overflow: 'hidden',
+					pl: { xs: 0, md: 0 },
+					pr: { xs: 0, md: 3 },
+					borderRight: { md: '1px solid var(--krona-surface-border)' },
 				}}
 			>
-				<Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
+				<Box
+					sx={{
+						px: 2,
+						py: 1.5,
+						display: 'flex',
+						alignItems: 'center',
+						gap: 1,
+						borderBottom: '1px solid var(--krona-surface-border)',
+						flexShrink: 0,
+					}}
+				>
 					<Input
-						startDecorator={<Search size={16} />}
-						placeholder="Search notes"
+						startDecorator={<Search size={16} aria-hidden />}
+						placeholder="Search"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						sx={{ ...kronaInputSx, flex: 1 }}
+						sx={{ ...kronaInputSx, flex: 1, '--Input-minHeight': '36px', minHeight: 36 }}
 					/>
-					<IconButton aria-label="New note" onClick={() => void createNote()} sx={kronaPrimaryButtonSx}>
-						<Plus size={18} />
-					</IconButton>
+					<Tooltip title="New note">
+						<IconButton
+							aria-label="New note"
+							onClick={() => void createNote()}
+							sx={kronaPrimaryIconButtonSx}
+						>
+							<SquarePen size={17} />
+						</IconButton>
+					</Tooltip>
 				</Box>
-				<List sx={{ flex: 1, overflow: 'auto', '--ListItem-radius': '12px' }}>
-					{filtered.length === 0 ? (
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', px: 1 }}>
-							{loading ? 'Loading…' : 'No notes yet'}
+
+				<Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', py: 1, minWidth: 0 }}>
+					{loading ? (
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', px: 2, py: 2 }}>
+							Loading…
 						</Typography>
+					) : grouped.length === 0 ? (
+						<Box sx={{ px: 2, py: 4, textAlign: 'center' }}>
+							<FileText
+								size={36}
+								strokeWidth={1.25}
+								color="var(--krona-text)"
+								style={{ opacity: 0.4, marginBottom: 12 }}
+								aria-hidden
+							/>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+								{query.trim() ? 'No matching notes' : 'No notes yet'}
+							</Typography>
+							{!query.trim() && (
+								<Button
+									size="sm"
+									onClick={() => void createNote()}
+									sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
+								>
+									New note
+								</Button>
+							)}
+						</Box>
 					) : (
-						filtered.map((n) => (
-							<ListItem key={n.id}>
-								<ListItemButton
-									selected={n.id === activeId}
-									onClick={() => selectNote(n)}
+						grouped.map((group) => (
+							<Box key={group.label} sx={{ mb: 1.5 }}>
+								<Typography
+									level="body-xs"
 									sx={{
-										borderRadius: '12px',
-										color: 'var(--krona-text)',
-										'&.Mui-selected': {
-											bgcolor: 'var(--krona-secondary-bg)',
-										},
+										color: 'var(--krona-text-muted)',
+										fontWeight: 600,
+										textTransform: 'uppercase',
+										letterSpacing: '0.04em',
+										px: 2,
+										py: 0.75,
+										fontSize: 11,
 									}}
 								>
-									<ListItemContent>
-										<Typography level="title-sm" sx={{ color: 'var(--krona-text)' }}>
-											{noteTitle(n.title, n.body)}
-										</Typography>
-										<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-											{new Date(n.updated_at).toLocaleDateString()}
-										</Typography>
-									</ListItemContent>
-								</ListItemButton>
-							</ListItem>
+									{group.label}
+								</Typography>
+								{group.notes.map((n) => {
+									const selected = n.id === activeId;
+									const displayTitle = noteTitle(n.title, n.body);
+									const meta = formatNoteListMeta(n.updated_at);
+									const preview = noteListPreview(n.body);
+
+									return (
+										<Box
+											key={n.id}
+											component="button"
+											type="button"
+											onClick={() => selectNote(n)}
+											sx={{
+												display: 'block',
+												width: '100%',
+												textAlign: 'left',
+												border: 'none',
+												cursor: 'pointer',
+												bgcolor: 'transparent',
+												color: 'inherit',
+												font: 'inherit',
+												px: 1.5,
+												py: 0.5,
+											}}
+										>
+											<Box
+												sx={{
+													px: 1.25,
+													py: 1,
+													borderRadius: '10px',
+													...(selected ? kronaListItemSelectedSx : {}),
+													'&:hover': {
+														bgcolor: selected
+															? 'var(--krona-secondary-bg)'
+															: 'rgba(128, 128, 128, 0.12)',
+													},
+												}}
+											>
+												<Typography
+													level="title-sm"
+													sx={{
+														color: 'var(--krona-text)',
+														fontWeight: 600,
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+													}}
+												>
+													{displayTitle}
+												</Typography>
+												<Typography
+													level="body-xs"
+													sx={{
+														color: 'var(--krona-text-muted)',
+														mt: 0.35,
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+														fontSize: 12,
+													}}
+												>
+													{meta}
+													{preview !== 'No content yet' ? ` · ${preview}` : ''}
+												</Typography>
+											</Box>
+										</Box>
+									);
+								})}
+							</Box>
 						))
 					)}
-				</List>
+				</Box>
+
+				<Box
+					sx={{
+						px: 2,
+						py: 1,
+						borderTop: '1px solid var(--krona-surface-border)',
+						flexShrink: 0,
+						display: { xs: 'block', md: 'none' },
+					}}
+				>
+					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+						{notes.length} {notes.length === 1 ? 'note' : 'notes'}
+					</Typography>
+				</Box>
 			</Box>
 
+			{/* Editor */}
 			<Box
 				sx={{
-					...kronaWidgetCardSx,
 					flex: 1,
 					minWidth: 0,
-					p: { xs: 2, md: 4 },
-					display: { xs: activeId ? 'flex' : 'none', md: 'flex' },
+					display: editorDisplay,
 					flexDirection: 'column',
 					minHeight: 0,
-					height: { md: '100%' },
+					overflow: 'hidden',
+					pl: { xs: 0, md: 1 },
+					pr: { xs: 0, md: 0 },
 				}}
 			>
-				{activeId ? (
+				{activeId && activeNote ? (
 					<>
 						<Box
 							sx={{
 								display: 'flex',
 								alignItems: 'center',
-								justifyContent: 'space-between',
-								mb: 2,
+								gap: 0.75,
+								px: { xs: 1, md: 0 },
+								py: 1,
+								borderBottom: '1px solid var(--krona-surface-border)',
 								flexShrink: 0,
+								minHeight: 48,
+								minWidth: 0,
+								maxWidth: '100%',
+								overflow: 'hidden',
 							}}
 						>
-							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-								{saving ? 'Saving…' : 'Saved'}
-							</Typography>
 							<IconButton
 								size="sm"
-								aria-label="Delete note"
-								onClick={() => void deleteActive()}
-								sx={kronaSecondaryIconButtonSx}
+								aria-label="Back to notes list"
+								onClick={backToList}
+								sx={{
+									...kronaSecondaryIconButtonSx,
+									display: { xs: 'inline-flex', md: 'none' },
+								}}
 							>
-								<Trash2 size={16} />
+								<ChevronLeft size={18} />
 							</IconButton>
+
+							<Box sx={{ flex: 1, minWidth: 0 }} />
+
+							<Tooltip title="Checklist line">
+								<IconButton
+									size="sm"
+									aria-label="Insert checklist"
+									onClick={() => insertBodyPrefix('- [ ] ')}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<ListChecks size={16} />
+								</IconButton>
+							</Tooltip>
+							<Tooltip title="Bullet list">
+								<IconButton
+									size="sm"
+									aria-label="Insert bullet"
+									onClick={() => insertBodyPrefix('- ')}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<List size={16} />
+								</IconButton>
+							</Tooltip>
+							<Tooltip title="New note">
+								<IconButton
+									size="sm"
+									aria-label="New note"
+									onClick={() => void createNote()}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<Plus size={16} />
+								</IconButton>
+							</Tooltip>
+							<Divider orientation="vertical" sx={{ mx: 0.25, height: 24 }} />
+							<Tooltip title="Delete note">
+								<IconButton
+									size="sm"
+									aria-label="Delete note"
+									onClick={() => void deleteActive()}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<Trash2 size={16} />
+								</IconButton>
+							</Tooltip>
 						</Box>
-						<Input
-							placeholder="Title"
-							value={title}
-							onChange={(e) => onTitleChange(e.target.value)}
-							sx={{
-								...kronaInputSx,
-								'--Input-radius': '8px',
-								borderRadius: '8px',
-								fontSize: '1.75rem',
-								fontWeight: 700,
-								mb: 2,
-								bgcolor: 'transparent',
-								border: 'none',
-								'& input': {
-									color: 'var(--krona-text)',
-									fontWeight: 700,
-									fontSize: { xs: '1.35rem', md: '1.75rem' },
-								},
-							}}
-						/>
-						<Textarea
-							placeholder="Start writing…"
-							value={body}
-							onChange={(e) => onBodyChange(e.target.value)}
-							minRows={12}
+
+						<Box
 							sx={{
 								flex: 1,
-								minHeight: 280,
-								'--Textarea-focusedThickness': '0px',
-								border: 'none',
-								bgcolor: 'transparent',
-								fontSize: '1rem',
-								lineHeight: 1.65,
-								color: 'var(--krona-text)',
-								'& textarea': {
-									color: 'var(--krona-text)',
-									minHeight: '100%',
-								},
-								'& textarea::placeholder': {
-									color: 'var(--krona-text-muted)',
-								},
+								overflowY: 'auto',
+								overflowX: 'hidden',
+								px: { xs: 1, md: 2 },
+								py: { xs: 2, md: 3 },
+								display: 'flex',
+								flexDirection: 'column',
+								maxWidth: 720,
+								mx: 'auto',
+								width: '100%',
+								minWidth: 0,
+								boxSizing: 'border-box',
 							}}
-						/>
+						>
+							<Typography
+								level="body-xs"
+								sx={{
+									color: 'var(--krona-text-muted)',
+									textAlign: 'center',
+									mb: 2,
+									fontSize: 12,
+								}}
+							>
+								{formatNoteEditorTimestamp(activeNote.updated_at)}
+								{saving ? ' · Saving…' : ''}
+							</Typography>
+
+							<Input
+								placeholder="Title"
+								value={title}
+								onChange={(e) => onTitleChange(e.target.value)}
+								sx={{
+									width: '100%',
+									maxWidth: '100%',
+									'--Input-radius': '0',
+									border: 'none',
+									bgcolor: 'transparent',
+									boxShadow: 'none',
+									px: 0,
+									mb: 1.5,
+									'&::before': { display: 'none' },
+									'& input': {
+										color: 'var(--krona-text)',
+										fontWeight: 700,
+										fontSize: { xs: '1.75rem', md: '2rem' },
+										lineHeight: 1.2,
+										padding: 0,
+										width: '100%',
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+									},
+									'& input::placeholder': {
+										color: 'var(--krona-text-muted)',
+										opacity: 0.7,
+									},
+								}}
+							/>
+
+							<Textarea
+								slotProps={{ textarea: { ref: bodyRef } }}
+								placeholder="Start writing…"
+								value={body}
+								onChange={(e) => onBodyChange(e.target.value)}
+								minRows={16}
+								sx={{
+									flex: 1,
+									width: '100%',
+									maxWidth: '100%',
+									border: 'none',
+									bgcolor: 'transparent',
+									boxShadow: 'none',
+									px: 0,
+									'--Textarea-focusedThickness': '0',
+									fontSize: { xs: '1rem', md: '1.0625rem' },
+									lineHeight: 1.7,
+									color: 'var(--krona-text)',
+									fontFamily: 'inherit',
+									'& textarea': {
+										color: 'var(--krona-text)',
+										minHeight: { xs: 280, md: 400 },
+										overflowWrap: 'break-word',
+										wordBreak: 'break-word',
+									},
+									'& textarea::placeholder': {
+										color: 'var(--krona-text-muted)',
+									},
+								}}
+							/>
+						</Box>
 					</>
 				) : (
 					<Box
 						sx={{
 							flex: 1,
-							display: 'flex',
+							display: { xs: 'none', md: 'flex' },
 							flexDirection: 'column',
 							alignItems: 'center',
 							justifyContent: 'center',
 							gap: 2,
 							textAlign: 'center',
+							px: 3,
 						}}
 					>
 						<FileText
 							size={56}
-							strokeWidth={1.25}
+							strokeWidth={1.15}
 							color="var(--krona-text)"
-							style={{ opacity: 0.48 }}
+							style={{ opacity: 0.35 }}
 							aria-hidden
 						/>
-						<Typography level="title-md" sx={{ color: 'var(--krona-text)' }}>
-							Your workspace for quick thoughts
+						<Typography level="title-lg" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
+							Select a note
 						</Typography>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 360 }}>
-							Draft specs, client briefs, and daily logs — clean and distraction-free.
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 320 }}>
+							Pick a note from the list or create a new one to start writing.
 						</Typography>
-						<Button onClick={() => void createNote()} sx={kronaPrimaryButtonSx}>
-							Create note
+						<Button
+							startDecorator={<Plus size={16} />}
+							onClick={() => void createNote()}
+							sx={kronaPrimaryButtonSx}
+						>
+							New note
 						</Button>
 					</Box>
 				)}

@@ -24,24 +24,33 @@ function NotesPageContent() {
 	return (
 		<Box
 			sx={{
-				position: 'relative',
-				minHeight: '100dvh',
 				display: 'flex',
-				flexDirection: 'column',
+				minHeight: '100vh',
+				position: 'relative',
+				overflow: 'hidden',
 			}}
 		>
 			<Background />
-			<Box className="krona-main-content" sx={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+			<Box
+				className="krona-main-content"
+				sx={{
+					flex: 1,
+					display: 'flex',
+					flexDirection: 'column',
+					position: 'relative',
+					zIndex: 1,
+					minWidth: 0,
+				}}
+			>
 				<Top title="Notes" />
 				<Box
 					sx={{
 						flex: 1,
-						minHeight: 0,
-						pt: 'calc(var(--krona-top-height, 60px) + 16px)',
-						px: { xs: 2, md: 3 },
-						pb: 3,
 						display: 'flex',
-						flexDirection: 'column',
+						flexDirection: { xs: 'column', md: 'row' },
+						minHeight: 0,
+						minWidth: 0,
+						overflow: 'hidden',
 					}}
 				>
 					<NotesApp />

@@ -103,23 +103,32 @@ export default function MarketingThemeShell({
 export function ThemeToggleButton({ className = '' }: { className?: string }) {
 	const { theme, setTheme } = useMarketingTheme();
 	const dark = theme === 'dark';
+
 	return (
-		<label
-			className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--krona-surface-border)] bg-[var(--krona-secondary-bg)] px-2.5 py-1.5 ${className}`}
+		<button
+			type="button"
+			role="switch"
+			aria-checked={dark}
+			aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+			onClick={() => setTheme(dark ? 'light' : 'dark')}
+			className={`inline-flex h-7 w-[52px] shrink-0 cursor-pointer items-center rounded-full border-0 p-0.5 transition-[justify-content] duration-200 ${dark ? 'justify-end' : 'justify-start'} ${className}`}
+			style={{
+				background: 'var(--krona-accent-gradient)',
+				boxShadow: 'var(--krona-accent-shadow)',
+			}}
 		>
-			<span className="text-[10px] font-medium text-[var(--krona-text-muted)]">Light</span>
-			<span className="relative inline-flex h-5 w-9 shrink-0 items-center">
-				<input
-					type="checkbox"
-					className="peer sr-only"
-					checked={dark}
-					onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')}
-					aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-				/>
-				<span className="absolute inset-0 rounded-full bg-[var(--krona-input-bg)] transition peer-checked:bg-[var(--km-gradient)]" />
-				<span className="relative ml-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+			<span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#6320de] shadow-sm">
+				{dark ? (
+					<svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25}>
+						<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+					</svg>
+				) : (
+					<svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25}>
+						<circle cx={12} cy={12} r={4} />
+						<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+					</svg>
+				)}
 			</span>
-			<span className="text-[10px] font-medium text-[var(--krona-text-muted)]">Dark</span>
-		</label>
+		</button>
 	);
 }

@@ -5,31 +5,13 @@ import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
 import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Typography from '@mui/joy/Typography';
-import Button from '@mui/joy/Button';
-import Chip from '@mui/joy/Chip';
 import Sheet from '@mui/joy/Sheet';
-import IconButton from '@mui/joy/IconButton';
-import ToggleButtonGroup from '@mui/joy/ToggleButtonGroup';
-import Tabs from '@mui/joy/Tabs';
-import TabList from '@mui/joy/TabList';
-import Tab from '@mui/joy/Tab';
-import TabPanel from '@mui/joy/TabPanel';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { usePomodoroStats } from '@/components/PomodoroContext';
 import { kronaTabBarSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
-import type { LucideIcon } from 'lucide-react';
-import {
-	Zap,
-	Coffee,
-	Brain,
-	CheckCircle2,
-	Trophy,
-	Clock,
-	Dumbbell,
-} from 'lucide-react';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -56,35 +38,7 @@ const theme = extendTheme({
 	},
 });
 
-function UpArrow() {
-	return (
-								<Box
-									sx={{
-				width: 50,
-				height: 50,
-				overflow: 'hidden',
-				position: 'relative',
-				transform: 'rotate(45deg)',
-			}}
-		>
-			<Box
-				sx={{
-					position: 'absolute',
-					inset: '13.54% 26.04%',
-				}}
-			></Box>
-		</Box>
-	);
-}
-
-interface StatCardProps {
-	icon: LucideIcon;
-	label: string;
-	value: string;
-	showUpArrow?: boolean;
-	borderRight?: boolean;
-	borderBottom?: boolean;
-}
+type PeriodKey = 'week' | 'month' | 'quarter' | 'year';
 
 type TaskMetricRow = {
 	id: string;
@@ -97,157 +51,71 @@ type TaskMetricRow = {
 	status?: string;
 };
 
-function StatCard({
-	icon: Icon,
-	label,
-	value,
-	showUpArrow = false,
-	borderRight = false,
-	borderBottom = false,
-}: StatCardProps) {
-	return (
-		<Box
-			sx={{
-				p: 4,
-				height: '182.75px',
-				display: 'flex',
-				flexDirection: 'column',
-				justifyContent: 'space-between',
-				position: 'relative',
-				borderRight: {
-					xs: 'none',
-					md: borderRight ? '1px solid rgba(255, 255, 255, 0.24)' : 'none',
-				},
-				borderBottom: {
-					xs: 'none',
-					md: borderBottom ? '1px solid rgba(255, 255, 255, 0.24)' : 'none',
-				},
-			}}
-		>
-			<Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-				<Icon size={26} color="var(--krona-text)" aria-hidden />
-				<Typography
-					level="body-md"
-					sx={{
-						color: '#ffffff',
-						fontSize: '20px',
-						fontWeight: 500,
-					}}
-				>
-					{label}
-				</Typography>
-			</Box>
+function buildChartDays(
+	period: PeriodKey,
+	byDate: Map<string, { workSeconds: number; restSeconds: number }>,
+	now: dayjs.Dayjs,
+): Array<{ label: string; workHours: number }> {
+	if (period === 'year') {
+		return Array.from({ length: 12 }, (_, i) => {
+			const mStart = now.subtract(11 - i, 'month').startOf('month');
+			const mEnd = mStart.endOf('month');
+			let workSeconds = 0;
+			byDate.forEach((totals, key) => {
+				const d = dayjs(key);
+				if (
+					(d.isAfter(mStart) || d.isSame(mStart, 'day')) &&
+					(d.isBefore(mEnd) || d.isSame(mEnd, 'day'))
+				) {
+					workSeconds += totals.workSeconds;
+				}
+			});
+			return {
+				label: mStart.format('MMM'),
+				workHours: Number((workSeconds / 3600).toFixed(2)),
+			};
+		});
+	}
 
-			<Box
-				sx={{
-					display: 'flex',
-					gap: 0,
-					alignItems: 'center',
-					justifyContent: 'flex-end',
-					width: '100%',
-				}}
-			>
-				<Typography
-					level="h1"
-					sx={{
-						color: '#ffffff',
-						fontSize: '44px',
-						fontWeight: 600,
-						textAlign: 'center',
-						whiteSpace: 'pre',
-					}}
-				>
-					{value}
-				</Typography>
-				{showUpArrow && (
-					<Box
-						sx={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'center',
-						}}
-					>
-						<UpArrow />
-					</Box>
-				)}
-			</Box>
-		</Box>
-	);
-}
+	if (period === 'quarter') {
+		return Array.from({ length: 13 }, (_, i) => {
+			const wStart = now.subtract(12 - i, 'week').startOf('week');
+			let workSeconds = 0;
+			for (let d = 0; d < 7; d++) {
+				const key = wStart.add(d, 'day').format('YYYY-MM-DD');
+				if (byDate.has(key)) workSeconds += byDate.get(key)!.workSeconds;
+			}
+			return {
+				label: wStart.format('MMM D'),
+				workHours: Number((workSeconds / 3600).toFixed(2)),
+			};
+		});
+	}
 
-function PomodoroPerformanceStats() {
-	const { sessions } = usePomodoroStats();
-
-	// Group by date
-	const grouped: Record<string, number> = sessions.reduce(
-		(
-			acc: Record<string, number>,
-			session: {
-				timestamp: string | number | Date | dayjs.Dayjs | null | undefined;
-				duration: number;
-			},
-		) => {
-			const day = dayjs(session.timestamp).format('YYYY-MM-DD');
-			acc[day] = (acc[day] || 0) + Math.round(session.duration / 60); // convert to minutes
-			return acc;
-		},
-		{},
-	);
-
-	const daysWorked = Object.keys(grouped).length;
-	const totalMinutes = Object.values(grouped).reduce((a, b) => a + b, 0);
-
-	const averageDailyWork =
-		daysWorked === 0 ? 0 : Math.round(totalMinutes / daysWorked);
-
-	return (
-		<Sheet
-			sx={{
-				mt: 4,
-				mb: 4,
-				p: 3,
-				borderRadius: 'md',
-				bgcolor: 'background.level1',
-				maxWidth: 600,
-				mx: 'auto',
-			}}
-		>
-			<Typography level="h3" sx={{ mb: 1 }}>
-				Pomodoro Performance
-			</Typography>
-			<Typography level="body-lg" sx={{ mb: 2 }}>
-				Average Daily Work: <b>{averageDailyWork} minutes/day</b>
-			</Typography>
-			<Typography level="body-md" sx={{ mb: 1 }}>
-				<b>Daily Totals:</b>
-			</Typography>
-			{Object.entries(grouped).length === 0 ? (
-				<Typography level="body-md">No pomodoro sessions yet.</Typography>
-			) : (
-				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-					{Object.entries(grouped)
-						.sort(([a], [b]) => (a < b ? 1 : -1))
-						.map(([day, minutes]) => (
-							<Typography key={day} level="body-md">
-								{day}: {minutes} min
-							</Typography>
-						))}
-				</Box>
-			)}
-		</Sheet>
-	);
+	const barCount = period === 'week' ? 7 : 30;
+	return Array.from({ length: barCount }, (_, i) => {
+		const d = now.subtract(barCount - 1 - i, 'day');
+		const key = d.format('YYYY-MM-DD');
+		const entry = byDate.get(key);
+		return {
+			label: period === 'week' ? d.format('ddd') : d.format('D'),
+			workHours: entry ? Number((entry.workSeconds / 3600).toFixed(2)) : 0,
+		};
+	});
 }
 
 function WorkHoursChart({
 	days,
+	periodLabel,
 }: {
 	days: Array<{ label: string; workHours: number }>;
+	periodLabel: string;
 }) {
 	const max = Math.max(...days.map((d) => d.workHours), 0.25);
 	return (
 		<Box sx={{ ...kronaWidgetCardSx, mt: 3, p: 3, height: 'auto' }}>
 			<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 2 }}>
-				Focus time (timer · last 7 days)
+				Focus time · {periodLabel}
 			</Typography>
 			<Box
 				sx={{
@@ -257,9 +125,9 @@ function WorkHoursChart({
 					height: 140,
 				}}
 			>
-				{days.map((d) => (
+				{days.map((d, i) => (
 					<Box
-						key={d.label}
+						key={`${d.label}-${i}`}
 						sx={{
 							flex: 1,
 							display: 'flex',
@@ -294,10 +162,8 @@ function WorkHoursChart({
 }
 
 export default function App() {
-	const [selectedPeriod, setSelectedPeriod] = React.useState<
-		'week' | 'month' | 'quarter' | 'year'
-	>('week');
-	const { last7Days, todayTotal, sessions } = usePomodoroStats();
+	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
+	const { todayTotal } = usePomodoroStats();
 	const [metrics, setMetrics] = React.useState({
 		avgDailyWorkHours: 0,
 		avgDailyRestHours: 0,
@@ -310,15 +176,8 @@ export default function App() {
 		timerSessions: 0,
 		totalFocusHours: 0,
 		activeProjects: 0,
+		chartDays: [] as Array<{ label: string; workHours: number }>,
 	});
-
-	const chartDays = React.useMemo(() => {
-		const arr = Array.isArray(last7Days) ? [...last7Days].reverse() : [];
-		return arr.map((d) => ({
-			label: dayjs(d.date).format('ddd'),
-			workHours: Number((d.work / 3600).toFixed(2)),
-		}));
-	}, [last7Days]);
 
 	const periods = [
 		{ key: 'week' as const, label: 'Last week' },
@@ -520,6 +379,7 @@ export default function App() {
 						0,
 					) / 3600;
 				const activeProjects = (projectRows || []).length;
+				const chartDays = buildChartDays(selectedPeriod, byDate, now);
 
 			setMetrics({
 				avgDailyWorkHours:
@@ -544,6 +404,7 @@ export default function App() {
 				timerSessions,
 				totalFocusHours,
 				activeProjects,
+				chartDays,
 			});
 		} catch {
 			/* ignore */
@@ -642,74 +503,10 @@ export default function App() {
 							</Box>
 						</Box>
 
-						{/* Stats Grid */}
-						<Box
-							sx={{
-								width: '100%',
-								display: 'grid',
-								gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
-								gridTemplateRows: 'repeat(4, auto)',
-							}}
-						>
-							<StatCard
-								icon={Zap}
-								label="Average daily working time"
-								value={`${metrics.avgDailyWorkHours.toFixed(2)} Hrs`}
-								showUpArrow
-								borderRight
-								borderBottom
-							/>
-							<StatCard
-								icon={Coffee}
-								label="Average daily resting time"
-								value={`${metrics.avgDailyRestHours.toFixed(2)} Hrs`}
-								showUpArrow
-								borderBottom
-							/>
-							<StatCard
-								icon={Brain}
-								label="Best focus period"
-								value={metrics.bestFocusPeriod}
-								borderRight
-								borderBottom
-							/>
-							<StatCard
-								icon={CheckCircle2}
-								label="Tasks finished"
-								value={String(metrics.tasksFinished)}
-								showUpArrow
-								borderBottom
-							/>
-							<StatCard
-								icon={Trophy}
-								label="Projects finished"
-								value={String(metrics.projectsFinished)}
-								showUpArrow
-								borderRight
-								borderBottom
-							/>
-							<StatCard
-								icon={Clock}
-								label="Task delivery average time"
-								value={`${metrics.taskDeliveryAvgHours.toFixed(2)} Hrs`}
-								showUpArrow
-								borderBottom
-							/>
-							<StatCard
-								icon={Clock}
-								label="Project delivery average time"
-								value={`${metrics.projectDeliveryAvgHours.toFixed(2)} Hrs`}
-								showUpArrow
-								borderRight
-							/>
-							<StatCard
-								icon={Dumbbell}
-								label="Productivity score"
-								value={metrics.productivityScore}
-							/>
-						</Box>
-
-						<WorkHoursChart days={chartDays} />
+						<WorkHoursChart
+							days={metrics.chartDays}
+							periodLabel={periods.find((p) => p.key === selectedPeriod)?.label ?? ''}
+						/>
 
 						<Box
 							sx={{
@@ -746,20 +543,41 @@ export default function App() {
 							</Sheet>
 						</Box>
 
-						<Sheet sx={{ ...kronaWidgetCardSx, mt: 3, p: 3, height: 'auto' }}>
-							<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 1 }}>
-								Projects & tasks
-							</Typography>
-							<Typography level="body-md" sx={{ color: 'var(--krona-text-muted)' }}>
-								{metrics.activeProjects} active projects · {metrics.tasksFinished}{' '}
-								tasks completed in period · avg delivery{' '}
-								{metrics.taskDeliveryAvgHours.toFixed(1)} hrs per task
-							</Typography>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
-								{Array.isArray(sessions) ? sessions.length : 0} recent sessions in
-								local tracker (synced with Supabase on focus)
-							</Typography>
-						</Sheet>
+						<Box
+							sx={{
+								display: 'grid',
+								gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
+								gap: 2,
+								mt: 3,
+							}}
+						>
+							<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: 'auto' }}>
+								<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 1 }}>
+									Projects & tasks
+								</Typography>
+								<Typography level="body-md" sx={{ color: 'var(--krona-text-muted)' }}>
+									{metrics.activeProjects} active projects · {metrics.tasksFinished}{' '}
+									tasks completed · {metrics.projectsFinished} projects finished
+								</Typography>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
+									Avg delivery {metrics.taskDeliveryAvgHours.toFixed(1)} hrs/task ·{' '}
+									{metrics.projectDeliveryAvgHours.toFixed(1)} hrs/project
+								</Typography>
+							</Sheet>
+							<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: 'auto' }}>
+								<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 1 }}>
+									Focus insights
+								</Typography>
+								<Typography level="body-md" sx={{ color: 'var(--krona-text-muted)' }}>
+									Best focus: {metrics.bestFocusPeriod} · Productivity:{' '}
+									{metrics.productivityScore}
+								</Typography>
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
+									Avg {metrics.avgDailyWorkHours.toFixed(1)} hrs work /{' '}
+									{metrics.avgDailyRestHours.toFixed(1)} hrs rest per day
+								</Typography>
+							</Sheet>
+						</Box>
 					</Box>
 				</Box>
 			</Box>
