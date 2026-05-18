@@ -76,6 +76,37 @@ export const kronaTaskCheckboxSx: SxProps = {
 	},
 };
 
+/** Shimmer placeholders in dashboard widgets. */
+export const kronaSkeletonSx: SxProps = {
+	bgcolor: 'color-mix(in srgb, var(--krona-text) 8%, transparent)',
+	'&::after': {
+		background:
+			'linear-gradient(90deg, transparent, color-mix(in srgb, var(--krona-text) 12%, transparent), transparent)',
+	},
+};
+
+/** Edge overlay when horizontally scrolling widget strips (matches tasks toolbar fade). */
+export const kronaWidgetHorizontalEdgeFadeSx: SxProps = {
+	position: 'absolute',
+	top: 0,
+	bottom: 0,
+	width: '2.75rem',
+	pointerEvents: 'none',
+	zIndex: 2,
+};
+
+export const kronaWidgetHorizontalEdgeFadeLeftSx: SxProps = {
+	...kronaWidgetHorizontalEdgeFadeSx,
+	left: 0,
+	background: 'linear-gradient(to right, var(--krona-widget-bg) 0%, transparent 100%)',
+};
+
+export const kronaWidgetHorizontalEdgeFadeRightSx: SxProps = {
+	...kronaWidgetHorizontalEdgeFadeSx,
+	right: 0,
+	background: 'linear-gradient(to left, var(--krona-widget-bg) 0%, transparent 100%)',
+};
+
 /** In-widget list rows (tasks, reminders, notes). */
 export const kronaWidgetListItemSx: SxProps = {
 	borderRadius: '12px',
@@ -110,13 +141,127 @@ export const kronaInputSx: SxProps = {
 	'--Input-radius': '999px',
 	'--Input-minHeight': 'var(--krona-control-height)',
 	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	maxHeight: 'var(--krona-control-height)',
 	borderRadius: '999px',
 	bgcolor: 'transparent',
 	borderColor: 'var(--krona-input-border)',
 	color: 'var(--krona-text)',
+	boxShadow: 'none',
 	'& input': { color: 'var(--krona-text)', bgcolor: 'transparent' },
 	'& input::placeholder': { color: 'var(--krona-text-muted)' },
 };
+
+/** Search fields — 64% white border, no shadow. */
+export const kronaSearchInputSx: SxProps = {
+	...kronaInputSx,
+	border: '1px solid rgba(255, 255, 255, 0.64)',
+	boxShadow: 'none',
+};
+
+/** Select / sort controls — 16px radius, 8% fill, 24% hover. */
+export const kronaDropdownControlSx: SxProps = {
+	...kronaInputSx,
+	borderRadius: '16px',
+	border: '1px solid rgba(255, 255, 255, 0.64)',
+	bgcolor: 'rgba(255, 255, 255, 0.08)',
+	boxShadow: 'none',
+	'&:hover': { bgcolor: 'rgba(255, 255, 255, 0.24)' },
+};
+
+export const kronaDateChipSx: SxProps = {
+	gap: 0.75,
+	'& .MuiChip-label': { pl: 0.25 },
+	'& .MuiChip-startDecorator': { marginInlineEnd: '6px' },
+};
+
+export const kronaMoreIconButtonSx: SxProps = {
+	flexShrink: 0,
+	minWidth: 'var(--krona-control-height)',
+	width: 'var(--krona-control-height)',
+	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	color: 'rgba(255, 255, 255, 0.64)',
+	transition: 'color 0.15s ease, background-color 0.15s ease',
+	'&:hover': {
+		color: '#fff',
+		bgcolor: 'rgba(255, 255, 255, 0.08)',
+	},
+};
+
+export const kronaMenuItemDeleteSx: SxProps = {
+	color: '#f87171 !important',
+	'&:hover': { bgcolor: 'rgba(248, 113, 113, 0.12) !important' },
+};
+
+/** 4px separator dot for task meta lines (project · assigned · worked). */
+export const kronaMetaDotSx: SxProps = {
+	width: 4,
+	height: 4,
+	borderRadius: '50%',
+	bgcolor: 'rgba(255, 255, 255, 0.24)',
+	flexShrink: 0,
+};
+
+/** Settings / profile panels — same glass as dashboard widgets. */
+export const kronaSettingsPanelSx: SxProps = {
+	...kronaWidgetCardSx,
+	borderRadius: '24px',
+	boxShadow: 'none',
+};
+
+export const kronaSettingsInputSx: SxProps = {
+	...kronaSearchInputSx,
+	boxShadow: 'none',
+	'--Input-focusedThickness': '0px',
+	'&::before': { boxShadow: 'none' },
+	'&::after': { boxShadow: 'none' },
+};
+
+/** Active task / timer tracking chip (dashboard timer widget). */
+export const kronaActiveTaskChipSx: SxProps = {
+	display: 'inline-flex',
+	alignItems: 'center',
+	gap: 0.75,
+	borderRadius: '999px',
+	border: '1px solid color-mix(in srgb, #534fff 50%, transparent)',
+	bgcolor: 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))',
+	px: 1.25,
+	py: 0.75,
+	maxWidth: '100%',
+	color: '#fff',
+};
+
+export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
+	borderRadius: '999px',
+	fontWeight: 600,
+	fontSize: 16,
+	py: 1.5,
+	px: 2,
+	boxShadow: 'none !important',
+	outline: 'none',
+	border: '1px solid transparent',
+	boxSizing: 'border-box',
+	color: selected ? '#fff' : 'var(--krona-text)',
+	background: selected ? 'var(--krona-accent-gradient)' : 'transparent',
+	'&:hover': {
+		background: selected
+			? 'var(--krona-accent-gradient-hover)'
+			: 'rgba(255, 255, 255, 0.08)',
+		border: selected ? '1px solid transparent' : '1px solid rgba(255, 255, 255, 0.16)',
+		boxShadow: 'none',
+	},
+	'&.Mui-selected': {
+		border: '1px solid transparent',
+		boxShadow: 'none',
+		background: 'var(--krona-accent-gradient)',
+	},
+	'&.Mui-selected:hover': {
+		border: '1px solid transparent',
+		boxShadow: 'none',
+		background: 'var(--krona-accent-gradient-hover)',
+	},
+});
 
 export const kronaPrimaryButtonSx: SxProps = {
 	borderRadius: '999px',
@@ -200,7 +345,10 @@ export const kronaHeaderActionsSx: SxProps = {
 	display: 'flex',
 	alignItems: 'center',
 	flexShrink: 0,
-	gap: { xs: 2, md: 4 },
+	gap: { xs: 2, md: 3 },
+	'& .krona-header-account': {
+		marginLeft: { md: 0.5 },
+	},
 };
 
 export const kronaTabBarSx: SxProps = {

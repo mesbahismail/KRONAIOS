@@ -11,6 +11,7 @@ import {
 } from '@/lib/routine';
 import { kronaSecondaryIconButtonSx, kronaWidgetListScrollSx } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
+import { RoutineListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -122,7 +123,7 @@ function RoutineList({ items }: { items: { time: string; activity: string }[] })
 }
 
 export default function DashboardRoutineWidget() {
-	const { routine } = useDashboardRoutine();
+	const { routine, loading } = useDashboardRoutine();
 	const [now, setNow] = React.useState<Date | null>(null);
 
 	React.useEffect(() => {
@@ -151,7 +152,7 @@ export default function DashboardRoutineWidget() {
 				href="/routine"
 				mb={1}
 				actions={
-					<NextLink href="/routine" style={{ display: 'inline-flex' }}>
+					<NextLink href="/routine/edit" style={{ display: 'inline-flex' }}>
 						<IconButton
 							component="span"
 							size="sm"
@@ -164,8 +165,10 @@ export default function DashboardRoutineWidget() {
 				}
 			/>
 
-			{!timeState ? (
-				<Box sx={{ flex: 1, minHeight: 48 }} />
+			{loading || !timeState ? (
+				<Box sx={{ flex: 1, minHeight: 0 }}>
+					<RoutineListSkeleton />
+				</Box>
 			) : timeState.isSleepMode ? (
 				<DashboardWidgetEmpty icon={Moon}>Sleep mode</DashboardWidgetEmpty>
 			) : (

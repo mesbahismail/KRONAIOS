@@ -19,7 +19,7 @@ import PomodoroMiniWidget from './PomodoroMiniWidget';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
 import ThemeToggle from '@/components/ThemeToggle';
-import { kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kronaStyles';
+import { kronaDateChipSx, kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kronaStyles';
 
 type TopProps = {
 	title?: string;
@@ -146,6 +146,7 @@ export default function Top({ title = '' }: TopProps) {
 					color="neutral"
 					startDecorator={<CalendarDays size={16} aria-hidden />}
 					sx={{
+						...kronaDateChipSx,
 						background: 'none',
 						fontSize: '16px',
 						boxShadow: 'none',

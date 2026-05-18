@@ -220,7 +220,18 @@ body {
   [class*='MuiSelect-root'],
   [class*='MuiTextarea-root'] {
     min-height: var(--krona-control-height) !important;
+    height: var(--krona-control-height) !important;
+    max-height: var(--krona-control-height) !important;
     background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .krona-theme-toggle {
+    min-height: unset !important;
+    height: 26px !important;
+    max-height: 26px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
   }
   [class*='MuiInput-root'] input,
   [class*='MuiTextarea-root'] textarea {
@@ -320,4 +331,5 @@ body {
       transparent 100%
     );
   }
+
 }

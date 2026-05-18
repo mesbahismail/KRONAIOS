@@ -599,6 +599,7 @@ export const PomodoroProvider = ({
 	const formatHours = useCallback((seconds: number): string => {
 		const hours = Math.floor(seconds / 3600);
 		const mins = Math.floor((seconds % 3600) / 60);
+		if (mins === 0) return `${hours}h`;
 		return `${hours}h ${mins}m`;
 	}, []);
 

@@ -30,9 +30,10 @@ import {
 	CalendarDays,
 	ArrowRight,
 	ClipboardList,
-	MoreVertical,
 	BarChart3,
 } from 'lucide-react';
+import KronaListDivider from '@/components/krona/KronaListDivider';
+import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
 import DashboardRoutineWidget from '@/components/dashboard/DashboardRoutineWidget';
@@ -43,12 +44,17 @@ import UserAccountControls from '@/components/UserAccountControls';
 import ThemeToggle from '@/components/ThemeToggle';
 import {
 	kronaWidgetCardSx,
+	kronaDateChipSx,
+	kronaDropdownControlSx,
 	kronaInputSx,
+	kronaMenuItemDeleteSx,
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
+	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
 	kronaHeaderBarSx,
 	kronaMenuSx,
+	kronaMetaDotSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
 	kronaHeaderActionsSx,
@@ -71,6 +77,7 @@ import {
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
 import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
+import { TaskListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 
 function greetingPrefix() {
 	const h = new Date().getHours();
@@ -145,51 +152,11 @@ function WidgetTitle({
 	);
 }
 
-function TaskListDivider({ label }: { label: string }) {
-	return (
-		<Box
-			sx={{
-				display: 'flex',
-				alignItems: 'center',
-				gap: 1.5,
-				py: 0.75,
-				flexShrink: 0,
-			}}
-		>
-			<Box
-				sx={{
-					flex: 1,
-					height: '1px',
-					bgcolor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
-				}}
-			/>
-			<Typography
-				level="body-xs"
-				sx={{
-					color: 'var(--krona-text-muted)',
-					fontWeight: 600,
-					flexShrink: 0,
-					textTransform: 'uppercase',
-					letterSpacing: '0.06em',
-				}}
-			>
-				{label}
-			</Typography>
-			<Box
-				sx={{
-					flex: 1,
-					height: '1px',
-					bgcolor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
-				}}
-			/>
-		</Box>
-	);
-}
-
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
 	const {
 		sortedTasks,
+		loading: tasksLoading,
 		selectedTask,
 		selectedTaskId,
 		setSelectedTaskId,
@@ -213,6 +180,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
+	const [taskListScrolled, setTaskListScrolled] = React.useState(false);
 
 	const filteredTasks = React.useMemo(
 		() =>
@@ -241,7 +209,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			: '—';
 		const workedLabel =
 			task.totalTime >= 3600 ? formatHours(task.totalTime) : format(task.totalTime);
-		const metaLine = `${task.project} · ${assignedLabel} assigned • ${workedLabel} worked`;
+		const metaLine = `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked`;
 
 		return (
 			<Box
@@ -318,39 +286,45 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							sx={{
 								color: 'var(--krona-text-muted)',
 								mt: 0.25,
-								whiteSpace: 'nowrap',
+								display: 'flex',
+								alignItems: 'center',
+								gap: 0.75,
+								minWidth: 0,
 								overflow: 'hidden',
-								textOverflow: 'ellipsis',
+								whiteSpace: 'nowrap',
 							}}
 							title={metaLine}
 						>
-							{metaLine}
+							<Box
+								component="span"
+								sx={{
+									overflow: 'hidden',
+									textOverflow: 'ellipsis',
+									minWidth: 0,
+									flexShrink: 1,
+								}}
+							>
+								{task.project}
+							</Box>
+							<Box component="span" sx={kronaMetaDotSx} aria-hidden />
+							<Box component="span" sx={{ flexShrink: 0 }}>
+								{assignedLabel} assigned
+							</Box>
+							<Box component="span" sx={kronaMetaDotSx} aria-hidden />
+							<Box component="span" sx={{ flexShrink: 0 }}>
+								{workedLabel} worked
+							</Box>
 						</Typography>
 					</Box>
 					<Dropdown>
 						<MenuButton
-							slots={{ root: IconButton }}
+							slots={{ root: KronaMoreMenuButton }}
 							slotProps={{
 								root: {
-									size: 'sm',
-									variant: 'plain',
-									sx: {
-										flexShrink: 0,
-										minWidth: 28,
-										minHeight: 28,
-										opacity: 0.48,
-										color: 'var(--krona-text)',
-										'&:hover': {
-											opacity: 0.72,
-											bgcolor: 'transparent',
-										},
-									},
 									onClick: (e: React.MouseEvent) => e.stopPropagation(),
 								},
 							}}
-						>
-							<MoreVertical size={16} />
-						</MenuButton>
+						/>
 						<Menu
 							placement="bottom-end"
 							modifiers={[
@@ -375,6 +349,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									e.stopPropagation();
 									void deleteTask(task.id);
 								}}
+								sx={kronaMenuItemDeleteSx}
 							>
 								Delete
 							</MenuItem>
@@ -476,27 +451,49 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						</IconButton>
 					}
 				/>
-				<Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-					<Input
-						startDecorator={<SearchIcon size={16} />}
-						placeholder="Search for a task"
-						value={taskSearch}
-						onChange={(e) => setTaskSearch(e.target.value)}
-						sx={{ ...kronaInputSx, flex: 1, minWidth: 140 }}
-					/>
-					<Select
-						value={sortBy}
-						onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
-						sx={{ ...kronaInputSx, minWidth: 130 }}
-					>
-						<Option value="newest">Newest</Option>
-						<Option value="oldest">Oldest</Option>
-						<Option value="name">Name</Option>
-						<Option value="timeWorked">Time worked</Option>
-					</Select>
+				<Box sx={{ position: 'relative', mb: 1.5, flexShrink: 0 }}>
+					<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+						<Input
+							startDecorator={<SearchIcon size={16} />}
+							placeholder="Search for a task"
+							value={taskSearch}
+							onChange={(e) => setTaskSearch(e.target.value)}
+							sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 140 }}
+						/>
+						<Select
+							value={sortBy}
+							onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
+							sx={{ ...kronaDropdownControlSx, minWidth: 130 }}
+						>
+							<Option value="newest">Newest</Option>
+							<Option value="oldest">Oldest</Option>
+							<Option value="name">Name</Option>
+							<Option value="timeWorked">Time worked</Option>
+						</Select>
+					</Box>
+					{taskListScrolled ? (
+						<Box
+							aria-hidden
+							sx={{
+								position: 'absolute',
+								left: 0,
+								right: 0,
+								bottom: -10,
+								height: 10,
+								pointerEvents: 'none',
+								background:
+									'linear-gradient(to bottom, var(--krona-widget-bg) 0%, transparent 100%)',
+							}}
+						/>
+					) : null}
 				</Box>
-				<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
-					{!hasTasks ? (
+				<DashboardWidgetScrollArea
+					sx={kronaWidgetListScrollSx}
+					onScrollTopChange={(top) => setTaskListScrolled(top > 2)}
+				>
+					{tasksLoading ? (
+						<TaskListSkeleton />
+					) : !hasTasks ? (
 						<Box
 							sx={{
 								flex: 1,
@@ -528,7 +525,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							{activeTasks.map(renderTaskRow)}
 							{doneTasks.length > 0 && (
 								<>
-									<TaskListDivider label="Done" />
+									<KronaListDivider label="Done" />
 									{doneTasks.map(renderTaskRow)}
 								</>
 							)}
@@ -1099,6 +1096,7 @@ export default function DashboardHome() {
 						color="neutral"
 						startDecorator={<CalendarDays size={16} aria-hidden />}
 						sx={{
+							...kronaDateChipSx,
 							display: { xs: 'none', md: 'inline-flex' },
 							background: 'none',
 							color: 'var(--krona-text)',

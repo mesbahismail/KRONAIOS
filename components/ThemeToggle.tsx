@@ -50,12 +50,13 @@ export default function ThemeToggle() {
 			aria-checked={dark}
 			aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
 			onClick={toggle}
+			className="krona-theme-toggle"
 			sx={{
 				width: 40,
-				height: 22,
+				height: 26,
 				borderRadius: '999px',
 				border: 'none',
-				p: '2px',
+				p: 0,
 				cursor: 'pointer',
 				flexShrink: 0,
 				background: 'var(--krona-accent-gradient)',
@@ -64,12 +65,13 @@ export default function ThemeToggle() {
 				justifyContent: dark ? 'flex-end' : 'flex-start',
 				transition: 'justify-content 0.22s ease',
 				boxShadow: 'var(--krona-accent-shadow)',
+				overflow: 'hidden',
 			}}
 		>
 			<Box
 				sx={{
-					width: 18,
-					height: 18,
+					width: 22,
+					height: 22,
 					borderRadius: '50%',
 					bgcolor: '#fff',
 					display: 'flex',
@@ -77,9 +79,10 @@ export default function ThemeToggle() {
 					justifyContent: 'center',
 					color: '#6320de',
 					boxShadow: 'none',
+					flexShrink: 0,
 				}}
 			>
-				{dark ? <Moon size={11} strokeWidth={2.25} /> : <Sun size={11} strokeWidth={2.25} />}
+				{dark ? <Moon size={12} strokeWidth={2.25} /> : <Sun size={12} strokeWidth={2.25} />}
 			</Box>
 		</Box>
 	);

@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import { Box, Typography, IconButton } from '@mui/joy';
-import { Play, SkipForward, RotateCcw } from 'lucide-react';
+import { Clock, Play, SkipForward, RotateCcw } from 'lucide-react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 import {
+	kronaActiveTaskChipSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
 	kronaTimerPlayButtonSx,
@@ -143,17 +144,27 @@ export default function DashboardTimerWidget({
 				</Box>
 
 				{selectedTaskLabel && mode === 'work' && (
-					<Typography
-						level="body-sm"
+					<Box
 						sx={{
-							color: 'var(--krona-text-muted)',
-							textAlign: 'center',
-							maxWidth: '100%',
-							px: 1,
+							...kronaActiveTaskChipSx,
+							mx: 'auto',
 						}}
+						title={selectedTaskLabel}
 					>
-						Tracking: {selectedTaskLabel}
-					</Typography>
+						<Clock size={15} strokeWidth={2.25} color="#fff" aria-hidden />
+						<Typography
+							level="body-sm"
+							sx={{
+								fontWeight: 600,
+								color: '#fff',
+								overflow: 'hidden',
+								textOverflow: 'ellipsis',
+								whiteSpace: 'nowrap',
+							}}
+						>
+							{selectedTaskLabel}
+						</Typography>
+					</Box>
 				)}
 
 				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>

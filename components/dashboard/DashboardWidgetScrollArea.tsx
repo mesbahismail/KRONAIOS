@@ -43,12 +43,30 @@ function useScrollEndFade(ref: React.RefObject<HTMLElement | null>) {
 export default function DashboardWidgetScrollArea({
 	children,
 	sx,
+	onScrollTopChange,
 }: {
 	children: React.ReactNode;
 	sx?: SxProps;
+	/** Fires when vertical scroll offset changes (e.g. sticky toolbar edge fade). */
+	onScrollTopChange?: (scrollTop: number) => void;
 }) {
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const showFade = useScrollEndFade(scrollRef);
+
+	React.useEffect(() => {
+		const el = scrollRef.current;
+		if (!el || !onScrollTopChange) return;
+
+		const notify = () => onScrollTopChange(el.scrollTop);
+		notify();
+		el.addEventListener('scroll', notify, { passive: true });
+		const ro = new ResizeObserver(notify);
+		ro.observe(el);
+		return () => {
+			el.removeEventListener('scroll', notify);
+			ro.disconnect();
+		};
+	}, [onScrollTopChange]);
 
 	return (
 		<Box

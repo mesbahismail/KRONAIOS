@@ -89,7 +89,7 @@ export default function UserAccountControls({
 	};
 
 	return (
-		<Box data-tour={tourId} sx={{ display: 'inline-flex' }}>
+		<Box data-tour={tourId} className="krona-header-account" sx={{ display: 'inline-flex' }}>
 				<IconButton
 					variant="plain"
 					size="sm"
@@ -118,7 +118,7 @@ export default function UserAccountControls({
 					modifiers={[
 						{
 							name: 'offset',
-							options: { offset: [0, 16] },
+							options: { offset: [0, 20] },
 						},
 					]}
 					sx={{

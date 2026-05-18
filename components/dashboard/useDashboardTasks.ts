@@ -39,6 +39,7 @@ export function useDashboardTasks({
 	mode: 'work' | 'break' | 'longBreak';
 }) {
 	const [tasks, setTasks] = useState<DashboardTask[]>([]);
+	const [loading, setLoading] = useState(true);
 	const [projects, setProjects] = useState<DashboardProject[]>([]);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [elapsedWorkTime, setElapsedWorkTime] = useState(0);
@@ -70,7 +71,11 @@ export function useDashboardTasks({
 		try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
-			if (!user) return;
+			if (!user) {
+				setTasks([]);
+				setProjects([]);
+				return;
+			}
 			userIdRef.current = user.id;
 
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
@@ -92,6 +97,8 @@ export function useDashboardTasks({
 			setTasks(mapRows((taskRows as TaskRow[]) || [], projectMap));
 		} catch {
 			/* ignore */
+		} finally {
+			setLoading(false);
 		}
 	}, [mapRows]);
 
@@ -348,6 +355,7 @@ export function useDashboardTasks({
 
 	return {
 		tasks,
+		loading,
 		projects,
 		sortedTasks,
 		selectedTask,

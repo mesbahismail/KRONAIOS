@@ -26,6 +26,12 @@ import Divider from '@mui/joy/Divider';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
+import {
+	kronaPrimaryButtonSx,
+	kronaSettingsInputSx,
+	kronaSettingsPanelSx,
+	kronaSettingsTabButtonSx,
+} from '@/lib/kronaStyles';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -77,6 +83,23 @@ const SETTINGS_TABS = [
 ];
 
 const SETTINGS_TIMER_TAB_INDEX = 3;
+
+function SettingsField({
+	label,
+	children,
+}: {
+	label: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}>
+				{label}
+			</Typography>
+			{children}
+		</Box>
+	);
+}
 
 function OpenTimerTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
 	const searchParams = useSearchParams();
@@ -264,41 +287,21 @@ export default function App() {
 						{/* Menu */}
 						<Sheet
 							sx={{
+								...kronaSettingsPanelSx,
 								minWidth: { xs: '100%', md: '25%' },
-								borderRadius: '24px',
-								bgcolor: 'rgba(255,255,255,0.06)',
-								backdropFilter: 'blur(10px)',
-								border: '1px solid rgba(255,255,255,0.1)',
 								p: { xs: 2, md: 2 },
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 1,
 							}}
 						>
-							<List>
+							<List sx={{ '--ListItem-paddingY': '4px', gap: 0.5, px: 1.5 }}>
 								{SETTINGS_TABS.map((tabItem, idx) => (
-									<ListItem key={tabItem.label}>
+									<ListItem key={tabItem.label} sx={{ p: 0 }}>
 										<ListItemButton
 											selected={tab === idx}
 											onClick={() => setTab(idx)}
-											sx={{
-												borderRadius: '50px', // Fully round tabs
-												fontWeight: 600,
-												fontSize: 16,
-												py: 1.5,
-												px: 2,
-												color: tab === idx ? '#fff' : 'var(--krona-text)',
-												background:
-													tab === idx
-														? 'var(--krona-accent-gradient)'
-														: 'transparent',
-												'&:hover': {
-													background:
-														tab === idx
-															? 'var(--krona-accent-gradient)'
-															: 'rgba(255,255,255,0.08)',
-												},
-											}}
+											sx={kronaSettingsTabButtonSx(tab === idx)}
 										>
 											<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
 											<ListItemContent>{tabItem.label}</ListItemContent>
@@ -311,14 +314,11 @@ export default function App() {
 						{/* Settings Content */}
 						<Sheet
 							sx={{
+								...kronaSettingsPanelSx,
 								flex: 1,
 								minWidth: 320,
 								maxWidth: '100%',
 								width: '100%',
-								borderRadius: '24px',
-								bgcolor: 'rgba(255,255,255,0.06)',
-								backdropFilter: 'blur(10px)',
-								border: '1px solid rgba(255,255,255,0.1)',
 								p: { xs: 2, md: 4 },
 								display: 'flex',
 								flexDirection: 'column',
@@ -908,80 +908,45 @@ export default function App() {
 										sx={{
 											display: 'flex',
 											flexDirection: 'column',
-											gap: 2,
+											gap: 1.5,
 											maxWidth: 340,
 										}}
 									>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Name
-										</Typography>
-										<Input
-											value={name}
-											onChange={(e) => setName(e.target.value)}
-											sx={{
-												borderRadius: '50px', // Fully round input
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'&:hover': {
-													borderColor: 'rgba(255,255,255,0.2)',
-												},
-											}}
-										/>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Email
-										</Typography>
-										<Input
-											value={email}
-											onChange={(e) => setEmail(e.target.value)}
-											sx={{
-												borderRadius: '50px', // Fully round input
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'&:hover': {
-													borderColor: 'rgba(255,255,255,0.2)',
-												},
-											}}
-										/>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Password
-										</Typography>
-										<Input
-											type="password"
-											value={password}
-											onChange={(e) => setPassword(e.target.value)}
-											sx={{
-												borderRadius: '50px', // Fully round input
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'&:hover': {
-													borderColor: 'rgba(255,255,255,0.2)',
-												},
-											}}
-										/>
-										<Button
-											variant="solid"
-											sx={{
-												mt: 2,
-												borderRadius: '50px', // Fully round button
-												background: 'var(--krona-accent-gradient)',
-												color: '#fff',
-												'&:hover': {
-													background: 'var(--krona-accent-gradient)',
-												},
-											}}
-										>
+										<SettingsField label="Name">
+											<Input
+												value={name}
+												onChange={(e) => setName(e.target.value)}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<SettingsField label="Email">
+											<Input
+												value={email}
+												onChange={(e) => setEmail(e.target.value)}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<SettingsField label="Password">
+											<Input
+												type="password"
+												value={password}
+												onChange={(e) => setPassword(e.target.value)}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<Button variant="solid" sx={{ ...kronaPrimaryButtonSx, mt: 1 }}>
 											Save Changes
 										</Button>
 
@@ -996,11 +961,11 @@ export default function App() {
 												} catch {}
 											}}
 											sx={{
-												mt: 2,
-												borderRadius: '50px',
-												color: '#fff',
-												border: '1px solid rgba(255,255,255,0.24)',
-												'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+												mt: 0.5,
+												borderRadius: '999px',
+												color: 'var(--krona-text)',
+												border: '1px solid var(--krona-surface-border)',
+												'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 											}}
 										>
 											Sign out
@@ -1019,85 +984,56 @@ export default function App() {
 										sx={{
 											display: 'flex',
 											flexDirection: 'column',
-											gap: 2,
+											gap: 1.5,
 											maxWidth: 360,
 										}}
 									>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Work (minutes)
-										</Typography>
-										<Input
-											type="number"
-											value={workMinutes}
-											onChange={(e) => setWorkMinutes(Number(e.target.value))}
-											slotProps={{ input: { min: 1 } }}
-											sx={{
-												borderRadius: '50px',
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'& input': { color: '#fff' },
-												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
-											}}
-										/>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Short break (minutes)
-										</Typography>
-										<Input
-											type="number"
-											value={shortBreakMinutes}
-											onChange={(e) =>
-												setShortBreakMinutes(Number(e.target.value))
-											}
-											slotProps={{ input: { min: 1 } }}
-											sx={{
-												borderRadius: '50px',
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'& input': { color: '#fff' },
-												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
-											}}
-										/>
-										<Typography
-											level="body-md"
-											sx={{ color: 'rgba(255,255,255,0.9)' }}
-										>
-											Long break (minutes)
-										</Typography>
-										<Input
-											type="number"
-											value={longBreakMinutes}
-											onChange={(e) => setLongBreakMinutes(Number(e.target.value))}
-											slotProps={{ input: { min: 1 } }}
-											sx={{
-												borderRadius: '50px',
-												bgcolor: 'rgba(255,255,255,0.06)',
-												borderColor: 'rgba(255,255,255,0.1)',
-												color: '#fff',
-												'& input': { color: '#fff' },
-												'&:hover': { borderColor: 'rgba(255,255,255,0.2)' },
-											}}
-										/>
-										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+										<SettingsField label="Work (minutes)">
+											<Input
+												type="number"
+												value={workMinutes}
+												onChange={(e) => setWorkMinutes(Number(e.target.value))}
+												slotProps={{ input: { min: 1 } }}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<SettingsField label="Short break (minutes)">
+											<Input
+												type="number"
+												value={shortBreakMinutes}
+												onChange={(e) =>
+													setShortBreakMinutes(Number(e.target.value))
+												}
+												slotProps={{ input: { min: 1 } }}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<SettingsField label="Long break (minutes)">
+											<Input
+												type="number"
+												value={longBreakMinutes}
+												onChange={(e) => setLongBreakMinutes(Number(e.target.value))}
+												slotProps={{ input: { min: 1 } }}
+												sx={{
+													...kronaSettingsInputSx,
+													color: 'var(--krona-text)',
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</SettingsField>
+										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
 											<Button
 												variant="solid"
 												onClick={handleSaveTimerSettings}
-												sx={{
-													mt: 1,
-													borderRadius: '50px',
-													background: 'var(--krona-accent-gradient)',
-													color: '#fff',
-													'&:hover': {
-														background: 'var(--krona-accent-gradient-hover)',
-													},
-												}}
+												sx={kronaPrimaryButtonSx}
 											>
 												Save Timer
 											</Button>

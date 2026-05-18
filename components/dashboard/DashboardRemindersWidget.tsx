@@ -12,6 +12,7 @@ import {
 	kronaWidgetListScrollSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
+import { ReminderListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -51,9 +52,7 @@ export default function DashboardRemindersWidget() {
 			/>
 
 			{loading ? (
-				<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-					Loading…
-				</Typography>
+				<ReminderListSkeleton />
 			) : reminders.length > 0 ? (
 				<Box
 					sx={{

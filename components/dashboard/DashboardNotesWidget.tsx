@@ -2,21 +2,25 @@
 
 import * as React from 'react';
 import NextLink from 'next/link';
-import { Box, Typography, Button, IconButton } from '@mui/joy';
+import { Box, Typography, IconButton } from '@mui/joy';
 import { Plus, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
 import {
 	kronaPrimaryIconButtonSx,
 	kronaWidgetListItemSx,
-	kronaWidgetListScrollSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
+import { NotesCarouselSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
+import DashboardHorizontalScrollArea from '@/components/dashboard/DashboardHorizontalScrollArea';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
-import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
+
+const NOTES_FETCH_LIMIT = 12;
+/** ~3 cards visible with a peek of the 4th (gap 12px × 3 between slots). */
+const NOTE_CARD_WIDTH = 'calc((100% - 36px) / 3.25)';
 
 export default function DashboardNotesWidget() {
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
@@ -35,7 +39,7 @@ export default function DashboardNotesWidget() {
 						.select('id, title, body, created_at, updated_at')
 						.eq('user_id', user.id)
 						.order('updated_at', { ascending: false })
-						.limit(3);
+						.limit(NOTES_FETCH_LIMIT);
 					if (!cancelled && data) setNotes(data as NoteRow[]);
 				}
 			} catch {
@@ -75,32 +79,41 @@ export default function DashboardNotesWidget() {
 			/>
 
 			{loading ? (
-				<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-					Loading…
-				</Typography>
+				<NotesCarouselSkeleton />
 			) : notes.length > 0 ? (
-				<Box
+				<DashboardHorizontalScrollArea
 					sx={{
-						flex: 1,
-						minHeight: 0,
-						display: 'flex',
-						flexDirection: 'column',
+						gap: 1.5,
+						minHeight: 72,
+						scrollSnapType: 'x proximity',
+						pb: 0.25,
 					}}
 				>
-					<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
 					{notes.map((note) => (
-						<NextLink
+						<Box
 							key={note.id}
+							component={NextLink}
 							href={`/notes?id=${note.id}`}
-							style={{ textDecoration: 'none' }}
+							sx={{
+								flex: '0 0 auto',
+								width: NOTE_CARD_WIDTH,
+								minWidth: 112,
+								maxWidth: 200,
+								scrollSnapAlign: 'start',
+								textDecoration: 'none',
+								color: 'inherit',
+							}}
 						>
 							<Box
 								sx={{
 									...kronaWidgetListItemSx,
+									height: '100%',
+									minHeight: 72,
 									p: 1.25,
 									display: 'flex',
 									flexDirection: 'column',
 									gap: 0.35,
+									boxSizing: 'border-box',
 								}}
 							>
 								<Typography
@@ -127,24 +140,9 @@ export default function DashboardNotesWidget() {
 									{notePreview(note.body, 64)}
 								</Typography>
 							</Box>
-						</NextLink>
+						</Box>
 					))}
-						<Button
-							component={NextLink}
-							href="/notes"
-							size="sm"
-							variant="plain"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								mt: 'auto',
-								flexShrink: 0,
-								alignSelf: 'center',
-							}}
-						>
-							View all notes
-						</Button>
-					</DashboardWidgetScrollArea>
-				</Box>
+				</DashboardHorizontalScrollArea>
 			) : (
 				<DashboardWidgetEmpty icon={FileText}>
 					Capture ideas, specs, and meeting notes in one place.
