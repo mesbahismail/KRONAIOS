@@ -123,16 +123,17 @@ function RoutineList({ items }: { items: { time: string; activity: string }[] })
 
 export default function DashboardRoutineWidget() {
 	const { routine } = useDashboardRoutine();
-	const [now, setNow] = React.useState(() => new Date());
+	const [now, setNow] = React.useState<Date | null>(null);
 
 	React.useEffect(() => {
+		setNow(new Date());
 		const interval = setInterval(() => setNow(new Date()), 30_000);
 		return () => clearInterval(interval);
 	}, []);
 
-	const { safeRoutine, isSleepMode, lineTopPercent, currentTimeStr } = getRoutineTimeState(
-		routine,
-		now,
+	const timeState = React.useMemo(
+		() => (now ? getRoutineTimeState(routine, now) : null),
+		[routine, now],
 	);
 
 	return (
@@ -163,7 +164,9 @@ export default function DashboardRoutineWidget() {
 				}
 			/>
 
-			{isSleepMode ? (
+			{!timeState ? (
+				<Box sx={{ flex: 1, minHeight: 48 }} />
+			) : timeState.isSleepMode ? (
 				<DashboardWidgetEmpty icon={Moon}>Sleep mode</DashboardWidgetEmpty>
 			) : (
 				<Box
@@ -182,10 +185,10 @@ export default function DashboardRoutineWidget() {
 						}}
 					>
 						<RoutineNowIndicator
-							topPercent={lineTopPercent}
-							timeLabel={currentTimeStr}
+							topPercent={timeState.lineTopPercent}
+							timeLabel={timeState.currentTimeStr}
 						/>
-						<RoutineList items={safeRoutine} />
+						<RoutineList items={timeState.safeRoutine} />
 					</DashboardWidgetScrollArea>
 				</Box>
 			)}

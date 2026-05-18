@@ -3,6 +3,7 @@
 import * as React from 'react';
 import {
 	DASHBOARD_DRAG_MIME,
+	DEFAULT_DASHBOARD_LAYOUT,
 	canSwapWidgets,
 	loadDashboardLayout,
 	saveDashboardLayout,
@@ -27,8 +28,8 @@ const DashboardLayoutContext = React.createContext<DashboardLayoutContextValue |
 );
 
 export function DashboardLayoutProvider({ children }: { children: React.ReactNode }) {
-	const [layout, setLayout] = React.useState<DashboardLayoutState>(() =>
-		loadDashboardLayout(),
+	const [layout, setLayout] = React.useState<DashboardLayoutState>(
+		DEFAULT_DASHBOARD_LAYOUT,
 	);
 	const [draggingId, setDraggingId] = React.useState<DashboardWidgetId | null>(null);
 	const [hoverTargetId, setHoverTargetIdState] = React.useState<DashboardWidgetId | null>(

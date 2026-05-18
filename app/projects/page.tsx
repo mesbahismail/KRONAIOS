@@ -686,17 +686,35 @@ export default function App() {
 		setEditingTaskText(text);
 	};
 
-	const handleSaveTask = (type: 'pending' | 'done', idx: number) => {
+	const handleCancelTaskEdit = () => {
+		setEditingTaskIdx(null);
+		setEditingTaskText('');
+	};
+
+	const handleSaveTask = (
+		type: 'pending' | 'done',
+		idx: number,
+		text: string,
+	) => {
+		const nextText = text.trim();
+		if (!nextText) {
+			handleCancelTaskEdit();
+			return;
+		}
+
 		const task = projects[selectedProjectIdx]?.tasks[type][idx];
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
 				if (pIdx !== selectedProjectIdx) return proj;
-				const tasks = { ...proj.tasks };
-				tasks[type][idx] = {
-					...tasks[type][idx],
-					text: editingTaskText,
+				return {
+					...proj,
+					tasks: {
+						...proj.tasks,
+						[type]: proj.tasks[type].map((t, i) =>
+							i === idx ? { ...t, text: nextText } : t,
+						),
+					},
 				};
-				return { ...proj, tasks };
 			}),
 		);
 		setEditingTaskIdx(null);
@@ -704,7 +722,7 @@ export default function App() {
 		if (task?.id && userId) {
 			void supabase
 				.from('tasks')
-				.update({ name: editingTaskText })
+				.update({ name: nextText })
 				.eq('id', task.id)
 				.eq('user_id', userId);
 		}
@@ -2267,7 +2285,10 @@ background: 'var(--krona-accent-gradient-hover)',
 														}
 														editingText={editingTaskText}
 														setEditingText={setEditingTaskText}
-														onSaveEdit={() => handleSaveTask('pending', index)}
+														onSaveEdit={(text) =>
+															handleSaveTask('pending', index, text)
+														}
+														onCancelEdit={handleCancelTaskEdit}
 														formatTaskTime={formatTaskTime}
 													/>
 												))}
@@ -2295,7 +2316,10 @@ background: 'var(--krona-accent-gradient-hover)',
 															}
 															editingText={editingTaskText}
 															setEditingText={setEditingTaskText}
-															onSaveEdit={() => handleSaveTask('done', index)}
+															onSaveEdit={(text) =>
+																handleSaveTask('done', index, text)
+															}
+															onCancelEdit={handleCancelTaskEdit}
 															formatTaskTime={formatTaskTime}
 														/>
 													))}
@@ -2411,6 +2435,7 @@ function TaskItem({
 	editingText,
 	setEditingText,
 	onSaveEdit,
+	onCancelEdit,
 	formatTaskTime,
 }: {
 	task: Task;
@@ -2422,10 +2447,23 @@ function TaskItem({
 	editing?: boolean;
 	editingText?: string;
 	setEditingText?: (v: string) => void;
-	onSaveEdit?: () => void;
+	onSaveEdit?: (text: string) => void;
+	onCancelEdit?: () => void;
 	formatTaskTime: (task: Task) => string | null;
 }) {
 	const timeDisplay = formatTaskTime(task);
+	const editInputRef = React.useRef<HTMLInputElement>(null);
+	const editOpenedAtRef = React.useRef(0);
+
+	React.useEffect(() => {
+		if (!editing) return;
+		editOpenedAtRef.current = Date.now();
+		const id = window.requestAnimationFrame(() => {
+			editInputRef.current?.focus();
+			editInputRef.current?.select();
+		});
+		return () => window.cancelAnimationFrame(id);
+	}, [editing]);
 
 	return (
 		<Box
@@ -2487,11 +2525,22 @@ function TaskItem({
 			/>
 			{editing ? (
 				<Input
+					slotProps={{ input: { ref: editInputRef } }}
 					value={editingText}
 					onChange={(e) => setEditingText?.(e.target.value)}
-					onBlur={onSaveEdit}
+					onBlur={(e) => {
+						if (Date.now() - editOpenedAtRef.current < 200) return;
+						onSaveEdit?.(e.currentTarget.value);
+					}}
 					onKeyDown={(e) => {
-						if (e.key === 'Enter') onSaveEdit?.();
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							onSaveEdit?.(e.currentTarget.value);
+						}
+						if (e.key === 'Escape') {
+							e.preventDefault();
+							onCancelEdit?.();
+						}
 					}}
 					size="sm"
 					sx={{
@@ -2500,7 +2549,6 @@ function TaskItem({
 						color: '#fff',
 						'& input': { color: '#fff' },
 					}}
-					autoFocus
 				/>
 			) : (
 				<Box
@@ -2547,7 +2595,11 @@ function TaskItem({
 					<MoreHorizontal size={24} />
 				</MenuButton>
 				<Menu placement="bottom-end">
-					<MenuItem onClick={onEdit}>
+					<MenuItem
+						onClick={() => {
+							window.requestAnimationFrame(() => onEdit?.());
+						}}
+					>
 						<Edit size={16} style={{ marginRight: 8 }} />
 						Edit
 					</MenuItem>

@@ -77,6 +77,43 @@ const SESSIONS_KEY = 'pomodoro_sessions';
 const REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
 const POMODORO_CONFIG_KEY = 'krona:pomodoro-config';
 
+type PomodoroDurationsSeconds = {
+	work: number;
+	break: number;
+	longBreak: number;
+};
+
+const DEFAULT_DURATIONS: PomodoroDurationsSeconds = {
+	work: DEFAULT_WORK_SECONDS,
+	break: DEFAULT_BREAK_SECONDS,
+	longBreak: DEFAULT_LONG_BREAK_SECONDS,
+};
+
+function readPomodoroDurations(): PomodoroDurationsSeconds {
+	if (typeof window === 'undefined') return DEFAULT_DURATIONS;
+	try {
+		const raw = window.localStorage.getItem(POMODORO_CONFIG_KEY);
+		if (!raw) return DEFAULT_DURATIONS;
+		const parsed = JSON.parse(raw) as Partial<PomodoroDurationsSeconds>;
+		return {
+			work:
+				Number.isFinite(parsed.work) && Number(parsed.work) >= 60
+					? Number(parsed.work)
+					: DEFAULT_WORK_SECONDS,
+			break:
+				Number.isFinite(parsed.break) && Number(parsed.break) >= 60
+					? Number(parsed.break)
+					: DEFAULT_BREAK_SECONDS,
+			longBreak:
+				Number.isFinite(parsed.longBreak) && Number(parsed.longBreak) >= 60
+					? Number(parsed.longBreak)
+					: DEFAULT_LONG_BREAK_SECONDS,
+		};
+	} catch {
+		return DEFAULT_DURATIONS;
+	}
+}
+
 type SessionEntry = { timestamp: number; duration: number };
 
 function readStoredSessions(key: string): SessionEntry[] {
@@ -101,12 +138,6 @@ function mergeSessions(...lists: SessionEntry[][]): SessionEntry[] {
 		.slice(0, 500);
 }
 
-type PomodoroDurationsSeconds = {
-	work: number;
-	break: number;
-	longBreak: number;
-};
-
 function secondsForMode(
 	m: 'work' | 'break' | 'longBreak',
 	values: PomodoroDurationsSeconds,
@@ -120,53 +151,12 @@ export const PomodoroProvider = ({
 	children: React.ReactNode;
 }) => {
 	const [durationsSeconds, setDurationsSeconds] =
-		useState<PomodoroDurationsSeconds>(() => {
-			if (typeof window === 'undefined') {
-				return {
-					work: DEFAULT_WORK_SECONDS,
-					break: DEFAULT_BREAK_SECONDS,
-					longBreak: DEFAULT_LONG_BREAK_SECONDS,
-				};
-			}
-			try {
-				const raw = window.localStorage.getItem(POMODORO_CONFIG_KEY);
-				if (!raw) {
-					return {
-						work: DEFAULT_WORK_SECONDS,
-						break: DEFAULT_BREAK_SECONDS,
-						longBreak: DEFAULT_LONG_BREAK_SECONDS,
-					};
-				}
-				const parsed = JSON.parse(raw) as Partial<PomodoroDurationsSeconds>;
-				return {
-					work:
-						Number.isFinite(parsed.work) && Number(parsed.work) >= 60
-							? Number(parsed.work)
-							: DEFAULT_WORK_SECONDS,
-					break:
-						Number.isFinite(parsed.break) && Number(parsed.break) >= 60
-							? Number(parsed.break)
-							: DEFAULT_BREAK_SECONDS,
-					longBreak:
-						Number.isFinite(parsed.longBreak) && Number(parsed.longBreak) >= 60
-							? Number(parsed.longBreak)
-							: DEFAULT_LONG_BREAK_SECONDS,
-				};
-			} catch {
-				return {
-					work: DEFAULT_WORK_SECONDS,
-					break: DEFAULT_BREAK_SECONDS,
-					longBreak: DEFAULT_LONG_BREAK_SECONDS,
-				};
-			}
-		});
+		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
 
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
-	const [remaining, setRemaining] = useState<number>(durationsSeconds.work);
+	const [remaining, setRemaining] = useState<number>(DEFAULT_WORK_SECONDS);
 	const [running, setRunning] = useState<boolean>(false);
-	const [todayKey, setTodayKey] = useState<string>(() =>
-		typeof window !== 'undefined' ? localDateKey() : '1970-01-01',
-	);
+	const [todayKey, setTodayKey] = useState<string | null>(null);
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
 
@@ -191,6 +181,7 @@ export const PomodoroProvider = ({
 	}, [running, mode, durationsSeconds, remaining, workCycleCount]);
 
 	const activeStartAtRef = useRef<number | null>(null);
+	const clientReadyRef = useRef(false);
 
 	const getSelectedTaskId = () => {
 		try {
@@ -343,6 +334,35 @@ export const PomodoroProvider = ({
 	}, [hydrateSessionsFromDb]);
 
 	useEffect(() => {
+		const durations = readPomodoroDurations();
+		setDurationsSeconds(durations);
+
+		try {
+			const saved = localStorage.getItem('pomodoro_state');
+			if (saved) {
+				const { remaining: r, mode: m } = JSON.parse(saved) as {
+					remaining?: number;
+					mode?: string;
+				};
+				const restoredMode: 'work' | 'break' | 'longBreak' =
+					m === 'break' || m === 'longBreak' ? m : 'work';
+				const restoredRemaining = Number(r);
+				const clampedRemaining =
+					isFinite(restoredRemaining) && restoredRemaining > 0
+						? Math.min(
+								secondsForMode(restoredMode, durations),
+								restoredRemaining,
+							)
+						: secondsForMode(restoredMode, durations);
+				setModeState(restoredMode);
+				setRemaining(clampedRemaining);
+			} else {
+				setRemaining(secondsForMode('work', durations));
+			}
+		} catch {
+			setRemaining(secondsForMode('work', durations));
+		}
+
 		const syncTodayKey = () => {
 			setTodayKey((prev) => {
 				const next = localDateKey();
@@ -351,6 +371,7 @@ export const PomodoroProvider = ({
 		};
 		syncTodayKey();
 		const interval = setInterval(syncTodayKey, 60_000);
+		clientReadyRef.current = true;
 		return () => clearInterval(interval);
 	}, []);
 
@@ -374,45 +395,27 @@ export const PomodoroProvider = ({
 	}, [running, mode]);
 
 	useEffect(() => {
-		if (typeof window !== 'undefined') {
-			localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-		}
+		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
 	}, [sessions]);
 
 	useEffect(() => {
-		if (typeof window !== 'undefined') {
-			localStorage.setItem(REST_SESSIONS_KEY, JSON.stringify(restSessions));
-		}
+		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		localStorage.setItem(REST_SESSIONS_KEY, JSON.stringify(restSessions));
 	}, [restSessions]);
 
 	useEffect(() => {
-		if (typeof window === 'undefined') return;
+		if (!clientReadyRef.current || typeof window === 'undefined') return;
 		localStorage.setItem(POMODORO_CONFIG_KEY, JSON.stringify(durationsSeconds));
 	}, [durationsSeconds]);
 
 	useEffect(() => {
+		if (!clientReadyRef.current || typeof window === 'undefined') return;
 		localStorage.setItem(
 			'pomodoro_state',
 			JSON.stringify({ remaining, mode, running }),
 		);
 	}, [remaining, mode, running]);
-
-	useEffect(() => {
-		const saved = localStorage.getItem('pomodoro_state');
-		if (saved) {
-			const { remaining: r, mode: m } = JSON.parse(saved);
-			const restoredMode: 'work' | 'break' | 'longBreak' =
-				m === 'break' || m === 'longBreak' ? m : 'work';
-			const restoredRemaining = Number(r);
-			const clampedRemaining =
-				isFinite(restoredRemaining) && restoredRemaining > 0
-					? Math.min(secondsForMode(restoredMode, durationsRef.current), restoredRemaining)
-					: secondsForMode(restoredMode, durationsRef.current);
-			setModeState(restoredMode);
-			setRemaining(clampedRemaining);
-			setRunning(false);
-		}
-	}, []);
 
 	useEffect(() => {
 		if (!running) return;
@@ -601,6 +604,7 @@ export const PomodoroProvider = ({
 
 	const todayTotal = useMemo(() => {
 		const acc = { work: 0, rest: 0 };
+		if (!todayKey) return acc;
 		for (const sess of sessions) {
 			if (isSameLocalDay(sess.timestamp, todayKey)) {
 				acc.work += sess.duration;
@@ -616,6 +620,7 @@ export const PomodoroProvider = ({
 	}, [sessions, restSessions, todayKey, inProgressWorkSeconds]);
 
 	const last7Days = useMemo(() => {
+		if (!todayKey) return [];
 		return Array.from({ length: 7 }).map((_, i) => {
 			const date = localDayStart(todayKey);
 			date.setDate(date.getDate() - i);
