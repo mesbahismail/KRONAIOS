@@ -10,6 +10,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
+import { isSameLocalDay, localDateKey, localDayStart } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 import { secondsToWorkedMinutes } from '@/lib/taskTime';
@@ -76,6 +77,30 @@ const SESSIONS_KEY = 'pomodoro_sessions';
 const REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
 const POMODORO_CONFIG_KEY = 'krona:pomodoro-config';
 
+type SessionEntry = { timestamp: number; duration: number };
+
+function readStoredSessions(key: string): SessionEntry[] {
+	if (typeof window === 'undefined') return [];
+	try {
+		const raw = window.localStorage.getItem(key);
+		return raw ? (JSON.parse(raw) as SessionEntry[]) : [];
+	} catch {
+		return [];
+	}
+}
+
+function mergeSessions(...lists: SessionEntry[][]): SessionEntry[] {
+	const map = new Map<number, SessionEntry>();
+	for (const list of lists) {
+		for (const entry of list) {
+			map.set(entry.timestamp, entry);
+		}
+	}
+	return [...map.values()]
+		.sort((a, b) => b.timestamp - a.timestamp)
+		.slice(0, 500);
+}
+
 type PomodoroDurationsSeconds = {
 	work: number;
 	break: number;
@@ -139,17 +164,17 @@ export const PomodoroProvider = ({
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
 	const [remaining, setRemaining] = useState<number>(durationsSeconds.work);
 	const [running, setRunning] = useState<boolean>(false);
-	const [todayKey, setTodayKey] = useState<string>('1970-01-01');
+	const [todayKey, setTodayKey] = useState<string>(() =>
+		typeof window !== 'undefined' ? localDateKey() : '1970-01-01',
+	);
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
 
-	const [sessions, setSessions] = useState<
-		Array<{ timestamp: number; duration: number }>
-	>([]);
+	const [sessions, setSessions] = useState<SessionEntry[]>([]);
 
-	const [restSessions, setRestSessions] = useState<
-		Array<{ timestamp: number; duration: number }>
-	>([]);
+	const [restSessions, setRestSessions] = useState<SessionEntry[]>([]);
+
+	const [inProgressWorkSeconds, setInProgressWorkSeconds] = useState(0);
 
 	const runningRef = useRef(running);
 	const modeRef = useRef(mode);
@@ -177,6 +202,36 @@ export const PomodoroProvider = ({
 		}
 	};
 
+	const recordWorkSession = useCallback((duration: number, timestamp = Date.now()) => {
+		if (duration <= 0) return;
+		const entry: SessionEntry = { timestamp, duration };
+		setSessions((s) => mergeSessions([entry], s));
+		window.dispatchEvent(new Event('krona:sessions-updated'));
+		logEventSync('session_completed', {
+			kind: 'work',
+			duration_seconds: duration,
+		});
+		void (async () => {
+			try {
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				await supabase.from('sessions').insert([
+					{
+						user_id: user.id,
+						started_at: new Date(timestamp - duration * 1000).toISOString(),
+						duration_seconds: duration,
+						session_kind: 'work',
+						task_id: getSelectedTaskId() || null,
+					},
+				]);
+			} catch {
+				/* ignore */
+			}
+		})();
+	}, []);
+
 	const flushActiveWork = (overrideSeconds?: number) => {
 		if (modeRef.current !== 'work') return;
 		const now = Date.now();
@@ -196,6 +251,9 @@ export const PomodoroProvider = ({
 				duration_seconds: duration,
 				at: new Date().toISOString(),
 			});
+			if (typeof overrideSeconds !== 'number') {
+				recordWorkSession(duration, now);
+			}
 			void (async () => {
 				try {
 					if (!taskId) return;
@@ -240,20 +298,21 @@ export const PomodoroProvider = ({
 				.eq('user_id', user.id)
 				.gte('started_at', since.toISOString())
 				.order('started_at', { ascending: false });
-			if (!rows?.length) return;
-			const work: Array<{ timestamp: number; duration: number }> = [];
-			const rest: Array<{ timestamp: number; duration: number }> = [];
-			for (const row of rows) {
-				const entry = {
+
+			const localWork = readStoredSessions(SESSIONS_KEY);
+			const localRest = readStoredSessions(REST_SESSIONS_KEY);
+			const work: SessionEntry[] = [];
+			const rest: SessionEntry[] = [];
+			for (const row of rows || []) {
+				const entry: SessionEntry = {
 					timestamp: new Date(row.started_at).getTime(),
 					duration: Number(row.duration_seconds || 0),
 				};
 				if (row.session_kind === 'work') work.push(entry);
 				else rest.push(entry);
 			}
-			if (work.length) setSessions(work.slice(0, 500));
-			if (rest.length) setRestSessions(rest.slice(0, 500));
-			window.dispatchEvent(new Event('krona:sessions-updated'));
+			setSessions(mergeSessions(localWork, work));
+			setRestSessions(mergeSessions(localRest, rest));
 		} catch {
 			/* ignore */
 		}
@@ -284,10 +343,35 @@ export const PomodoroProvider = ({
 	}, [hydrateSessionsFromDb]);
 
 	useEffect(() => {
-		const now = new Date();
-		now.setHours(0, 0, 0, 0);
-		setTodayKey(now.toISOString().slice(0, 10));
+		const syncTodayKey = () => {
+			setTodayKey((prev) => {
+				const next = localDateKey();
+				return prev === next ? prev : next;
+			});
+		};
+		syncTodayKey();
+		const interval = setInterval(syncTodayKey, 60_000);
+		return () => clearInterval(interval);
 	}, []);
+
+	useEffect(() => {
+		if (!running || mode !== 'work' || !activeStartAtRef.current) {
+			setInProgressWorkSeconds(0);
+			return;
+		}
+		const tick = () => {
+			if (!activeStartAtRef.current) {
+				setInProgressWorkSeconds(0);
+				return;
+			}
+			setInProgressWorkSeconds(
+				Math.max(0, Math.floor((Date.now() - activeStartAtRef.current) / 1000)),
+			);
+		};
+		tick();
+		const interval = setInterval(tick, 1000);
+		return () => clearInterval(interval);
+	}, [running, mode]);
 
 	useEffect(() => {
 		if (typeof window !== 'undefined') {
@@ -343,40 +427,9 @@ export const PomodoroProvider = ({
 
 		const currentDurations = durationsRef.current;
 		if (modeRef.current === 'work') {
-			flushActiveWork(currentDurations.work);
 			const finishedDuration = currentDurations.work;
-			const newSession = { timestamp: Date.now(), duration: finishedDuration };
-			setSessions((s) => [newSession, ...s].slice(0, 500));
-			window.dispatchEvent(new Event('krona:sessions-updated'));
-			logEventSync('session_completed', {
-				kind: 'work',
-				duration_seconds: finishedDuration,
-			});
-
-			void (async () => {
-				try {
-					const {
-						data: { user },
-					} = await supabase.auth.getUser();
-					if (!user) return;
-					const startedAt = new Date(
-						Date.now() - finishedDuration * 1000,
-					).toISOString();
-					const selectedTaskId =
-						typeof window !== 'undefined'
-							? window.localStorage.getItem('krona:selectedTaskId')
-							: null;
-					await supabase.from('sessions').insert([
-						{
-							user_id: user.id,
-							started_at: startedAt,
-							duration_seconds: finishedDuration,
-							session_kind: 'work',
-							task_id: selectedTaskId || null,
-						},
-					]);
-				} catch {}
-			})();
+			flushActiveWork(finishedDuration);
+			recordWorkSession(finishedDuration);
 
 			const wc = workCycleCountRef.current;
 			const nextMode = (wc + 1) % 4 === 0 ? 'longBreak' : 'break';
@@ -549,40 +602,29 @@ export const PomodoroProvider = ({
 	const todayTotal = useMemo(() => {
 		const acc = { work: 0, rest: 0 };
 		for (const sess of sessions) {
-			const d = new Date(sess.timestamp);
-			d.setHours(0, 0, 0, 0);
-			if (d.toISOString().slice(0, 10) === todayKey) {
+			if (isSameLocalDay(sess.timestamp, todayKey)) {
 				acc.work += sess.duration;
 			}
 		}
 		for (const sess of restSessions) {
-			const d = new Date(sess.timestamp);
-			d.setHours(0, 0, 0, 0);
-			if (d.toISOString().slice(0, 10) === todayKey) {
+			if (isSameLocalDay(sess.timestamp, todayKey)) {
 				acc.rest += sess.duration;
 			}
 		}
+		acc.work += inProgressWorkSeconds;
 		return acc;
-	}, [sessions, restSessions, todayKey]);
+	}, [sessions, restSessions, todayKey, inProgressWorkSeconds]);
 
 	const last7Days = useMemo(() => {
 		return Array.from({ length: 7 }).map((_, i) => {
-			const date = new Date(`${todayKey}T00:00:00.000Z`);
+			const date = localDayStart(todayKey);
 			date.setDate(date.getDate() - i);
-			const key = date.toISOString().slice(0, 10);
+			const key = localDateKey(date);
 			const dayWork = sessions
-				.filter((sess) => {
-					const d = new Date(sess.timestamp);
-					d.setHours(0, 0, 0, 0);
-					return d.toISOString().slice(0, 10) === key;
-				})
+				.filter((sess) => isSameLocalDay(sess.timestamp, key))
 				.reduce((sum, sess) => sum + sess.duration, 0);
 			const dayRest = restSessions
-				.filter((sess) => {
-					const d = new Date(sess.timestamp);
-					d.setHours(0, 0, 0, 0);
-					return d.toISOString().slice(0, 10) === key;
-				})
+				.filter((sess) => isSameLocalDay(sess.timestamp, key))
 				.reduce((sum, sess) => sum + sess.duration, 0);
 			return { date, work: dayWork, rest: dayRest, key };
 		});

@@ -19,7 +19,7 @@ export function useDashboardRoutine() {
 
 				const { data } = await supabase
 					.from('routine')
-					.select('activity_name, activity_start_time')
+					.select('activity_name, activity_start_time, activity_end_time')
 					.eq('user_id', user.id)
 					.order('activity_start_time', { ascending: true });
 
@@ -27,6 +27,7 @@ export function useDashboardRoutine() {
 					setRoutine(
 						data.map((row) => ({
 							time: row.activity_start_time.slice(0, 5),
+							endTime: row.activity_end_time?.slice(0, 5),
 							activity: row.activity_name,
 						})),
 					);
