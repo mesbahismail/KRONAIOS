@@ -113,3 +113,24 @@ export function parseDragWidgetId(data: string): DashboardWidgetId | null {
 }
 
 export const DASHBOARD_DRAG_MIME = 'application/x-krona-widget-id';
+
+export type DashboardWidgetSizeClass = 'tall' | 'compact';
+
+export const WIDGET_SIZE_CLASS: Record<DashboardWidgetId, DashboardWidgetSizeClass> = {
+	tasks: 'tall',
+	timer: 'tall',
+	notes: 'compact',
+	routine: 'compact',
+	'work-hours': 'compact',
+	reminders: 'compact',
+	performance: 'compact',
+};
+
+export function canSwapWidgets(
+	a: DashboardWidgetId,
+	b: DashboardWidgetId,
+): boolean {
+	if (a === b) return false;
+	return WIDGET_SIZE_CLASS[a] === WIDGET_SIZE_CLASS[b];
+}
+

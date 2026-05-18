@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { createClient } from '@/utils/supabase/server';
 import { getURL, getErrorRedirect, getStatusRedirect, formatAuthNetworkError } from '@/utils/helpers';
+import { getAuthCallbackURL } from '@/utils/auth-helpers/auth-url';
 import { getAuthTypes } from '@/utils/auth-helpers/settings';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
@@ -36,7 +37,7 @@ export async function signInWithEmail(
 	formData: FormData,
 ): Promise<{ message: string; type: string }> {
 	const cookieStore = await cookies();
-	const callbackURL = getURL('/auth/callback');
+	const callbackURL = await getAuthCallbackURL();
 
 	const email = String(formData.get('email')).trim();
 
@@ -46,25 +47,29 @@ export async function signInWithEmail(
 		}
 
 		const supabase = await createClient();
-		const options = {
-			emailRedirectTo: callbackURL,
-			shouldCreateUser: true,
-		};
-
-		// If allowPassword is false, do not create a new user
 		const { allowPassword } = getAuthTypes();
-		if (allowPassword) options.shouldCreateUser = false;
 		const { data, error } = await supabase.auth.signInWithOtp({
 			email,
-			options: options,
+			options: {
+				emailRedirectTo: callbackURL,
+				// Password + email: magic link signs in existing accounts only.
+				shouldCreateUser: !allowPassword,
+			},
 		});
 
 		if (error) {
-			/*redirectPath = getErrorRedirect(
-				'/signin/email_signin',
-				'You could not be signed in.',
-				error.message
-			)*/
+			const msg = error.message.toLowerCase();
+			if (
+				msg.includes('signups not allowed') ||
+				msg.includes('user not found') ||
+				msg.includes('not authorized')
+			) {
+				throw new Error(
+					allowPassword
+						? 'No account found for this email. Sign up with a password first, or use the email from your existing account.'
+						: 'You could not be signed in. ' + error.message,
+				);
+			}
 
 			throw new Error('You could not be signed in. ' + error.message);
 		} else if (data) {
@@ -105,7 +110,9 @@ export async function signInWithEmail(
 export async function requestPasswordUpdate(
 	formData: FormData,
 ): Promise<{ message: string; type: string }> {
-	const callbackURL = getURL('/auth/reset_password');
+	const callbackURL = await getAuthCallbackURL().then((url) =>
+		url.replace(/\/auth\/callback$/, '/auth/reset_password'),
+	);
 
 	// Get form data
 	const email = String(formData.get('email')).trim();
@@ -179,7 +186,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 	needsEmailVerification?: boolean;
 	data?: { email: string; name: string; userId: string };
 }> {
-	const callbackURL = getURL('/auth/callback');
+	const callbackURL = await getAuthCallbackURL();
 	const cookieStore = await cookies();
 
 	const firstName = String(formData.get('first_name')).trim();
@@ -243,6 +250,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 		}
 
 		if (data.session) {
+			cookieStore.set('krona_pending_onboarding', '1', {
+				path: '/',
+				maxAge: 60 * 60 * 24,
+				sameSite: 'lax',
+			});
 			return {
 				message: 'Account created. Welcome to Krona!',
 				type: 'success',

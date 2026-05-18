@@ -14,10 +14,15 @@ import { CircleHelp, LogOut, Settings, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
+import { kronaMenuSx } from '@/lib/kronaStyles';
 
 const LOGOUT_RED = '#f87171';
 
-export default function UserAccountControls() {
+export default function UserAccountControls({
+	tourId = 'dashboard-account',
+}: {
+	tourId?: string;
+}) {
 	const router = useRouter();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
@@ -84,7 +89,7 @@ export default function UserAccountControls() {
 	};
 
 	return (
-		<Box sx={{ display: 'inline-flex' }}>
+		<Box data-tour={tourId} sx={{ display: 'inline-flex' }}>
 				<IconButton
 					variant="plain"
 					size="sm"
@@ -110,12 +115,15 @@ export default function UserAccountControls() {
 					open={open}
 					onClose={() => close()}
 					placement="bottom-end"
+					modifiers={[
+						{
+							name: 'offset',
+							options: { offset: [0, 16] },
+						},
+					]}
 					sx={{
+						...kronaMenuSx,
 						minWidth: 220,
-						background: 'var(--krona-surface-bg)',
-						border: '1px solid var(--krona-surface-border)',
-						color: 'var(--krona-text)',
-						backdropFilter: 'blur(20px) saturate(160%)',
 					}}
 				>
 					<Box sx={{ px: 2, py: 1.25 }}>

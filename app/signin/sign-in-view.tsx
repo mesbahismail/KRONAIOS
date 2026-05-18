@@ -57,7 +57,7 @@ export default async function SignInView(props: {
 	}
 
 	return (
-		<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] p-8 shadow-2xl sm:p-10">
+		<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] p-8 sm:p-10">
 			<div className="space-y-2 text-center">
 				{allowPassword &&
 					(viewProp === 'password_signin' ||
@@ -68,7 +68,7 @@ export default async function SignInView(props: {
 								href="/signin/password_signin"
 								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
 									viewProp !== 'signup'
-										? 'krona-btn-gradient text-white shadow-md'
+										? 'krona-btn-gradient text-white'
 										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
 								}`}
 							>
@@ -78,7 +78,7 @@ export default async function SignInView(props: {
 								href="/signin/signup"
 								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
 									viewProp === 'signup'
-										? 'krona-btn-gradient text-white shadow-md'
+										? 'krona-btn-gradient text-white'
 										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
 								}`}
 							>

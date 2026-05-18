@@ -108,7 +108,7 @@ export default function Reviews() {
 							minWidth: { xs: 300, md: 400 },
 							maxWidth: { xs: 340, md: 420 },
 							flex: '0 0 auto',
-							boxShadow: 'lg',
+							boxShadow: 'none',
 							bgcolor: 'background.level1',
 							position: 'relative',
 						}}

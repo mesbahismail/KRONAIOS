@@ -10,17 +10,6 @@ import { kronaNavBarSx } from '@/lib/kronaStyles';
 import { useRouter } from 'next/navigation';
 
 export default function TopLanding() {
-	const [isScrolled, setIsScrolled] = React.useState(false);
-
-	React.useEffect(() => {
-		const handleScroll = () => {
-			setIsScrolled(window.scrollY > 10);
-		};
-
-		window.addEventListener('scroll', handleScroll, { passive: true });
-		return () => window.removeEventListener('scroll', handleScroll);
-	}, []);
-
 	return (
 		<Box
 			sx={{
@@ -37,8 +26,7 @@ export default function TopLanding() {
 				right: 0,
 				zIndex: 10,
 				...kronaNavBarSx,
-				transition: 'box-shadow 0.2s',
-				boxShadow: isScrolled ? '0 2px 16px 0 rgba(0,0,0,0.08)' : 'none',
+				boxShadow: 'none',
 				boxSizing: 'border-box',
 			}}
 		>

@@ -800,7 +800,7 @@ export default function RemindersPage() {
 										maxHeight: 40,
 										borderRadius: '100px',
 										px: 2.5,
-										color: '#fff',
+										color: tab === 0 ? '#fff' : 'var(--krona-text)',
 										background:
 											tab === 0
 												? 'var(--krona-accent-gradient)'
@@ -831,7 +831,7 @@ export default function RemindersPage() {
 										maxHeight: 40,
 										borderRadius: '100px',
 										px: 2.5,
-										color: '#fff',
+										color: tab === 1 ? '#fff' : 'var(--krona-text)',
 										background:
 											tab === 1
 												? 'var(--krona-accent-gradient)'

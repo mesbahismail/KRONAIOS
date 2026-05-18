@@ -126,7 +126,7 @@ export default function LoginPage() {
 					WebkitBackdropFilter: 'blur(16px)',
 					borderRadius: 'var(--km-radius-xl, 28px)',
 					border: '1px solid var(--km-border)',
-					boxShadow: 'var(--km-shadow, 0 24px 80px rgba(15,18,35,0.25))',
+					boxShadow: 'none',
 					p: 4,
 				}}
 			>

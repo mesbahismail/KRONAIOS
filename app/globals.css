@@ -63,7 +63,10 @@
   --krona-text-muted: rgba(26, 16, 46, 0.68);
   --krona-surface-bg: rgba(255, 255, 255, 0.78);
   --krona-surface-border: rgba(26, 16, 46, 0.12);
-  --krona-input-bg: rgba(26, 16, 46, 0.06);
+  --krona-widget-border-hover: rgba(26, 16, 46, 0.24);
+  --krona-widget-bg: rgba(255, 255, 255, 0.04);
+  --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
+  --krona-input-bg: transparent;
   --krona-input-border: rgba(26, 16, 46, 0.14);
   --krona-secondary-bg: rgba(26, 16, 46, 0.08);
   --krona-secondary-border: rgba(26, 16, 46, 0.14);
@@ -117,7 +120,10 @@
   --krona-text-muted: rgba(255, 255, 255, 0.55);
   --krona-surface-bg: rgba(24, 24, 28, 0.55);
   --krona-surface-border: rgba(255, 255, 255, 0.2);
-  --krona-input-bg: rgba(0, 0, 0, 0.25);
+  --krona-widget-border-hover: rgba(255, 255, 255, 0.34);
+  --krona-widget-bg: rgba(255, 255, 255, 0.04);
+  --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
+  --krona-input-bg: transparent;
   --krona-input-border: rgba(255, 255, 255, 0.2);
   --krona-secondary-bg: rgba(255, 255, 255, 0.16);
   --krona-secondary-border: rgba(255, 255, 255, 0.2);
@@ -211,20 +217,34 @@ body {
     max-width: var(--krona-control-height) !important;
   }
   [class*='MuiInput-root'],
-  [class*='MuiSelect-root'] {
+  [class*='MuiSelect-root'],
+  [class*='MuiTextarea-root'] {
     min-height: var(--krona-control-height) !important;
+    background-color: transparent !important;
+  }
+  [class*='MuiInput-root'] input,
+  [class*='MuiTextarea-root'] textarea {
+    background-color: transparent !important;
+  }
+  [role='menu'],
+  [class*='MuiMenu-listbox'] {
+    border-radius: 20px !important;
   }
   .krona-timer-tab {
     min-height: var(--krona-control-height) !important;
     height: var(--krona-control-height) !important;
   }
+
+  .krona-timer-tab[data-active='true'] {
+    color: #fff !important;
+  }
   .krona-timer-control {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    min-height: 32px !important;
-    max-width: 32px !important;
-    max-height: 32px !important;
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+    max-width: 48px !important;
+    max-height: 48px !important;
   }
   .krona-timer-control--primary {
     width: 64px !important;
@@ -250,5 +270,54 @@ body {
   [class*='MuiCheckbox-root'].Mui-checked .MuiCheckbox-icon,
   [class*='MuiCheckbox-root'] .MuiCheckbox-checkbox[data-checked='true'] svg {
     color: #fff !important;
+  }
+
+  /* Flat surfaces — accent glow only on primary gradient controls */
+  [class*='MuiCard-root'],
+  [class*='MuiModalDialog-root'],
+  [class*='MuiSheet-root'],
+  [role='menu'] {
+    box-shadow: none !important;
+  }
+
+  .krona-dashboard-widget {
+    box-shadow: none !important;
+    transition: border-color 0.25s ease !important;
+  }
+
+  .krona-dashboard-widget:hover {
+    border-color: var(--krona-widget-border-hover) !important;
+  }
+
+  .krona-timer-control--primary {
+    box-shadow: var(--krona-accent-shadow) !important;
+  }
+
+  /* Widget lists: hidden scrollbar + bottom fade */
+  .krona-widget-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .krona-widget-scroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .krona-widget-scroll-fade {
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
   }
 }

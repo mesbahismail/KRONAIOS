@@ -69,7 +69,7 @@ const theme = extendTheme({
 							'&:hover': {
 								backgroundColor: '#51C6FF',
 								border: '1px solid #81D6FF',
-								boxShadow: '0 0 24px rgba(81, 198, 255, 0.24)',
+								boxShadow: 'var(--krona-accent-shadow)',
 							},
 							'&&': { fontWeight: 600 },
 						}),

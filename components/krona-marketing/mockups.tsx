@@ -5,7 +5,7 @@ import * as React from 'react';
 export function HeroDashboardMockup() {
 	return (
 		<div
-			className="krona-float-slow relative w-full max-w-[520px] overflow-hidden rounded-[var(--km-radius-xl)] border border-[var(--km-border)] shadow-2xl"
+			className="krona-float-slow relative w-full max-w-[520px] overflow-hidden rounded-[var(--km-radius-xl)] border border-[var(--km-border)]"
 			style={{ background: 'var(--km-mockup-bg)' }}
 		>
 			<div className="flex h-[min(420px,70vw)] min-h-[320px]">
@@ -132,8 +132,11 @@ export function FeatureVisual({ variant }: FeatureVisualProps) {
 						<div className="mt-6 flex justify-center gap-3">
 							<div className="h-12 w-12 rounded-full bg-white/10" />
 							<div
-								className="h-14 w-14 rounded-full shadow-lg"
-								style={{ background: 'var(--km-gradient)' }}
+								className="h-14 w-14 rounded-full"
+								style={{
+									background: 'var(--km-gradient)',
+									boxShadow: 'var(--krona-accent-shadow)',
+								}}
 							/>
 							<div className="h-12 w-12 rounded-full bg-white/10" />
 						</div>
@@ -207,14 +210,14 @@ export function FeatureVisual({ variant }: FeatureVisualProps) {
 				<div className={base} style={{ background: 'var(--km-mockup-bg)' }}>
 					<div className={inner}>
 						<div
-							className="absolute left-8 top-10 h-20 w-28 rotate-[-4deg] rounded-lg border border-amber-200/30 p-2 shadow-lg"
+							className="absolute left-8 top-10 h-20 w-28 rotate-[-4deg] rounded-lg border border-amber-200/30 p-2"
 							style={{ background: '#fef9c3', color: '#422006' }}
 						>
 							<p className="text-[10px] font-medium">Remember</p>
 							<p className="text-xs">Follow up ACME</p>
 						</div>
 						<div
-							className="absolute right-6 top-24 h-16 w-24 rotate-[6deg] rounded-lg border border-white/20 p-2 shadow-lg"
+							className="absolute right-6 top-24 h-16 w-24 rotate-[6deg] rounded-lg border border-white/20 p-2"
 							style={{ background: 'var(--km-surface)', color: 'var(--km-text)' }}
 						>
 							<p className="text-[10px] text-[var(--km-text-muted)]">Ideas</p>

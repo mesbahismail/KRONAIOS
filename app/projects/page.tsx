@@ -100,7 +100,7 @@ const SlideSheet = styled(Sheet)(({ theme }) => ({
 	width: 400,
 	maxWidth: '100vw',
 	borderRadius: 0,
-	boxShadow: 'lg',
+	boxShadow: 'none',
 	background: 'rgba(113,90,123,0.24)',
 	backdropFilter: 'blur(16px)',
 	WebkitBackdropFilter: 'blur(16px)',

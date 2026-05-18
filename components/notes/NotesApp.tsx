@@ -274,7 +274,6 @@ export default function NotesApp() {
 			>
 				<Box
 					sx={{
-						px: 2,
 						py: 1.5,
 						display: 'flex',
 						alignItems: 'center',
@@ -288,7 +287,22 @@ export default function NotesApp() {
 						placeholder="Search"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						sx={{ ...kronaInputSx, flex: 1, '--Input-minHeight': '36px', minHeight: 36 }}
+						sx={{
+							...kronaInputSx,
+							flex: 1,
+							minHeight: 'var(--krona-control-height)',
+							height: 'var(--krona-control-height)',
+							maxHeight: 'var(--krona-control-height)',
+							'--Input-minHeight': 'var(--krona-control-height)',
+							'--Input-paddingInline': '0px',
+							px: 0,
+							border: 'none',
+							boxShadow: 'none',
+							'&:hover, &:focus-within': {
+								bgcolor: 'transparent',
+								boxShadow: 'none',
+							},
+						}}
 					/>
 					<Tooltip title="New note">
 						<IconButton
@@ -307,22 +321,42 @@ export default function NotesApp() {
 							Loading…
 						</Typography>
 					) : grouped.length === 0 ? (
-						<Box sx={{ px: 2, py: 4, textAlign: 'center' }}>
+						<Box
+							sx={{
+								flex: 1,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'center',
+								textAlign: 'center',
+								gap: 1.5,
+								px: 3,
+								py: 6,
+							}}
+						>
 							<FileText
-								size={36}
+								size={48}
 								strokeWidth={1.25}
 								color="var(--krona-text)"
-								style={{ opacity: 0.4, marginBottom: 12 }}
+								style={{ opacity: 0.48 }}
 								aria-hidden
 							/>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-								{query.trim() ? 'No matching notes' : 'No notes yet'}
+							<Typography
+								level="title-sm"
+								sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+							>
+								{query.trim() ? 'No matching notes' : 'Your notes live here'}
+							</Typography>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 280 }}>
+								{query.trim()
+									? 'Try a different search term.'
+									: 'Capture ideas, specs, and meeting notes in one place.'}
 							</Typography>
 							{!query.trim() && (
 								<Button
 									size="sm"
 									onClick={() => void createNote()}
-									sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
+									sx={{ ...kronaPrimaryButtonSx, mt: 0.5 }}
 								>
 									New note
 								</Button>

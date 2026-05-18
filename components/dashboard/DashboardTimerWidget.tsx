@@ -7,6 +7,7 @@ import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { logEventSync } from '@/lib/telemetry';
 import {
 	kronaTabBarSx,
+	kronaTabButtonSx,
 	kronaTimerPlayButtonSx,
 	kronaTimerSecondaryControlSx,
 } from '@/lib/kronaStyles';
@@ -82,27 +83,11 @@ export default function DashboardTimerWidget({
 							component="button"
 							type="button"
 							className="krona-timer-tab"
+							data-active={active ? 'true' : 'false'}
 							onClick={() => setMode(m)}
 							sx={{
+								...kronaTabButtonSx(active),
 								flex: '1 1 33.333%',
-								minWidth: 0,
-								border: 'none',
-								cursor: 'pointer',
-								fontWeight: 600,
-								fontSize: { xs: 12, sm: 13 },
-								borderRadius: '999px',
-								px: 1,
-								color: 'var(--krona-text)',
-								fontFamily: 'Poppins, sans-serif',
-								background: active
-									? 'var(--krona-accent-gradient)'
-									: 'transparent',
-								transition: 'background 0.2s',
-								'&:hover': {
-									background: active
-										? 'var(--krona-accent-gradient-hover)'
-										: 'var(--krona-secondary-bg)',
-								},
 							}}
 						>
 							{label}

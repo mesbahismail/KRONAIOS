@@ -66,7 +66,7 @@ function ReviewCard({
 }) {
 	return (
 		<div
-			className="w-[300px] shrink-0 rounded-[var(--km-radius-lg)] border border-[var(--km-border)] p-5 shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:w-[320px]"
+			className="w-[300px] shrink-0 rounded-[var(--km-radius-lg)] border border-[var(--km-border)] p-5 transition duration-300 hover:-translate-y-1 sm:w-[320px]"
 			style={{ background: '#282e41' }}
 		>
 			<StarRow />

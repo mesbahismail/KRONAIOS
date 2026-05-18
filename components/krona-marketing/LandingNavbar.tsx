@@ -8,25 +8,18 @@ const navLink =
 	'text-sm font-medium text-[var(--km-text-muted)] transition hover:text-[var(--km-text)]';
 
 export default function LandingNavbar() {
-	const [scrolled, setScrolled] = React.useState(false);
-
-	React.useEffect(() => {
-		const onScroll = () => setScrolled(window.scrollY > 12);
-		window.addEventListener('scroll', onScroll, { passive: true });
-		return () => window.removeEventListener('scroll', onScroll);
-	}, []);
-
 	return (
 		<header
-			className={`krona-glass-nav fixed left-0 right-0 top-0 z-50 transition-all duration-300 ${
-				scrolled ? 'shadow-lg' : ''
-			}`}
+			className="krona-glass-nav fixed left-0 right-0 top-0 z-50 transition-all duration-300"
 		>
 			<div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
 				<Link href="/landing" className="flex shrink-0 items-center gap-2">
 					<span
-						className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold text-white shadow-md"
-						style={{ background: 'var(--km-gradient)' }}
+						className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold text-white"
+						style={{
+							background: 'var(--km-gradient)',
+							boxShadow: 'var(--krona-accent-shadow)',
+						}}
 					>
 						K
 					</span>

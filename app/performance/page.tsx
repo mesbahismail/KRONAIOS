@@ -9,7 +9,7 @@ import Sheet from '@mui/joy/Sheet';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { usePomodoroStats } from '@/components/PomodoroContext';
-import { kronaTabBarSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
+import { kronaTabBarSx, kronaTabButtonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -474,27 +474,12 @@ export default function App() {
 										component="button"
 										type="button"
 										className="krona-timer-tab"
+										data-active={selectedPeriod === period.key ? 'true' : 'false'}
 										onClick={() => setSelectedPeriod(period.key)}
 										sx={{
-											flex: 1,
-											border: 'none',
-											cursor: 'pointer',
-											fontWeight: 600,
-											fontSize: 13,
-											borderRadius: '999px',
+											...kronaTabButtonSx(selectedPeriod === period.key),
 											px: 1.5,
-											color: 'var(--krona-text)',
-											fontFamily: 'Poppins, sans-serif',
-											background:
-												selectedPeriod === period.key
-													? 'var(--krona-accent-gradient)'
-													: 'transparent',
-											'&:hover': {
-												background:
-													selectedPeriod === period.key
-														? 'var(--krona-accent-gradient-hover)'
-														: 'var(--krona-secondary-bg)',
-											},
+											fontSize: 13,
 										}}
 									>
 										{period.label}

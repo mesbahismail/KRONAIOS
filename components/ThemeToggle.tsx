@@ -51,8 +51,8 @@ export default function ThemeToggle() {
 			aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
 			onClick={toggle}
 			sx={{
-				width: 52,
-				height: 28,
+				width: 40,
+				height: 22,
 				borderRadius: '999px',
 				border: 'none',
 				p: '2px',
@@ -68,18 +68,18 @@ export default function ThemeToggle() {
 		>
 			<Box
 				sx={{
-					width: 24,
-					height: 24,
+					width: 18,
+					height: 18,
 					borderRadius: '50%',
 					bgcolor: '#fff',
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'center',
 					color: '#6320de',
-					boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+					boxShadow: 'none',
 				}}
 			>
-				{dark ? <Moon size={14} strokeWidth={2.25} /> : <Sun size={14} strokeWidth={2.25} />}
+				{dark ? <Moon size={11} strokeWidth={2.25} /> : <Sun size={11} strokeWidth={2.25} />}
 			</Box>
 		</Box>
 	);

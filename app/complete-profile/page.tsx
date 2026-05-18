@@ -95,7 +95,7 @@ export default async function CompleteProfilePage() {
 				// Legacy table is optional; ignore failures.
 			}
 
-		redirect('/');
+		redirect('/?onboarding=1');
 	}
 
 	return (

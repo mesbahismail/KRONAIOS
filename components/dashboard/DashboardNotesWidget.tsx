@@ -6,11 +6,17 @@ import { Box, Typography, Button, IconButton } from '@mui/joy';
 import { Plus, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
-import { kronaPrimaryIconButtonSx } from '@/lib/kronaStyles';
+import {
+	kronaPrimaryIconButtonSx,
+	kronaWidgetListItemSx,
+	kronaWidgetListScrollSx,
+} from '@/lib/kronaStyles';
+import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
+import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 
 export default function DashboardNotesWidget() {
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
@@ -48,7 +54,6 @@ export default function DashboardNotesWidget() {
 		<DashboardWidgetShell
 			id="notes"
 			sx={{
-				p: 3,
 				minHeight: 0,
 				height: { md: '100%' },
 				display: 'flex',
@@ -59,7 +64,7 @@ export default function DashboardNotesWidget() {
 				widgetId="notes"
 				title="Notes"
 				href="/notes"
-				mb={1}
+				mb={1.5}
 				actions={
 					<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
 						<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
@@ -80,10 +85,9 @@ export default function DashboardNotesWidget() {
 						minHeight: 0,
 						display: 'flex',
 						flexDirection: 'column',
-						gap: 1,
-						overflow: 'auto',
 					}}
 				>
+					<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
 					{notes.map((note) => (
 						<NextLink
 							key={note.id}
@@ -92,16 +96,11 @@ export default function DashboardNotesWidget() {
 						>
 							<Box
 								sx={{
-									borderRadius: '12px',
-									border: '1px solid var(--krona-surface-border)',
-									bgcolor: 'var(--krona-surface-bg)',
+									...kronaWidgetListItemSx,
 									p: 1.25,
 									display: 'flex',
 									flexDirection: 'column',
 									gap: 0.35,
-									'&:hover': {
-										bgcolor: 'var(--krona-secondary-bg)',
-									},
 								}}
 							>
 								<Typography
@@ -130,40 +129,26 @@ export default function DashboardNotesWidget() {
 							</Box>
 						</NextLink>
 					))}
-					<Button
-						component={NextLink}
-						href="/notes"
-						size="sm"
-						variant="plain"
-						sx={{ color: 'var(--krona-text-muted)', mt: 'auto' }}
-					>
-						View all notes
-					</Button>
+						<Button
+							component={NextLink}
+							href="/notes"
+							size="sm"
+							variant="plain"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								mt: 'auto',
+								flexShrink: 0,
+								alignSelf: 'center',
+							}}
+						>
+							View all notes
+						</Button>
+					</DashboardWidgetScrollArea>
 				</Box>
 			) : (
-				<Box
-					sx={{
-						flex: 1,
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						justifyContent: 'center',
-						textAlign: 'center',
-						gap: 1.5,
-						py: 1,
-					}}
-				>
-					<FileText
-						size={40}
-						strokeWidth={1.25}
-						color="var(--krona-text)"
-						style={{ opacity: 0.48 }}
-						aria-hidden
-					/>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}>
-						Capture ideas, specs, and meeting notes in one place.
-					</Typography>
-				</Box>
+				<DashboardWidgetEmpty icon={FileText}>
+					Capture ideas, specs, and meeting notes in one place.
+				</DashboardWidgetEmpty>
 			)}
 		</DashboardWidgetShell>
 	);

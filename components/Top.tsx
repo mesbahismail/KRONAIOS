@@ -18,7 +18,8 @@ import {
 import PomodoroMiniWidget from './PomodoroMiniWidget';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
-import { kronaNavBarSx } from '@/lib/kronaStyles';
+import ThemeToggle from '@/components/ThemeToggle';
+import { kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kronaStyles';
 
 type TopProps = {
 	title?: string;
@@ -139,14 +140,7 @@ export default function Top({ title = '' }: TopProps) {
 				<PomodoroMiniWidget />
 			</Box>
 
-			<Box
-				sx={{
-					display: 'flex',
-					alignItems: 'center',
-					gap: { xs: 2, md: 4 },
-					justifySelf: 'end',
-				}}
-			>
+			<Box sx={{ ...kronaHeaderActionsSx, justifySelf: 'end' }}>
 				<Chip
 					variant="soft"
 					color="neutral"
@@ -162,6 +156,10 @@ export default function Top({ title = '' }: TopProps) {
 				>
 					{dateLabel || '—'}
 				</Chip>
+
+				<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+					<ThemeToggle />
+				</Box>
 
 				<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
 					<UserAccountControls />
@@ -212,7 +210,7 @@ export default function Top({ title = '' }: TopProps) {
 					bgcolor: 'rgba(113,90,123,0.24)',
 					backdropFilter: 'blur(16px)',
 					WebkitBackdropFilter: 'blur(16px)',
-					boxShadow: 'xl',
+					boxShadow: 'none',
 					zIndex: 1650,
 					transform: openMenu ? 'translateX(0)' : 'translateX(-100%)',
 					transition: 'transform 300ms ease',
@@ -270,7 +268,7 @@ export default function Top({ title = '' }: TopProps) {
 									justifyContent: 'flex-start',
 									borderRadius: '40px',
 									height: 48,
-									color: 'var(--krona-text)',
+									color: isActive ? '#fff' : 'var(--krona-text)',
 									background: isActive
 										? 'var(--krona-accent-gradient)'
 										: 'transparent',

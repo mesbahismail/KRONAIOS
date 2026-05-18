@@ -45,7 +45,7 @@ export default function SignUp(props: SignUpProps) {
 				router.push('/signin/email_verification');
 				return;
 			}
-			router.push('/');
+			router.push('/?onboarding=1');
 			router.refresh();
 		},
 	});

@@ -4,7 +4,7 @@ import type { SxProps } from '@mui/joy/styles/types';
 export const kronaWidgetCardSx: SxProps = {
 	borderRadius: '20px',
 	border: '1px solid var(--krona-surface-border)',
-	background: 'var(--krona-surface-bg)',
+	background: 'var(--krona-widget-bg)',
 	backdropFilter: 'blur(20px) saturate(160%)',
 	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 	boxShadow: 'none',
@@ -14,6 +14,10 @@ export const kronaWidgetCardSx: SxProps = {
 	overflow: 'hidden',
 	height: { md: '100%' },
 	color: 'var(--krona-text)',
+	transition: 'border-color 0.25s ease',
+	'&:hover': {
+		borderColor: 'var(--krona-widget-border-hover)',
+	},
 };
 
 /** Full-bleed glass shell (notes, split views). */
@@ -23,7 +27,7 @@ export const kronaGlassShellSx: SxProps = {
 	background: 'var(--krona-surface-bg)',
 	backdropFilter: 'blur(24px) saturate(180%)',
 	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-	boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
+	boxShadow: 'none',
 	display: 'flex',
 	flexDirection: 'column',
 	minHeight: 0,
@@ -36,15 +40,81 @@ export const kronaListItemSelectedSx: SxProps = {
 	bgcolor: 'var(--krona-secondary-bg)',
 };
 
+/** Vertical gap between rows in widget scroll lists (8px with default Joy spacing). */
+export const kronaWidgetListGap = 1;
+
+export const kronaWidgetListScrollSx: SxProps = {
+	display: 'flex',
+	flexDirection: 'column',
+	gap: kronaWidgetListGap,
+};
+
+/** Task completion checkbox in dashboard tasks widget. */
+export const kronaTaskCheckboxSx: SxProps = {
+	width: 24,
+	height: 24,
+	minWidth: 24,
+	minHeight: 24,
+	flexShrink: 0,
+	borderRadius: '6px',
+	overflow: 'visible',
+	'--Checkbox-size': '24px',
+	'& .MuiCheckbox-checkbox': {
+		width: 24,
+		height: 24,
+		border: 'none',
+		backgroundColor: 'transparent',
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	'& svg': {
+		color: '#fff',
+		fill: '#fff',
+		width: 16,
+		height: 16,
+	},
+};
+
+/** In-widget list rows (tasks, reminders, notes). */
+export const kronaWidgetListItemSx: SxProps = {
+	borderRadius: '12px',
+	border: '1px solid var(--krona-surface-border)',
+	bgcolor: 'var(--krona-widget-bg)',
+	transition: 'background-color 0.2s ease, border-color 0.2s ease',
+	'&:hover': {
+		bgcolor: 'var(--krona-widget-list-item-hover)',
+	},
+};
+
+/** 24px padding on widget top and horizontal edges. */
+export const kronaWidgetPaddingSx: SxProps = {
+	pt: '24px',
+	px: '24px',
+	pb: '24px',
+	boxSizing: 'border-box',
+};
+
+export const kronaMenuSx: SxProps = {
+	borderRadius: '20px',
+	background: 'var(--krona-surface-bg)',
+	border: '1px solid var(--krona-surface-border)',
+	color: 'var(--krona-text)',
+	backdropFilter: 'blur(20px) saturate(160%)',
+	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+	boxShadow: 'none',
+	overflow: 'hidden',
+};
+
 export const kronaInputSx: SxProps = {
 	'--Input-radius': '999px',
 	'--Input-minHeight': 'var(--krona-control-height)',
 	minHeight: 'var(--krona-control-height)',
 	borderRadius: '999px',
-	bgcolor: 'var(--krona-input-bg)',
+	bgcolor: 'transparent',
 	borderColor: 'var(--krona-input-border)',
 	color: 'var(--krona-text)',
-	'& input': { color: 'var(--krona-text)' },
+	'& input': { color: 'var(--krona-text)', bgcolor: 'transparent' },
 	'& input::placeholder': { color: 'var(--krona-text-muted)' },
 };
 
@@ -113,17 +183,24 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
 };
 
-/** Fixed top nav / header bars — gradient glass over page background. */
+/** Fixed top nav / header bars — matches dashboard widget glass. */
 export const kronaNavBarSx: SxProps = {
 	borderBottom: '1px solid var(--krona-surface-border)',
-	background:
-		'linear-gradient(180deg, color-mix(in srgb, var(--krona-surface-bg) 92%, transparent) 0%, color-mix(in srgb, var(--krona-surface-bg) 72%, transparent) 100%)',
+	background: 'var(--krona-widget-bg)',
 	backdropFilter: 'blur(20px) saturate(160%)',
 	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
 };
 
 export const kronaHeaderBarSx: SxProps = {
 	...kronaNavBarSx,
+};
+
+/** Date chip, theme toggle, and account avatar in the top bar. */
+export const kronaHeaderActionsSx: SxProps = {
+	display: 'flex',
+	alignItems: 'center',
+	flexShrink: 0,
+	gap: { xs: 2, md: 4 },
 };
 
 export const kronaTabBarSx: SxProps = {
@@ -138,6 +215,27 @@ export const kronaTabBarSx: SxProps = {
 	minHeight: 'calc(var(--krona-control-height) + 4px)',
 };
 
+/** Pill tab inside `kronaTabBarSx` — white label on gradient when active. */
+export const kronaTabButtonSx = (active: boolean): SxProps => ({
+	flex: 1,
+	minWidth: 0,
+	border: 'none',
+	cursor: 'pointer',
+	fontWeight: 600,
+	fontSize: { xs: 12, sm: 13 },
+	borderRadius: '999px',
+	px: 1,
+	fontFamily: 'Poppins, sans-serif',
+	color: active ? '#fff' : 'var(--krona-text)',
+	background: active ? 'var(--krona-accent-gradient)' : 'transparent',
+	transition: 'background 0.2s, color 0.2s',
+	'&:hover': {
+		background: active
+			? 'var(--krona-accent-gradient-hover)'
+			: 'var(--krona-secondary-bg)',
+	},
+});
+
 export const kronaTimerPlayButtonSx: SxProps = {
 	...kronaPrimaryButtonSx,
 	minHeight: 64,
@@ -147,14 +245,16 @@ export const kronaTimerPlayButtonSx: SxProps = {
 	maxHeight: 64,
 	maxWidth: 64,
 	borderRadius: '50%',
+	boxShadow: 'var(--krona-accent-shadow)',
 };
 
 export const kronaTimerSecondaryControlSx: SxProps = {
 	...kronaSecondaryIconButtonSx,
-	minHeight: 32,
-	height: 32,
-	width: 32,
-	minWidth: 32,
-	maxHeight: 32,
-	maxWidth: 32,
+	minHeight: 48,
+	height: 48,
+	width: 48,
+	minWidth: 48,
+	maxHeight: 48,
+	maxWidth: 48,
+	borderRadius: '50%',
 };

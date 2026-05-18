@@ -188,6 +188,14 @@ export function useDashboardTasks({
 	}, []);
 
 	useEffect(() => {
+		if (!selectedTaskId) return;
+		const task = tasks.find((t) => t.id === selectedTaskId);
+		if (task?.status === 'done') {
+			setSelectedTaskId(null);
+		}
+	}, [tasks, selectedTaskId]);
+
+	useEffect(() => {
 		try {
 			if (selectedTaskId) {
 				window.localStorage.setItem('krona:selectedTaskId', selectedTaskId);
@@ -265,6 +273,26 @@ export function useDashboardTasks({
 		[reloadTasks],
 	);
 
+	const setTaskCompleted = useCallback(
+		async (taskId: string, completed: boolean) => {
+			const uid = userIdRef.current;
+			if (!uid) return false;
+			const { error } = await supabase
+				.from('tasks')
+				.update({ status: completed ? 'done' : 'pending' })
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			if (error) return false;
+			if (completed) {
+				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
+			}
+			await reloadTasks();
+			window.dispatchEvent(new Event('krona:tasks-updated'));
+			return true;
+		},
+		[reloadTasks],
+	);
+
 	const createTask = useCallback(
 		async (input: {
 			name: string;
@@ -330,6 +358,11 @@ export function useDashboardTasks({
 		createTask,
 		updateTask,
 		deleteTask,
+		setTaskCompleted,
 		reloadTasks,
 	};
+}
+
+export function isDashboardTaskDone(status: string) {
+	return status === 'done';
 }

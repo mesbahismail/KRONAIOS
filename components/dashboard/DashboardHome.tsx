@@ -28,12 +28,14 @@ import {
 	Zap,
 	Clock3,
 	CalendarDays,
-	Settings,
 	ArrowRight,
 	ClipboardList,
 	MoreVertical,
+	BarChart3,
 } from 'lucide-react';
+import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
+import DashboardRoutineWidget from '@/components/dashboard/DashboardRoutineWidget';
 import Logo from '@/components/Logo';
 import Background from '@/components/Background';
 import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
@@ -46,29 +48,29 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSecondaryIconButtonSx,
 	kronaHeaderBarSx,
+	kronaMenuSx,
+	kronaWidgetListItemSx,
+	kronaWidgetListScrollSx,
+	kronaHeaderActionsSx,
+	kronaTaskCheckboxSx,
 } from '@/lib/kronaStyles';
 import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
-import ReminderTypeIcon from '@/components/ReminderTypeIcon';
-import { useDashboardTasks } from '@/components/dashboard/useDashboardTasks';
+import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
+import {
+	isDashboardTaskDone,
+	useDashboardTasks,
+	type DashboardTask,
+} from '@/components/dashboard/useDashboardTasks';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
+import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
-
-function daysUntilLabel(dateIso: string) {
-	const now = new Date();
-	const due = new Date(dateIso);
-	const diff = due.getTime() - now.getTime();
-	if (diff < 0) return 'Overdue';
-	const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-	if (days === 0) return 'Today';
-	if (days === 1) return '1 day left';
-	return `${days} days left`;
-}
+import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 
 function greetingPrefix() {
 	const h = new Date().getHours();
@@ -143,6 +145,47 @@ function WidgetTitle({
 	);
 }
 
+function TaskListDivider({ label }: { label: string }) {
+	return (
+		<Box
+			sx={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 1.5,
+				py: 0.75,
+				flexShrink: 0,
+			}}
+		>
+			<Box
+				sx={{
+					flex: 1,
+					height: '1px',
+					bgcolor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
+				}}
+			/>
+			<Typography
+				level="body-xs"
+				sx={{
+					color: 'var(--krona-text-muted)',
+					fontWeight: 600,
+					flexShrink: 0,
+					textTransform: 'uppercase',
+					letterSpacing: '0.06em',
+				}}
+			>
+				{label}
+			</Typography>
+			<Box
+				sx={{
+					flex: 1,
+					height: '1px',
+					bgcolor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
+				}}
+			/>
+		</Box>
+	);
+}
+
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
 	const {
@@ -155,6 +198,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		createTask,
 		updateTask,
 		deleteTask,
+		setTaskCompleted,
 		projects,
 	} = useDashboardTasks({ running, mode });
 	const [taskSearch, setTaskSearch] = React.useState('');
@@ -177,7 +221,169 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			),
 		[sortedTasks, taskSearch],
 	);
-	const displayTasks = filteredTasks.slice(0, 12);
+	const activeTasks = React.useMemo(
+		() => filteredTasks.filter((t) => !isDashboardTaskDone(t.status)),
+		[filteredTasks],
+	);
+	const doneTasks = React.useMemo(
+		() => filteredTasks.filter((t) => isDashboardTaskDone(t.status)),
+		[filteredTasks],
+	);
+	const hasTasks = activeTasks.length > 0 || doneTasks.length > 0;
+
+	const renderTaskRow = (task: DashboardTask) => {
+		const isDone = isDashboardTaskDone(task.status);
+		const isActiveForTimer = !isDone && task.id === selectedTaskId;
+		const assignedLabel = task.assignedSeconds
+			? task.assignedSeconds >= 3600
+				? formatHours(task.assignedSeconds)
+				: format(task.assignedSeconds)
+			: '—';
+		const workedLabel =
+			task.totalTime >= 3600 ? formatHours(task.totalTime) : format(task.totalTime);
+		const metaLine = `${task.project} · ${assignedLabel} assigned • ${workedLabel} worked`;
+
+		return (
+			<Box
+				key={task.id}
+				onClick={() => {
+					if (isDone) return;
+					setSelectedTaskId(isActiveForTimer ? null : task.id);
+				}}
+				sx={{
+					...kronaWidgetListItemSx,
+					borderRadius: '14px',
+					border: isActiveForTimer
+						? '1px solid color-mix(in srgb, #534fff 50%, transparent)'
+						: '1px solid var(--krona-surface-border)',
+					p: 1.25,
+					cursor: isDone ? 'default' : 'pointer',
+					opacity: isDone ? 0.72 : 1,
+					bgcolor: isActiveForTimer
+						? 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))'
+						: 'var(--krona-widget-bg)',
+					'&:hover': {
+						bgcolor: isActiveForTimer
+							? 'color-mix(in srgb, #534fff 28%, var(--krona-widget-list-item-hover))'
+							: 'var(--krona-widget-list-item-hover)',
+					},
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						gap: 1.5,
+						alignItems: 'center',
+						minWidth: 0,
+					}}
+				>
+					<Checkbox
+						checked={isDone}
+						variant={isDone ? 'solid' : 'outlined'}
+						color="primary"
+						onClick={(e) => e.stopPropagation()}
+						onChange={() => void setTaskCompleted(task.id, !isDone)}
+						sx={{
+							...kronaTaskCheckboxSx,
+							alignSelf: 'center',
+							background: isDone
+								? 'var(--krona-accent-gradient)'
+								: 'transparent',
+							border: isDone
+								? 'none'
+								: '1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
+							'&:hover': {
+								background: isDone
+									? 'var(--krona-accent-gradient-hover)'
+									: 'color-mix(in srgb, var(--krona-text) 6%, transparent)',
+							},
+						}}
+					/>
+					<Box sx={{ minWidth: 0, flex: 1 }}>
+						<Typography
+							level="title-sm"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 600,
+								overflow: 'hidden',
+								textOverflow: 'ellipsis',
+								whiteSpace: 'nowrap',
+								textDecoration: isDone ? 'line-through' : 'none',
+							}}
+						>
+							{task.name}
+						</Typography>
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								mt: 0.25,
+								whiteSpace: 'nowrap',
+								overflow: 'hidden',
+								textOverflow: 'ellipsis',
+							}}
+							title={metaLine}
+						>
+							{metaLine}
+						</Typography>
+					</Box>
+					<Dropdown>
+						<MenuButton
+							slots={{ root: IconButton }}
+							slotProps={{
+								root: {
+									size: 'sm',
+									variant: 'plain',
+									sx: {
+										flexShrink: 0,
+										minWidth: 28,
+										minHeight: 28,
+										opacity: 0.48,
+										color: 'var(--krona-text)',
+										'&:hover': {
+											opacity: 0.72,
+											bgcolor: 'transparent',
+										},
+									},
+									onClick: (e: React.MouseEvent) => e.stopPropagation(),
+								},
+							}}
+						>
+							<MoreVertical size={16} />
+						</MenuButton>
+						<Menu
+							placement="bottom-end"
+							modifiers={[
+								{
+									name: 'offset',
+									options: { offset: [0, 16] },
+								},
+							]}
+							onClick={(e) => e.stopPropagation()}
+							sx={kronaMenuSx}
+						>
+							<MenuItem
+								onClick={(e) => {
+									e.stopPropagation();
+									openEditTask(task);
+								}}
+							>
+								Edit
+							</MenuItem>
+							<MenuItem
+								onClick={(e) => {
+									e.stopPropagation();
+									void deleteTask(task.id);
+								}}
+							>
+								Delete
+							</MenuItem>
+						</Menu>
+					</Dropdown>
+				</Box>
+			</Box>
+		);
+	};
 
 	const resetTaskForm = () => {
 		setEditingTaskId(null);
@@ -249,7 +455,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			<DashboardWidgetShell
 				id="tasks"
 				sx={{
-					p: 3,
 					minHeight: 0,
 					height: { md: '100%' },
 					display: 'flex',
@@ -290,17 +495,8 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						<Option value="timeWorked">Time worked</Option>
 					</Select>
 				</Box>
-				<Box
-					sx={{
-						display: 'flex',
-						flexDirection: 'column',
-						gap: 1.25,
-						flex: 1,
-						minHeight: 0,
-						overflow: 'auto',
-					}}
-				>
-					{displayTasks.length === 0 ? (
+				<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
+					{!hasTasks ? (
 						<Box
 							sx={{
 								flex: 1,
@@ -328,136 +524,17 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</Button>
 						</Box>
 					) : (
-						displayTasks.map((task) => {
-							const checked = task.id === selectedTaskId;
-							const assignedLabel = task.assignedSeconds
-								? task.assignedSeconds >= 3600
-									? formatHours(task.assignedSeconds)
-									: format(task.assignedSeconds)
-								: '—';
-							const workedLabel =
-								task.totalTime >= 3600
-									? formatHours(task.totalTime)
-									: format(task.totalTime);
-							const metaLine = `${task.project} · ${assignedLabel} assigned • ${workedLabel} worked`;
-
-							return (
-								<Box
-									key={task.id}
-									onClick={() => setSelectedTaskId(checked ? null : task.id)}
-									sx={{
-										borderRadius: '14px',
-										border: checked
-											? '1px solid color-mix(in srgb, #534fff 50%, transparent)'
-											: '1px solid var(--krona-surface-border)',
-										p: 1.25,
-										cursor: 'pointer',
-										bgcolor: checked
-											? 'color-mix(in srgb, #534fff 14%, transparent)'
-											: 'var(--krona-surface-bg)',
-										'&:hover': {
-											bgcolor: checked
-												? 'color-mix(in srgb, #534fff 18%, transparent)'
-												: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
-										},
-									}}
-								>
-									<Box
-										sx={{
-											display: 'flex',
-											gap: 1,
-											alignItems: 'flex-start',
-											minWidth: 0,
-										}}
-									>
-										<Checkbox
-											size="sm"
-											checked={checked}
-											onClick={(e) => e.stopPropagation()}
-											onChange={() =>
-												setSelectedTaskId(checked ? null : task.id)
-											}
-											sx={{ mt: 0.25, flexShrink: 0 }}
-										/>
-										<Box sx={{ minWidth: 0, flex: 1 }}>
-											<Typography
-												level="title-sm"
-												sx={{
-													color: 'var(--krona-text)',
-													fontWeight: 600,
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-												}}
-											>
-												{task.name}
-											</Typography>
-											<Typography
-												level="body-xs"
-												sx={{
-													color: 'var(--krona-text-muted)',
-													mt: 0.25,
-													whiteSpace: 'nowrap',
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-												}}
-												title={metaLine}
-											>
-												{metaLine}
-											</Typography>
-										</Box>
-										<Dropdown>
-											<MenuButton
-												slots={{ root: IconButton }}
-												slotProps={{
-													root: {
-														size: 'sm',
-														variant: 'plain',
-														sx: {
-															...kronaSecondaryIconButtonSx,
-															flexShrink: 0,
-															mt: 0.125,
-														},
-														onClick: (e: React.MouseEvent) =>
-															e.stopPropagation(),
-													},
-												}}
-											>
-												<MoreVertical size={16} />
-											</MenuButton>
-											<Menu
-												placement="bottom-end"
-												onClick={(e) => e.stopPropagation()}
-												sx={{
-													background: 'var(--krona-surface-bg)',
-													border: '1px solid var(--krona-surface-border)',
-													backdropFilter: 'blur(20px)',
-												}}
-											>
-												<MenuItem
-													onClick={(e) => {
-														e.stopPropagation();
-														openEditTask(task);
-													}}
-												>
-													Edit
-												</MenuItem>
-												<MenuItem
-													onClick={(e) => {
-														e.stopPropagation();
-														void deleteTask(task.id);
-													}}
-												>
-													Delete
-												</MenuItem>
-											</Menu>
-										</Dropdown>
-									</Box>
-								</Box>
-							);
-						})
+						<>
+							{activeTasks.map(renderTaskRow)}
+							{doneTasks.length > 0 && (
+								<>
+									<TaskListDivider label="Done" />
+									{doneTasks.map(renderTaskRow)}
+								</>
+							)}
+						</>
 					)}
-				</Box>
+				</DashboardWidgetScrollArea>
 			</DashboardWidgetShell>
 
 			<Modal
@@ -569,7 +646,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			<DashboardWidgetShell
 				id="timer"
 				sx={{
-					p: 3,
 					minHeight: 0,
 					height: { md: '100%' },
 					display: 'flex',
@@ -627,75 +703,151 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 		...daysForChart.map((d) => Math.max(d.work || 0, d.rest || 0)),
 	);
 
-	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
-	const restWeekSeconds = daysForChart.reduce((s, d) => s + (d.rest || 0), 0);
+	const workHrs = (safeToday.work / 3600).toFixed(1);
+	const restHrs = (safeToday.rest / 3600).toFixed(1);
 
 	return (
 		<DashboardWidgetShell
 			id="work-hours"
 			sx={{
-				p: 3,
 				minHeight: 0,
 				height: { md: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
+				justifyContent: 'space-between',
+				pb: '24px',
 			}}
 		>
 			<DashboardWidgetHeader
 				widgetId="work-hours"
-				title="Work hours"
+				title="Today's Progress"
 				href="/performance"
 				mb={1.5}
 			/>
 			<Box
 				sx={{
-					display: 'flex',
-					alignItems: 'flex-end',
-					justifyContent: 'space-between',
-					gap: 1,
 					flex: 1,
-					minHeight: 80,
-					px: 0.5,
+					display: 'flex',
+					flexDirection: 'column',
+					gap: 2,
+					minHeight: 0,
 				}}
 			>
-				{daysForChart.map((d, idx) => {
-					const h = Math.round((d.work / maxBar) * 100);
-					const barKey =
-						typeof d.key === 'string'
-							? d.key
-							: d.date instanceof Date
-								? d.date.toISOString().slice(0, 10)
-								: `d-${idx}`;
-					return (
-						<Box
-							key={barKey}
-							title={barKey}
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'flex-end',
+						justifyContent: 'space-between',
+						gap: 1,
+						flex: '0 0 auto',
+						height: 48,
+						minHeight: 48,
+						maxHeight: 48,
+						px: 0.5,
+					}}
+				>
+					{daysForChart.map((d, idx) => {
+						const h = Math.round((d.work / maxBar) * 100);
+						const barKey =
+							typeof d.key === 'string'
+								? d.key
+								: d.date instanceof Date
+									? d.date.toISOString().slice(0, 10)
+									: `d-${idx}`;
+						return (
+							<Box
+								key={barKey}
+								title={barKey}
+								sx={{
+									flex: 1,
+									minWidth: 8,
+									height: `${Math.max(8, h)}%`,
+									borderRadius: '10px',
+									background: 'var(--krona-accent-gradient)',
+									opacity: 0.85,
+								}}
+							/>
+						);
+					})}
+				</Box>
+
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'stretch',
+						gap: 0,
+						flexShrink: 0,
+					}}
+				>
+					<Box sx={{ flex: 1, minWidth: 0, pr: 2 }}>
+						<Typography
+							level="body-xs"
 							sx={{
-								flex: 1,
-								minWidth: 8,
-								height: `${Math.max(8, h)}%`,
-								borderRadius: '10px',
-								background: 'var(--krona-accent-gradient)',
-								opacity: 0.85,
+								color: 'var(--krona-text-muted)',
+								textTransform: 'uppercase',
+								letterSpacing: '0.06em',
+								fontWeight: 600,
+								mb: 0.5,
 							}}
-						/>
-					);
-				})}
+						>
+							Time worked
+						</Typography>
+						<Typography
+							level="h2"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 800,
+								fontSize: { xs: '22px', md: '26px' },
+								lineHeight: 1.1,
+							}}
+						>
+							{workHrs}{' '}
+							<Typography component="span" sx={{ fontSize: '12px', fontWeight: 600 }}>
+								hrs
+							</Typography>
+						</Typography>
+					</Box>
+
+					<Box
+						sx={{
+							width: '1px',
+							alignSelf: 'stretch',
+							bgcolor: 'var(--krona-surface-border)',
+							mx: 0.5,
+							flexShrink: 0,
+						}}
+					/>
+
+					<Box sx={{ flex: 1, minWidth: 0, pl: 2 }}>
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								textTransform: 'uppercase',
+								letterSpacing: '0.06em',
+								fontWeight: 600,
+								mb: 0.5,
+							}}
+						>
+							Hours rested
+						</Typography>
+						<Typography
+							level="h2"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 800,
+								fontSize: { xs: '22px', md: '26px' },
+								lineHeight: 1.1,
+							}}
+						>
+							{restHrs}{' '}
+							<Typography component="span" sx={{ fontSize: '12px', fontWeight: 600 }}>
+								hrs
+							</Typography>
+						</Typography>
+					</Box>
+				</Box>
 			</Box>
-			<Typography
-				level="body-sm"
-				sx={{ mt: 1.5, color: 'rgba(255,255,255,0.75)', flexShrink: 0 }}
-			>
-				Work: {(safeToday.work / 3600).toFixed(2)} hrs today · Rest:{' '}
-				{(safeToday.rest / 3600).toFixed(2)} hrs
-			</Typography>
-			<Typography
-				level="body-xs"
-				sx={{ color: 'rgba(255,255,255,0.5)', mt: 0.5, flexShrink: 0 }}
-			>
-				Week work {(workWeekSeconds / 3600).toFixed(2)} hrs · Week rest{' '}
-				{(restWeekSeconds / 3600).toFixed(2)} hrs
-			</Typography>
 		</DashboardWidgetShell>
 	);
 });
@@ -710,13 +862,15 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 	const avgDailyWork = workWeekSeconds / 7;
 	const avgHours = (avgDailyWork / 3600).toFixed(2);
 
+	const hasData = workWeekSeconds > 0;
+
 	return (
 		<DashboardWidgetShell
 			id="performance"
 			sx={{
-				p: 3,
 				minHeight: 0,
-				justifyContent: 'space-between',
+				display: 'flex',
+				flexDirection: 'column',
 			}}
 		>
 			<DashboardWidgetHeader
@@ -725,46 +879,40 @@ const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() 
 				href="/performance"
 				mb={1}
 			/>
-			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-				<Typography
-					level="h2"
-					sx={{
-						color: '#fff',
-						fontWeight: 700,
-						background:
-							'linear-gradient(to bottom, #fff, rgba(220,220,220,0.75))',
-						WebkitBackgroundClip: 'text',
-						WebkitTextFillColor: 'transparent',
-					}}
-				>
-					{avgHours} Hrs
-				</Typography>
-				<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
-					<ArrowUpRight size={28} strokeWidth={2.5} />
-				</Typography>
-			</Box>
-			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-				<Zap size={18} color="#c4b5fd" />
-				<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.7)' }}>
-					Average daily working time (7d)
-				</Typography>
-			</Box>
+			{hasData ? (
+				<>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+						<Typography
+							level="h2"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 700,
+							}}
+						>
+							{avgHours} Hrs
+						</Typography>
+						<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
+							<ArrowUpRight size={28} strokeWidth={2.5} />
+						</Typography>
+					</Box>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
+						<Zap size={18} color="#c4b5fd" />
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+							Average daily working time (7d)
+						</Typography>
+					</Box>
+				</>
+			) : (
+				<DashboardWidgetEmpty icon={BarChart3}>
+					Track focus time with the timer to see your performance trends here.
+				</DashboardWidgetEmpty>
+			)}
 		</DashboardWidgetShell>
 	);
 });
 
 export default function DashboardHome() {
 	const [firstName, setFirstName] = React.useState('');
-	const [routinePreview, setRoutinePreview] = React.useState<{
-		label: string;
-		range: string;
-	}>({ label: 'Breakfast', range: '8:00 – 9:00' });
-	const [reminderPreview, setReminderPreview] = React.useState<{
-		type: string;
-		name: string;
-		due: string;
-		badge: string;
-	} | null>(null);
 	const [dateLabel, setDateLabel] = React.useState('');
 
 	React.useEffect(() => {
@@ -797,47 +945,6 @@ export default function DashboardHome() {
 					setFirstName(fromMeta || user.email?.split('@')[0] || 'there');
 				}
 
-				const { data: rRows } = await supabase
-					.from('routine')
-					.select('activity_name, activity_start_time')
-					.eq('user_id', user.id)
-					.order('activity_start_time', { ascending: true });
-				if (rRows && rRows.length > 0) {
-					const first = rRows[0];
-					const start = first.activity_start_time.slice(0, 5);
-					const next = rRows[1]?.activity_start_time?.slice(0, 5) ?? '—';
-					setRoutinePreview({
-						label: first.activity_name,
-						range: `${start} – ${next}`,
-					});
-				} else {
-					setRoutinePreview({
-						label: 'Breakfast',
-						range: '8:00 – 9:00',
-					});
-				}
-
-				const { data: rem } = await supabase
-					.from('reminders')
-					.select('name, type, due_date, date_created')
-					.eq('user_id', user.id)
-					.order('due_date', { ascending: true })
-					.limit(1);
-				if (rem && rem[0]) {
-					const row = rem[0];
-					const due = row.due_date ?? row.date_created;
-					setReminderPreview({
-						type: row.type || 'Work',
-						name: row.name,
-						due: new Date(due).toLocaleDateString('en-US', {
-							weekday: 'long',
-							month: '2-digit',
-							day: '2-digit',
-							year: 'numeric',
-						}),
-						badge: daysUntilLabel(due),
-					});
-				} else setReminderPreview(null);
 			} catch {
 				/* ignore */
 			}
@@ -909,7 +1016,7 @@ export default function DashboardHome() {
 					}}
 				>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-						<Logo width={32} height={32} />
+						<Logo width={32} height={32} gradient />
 						<Typography
 							level="h4"
 							sx={{
@@ -925,12 +1032,15 @@ export default function DashboardHome() {
 							{greetingPrefix()}, {firstName || 'there'}!
 						</Typography>
 					</Box>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+					<Box sx={kronaHeaderActionsSx}>
 						<ThemeToggle />
 						<UserAccountControls />
 					</Box>
 				</Box>
-				<Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+				<Box
+					data-tour="dashboard-header"
+					sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}
+				>
 					<PomodoroMiniWidget />
 				</Box>
 			</Box>
@@ -955,7 +1065,7 @@ export default function DashboardHome() {
 				}}
 			>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: '0 1 auto' }}>
-					<Logo width={32} height={32} />
+					<Logo width={32} height={32} gradient />
 					<Typography
 						level="h4"
 						sx={{
@@ -972,6 +1082,7 @@ export default function DashboardHome() {
 					</Typography>
 				</Box>
 				<Box
+					data-tour="dashboard-header"
 					sx={{
 						flex: '1 1 auto',
 						display: 'flex',
@@ -982,7 +1093,7 @@ export default function DashboardHome() {
 				>
 					<PomodoroMiniWidget />
 				</Box>
-				<Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+				<Box sx={kronaHeaderActionsSx}>
 					<Chip
 						variant="soft"
 						color="neutral"
@@ -1044,111 +1155,20 @@ export default function DashboardHome() {
 						<DashboardTasksAndTimer />
 						<DashboardNotesWidget />
 
-						{/* Routine */}
-						<DashboardWidgetShell
-							id="routine"
-							sx={{
-								p: 3,
-								minHeight: 0,
-								justifyContent: 'space-between',
-							}}
-						>
-							<DashboardWidgetHeader
-								widgetId="routine"
-								title="Routine"
-								href="/routine"
-								mb={1}
-								actions={
-									<NextLink href="/routine" style={{ display: 'inline-flex' }}>
-										<IconButton
-											component="span"
-											size="sm"
-											aria-label="Routine settings"
-											sx={kronaSecondaryIconButtonSx}
-										>
-											<Settings size={18} />
-										</IconButton>
-									</NextLink>
-								}
-							/>
-						<Typography level="title-md" sx={{ color: '#fff' }}>
-							{routinePreview.label}
-						</Typography>
-						<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.65)' }}>
-							{routinePreview.range}
-						</Typography>
-						</DashboardWidgetShell>
+						<DashboardRoutineWidget />
 
 						<DashboardWorkHoursCard />
 
-						{/* Reminders */}
-						<DashboardWidgetShell
-							id="reminders"
-							sx={{
-								p: 3,
-								minHeight: 0,
-								justifyContent: 'space-between',
-							}}
-						>
-							<DashboardWidgetHeader
-								widgetId="reminders"
-								title="Reminders"
-								href="/reminders"
-								mb={1}
-								actions={
-									<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
-										<IconButton
-											component="span"
-											size="sm"
-											aria-label="Add reminder"
-											sx={kronaPrimaryIconButtonSx}
-										>
-											<Plus size={16} />
-										</IconButton>
-									</NextLink>
-								}
-							/>
-						{reminderPreview ? (
-							<Box>
-								<Typography
-									level="title-sm"
-									sx={{
-										color: '#fff',
-										display: 'flex',
-										alignItems: 'center',
-										gap: 0.75,
-									}}
-								>
-									<ReminderTypeIcon type={reminderPreview.type} size={16} />
-									{reminderPreview.name}
-								</Typography>
-								<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.55)' }}>
-									{reminderPreview.due}
-								</Typography>
-								<Chip
-									size="sm"
-									color="danger"
-									variant="soft"
-									sx={{ mt: 1, fontWeight: 600 }}
-								>
-									{reminderPreview.badge}
-								</Chip>
-							</Box>
-						) : (
-							<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.6)' }}>
-								No upcoming reminders.{' '}
-								<NextLink href="/reminders" style={{ color: '#a5b8fc' }}>
-									Add one
-								</NextLink>
-								.
-							</Typography>
-						)}
-						</DashboardWidgetShell>
+						<DashboardRemindersWidget />
 
 						<DashboardPerformanceCard />
 					</DashboardLayoutProvider>
 				</Box>
 			</Box>
+
+			<React.Suspense fallback={null}>
+				<DashboardOnboardingTour />
+			</React.Suspense>
 		</Box>
 	);
 }

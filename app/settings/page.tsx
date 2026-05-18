@@ -287,7 +287,7 @@ export default function App() {
 												fontSize: 16,
 												py: 1.5,
 												px: 2,
-												color: '#fff',
+												color: tab === idx ? '#fff' : 'var(--krona-text)',
 												background:
 													tab === idx
 														? 'var(--krona-accent-gradient)'
@@ -772,7 +772,6 @@ export default function App() {
 												'&:hover': {
 													borderColor: plans.premium.color,
 													transform: 'translateY(-4px)',
-													boxShadow: `0 8px 32px ${plans.premium.color}40`,
 												},
 											}}
 										>

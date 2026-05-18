@@ -13,10 +13,7 @@ export function LandingCTA() {
 				whileInView={{ opacity: 1, scale: 1 }}
 				viewport={{ once: true }}
 				transition={{ duration: 0.5 }}
-				style={{
-					background: 'var(--km-gradient)',
-					boxShadow: '0 32px 80px rgba(99, 32, 222, 0.35)',
-				}}
+				style={{ background: 'var(--km-gradient)' }}
 			>
 				<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.2),transparent_50%)]" />
 				<h2 className="relative text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
@@ -27,7 +24,7 @@ export function LandingCTA() {
 				</p>
 				<Link
 					href="/signin/signup"
-					className="relative mt-8 inline-flex rounded-full bg-white px-10 py-4 text-base font-bold text-[#171b28] shadow-xl transition hover:bg-white/95 hover:shadow-2xl"
+					className="relative mt-8 inline-flex rounded-full bg-white px-10 py-4 text-base font-bold text-[#171b28] transition hover:bg-white/95"
 				>
 					Get Started
 				</Link>
