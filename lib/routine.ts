@@ -20,7 +20,28 @@ export const DEFAULT_ROUTINE: RoutineItem[] = [
 	{ time: '22:00', activity: 'Sleep' },
 ];
 
-const EMOJI_LEADING = /^([\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF])/;
+const EMOJI_LEADING =
+	/^(\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)/u;
+
+/** Keyword → emoji when activity name has no leading emoji. */
+const ROUTINE_LABEL_EMOJI: ReadonlyArray<[string, string]> = [
+	['wake', '☀️'],
+	['shower', '🚿'],
+	['breakfast', '🍳'],
+	['lunch', '🍽️'],
+	['dinner', '🍽️'],
+	['workout', '💪'],
+	['work', '💼'],
+	['study', '📚'],
+	['walk', '🚶'],
+	['break', '☕'],
+	['reading', '📖'],
+	['read', '📖'],
+	['sleep', '🌙'],
+	['meditat', '🧘'],
+	['coffee', '☕'],
+	['meal', '🍽️'],
+];
 
 export function timeToMinutes(t: string): number {
 	const [h, m] = t.split(':').map(Number);
@@ -75,14 +96,57 @@ export function midpointTime(timeA: string, timeB: string): string {
 
 export function routineActivityEmoji(activity: string): string {
 	const match = activity.match(EMOJI_LEADING);
-	return match ? match[0] : activity[0] ?? '•';
+	if (match) return match[0];
+
+	const label = routineActivityLabel(activity).toLowerCase();
+	for (const [key, emoji] of ROUTINE_LABEL_EMOJI) {
+		if (label.includes(key)) return emoji;
+	}
+	return '✨';
 }
 
 export function routineActivityLabel(activity: string): string {
 	const match = activity.match(
-		/^([\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF])\s*/,
+		/^(\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u,
 	);
-	return match ? activity.slice(match[0].length) : activity;
+	return match ? activity.slice(match[0].length).trimStart() : activity;
+}
+
+export function getRoutineItemEndMinutes(
+	item: RoutineItem,
+	index: number,
+	items: RoutineItem[],
+): number {
+	const segments = buildRoutineSegments(items);
+	return segments[index]?.end ?? timeToMinutes(item.time) + 60;
+}
+
+function minutesUntilSegmentEnd(nowMinutes: number, start: number, end: number): number {
+	if (end > start) {
+		return Math.max(0, end - nowMinutes);
+	}
+	if (nowMinutes >= start) {
+		return 24 * 60 - nowMinutes + end;
+	}
+	return Math.max(0, end - nowMinutes);
+}
+
+export function formatRoutineTimeLeft(totalMinutes: number): string {
+	if (totalMinutes <= 0) return 'Ending soon';
+	if (totalMinutes < 60) return `${totalMinutes}m left`;
+	const h = Math.floor(totalMinutes / 60);
+	const m = totalMinutes % 60;
+	if (m === 0) return `${h}h left`;
+	return `${h}h ${m}m left`;
+}
+
+export function getNextRoutineItem(
+	items: RoutineItem[],
+	currentIndex: number,
+): RoutineItem | null {
+	if (currentIndex < 0 || items.length === 0) return null;
+	if (items.length === 1) return null;
+	return items[(currentIndex + 1) % items.length];
 }
 
 type RoutineSegment = { start: number; end: number };
@@ -113,11 +177,53 @@ function isWithinRoutineWindow(nowMinutes: number, segments: RoutineSegment[]): 
 	return segments.some((seg) => isMinuteInSegment(nowMinutes, seg.start, seg.end));
 }
 
+/** Activity block active at `now` (null during sleep / outside routine window). */
+export function getCurrentRoutineItem(
+	routine: RoutineItem[],
+	now: Date,
+): { item: RoutineItem; index: number } | null {
+	const safeRoutine = routine.length > 0 ? routine : DEFAULT_ROUTINE;
+	const segments = buildRoutineSegments(safeRoutine);
+	const nowMinutes = now.getHours() * 60 + now.getMinutes();
+	if (!isWithinRoutineWindow(nowMinutes, segments)) return null;
+
+	for (let i = 0; i < safeRoutine.length; i++) {
+		const seg = segments[i];
+		if (isMinuteInSegment(nowMinutes, seg.start, seg.end)) {
+			return { item: safeRoutine[i], index: i };
+		}
+	}
+	return null;
+}
+
+export function formatRoutineItemTimeRange(
+	item: RoutineItem,
+	index: number,
+	items: RoutineItem[],
+): string {
+	let end = item.endTime;
+	if (!end && index < items.length - 1) {
+		end = items[index + 1].time;
+	} else if (!end) {
+		end = minutesToTime(timeToMinutes(item.time) + 60);
+	}
+	return `${formatTime12h(item.time)} – ${formatTime12h(end)}`;
+}
+
 export function getRoutineTimeState(routine: RoutineItem[], now: Date) {
 	const safeRoutine = routine.length > 0 ? routine : DEFAULT_ROUTINE;
 	const segments = buildRoutineSegments(safeRoutine);
 	const nowMinutes = now.getHours() * 60 + now.getMinutes();
 	const isSleepMode = !isWithinRoutineWindow(nowMinutes, segments);
+	const current = isSleepMode ? null : getCurrentRoutineItem(safeRoutine, now);
+	const currentItemIndex = current?.index ?? -1;
+	const nextItem = current ? getNextRoutineItem(safeRoutine, currentItemIndex) : null;
+
+	let minutesLeft = 0;
+	if (current) {
+		const seg = segments[currentItemIndex];
+		minutesLeft = minutesUntilSegmentEnd(nowMinutes, seg.start, seg.end);
+	}
 
 	let lineTopPercent = 0;
 	if (!isSleepMode && safeRoutine.length > 1) {
@@ -142,5 +248,15 @@ export function getRoutineTimeState(routine: RoutineItem[], now: Date) {
 		minute: '2-digit',
 	});
 
-	return { safeRoutine, isSleepMode, lineTopPercent, currentTimeStr };
+	return {
+		safeRoutine,
+		isSleepMode,
+		lineTopPercent,
+		currentTimeStr,
+		currentItem: current?.item ?? null,
+		currentItemIndex,
+		nextItem,
+		minutesLeft,
+		timeLeftLabel: formatRoutineTimeLeft(minutesLeft),
+	};
 }

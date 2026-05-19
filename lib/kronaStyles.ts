@@ -107,6 +107,57 @@ export const kronaWidgetHorizontalEdgeFadeRightSx: SxProps = {
 	background: 'linear-gradient(to left, var(--krona-widget-bg) 0%, transparent 100%)',
 };
 
+/** “All projects” / “All notes” chip on widget title links (revealed on widget hover). */
+export const kronaWidgetNavHintSx: SxProps = {
+	display: 'inline-flex',
+	alignItems: 'center',
+	gap: 0.5,
+	flexShrink: 0,
+	borderRadius: '999px',
+	border: '1px solid transparent',
+	maxWidth: 0,
+	minWidth: 0,
+	overflow: 'hidden',
+	opacity: 0,
+	visibility: 'hidden',
+	ml: 0,
+	px: 0,
+	py: 0.35,
+	bgcolor: 'rgba(255, 255, 255, 0.08)',
+	color: 'rgba(255, 255, 255, 0.64)',
+	pointerEvents: 'none',
+	transition:
+		'opacity 0.15s ease, visibility 0.15s ease, max-width 0.15s ease, margin 0.15s ease, padding 0.15s ease, border-color 0.15s ease, background-color 0.2s ease, color 0.2s ease',
+	'& .krona-widget-nav-hint-label': {
+		color: 'inherit',
+		fontSize: 11,
+		fontWeight: 500,
+		whiteSpace: 'nowrap',
+		lineHeight: 1.2,
+	},
+	'& .krona-widget-nav-arrow': {
+		color: 'inherit',
+		flexShrink: 0,
+		transition: 'color 0.2s ease',
+	},
+};
+
+/** Applied from `.krona-dashboard-widget:hover` / `:focus-within`. */
+export const kronaWidgetNavHintRevealSx: SxProps = {
+	opacity: 1,
+	visibility: 'visible',
+	maxWidth: 280,
+	ml: 0.75,
+	px: 1,
+	pointerEvents: 'auto',
+	borderColor: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
+	'&:hover': {
+		bgcolor: 'rgba(255, 255, 255, 0.16)',
+		color: 'rgba(255, 255, 255, 1)',
+		borderColor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
+	},
+};
+
 /** In-widget list rows (tasks, reminders, notes). */
 export const kronaWidgetListItemSx: SxProps = {
 	borderRadius: '12px',
@@ -118,9 +169,9 @@ export const kronaWidgetListItemSx: SxProps = {
 	},
 };
 
-/** 24px padding on widget top and horizontal edges. */
+/** Widget chrome padding (top reduced for tighter dashboard layout). */
 export const kronaWidgetPaddingSx: SxProps = {
-	pt: '24px',
+	pt: '16px',
 	px: '24px',
 	pb: '24px',
 	boxSizing: 'border-box',
@@ -137,7 +188,23 @@ export const kronaMenuSx: SxProps = {
 	overflow: 'hidden',
 };
 
+/** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
+export const kronaControlTextSx: SxProps = {
+	fontSize: 'var(--krona-control-font-size)',
+	fontFamily: 'Poppins, sans-serif',
+	lineHeight: 1.25,
+};
+
+export const kronaToolbarRowSx: SxProps = {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 1,
+	flexWrap: 'wrap',
+	width: '100%',
+};
+
 export const kronaInputSx: SxProps = {
+	...kronaControlTextSx,
 	'--Input-radius': '999px',
 	'--Input-minHeight': 'var(--krona-control-height)',
 	minHeight: 'var(--krona-control-height)',
@@ -145,28 +212,39 @@ export const kronaInputSx: SxProps = {
 	maxHeight: 'var(--krona-control-height)',
 	borderRadius: '999px',
 	bgcolor: 'transparent',
+	border: '1px solid var(--krona-input-border)',
 	borderColor: 'var(--krona-input-border)',
 	color: 'var(--krona-text)',
 	boxShadow: 'none',
-	'& input': { color: 'var(--krona-text)', bgcolor: 'transparent' },
+	'& input': {
+		...kronaControlTextSx,
+		color: 'var(--krona-text)',
+		bgcolor: 'transparent',
+	},
 	'& input::placeholder': { color: 'var(--krona-text-muted)' },
 };
 
-/** Search fields — 64% white border, no shadow. */
+/** Search fields — same 48% control border as inputs. */
 export const kronaSearchInputSx: SxProps = {
 	...kronaInputSx,
-	border: '1px solid rgba(255, 255, 255, 0.64)',
 	boxShadow: 'none',
+};
+
+/** Search field in `KronaSearchCreateToolbar`. */
+export const kronaSearchToolbarInputSx: SxProps = {
+	...kronaSearchInputSx,
+	flex: 1,
+	minWidth: 140,
 };
 
 /** Select / sort controls — 16px radius, 8% fill, 24% hover. */
 export const kronaDropdownControlSx: SxProps = {
 	...kronaInputSx,
 	borderRadius: '16px',
-	border: '1px solid rgba(255, 255, 255, 0.64)',
 	bgcolor: 'rgba(255, 255, 255, 0.08)',
 	boxShadow: 'none',
 	'&:hover': { bgcolor: 'rgba(255, 255, 255, 0.24)' },
+	'& .MuiSelect-button': { ...kronaControlTextSx },
 };
 
 export const kronaDateChipSx: SxProps = {
@@ -233,9 +311,9 @@ export const kronaActiveTaskChipSx: SxProps = {
 };
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
+	...kronaControlTextSx,
 	borderRadius: '999px',
 	fontWeight: 600,
-	fontSize: 16,
 	py: 1.5,
 	px: 2,
 	boxShadow: 'none !important',
@@ -264,6 +342,7 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 });
 
 export const kronaPrimaryButtonSx: SxProps = {
+	...kronaControlTextSx,
 	borderRadius: '999px',
 	fontWeight: 600,
 	minHeight: 'var(--krona-control-height)',
@@ -290,6 +369,13 @@ export const kronaPrimaryIconButtonSx: SxProps = {
 	'& svg': { color: '#fff' },
 };
 
+export const kronaSearchToolbarButtonSx: SxProps = {
+	...kronaPrimaryButtonSx,
+	flexShrink: 0,
+	whiteSpace: 'nowrap',
+	px: 2,
+};
+
 /** Floating action button (e.g. Edit routine). */
 export const kronaPrimaryFabSx: SxProps = {
 	...kronaPrimaryButtonSx,
@@ -305,6 +391,7 @@ export const kronaPrimaryFabSx: SxProps = {
 };
 
 export const kronaSecondaryButtonSx: SxProps = {
+	...kronaControlTextSx,
 	borderRadius: '999px',
 	fontWeight: 600,
 	minHeight: 'var(--krona-control-height)',
@@ -365,12 +452,12 @@ export const kronaTabBarSx: SxProps = {
 
 /** Pill tab inside `kronaTabBarSx` — white label on gradient when active. */
 export const kronaTabButtonSx = (active: boolean): SxProps => ({
+	...kronaControlTextSx,
 	flex: 1,
 	minWidth: 0,
 	border: 'none',
 	cursor: 'pointer',
 	fontWeight: 600,
-	fontSize: { xs: 12, sm: 13 },
 	borderRadius: '999px',
 	px: 1,
 	fontFamily: 'Poppins, sans-serif',

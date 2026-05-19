@@ -23,20 +23,17 @@ import {
 } from '@mui/joy';
 import {
 	Plus,
-	Search as SearchIcon,
-	ArrowUpRight,
-	Zap,
 	Clock3,
 	CalendarDays,
-	ArrowRight,
 	ClipboardList,
-	BarChart3,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
+import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
 import DashboardRoutineWidget from '@/components/dashboard/DashboardRoutineWidget';
+import DashboardPerformanceWidget from '@/components/dashboard/DashboardPerformanceWidget';
 import Logo from '@/components/Logo';
 import Background from '@/components/Background';
 import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
@@ -62,6 +59,7 @@ import {
 } from '@/lib/kronaStyles';
 import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
+import { useTodayTasksFinished } from '@/components/dashboard/useDashboardPerformance';
 import { supabase } from '@/lib/supabaseClient';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
@@ -87,70 +85,6 @@ function greetingPrefix() {
 }
 
 const cardSx = kronaWidgetCardSx;
-
-function WidgetTitle({
-	href,
-	children,
-}: {
-	href?: string;
-	children: React.ReactNode;
-}) {
-	const inner = (
-		<Typography
-			level="title-lg"
-			component={href ? 'span' : 'div'}
-			sx={{
-				color: 'var(--krona-text)',
-				fontWeight: 700,
-				fontFamily: 'Poppins, sans-serif',
-				...(href
-					? {
-							cursor: 'pointer',
-							width: 'fit-content',
-							borderRadius: '10px',
-							px: 0.5,
-							mx: -0.5,
-							transition: 'color 0.2s, background 0.2s',
-							'&:hover': {
-								color: 'var(--krona-text)',
-								background: 'var(--krona-secondary-bg)',
-							},
-						}
-					: {}),
-			}}
-		>
-			{children}
-		</Typography>
-	);
-	if (!href) return inner;
-	return (
-		<NextLink href={href} style={{ textDecoration: 'none' }}>
-			<Box
-				sx={{
-					display: 'inline-flex',
-					alignItems: 'center',
-					gap: 0.5,
-					'& .krona-widget-title-arrow': {
-						opacity: 0,
-						transform: 'translateX(-4px)',
-						transition: 'opacity 0.2s, transform 0.2s',
-					},
-					'&:hover .krona-widget-title-arrow': {
-						opacity: 1,
-						transform: 'translateX(0)',
-					},
-				}}
-			>
-				{inner}
-				<ArrowRight
-					className="krona-widget-title-arrow"
-					size={18}
-					color="rgba(200, 210, 255, 0.95)"
-				/>
-			</Box>
-		</NextLink>
-	);
-}
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
@@ -180,8 +114,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
-	const [taskListScrolled, setTaskListScrolled] = React.useState(false);
-
 	const filteredTasks = React.useMemo(
 		() =>
 			sortedTasks.filter((t) =>
@@ -438,7 +370,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			>
 				<DashboardWidgetHeader
 					widgetId="tasks"
-					title="Tasks"
+					title="My tasks"
 					href="/projects"
 					actions={
 						<IconButton
@@ -451,15 +383,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						</IconButton>
 					}
 				/>
-				<Box sx={{ position: 'relative', mb: 1.5, flexShrink: 0 }}>
-					<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-						<Input
-							startDecorator={<SearchIcon size={16} />}
-							placeholder="Search for a task"
-							value={taskSearch}
-							onChange={(e) => setTaskSearch(e.target.value)}
-							sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 140 }}
-						/>
+				<KronaSearchCreateToolbar
+					searchPlaceholder="Search for a task"
+					searchValue={taskSearch}
+					onSearchChange={setTaskSearch}
+					sx={{ mb: 1.5, flexShrink: 0 }}
+					endSlot={
 						<Select
 							value={sortBy}
 							onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
@@ -470,27 +399,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<Option value="name">Name</Option>
 							<Option value="timeWorked">Time worked</Option>
 						</Select>
-					</Box>
-					{taskListScrolled ? (
-						<Box
-							aria-hidden
-							sx={{
-								position: 'absolute',
-								left: 0,
-								right: 0,
-								bottom: -10,
-								height: 10,
-								pointerEvents: 'none',
-								background:
-									'linear-gradient(to bottom, var(--krona-widget-bg) 0%, transparent 100%)',
-							}}
-						/>
-					) : null}
-				</Box>
-				<DashboardWidgetScrollArea
-					sx={kronaWidgetListScrollSx}
-					onScrollTopChange={(top) => setTaskListScrolled(top > 2)}
-				>
+					}
+				/>
+				<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
 					{tasksLoading ? (
 						<TaskListSkeleton />
 					) : !hasTasks ? (
@@ -683,22 +594,83 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	);
 });
 
+function TodayProgressStat({
+	label,
+	value,
+	unit,
+}: {
+	label: string;
+	value: string;
+	unit?: string;
+}) {
+	return (
+		<Box
+			sx={{
+				flex: 1,
+				minWidth: 0,
+				display: 'flex',
+				flexDirection: 'column',
+				alignItems: 'center',
+				justifyContent: 'center',
+				gap: 0.75,
+				textAlign: 'center',
+			}}
+		>
+			<Typography
+				level="body-xs"
+				sx={{
+					color: 'var(--krona-text-muted)',
+					textTransform: 'uppercase',
+					letterSpacing: '0.06em',
+					fontWeight: 600,
+					fontSize: 10,
+					lineHeight: 1.3,
+				}}
+			>
+				{label}
+			</Typography>
+			<Typography
+				level="h2"
+				sx={{
+					color: 'var(--krona-text)',
+					fontWeight: 800,
+					fontSize: { xs: '24px', md: '28px' },
+					lineHeight: 1.1,
+					whiteSpace: 'nowrap',
+				}}
+			>
+				{value}
+				{unit ? (
+					<Typography component="span" sx={{ fontSize: '13px', fontWeight: 600 }}>
+						{' '}
+						{unit}
+					</Typography>
+				) : null}
+			</Typography>
+		</Box>
+	);
+}
+
+function TodayProgressDivider() {
+	return (
+		<Box
+			sx={{
+				width: '1px',
+				alignSelf: 'stretch',
+				flexShrink: 0,
+				bgcolor: 'var(--krona-surface-border)',
+			}}
+		/>
+	);
+}
+
 const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
-	const { todayTotal, last7Days } = usePomodoroStats();
+	const { todayTotal } = usePomodoroStats();
+	const tasksFinished = useTodayTasksFinished();
 	const safeToday =
 		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
 			? todayTotal
 			: { work: 0, rest: 0 };
-
-	const daysForChart = React.useMemo(() => {
-		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
-		return arr.reverse();
-	}, [last7Days]);
-
-	const maxBar = Math.max(
-		1,
-		...daysForChart.map((d) => Math.max(d.work || 0, d.rest || 0)),
-	);
 
 	const workHrs = (safeToday.work / 3600).toFixed(1);
 	const restHrs = (safeToday.rest / 3600).toFixed(1);
@@ -711,7 +683,7 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 				height: { md: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
-				justifyContent: 'space-between',
+				justifyContent: 'center',
 				pb: '24px',
 			}}
 		>
@@ -725,185 +697,20 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 				sx={{
 					flex: 1,
 					display: 'flex',
-					flexDirection: 'column',
-					gap: 2,
+					alignItems: 'center',
+					gap: { xs: 1.5, md: 2.5 },
 					minHeight: 0,
 				}}
 			>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'flex-end',
-						justifyContent: 'space-between',
-						gap: 1,
-						flex: '0 0 auto',
-						height: 48,
-						minHeight: 48,
-						maxHeight: 48,
-						px: 0.5,
-					}}
-				>
-					{daysForChart.map((d, idx) => {
-						const h = Math.round((d.work / maxBar) * 100);
-						const barKey =
-							typeof d.key === 'string'
-								? d.key
-								: d.date instanceof Date
-									? d.date.toISOString().slice(0, 10)
-									: `d-${idx}`;
-						return (
-							<Box
-								key={barKey}
-								title={barKey}
-								sx={{
-									flex: 1,
-									minWidth: 8,
-									height: `${Math.max(8, h)}%`,
-									borderRadius: '10px',
-									background: 'var(--krona-accent-gradient)',
-									opacity: 0.85,
-								}}
-							/>
-						);
-					})}
-				</Box>
-
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'stretch',
-						gap: 0,
-						flexShrink: 0,
-					}}
-				>
-					<Box sx={{ flex: 1, minWidth: 0, pr: 2 }}>
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								textTransform: 'uppercase',
-								letterSpacing: '0.06em',
-								fontWeight: 600,
-								mb: 0.5,
-							}}
-						>
-							Time worked
-						</Typography>
-						<Typography
-							level="h2"
-							sx={{
-								color: 'var(--krona-text)',
-								fontWeight: 800,
-								fontSize: { xs: '22px', md: '26px' },
-								lineHeight: 1.1,
-							}}
-						>
-							{workHrs}{' '}
-							<Typography component="span" sx={{ fontSize: '12px', fontWeight: 600 }}>
-								hrs
-							</Typography>
-						</Typography>
-					</Box>
-
-					<Box
-						sx={{
-							width: '1px',
-							alignSelf: 'stretch',
-							bgcolor: 'var(--krona-surface-border)',
-							mx: 0.5,
-							flexShrink: 0,
-						}}
-					/>
-
-					<Box sx={{ flex: 1, minWidth: 0, pl: 2 }}>
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								textTransform: 'uppercase',
-								letterSpacing: '0.06em',
-								fontWeight: 600,
-								mb: 0.5,
-							}}
-						>
-							Hours rested
-						</Typography>
-						<Typography
-							level="h2"
-							sx={{
-								color: 'var(--krona-text)',
-								fontWeight: 800,
-								fontSize: { xs: '22px', md: '26px' },
-								lineHeight: 1.1,
-							}}
-						>
-							{restHrs}{' '}
-							<Typography component="span" sx={{ fontSize: '12px', fontWeight: 600 }}>
-								hrs
-							</Typography>
-						</Typography>
-					</Box>
-				</Box>
+				<TodayProgressStat label="Time worked" value={workHrs} unit="hrs" />
+				<TodayProgressDivider />
+				<TodayProgressStat label="Hours rested" value={restHrs} unit="hrs" />
+				<TodayProgressDivider />
+				<TodayProgressStat
+					label="Tasks finished"
+					value={String(tasksFinished)}
+				/>
 			</Box>
-		</DashboardWidgetShell>
-	);
-});
-
-const DashboardPerformanceCard = React.memo(function DashboardPerformanceCard() {
-	const { last7Days } = usePomodoroStats();
-	const daysForChart = React.useMemo(() => {
-		const arr = Array.isArray(last7Days) ? [...last7Days].slice(0, 7) : [];
-		return arr.reverse();
-	}, [last7Days]);
-	const workWeekSeconds = daysForChart.reduce((s, d) => s + (d.work || 0), 0);
-	const avgDailyWork = workWeekSeconds / 7;
-	const avgHours = (avgDailyWork / 3600).toFixed(2);
-
-	const hasData = workWeekSeconds > 0;
-
-	return (
-		<DashboardWidgetShell
-			id="performance"
-			sx={{
-				minHeight: 0,
-				display: 'flex',
-				flexDirection: 'column',
-			}}
-		>
-			<DashboardWidgetHeader
-				widgetId="performance"
-				title="Performance"
-				href="/performance"
-				mb={1}
-			/>
-			{hasData ? (
-				<>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-						<Typography
-							level="h2"
-							sx={{
-								color: 'var(--krona-text)',
-								fontWeight: 700,
-							}}
-						>
-							{avgHours} Hrs
-						</Typography>
-						<Typography sx={{ color: 'rgba(144, 238, 144, 0.95)' }}>
-							<ArrowUpRight size={28} strokeWidth={2.5} />
-						</Typography>
-					</Box>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
-						<Zap size={18} color="#c4b5fd" />
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-							Average daily working time (7d)
-						</Typography>
-					</Box>
-				</>
-			) : (
-				<DashboardWidgetEmpty icon={BarChart3}>
-					Track focus time with the timer to see your performance trends here.
-				</DashboardWidgetEmpty>
-			)}
 		</DashboardWidgetShell>
 	);
 });
@@ -1159,7 +966,7 @@ export default function DashboardHome() {
 
 						<DashboardRemindersWidget />
 
-						<DashboardPerformanceCard />
+						<DashboardPerformanceWidget />
 					</DashboardLayoutProvider>
 				</Box>
 			</Box>

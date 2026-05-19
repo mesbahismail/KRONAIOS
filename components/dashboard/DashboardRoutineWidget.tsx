@@ -5,119 +5,165 @@ import NextLink from 'next/link';
 import { Box, IconButton, Typography } from '@mui/joy';
 import { Moon, Settings } from 'lucide-react';
 import {
+	formatRoutineItemTimeRange,
+	formatTime12h,
 	getRoutineTimeState,
 	routineActivityEmoji,
 	routineActivityLabel,
 } from '@/lib/routine';
-import { kronaSecondaryIconButtonSx, kronaWidgetListScrollSx } from '@/lib/kronaStyles';
+import { kronaSecondaryIconButtonSx, kronaWidgetListItemSx } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
-import { RoutineListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
+import { RoutineCurrentSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
-import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 import { useDashboardRoutine } from '@/components/dashboard/useDashboardRoutine';
 
-function RoutineNowIndicator({ topPercent, timeLabel }: { topPercent: number; timeLabel: string }) {
+function RoutineEmoji({ activity, size = 28 }: { activity: string; size?: number }) {
 	return (
 		<Box
+			component="span"
 			sx={{
-				position: 'absolute',
-				left: 0,
-				right: 0,
-				top: `calc(${topPercent}% - 10px)`,
-				display: 'flex',
-				alignItems: 'center',
-				gap: 1,
-				pointerEvents: 'none',
-				zIndex: 2,
+				fontSize: size,
+				lineHeight: 1,
+				flexShrink: 0,
+				fontFamily:
+					'"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
 			}}
+			aria-hidden
 		>
-			<Typography
-				sx={{
-					flexShrink: 0,
-					color: '#fff',
-					fontWeight: 600,
-					fontFamily: 'Poppins, sans-serif',
-					fontSize: 11,
-					lineHeight: 1.2,
-					background: 'var(--krona-accent-gradient)',
-					borderRadius: '999px',
-					px: 1,
-					py: 0.35,
-					minWidth: 44,
-					textAlign: 'center',
-				}}
-			>
-				{timeLabel}
-			</Typography>
-			<Box
-				sx={{
-					flex: 1,
-					height: '2px',
-					borderRadius: 1,
-					background: 'linear-gradient(90deg, #fff 0%, #534fff 100%)',
-				}}
-			/>
+			{routineActivityEmoji(activity)}
 		</Box>
 	);
 }
 
-function RoutineList({ items }: { items: { time: string; activity: string }[] }) {
+const routineItemCardSx = {
+	...kronaWidgetListItemSx,
+	display: 'flex',
+	alignItems: 'center',
+	gap: 1.25,
+	boxSizing: 'border-box',
+} as const;
+
+function RoutineCurrentBlock({
+	activity,
+	timeRange,
+	timeLeftLabel,
+	nextActivity,
+	nextTime,
+}: {
+	activity: string;
+	timeRange: string;
+	timeLeftLabel: string;
+	nextActivity: string | null;
+	nextTime: string | null;
+}) {
 	return (
-		<Box sx={kronaWidgetListScrollSx}>
-			{items.map((item, idx) => (
-				<Box
-					key={`${item.time}-${idx}`}
+		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+			<Box
+				sx={{
+					...routineItemCardSx,
+					p: 1.5,
+					minHeight: 72,
+				}}
+			>
+				<RoutineEmoji activity={activity} />
+				<Box sx={{ minWidth: 0, flex: 1 }}>
+					<Typography
+						level="title-sm"
+						sx={{
+							color: 'var(--krona-text)',
+							fontWeight: 600,
+							fontFamily: 'Poppins, sans-serif',
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap',
+						}}
+					>
+						{routineActivityLabel(activity)}
+					</Typography>
+					<Typography
+						level="body-xs"
+						sx={{
+							color: 'var(--krona-text-muted)',
+							mt: 0.35,
+							fontWeight: 500,
+						}}
+					>
+						{timeRange}
+					</Typography>
+				</Box>
+				<Typography
+					level="body-xs"
 					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1,
-						minHeight: 28,
+						flexShrink: 0,
+						color: '#fff',
+						fontWeight: 600,
+						fontFamily: 'Poppins, sans-serif',
+						background: 'var(--krona-accent-gradient)',
+						borderRadius: '999px',
+						px: 1,
+						py: 0.35,
+						lineHeight: 1.2,
+						whiteSpace: 'nowrap',
 					}}
 				>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-						<Box
-							component="span"
-							sx={{
-								fontSize: 18,
-								lineHeight: 1,
-								flexShrink: 0,
-							}}
-							aria-hidden
-						>
-							{routineActivityEmoji(item.activity)}
-						</Box>
+					{timeLeftLabel}
+				</Typography>
+			</Box>
+
+			{nextActivity && nextTime ? (
+				<Box
+					sx={{
+						...routineItemCardSx,
+						py: 0.75,
+						px: 1.25,
+						minWidth: 0,
+					}}
+				>
+					<RoutineEmoji activity={nextActivity} size={22} />
+					<Box sx={{ minWidth: 0, flex: 1 }}>
 						<Typography
-							level="body-sm"
+							level="title-sm"
 							sx={{
 								color: 'var(--krona-text)',
-								fontWeight: 500,
+								fontWeight: 600,
 								fontFamily: 'Poppins, sans-serif',
-								lineHeight: 1.3,
 								overflow: 'hidden',
 								textOverflow: 'ellipsis',
 								whiteSpace: 'nowrap',
+								lineHeight: 1.25,
 							}}
 						>
-							{routineActivityLabel(item.activity)}
+							{routineActivityLabel(nextActivity)}
+						</Typography>
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								mt: 0.25,
+								fontWeight: 500,
+								lineHeight: 1.2,
+							}}
+						>
+							Up next
 						</Typography>
 					</Box>
 					<Typography
 						level="body-xs"
 						sx={{
+							flexShrink: 0,
 							color: 'var(--krona-text-muted)',
 							fontWeight: 500,
-							fontFamily: 'Poppins, sans-serif',
-							flexShrink: 0,
+							lineHeight: 1.2,
+							whiteSpace: 'nowrap',
 						}}
 					>
-						{item.time}
+						{formatTime12h(nextTime)}
 					</Typography>
 				</Box>
-			))}
+			) : null}
 		</Box>
 	);
 }
@@ -137,11 +183,16 @@ export default function DashboardRoutineWidget() {
 		[routine, now],
 	);
 
+	const currentItem = timeState?.currentItem;
+	const currentIndex = timeState?.currentItemIndex ?? -1;
+	const nextItem = timeState?.nextItem;
+
 	return (
 		<DashboardWidgetShell
 			id="routine"
 			sx={{
 				minHeight: 0,
+				height: { md: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -150,7 +201,7 @@ export default function DashboardRoutineWidget() {
 				widgetId="routine"
 				title="Routine"
 				href="/routine"
-				mb={1}
+				mb={1.5}
 				actions={
 					<NextLink href="/routine/edit" style={{ display: 'inline-flex' }}>
 						<IconButton
@@ -165,36 +216,32 @@ export default function DashboardRoutineWidget() {
 				}
 			/>
 
-			{loading || !timeState ? (
-				<Box sx={{ flex: 1, minHeight: 0 }}>
-					<RoutineListSkeleton />
-				</Box>
-			) : timeState.isSleepMode ? (
-				<DashboardWidgetEmpty icon={Moon}>Sleep mode</DashboardWidgetEmpty>
-			) : (
-				<Box
-					sx={{
-						flex: 1,
-						minHeight: 0,
-						position: 'relative',
-						overflow: 'hidden',
-					}}
-				>
-					<DashboardWidgetScrollArea
-						sx={{
-							height: '100%',
-							position: 'relative',
-							pr: 0.25,
-						}}
-					>
-						<RoutineNowIndicator
-							topPercent={timeState.lineTopPercent}
-							timeLabel={timeState.currentTimeStr}
-						/>
-						<RoutineList items={timeState.safeRoutine} />
-					</DashboardWidgetScrollArea>
-				</Box>
-			)}
+			<Box
+				sx={{
+					flex: 1,
+					minHeight: 0,
+					display: 'flex',
+					flexDirection: 'column',
+				}}
+			>
+				{loading || !timeState ? (
+					<RoutineCurrentSkeleton />
+				) : timeState.isSleepMode || !currentItem ? (
+					<DashboardWidgetEmpty icon={Moon}>Sleep mode</DashboardWidgetEmpty>
+				) : (
+					<RoutineCurrentBlock
+						activity={currentItem.activity}
+						timeRange={formatRoutineItemTimeRange(
+							currentItem,
+							currentIndex,
+							timeState.safeRoutine,
+						)}
+						timeLeftLabel={timeState.timeLeftLabel}
+						nextActivity={nextItem?.activity ?? null}
+						nextTime={nextItem?.time ?? null}
+					/>
+				)}
+			</Box>
 		</DashboardWidgetShell>
 	);
 }

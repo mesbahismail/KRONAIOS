@@ -24,7 +24,6 @@ import {
 } from '@mui/joy';
 import { styled } from '@mui/joy/styles';
 import {
-	ArrowUpRight,
 	Plus,
 	Check,
 	Edit,
@@ -44,6 +43,7 @@ import {
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import KronaListDivider from '@/components/krona/KronaListDivider';
+import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
@@ -51,6 +51,7 @@ import {
 	kronaInputSx,
 	kronaMenuItemDeleteSx,
 	kronaMenuSx,
+	kronaPrimaryButtonSx,
 	kronaSearchInputSx,
 } from '@/lib/kronaStyles';
 
@@ -218,6 +219,9 @@ export default function App() {
 	const [newProjectReminder, setNewProjectReminder] = React.useState(false);
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
+	const [taskSearch, setTaskSearch] = React.useState('');
+	const [showAddTaskForm, setShowAddTaskForm] = React.useState(false);
+	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
 	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
 		number | null
 	>(null);
@@ -654,6 +658,7 @@ export default function App() {
 		})();
 		setNewTask('');
 		setNewTaskTime(0);
+		setShowAddTaskForm(false);
 	};
 
 	// Open task time modal
@@ -943,6 +948,15 @@ export default function App() {
 	};
 
 	const selectedProject = projects[selectedProjectIdx];
+	const taskQuery = taskSearch.trim().toLowerCase();
+	const matchesTaskSearch = React.useCallback(
+		(task: Task) => !taskQuery || task.text.toLowerCase().includes(taskQuery),
+		[taskQuery],
+	);
+	const filteredPendingTasks =
+		selectedProject?.tasks.pending.filter(matchesTaskSearch) ?? [];
+	const filteredDoneTasks =
+		selectedProject?.tasks.done.filter(matchesTaskSearch) ?? [];
 
 	// Resizable divider state (md+ only)
 	const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -1077,33 +1091,20 @@ export default function App() {
 									</Box>
 								) : (
 									<>
-								{/* Search bar */}
-								<Box sx={{ mb: '20px' }}>
-									<Input
-									placeholder="Search projects"
-									startDecorator={
-										<SearchIcon size={18} color="rgba(255,255,255,0.64)" />
-									}
-									value={projectSearch}
-									onChange={(e) => setProjectSearch(e.target.value)}
-									sx={{
-										...kronaSearchInputSx,
-										fontFamily: "'Poppins', Poppins, sans-serif",
-										fontSize: 15,
-										color: '#fff',
-										'& input': { color: '#fff' },
-										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
-									}}
+								<KronaSearchCreateToolbar
+									searchPlaceholder="Search projects"
+									searchValue={projectSearch}
+									onSearchChange={setProjectSearch}
+									createLabel="Create New"
+									onCreate={() => setAddProjectOpen(true)}
+									sx={{ mb: 2 }}
 								/>
-							</Box>
 
-							<KronaListDivider label="Pending" />
 							<Box
 								sx={{
 									display: 'flex',
 									flexDirection: 'column',
 									gap: 1,
-									mt: '20px',
 								}}
 							>
 								{filteredPendingProjects.map((project, idx) => {
@@ -1357,29 +1358,6 @@ export default function App() {
 								</Box>
 							)}
 
-							{/* New Project Button at the bottom */}
-								<Box sx={{ mt: 'auto', pt: 2 }}>
-								<Button
-									fullWidth
-									variant="solid"
-									sx={{
-										borderRadius: '999px',
-										fontWeight: 500,
-										fontSize: 16,
-										height: 48,
-										textTransform: 'none',
-										background: 'var(--krona-accent-gradient)',
-										color: '#fff',
-										'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-									}}
-									startDecorator={<Plus size={20} />}
-									onClick={() => setAddProjectOpen(true)}
-								>
-									Add Project
-								</Button>
-								</Box>
 									</>
 								)}
 
@@ -1416,7 +1394,7 @@ background: 'var(--krona-accent-gradient-hover)',
 											sx={{
 												mb: 2,
 												bgcolor: 'transparent',
-												border: '1px solid rgba(255,255,255,0.64)',
+												border: '1px solid var(--krona-input-border)',
 												borderRadius: '110px',
 												height: '48px',
 												color: '#fff',
@@ -1447,7 +1425,7 @@ background: 'var(--krona-accent-gradient-hover)',
 												placeholder="Deadline"
 												sx={{
 													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
+													border: '1px solid var(--krona-input-border)',
 													borderRadius: '110px',
 													height: '48px',
 													color: '#fff',
@@ -1572,7 +1550,7 @@ background: 'var(--krona-accent-gradient-hover)',
 											sx={{
 												mb: 2,
 												bgcolor: 'transparent',
-												border: '1px solid rgba(255,255,255,0.64)',
+												border: '1px solid var(--krona-input-border)',
 												borderRadius: '110px',
 												height: '48px',
 												color: '#fff',
@@ -1603,7 +1581,7 @@ background: 'var(--krona-accent-gradient-hover)',
 												placeholder="Deadline"
 												sx={{
 													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
+													border: '1px solid var(--krona-input-border)',
 													borderRadius: '110px',
 													height: '48px',
 													color: '#fff',
@@ -1767,7 +1745,7 @@ background: 'var(--krona-accent-gradient-hover)',
 													slotProps={{ input: { min: 0, step: 0.5 } }}
 													sx={{
 														bgcolor: 'transparent',
-														border: '1px solid rgba(255,255,255,0.64)',
+														border: '1px solid var(--krona-input-border)',
 														borderRadius: '110px',
 														height: '48px',
 														color: '#fff',
@@ -1800,7 +1778,7 @@ background: 'var(--krona-accent-gradient-hover)',
 														}
 														sx={{
 															bgcolor: 'transparent',
-															border: '1px solid rgba(255,255,255,0.64)',
+															border: '1px solid var(--krona-input-border)',
 															borderRadius: '110px',
 															height: '48px',
 															color: '#fff',
@@ -1821,7 +1799,7 @@ background: 'var(--krona-accent-gradient-hover)',
 														slotProps={{ input: { min: 0.5, step: 0.5 } }}
 														sx={{
 															bgcolor: 'transparent',
-															border: '1px solid rgba(255,255,255,0.64)',
+															border: '1px solid var(--krona-input-border)',
 															borderRadius: '110px',
 															height: '48px',
 															color: '#fff',
@@ -1924,7 +1902,7 @@ background: 'var(--krona-accent-gradient-hover)',
 												slotProps={{ input: { min: 0, step: 0.5 } }}
 												sx={{
 													bgcolor: 'transparent',
-													border: '1px solid rgba(255,255,255,0.64)',
+													border: '1px solid var(--krona-input-border)',
 													borderRadius: '110px',
 													height: '48px',
 													color: '#fff',
@@ -2219,64 +2197,73 @@ background: 'var(--krona-accent-gradient-hover)',
 								</Box>
 							</Box>
 
-							{/* Add Task Input */}
-							<Box
-								sx={{
-									display: 'flex',
-									gap: '24px',
-									mb: 3,
-									flexDirection: { xs: 'column', md: 'row' },
+							<KronaSearchCreateToolbar
+								searchPlaceholder="Search tasks"
+								searchValue={taskSearch}
+								onSearchChange={setTaskSearch}
+								createLabel="Create New"
+								onCreate={() => {
+									setShowAddTaskForm(true);
+									requestAnimationFrame(() => addTaskInputRef.current?.focus());
 								}}
-							>
-								<Input
-									placeholder="Add new task"
-									startDecorator={
-										<Plus size={18} color="rgba(255,255,255,0.64)" />
-									}
-									value={newTask}
-									onChange={(e) => setNewTask(e.target.value)}
-									onKeyDown={(e) => {
-										if (e.key === 'Enter') handleAddTask();
-									}}
+								sx={{ mb: showAddTaskForm ? 1.5 : 3 }}
+							/>
+							{showAddTaskForm ? (
+								<Box
 									sx={{
-										...kronaSearchInputSx,
-										flex: 1,
-										color: '#fff',
-										'& input': { color: '#fff' },
-										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
-										'--Input-focusedThickness': '0px',
-										'&::before': { border: 'none' },
+										display: 'flex',
+										gap: 1,
+										mb: 3,
+										flexDirection: { xs: 'column', md: 'row' },
 									}}
-								/>
-								<Input
-									placeholder="Hours"
-									type="number"
-									startDecorator={
-										<Clock size={16} color="rgba(255,255,255,0.64)" />
-									}
-									value={newTaskTime || ''}
-									onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
-									onKeyDown={(e) => {
-										if (e.key === 'Enter') handleAddTask();
-									}}
-									slotProps={{
-										input: {
-											min: 0,
-											step: 0.5,
-										},
-									}}
-									sx={{
-										...kronaSearchInputSx,
-										width: { xs: '100%', md: '160px' },
-										flexShrink: 0,
-										color: '#fff',
-										'& input': { color: '#fff' },
-										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
-										'--Input-focusedThickness': '0px',
-										'&::before': { border: 'none' },
-									}}
-								/>
-							</Box>
+								>
+									<Input
+										placeholder="Task name"
+										slotProps={{ input: { ref: addTaskInputRef } }}
+										value={newTask}
+										onChange={(e) => setNewTask(e.target.value)}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter') handleAddTask();
+										}}
+										sx={{
+											...kronaSearchInputSx,
+											flex: 1,
+											color: '#fff',
+											'& input': { color: '#fff' },
+											'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										}}
+									/>
+									<Input
+										placeholder="Hours"
+										type="number"
+										startDecorator={
+											<Clock size={16} color="rgba(255,255,255,0.64)" />
+										}
+										value={newTaskTime || ''}
+										onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter') handleAddTask();
+										}}
+										slotProps={{
+											input: {
+												min: 0,
+												step: 0.5,
+											},
+										}}
+										sx={{
+											...kronaSearchInputSx,
+											width: { xs: '100%', md: '160px' },
+											flexShrink: 0,
+											color: '#fff',
+											'& input': { color: '#fff' },
+											'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										}}
+									/>
+									<Button onClick={handleAddTask} sx={kronaPrimaryButtonSx}>
+										Add
+									</Button>
+								</Box>
+							) : null}
 
 							{/* Empty State Logic */}
 							{selectedProject &&
@@ -2319,67 +2306,79 @@ background: 'var(--krona-accent-gradient-hover)',
 									(selectedProject.tasks.pending.length > 0 ||
 										selectedProject.tasks.done.length > 0) && (
 										<>
-											<KronaListDivider label="Pending tasks" />
-											<Box sx={{ mt: '20px' }}>
-												{selectedProject?.tasks.pending.map((task, index) => (
-													<TaskItem
-														key={index}
-														task={task}
-														completed={false}
-														onComplete={() => handleCompleteTask(index)}
-														onEdit={() =>
-															handleEditTask('pending', index, task.text)
-														}
-														onDelete={() => handleDeleteTask('pending', index)}
-														onSetTime={() =>
-															handleOpenTaskTimeModal('pending', index)
-														}
-														editing={
-															editingTaskIdx?.type === 'pending' &&
-															editingTaskIdx.idx === index
-														}
-														editingText={editingTaskText}
-														setEditingText={setEditingTaskText}
-														onSaveEdit={(text) =>
-															handleSaveTask('pending', index, text)
-														}
-														onCancelEdit={handleCancelTaskEdit}
-														formatTaskTime={formatTaskTime}
-													/>
-												))}
-											</Box>
+											{filteredPendingTasks.length > 0 ? (
+												<>
+													<KronaListDivider label="Pending tasks" />
+													<Box sx={{ mt: '20px' }}>
+														{selectedProject.tasks.pending.map((task, index) => {
+															if (!matchesTaskSearch(task)) return null;
+															return (
+																<TaskItem
+																	key={index}
+																	task={task}
+																	completed={false}
+																	onComplete={() => handleCompleteTask(index)}
+																	onEdit={() =>
+																		handleEditTask('pending', index, task.text)
+																	}
+																	onDelete={() => handleDeleteTask('pending', index)}
+																	onSetTime={() =>
+																		handleOpenTaskTimeModal('pending', index)
+																	}
+																	editing={
+																		editingTaskIdx?.type === 'pending' &&
+																		editingTaskIdx.idx === index
+																	}
+																	editingText={editingTaskText}
+																	setEditingText={setEditingTaskText}
+																	onSaveEdit={(text) =>
+																		handleSaveTask('pending', index, text)
+																	}
+																	onCancelEdit={handleCancelTaskEdit}
+																	formatTaskTime={formatTaskTime}
+																/>
+															);
+														})}
+													</Box>
+												</>
+											) : null}
 
-											<Box sx={{ mt: '20px' }}>
-												<KronaListDivider label="Done tasks" />
+											{filteredDoneTasks.length > 0 ? (
 												<Box sx={{ mt: '20px' }}>
-													{selectedProject?.tasks.done.map((task, index) => (
-														<TaskItem
-															key={index}
-															task={task}
-															completed={true}
-															onComplete={() => handleUncompleteTask(index)}
-															onEdit={() =>
-																handleEditTask('done', index, task.text)
-															}
-															onDelete={() => handleDeleteTask('done', index)}
-															onSetTime={() =>
-																handleOpenTaskTimeModal('done', index)
-															}
-															editing={
-																editingTaskIdx?.type === 'done' &&
-																editingTaskIdx.idx === index
-															}
-															editingText={editingTaskText}
-															setEditingText={setEditingTaskText}
-															onSaveEdit={(text) =>
-																handleSaveTask('done', index, text)
-															}
-															onCancelEdit={handleCancelTaskEdit}
-															formatTaskTime={formatTaskTime}
-														/>
-													))}
+													<KronaListDivider label="Done tasks" />
+													<Box sx={{ mt: '20px' }}>
+														{selectedProject.tasks.done.map((task, index) => {
+															if (!matchesTaskSearch(task)) return null;
+															return (
+																<TaskItem
+																	key={index}
+																	task={task}
+																	completed={true}
+																	onComplete={() => handleUncompleteTask(index)}
+																	onEdit={() =>
+																		handleEditTask('done', index, task.text)
+																	}
+																	onDelete={() => handleDeleteTask('done', index)}
+																	onSetTime={() =>
+																		handleOpenTaskTimeModal('done', index)
+																	}
+																	editing={
+																		editingTaskIdx?.type === 'done' &&
+																		editingTaskIdx.idx === index
+																	}
+																	editingText={editingTaskText}
+																	setEditingText={setEditingTaskText}
+																	onSaveEdit={(text) =>
+																		handleSaveTask('done', index, text)
+																	}
+																	onCancelEdit={handleCancelTaskEdit}
+																	formatTaskTime={formatTaskTime}
+																/>
+															);
+														})}
+													</Box>
 												</Box>
-											</Box>
+											) : null}
 										</>
 									)}
 							</Box>
@@ -2581,65 +2580,22 @@ function TaskItem({
 				/>
 			) : (
 				<Box
-					sx={{
-						flex: 1,
-						display: 'flex',
-						flexDirection: 'column',
-						gap: 0.5,
-						minWidth: 0,
-						'&:hover .krona-task-nav-hint': { opacity: 1 },
-						'&:hover .krona-task-nav-arrow': { width: 20, height: 20 },
-					}}
+					sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}
 				>
-					<Box
+					<Typography
+						level="body-md"
 						sx={{
-							display: 'flex',
-							alignItems: 'center',
-							gap: 0.75,
-							minWidth: 0,
+							userSelect: 'text',
+							color: '#fff',
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap',
 							cursor: 'pointer',
 						}}
 						onClick={onEdit}
 					>
-						<Typography
-							level="body-md"
-							sx={{
-								userSelect: 'text',
-								color: '#fff',
-								overflow: 'hidden',
-								textOverflow: 'ellipsis',
-								whiteSpace: 'nowrap',
-							}}
-						>
-							{task.text}
-						</Typography>
-						<Box
-							className="krona-task-nav-hint"
-							sx={{
-								display: 'inline-flex',
-								alignItems: 'center',
-								gap: 0.5,
-								flexShrink: 0,
-								opacity: 0,
-								transition: 'opacity 0.2s ease',
-								pointerEvents: 'none',
-							}}
-						>
-							<Typography
-								level="body-xs"
-								sx={{ color: 'rgba(255,255,255,0.64)', fontSize: 11, whiteSpace: 'nowrap' }}
-							>
-								All projects
-							</Typography>
-							<ArrowUpRight
-								className="krona-task-nav-arrow"
-								size={16}
-								color="rgba(255,255,255,0.92)"
-								style={{ transition: 'width 0.2s ease, height 0.2s ease', flexShrink: 0 }}
-								aria-hidden
-							/>
-						</Box>
-					</Box>
+						{task.text}
+					</Typography>
 					{timeDisplay && (
 						<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 							<Clock size={14} color="rgba(255,255,255,0.64)" />

@@ -4,16 +4,19 @@ import * as React from 'react';
 import NextLink from 'next/link';
 import { Box, IconButton, Typography } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
-import { ArrowRight, GripVertical } from 'lucide-react';
+import { ArrowUpRight, GripVertical } from 'lucide-react';
 import {
 	kronaMenuSx,
 	kronaSecondaryIconButtonSx,
 	kronaWidgetCardSx,
+	kronaWidgetNavHintRevealSx,
+	kronaWidgetNavHintSx,
 	kronaWidgetPaddingSx,
 } from '@/lib/kronaStyles';
 import {
 	canSwapWidgets,
 	parseDragWidgetId,
+	resolveDashboardWidgetNavHint,
 	type DashboardWidgetId,
 } from '@/lib/dashboardLayout';
 import {
@@ -160,9 +163,12 @@ export function DashboardWidgetShell({
 							? '2px dashed color-mix(in srgb, var(--krona-text) 28%, transparent)'
 							: 'none',
 					outlineOffset: -2,
-					'&:hover .krona-widget-drag-handle': {
-						opacity: 1,
-					},
+					'&:hover .krona-widget-drag-handle, &:focus-within .krona-widget-drag-handle':
+						{
+							opacity: 1,
+						},
+					'&:hover .krona-widget-nav-hint, &:focus-within .krona-widget-nav-hint':
+						kronaWidgetNavHintRevealSx,
 				},
 				...(sx ? [sx] : []),
 			] as SxProps}
@@ -174,9 +180,11 @@ export function DashboardWidgetShell({
 
 function DashboardWidgetTitle({
 	href,
+	navHint,
 	children,
 }: {
 	href?: string;
+	navHint?: string;
 	children: React.ReactNode;
 }) {
 	const inner = (
@@ -188,17 +196,24 @@ function DashboardWidgetTitle({
 				fontWeight: 700,
 				fontFamily: 'Poppins, sans-serif',
 				lineHeight: 1.2,
+				minWidth: 0,
+				overflow: 'hidden',
+				textOverflow: 'ellipsis',
+				whiteSpace: 'nowrap',
 				...(href
 					? {
 							cursor: 'pointer',
-							width: 'fit-content',
-							borderRadius: '10px',
-							px: 0.5,
-							mx: -0.5,
-							transition: 'color 0.2s, background 0.2s',
-							'&:hover': {
-								background: 'var(--krona-secondary-bg)',
-							},
+							...(navHint
+								? {}
+								: {
+										borderRadius: '10px',
+										px: 0.5,
+										mx: -0.5,
+										transition: 'color 0.2s, background 0.2s',
+										'&:hover': {
+											background: 'var(--krona-secondary-bg)',
+										},
+									}),
 						}
 					: {}),
 			}}
@@ -209,28 +224,31 @@ function DashboardWidgetTitle({
 
 	if (!href) return inner;
 
+	const linkBody = (
+		<Box
+			sx={{
+				display: 'inline-flex',
+				alignItems: 'center',
+				gap: 0,
+				minWidth: 0,
+				maxWidth: '100%',
+			}}
+		>
+			{inner}
+			{navHint ? (
+				<Box className="krona-widget-nav-hint" sx={kronaWidgetNavHintSx}>
+					<Typography level="body-xs" className="krona-widget-nav-hint-label">
+						{navHint}
+					</Typography>
+					<ArrowUpRight className="krona-widget-nav-arrow" size={16} aria-hidden />
+				</Box>
+			) : null}
+		</Box>
+	);
+
 	return (
-		<NextLink href={href} style={{ textDecoration: 'none' }}>
-			<Box
-				sx={{
-					display: 'inline-flex',
-					alignItems: 'center',
-					gap: 0.5,
-					'& .krona-widget-title-arrow': {
-						opacity: 0,
-						transition: 'opacity 0.2s',
-					},
-					'&:hover .krona-widget-title-arrow': { opacity: 1 },
-				}}
-			>
-				{inner}
-				<ArrowRight
-					className="krona-widget-title-arrow"
-					size={16}
-					color="var(--krona-text-muted)"
-					aria-hidden
-				/>
-			</Box>
+		<NextLink href={href} style={{ textDecoration: 'none', minWidth: 0, maxWidth: '100%' }}>
+			{linkBody}
 		</NextLink>
 	);
 }
@@ -239,15 +257,19 @@ export function DashboardWidgetHeader({
 	widgetId,
 	title,
 	href,
+	navHint,
 	actions,
 	mb = 1.5,
 }: {
 	widgetId: DashboardWidgetId;
 	title: React.ReactNode;
 	href?: string;
+	navHint?: string;
 	actions?: React.ReactNode;
 	mb?: number;
 }) {
+	const resolvedNavHint = resolveDashboardWidgetNavHint(widgetId, href, navHint);
+
 	return (
 		<Box
 			sx={{
@@ -257,9 +279,14 @@ export function DashboardWidgetHeader({
 				mb,
 				gap: 1,
 				flexShrink: 0,
+				minWidth: 0,
 			}}
 		>
-			<DashboardWidgetTitle href={href}>{title}</DashboardWidgetTitle>
+			<Box sx={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+				<DashboardWidgetTitle href={href} navHint={resolvedNavHint}>
+					{title}
+				</DashboardWidgetTitle>
+			</Box>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
 				<DashboardWidgetDragHandle id={widgetId} />
 				{actions}

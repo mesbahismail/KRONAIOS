@@ -9,18 +9,17 @@ import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
 import {
 	kronaPrimaryIconButtonSx,
 	kronaWidgetListItemSx,
+	kronaWidgetListScrollSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
-import { NotesCarouselSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
-import DashboardHorizontalScrollArea from '@/components/dashboard/DashboardHorizontalScrollArea';
+import { NotesListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
+import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 
-const NOTES_FETCH_LIMIT = 12;
-/** ~3 cards visible with a peek of the 4th (gap 12px × 3 between slots). */
-const NOTE_CARD_WIDTH = 'calc((100% - 36px) / 3.25)';
+const NOTES_FETCH_LIMIT = 6;
 
 export default function DashboardNotesWidget() {
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
@@ -79,70 +78,61 @@ export default function DashboardNotesWidget() {
 			/>
 
 			{loading ? (
-				<NotesCarouselSkeleton />
+				<NotesListSkeleton />
 			) : notes.length > 0 ? (
-				<DashboardHorizontalScrollArea
+				<Box
 					sx={{
-						gap: 1.5,
-						minHeight: 72,
-						scrollSnapType: 'x proximity',
-						pb: 0.25,
+						flex: 1,
+						minHeight: 0,
+						display: 'flex',
+						flexDirection: 'column',
 					}}
 				>
-					{notes.map((note) => (
-						<Box
-							key={note.id}
-							component={NextLink}
-							href={`/notes?id=${note.id}`}
-							sx={{
-								flex: '0 0 auto',
-								width: NOTE_CARD_WIDTH,
-								minWidth: 112,
-								maxWidth: 200,
-								scrollSnapAlign: 'start',
-								textDecoration: 'none',
-								color: 'inherit',
-							}}
-						>
-							<Box
-								sx={{
-									...kronaWidgetListItemSx,
-									height: '100%',
-									minHeight: 72,
-									p: 1.25,
-									display: 'flex',
-									flexDirection: 'column',
-									gap: 0.35,
-									boxSizing: 'border-box',
-								}}
+					<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
+						{notes.map((note) => (
+							<NextLink
+								key={note.id}
+								href={`/notes?id=${note.id}`}
+								style={{ textDecoration: 'none' }}
 							>
-								<Typography
-									level="title-sm"
+								<Box
 									sx={{
-										color: 'var(--krona-text)',
-										fontWeight: 600,
-										overflow: 'hidden',
-										textOverflow: 'ellipsis',
-										whiteSpace: 'nowrap',
+										...kronaWidgetListItemSx,
+										p: 1.25,
+										display: 'flex',
+										flexDirection: 'column',
+										gap: 0.35,
+										boxSizing: 'border-box',
 									}}
 								>
-									{noteTitle(note.title, note.body)}
-								</Typography>
-								<Typography
-									level="body-xs"
-									sx={{
-										color: 'var(--krona-text-muted)',
-										overflow: 'hidden',
-										textOverflow: 'ellipsis',
-										whiteSpace: 'nowrap',
-									}}
-								>
-									{notePreview(note.body, 64)}
-								</Typography>
-							</Box>
-						</Box>
-					))}
-				</DashboardHorizontalScrollArea>
+									<Typography
+										level="title-sm"
+										sx={{
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										{noteTitle(note.title, note.body)}
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{
+											color: 'var(--krona-text-muted)',
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										{notePreview(note.body, 64)}
+									</Typography>
+								</Box>
+							</NextLink>
+						))}
+					</DashboardWidgetScrollArea>
+				</Box>
 			) : (
 				<DashboardWidgetEmpty icon={FileText}>
 					Capture ideas, specs, and meeting notes in one place.

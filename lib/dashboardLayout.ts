@@ -10,6 +10,25 @@ export const DASHBOARD_WIDGET_IDS = [
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
 
+/** Hover label beside widget title when the header links to a full page. */
+export const DASHBOARD_WIDGET_NAV_HINTS: Partial<Record<DashboardWidgetId, string>> = {
+	tasks: 'All projects',
+	notes: 'All notes',
+	routine: 'View routine',
+	reminders: 'All reminders',
+	'work-hours': 'View performance',
+	performance: 'All performance',
+};
+
+export function resolveDashboardWidgetNavHint(
+	widgetId: DashboardWidgetId,
+	href?: string,
+	navHint?: string,
+): string | undefined {
+	if (!href) return undefined;
+	return navHint ?? DASHBOARD_WIDGET_NAV_HINTS[widgetId] ?? 'View all';
+}
+
 export type DashboardWidgetPlacement = {
 	gridColumn: { xs: string; md: string };
 	gridRow: { md: string };

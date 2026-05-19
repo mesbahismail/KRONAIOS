@@ -1,0 +1,116 @@
+'use client';
+
+import * as React from 'react';
+import { Box, Typography } from '@mui/joy';
+import { ArrowDown, ArrowUp, BarChart3, Zap } from 'lucide-react';
+import { usePomodoroStats } from '@/components/PomodoroContext';
+import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
+import {
+	DashboardWidgetHeader,
+	DashboardWidgetShell,
+} from '@/components/dashboard/DashboardWidgetChrome';
+import {
+	computeAvgDailyWorkHours,
+	computeWorkTrendVsPreviousDay,
+} from '@/lib/performanceMetrics';
+
+const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
+const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
+
+export default function DashboardPerformanceWidget() {
+	const { last7Days } = usePomodoroStats();
+
+	const avgHours = React.useMemo(() => {
+		return computeAvgDailyWorkHours(last7Days).toFixed(2);
+	}, [last7Days]);
+
+	const trend = React.useMemo(
+		() => computeWorkTrendVsPreviousDay(last7Days),
+		[last7Days],
+	);
+
+	const hasData = React.useMemo(() => {
+		const days = Array.isArray(last7Days) ? last7Days : [];
+		return days.some((d) => (d.work || 0) > 0);
+	}, [last7Days]);
+
+	return (
+		<DashboardWidgetShell
+			id="performance"
+			sx={{
+				minHeight: 0,
+				height: { md: '100%' },
+				display: 'flex',
+				flexDirection: 'column',
+			}}
+		>
+			<DashboardWidgetHeader
+				widgetId="performance"
+				title="My performance"
+				href="/performance"
+				mb={0}
+			/>
+			<Box
+				sx={{
+					flex: 1,
+					minHeight: 0,
+					display: 'flex',
+					flexDirection: 'column',
+					justifyContent: 'center',
+					alignItems: 'center',
+					textAlign: 'center',
+				}}
+			>
+				{hasData ? (
+					<Box
+						sx={{
+							display: 'flex',
+							flexDirection: 'column',
+							alignItems: 'center',
+							gap: 1,
+						}}
+					>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+							<Typography
+								level="h2"
+								sx={{
+									color: 'var(--krona-text)',
+									fontWeight: 700,
+								}}
+							>
+								{avgHours} Hrs
+							</Typography>
+							{trend === 'up' ? (
+								<Typography
+									component="span"
+									sx={{ color: TREND_UP_COLOR, display: 'flex' }}
+									aria-label="Up from yesterday"
+								>
+									<ArrowUp size={28} strokeWidth={2.5} />
+								</Typography>
+							) : trend === 'down' ? (
+								<Typography
+									component="span"
+									sx={{ color: TREND_DOWN_COLOR, display: 'flex' }}
+									aria-label="Down from yesterday"
+								>
+									<ArrowDown size={28} strokeWidth={2.5} />
+								</Typography>
+							) : null}
+						</Box>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+							<Zap size={18} color="#c4b5fd" aria-hidden />
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+								Average daily working time (7d)
+							</Typography>
+						</Box>
+					</Box>
+				) : (
+					<DashboardWidgetEmpty icon={BarChart3}>
+						Track focus time with the timer to see your performance trends here.
+					</DashboardWidgetEmpty>
+				)}
+			</Box>
+		</DashboardWidgetShell>
+	);
+}

@@ -89,6 +89,75 @@ export function formatNoteEditorTimestamp(updatedAt: string): string {
 	});
 }
 
+const CHECKLIST_RE = /^- \[([ xX])\] (.*)$/;
+
+export type ChecklistLine = {
+	lineIndex: number;
+	checked: boolean;
+	text: string;
+};
+
+export function parseChecklistLines(body: string): ChecklistLine[] {
+	const lines = body.split('\n');
+	const items: ChecklistLine[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const match = lines[i].match(CHECKLIST_RE);
+		if (!match) continue;
+		items.push({
+			lineIndex: i,
+			checked: match[1].toLowerCase() === 'x',
+			text: match[2],
+		});
+	}
+	return items;
+}
+
+function formatChecklistLine(checked: boolean, text: string) {
+	return `- [${checked ? 'x' : ' '}] ${text}`;
+}
+
+export function toggleChecklistLine(body: string, lineIndex: number): string {
+	const lines = body.split('\n');
+	const match = lines[lineIndex]?.match(CHECKLIST_RE);
+	if (!match) return body;
+	const checked = match[1].toLowerCase() === 'x';
+	lines[lineIndex] = formatChecklistLine(!checked, match[2]);
+	return lines.join('\n');
+}
+
+export function setChecklistItemText(body: string, lineIndex: number, text: string): string {
+	const lines = body.split('\n');
+	const match = lines[lineIndex]?.match(CHECKLIST_RE);
+	if (!match) return body;
+	const checked = match[1].toLowerCase() === 'x';
+	lines[lineIndex] = formatChecklistLine(checked, text);
+	return lines.join('\n');
+}
+
+export function removeChecklistLine(body: string, lineIndex: number): string {
+	const lines = body.split('\n');
+	if (!lines[lineIndex]?.match(CHECKLIST_RE)) return body;
+	lines.splice(lineIndex, 1);
+	return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+export function addChecklistItem(body: string, text = ''): string {
+	const trimmed = body.replace(/\s+$/, '');
+	const line = formatChecklistLine(false, text);
+	if (!trimmed) return `${line}\n`;
+	return `${trimmed}\n${line}\n`;
+}
+
+export function insertChecklistAtCursor(body: string, cursorLine: number): string {
+	const lines = body.split('\n');
+	const insert = formatChecklistLine(false, '');
+	if (cursorLine < 0 || cursorLine >= lines.length) {
+		return addChecklistItem(body);
+	}
+	lines.splice(cursorLine, 0, insert);
+	return lines.join('\n');
+}
+
 /** First line of body for list preview (skips checkbox markers). */
 export function noteListPreview(body: string, maxLen = 72): string {
 	const lines = body.split('\n');

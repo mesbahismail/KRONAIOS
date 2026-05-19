@@ -870,7 +870,7 @@ export default function RemindersPage() {
 											width: 600,
 											maxWidth: '100%',
 											bgcolor: 'transparent',
-											border: '1px solid rgba(255,255,255,0.48)',
+											border: '1px solid var(--krona-input-border)',
 											fontSize: 16,
 											height: 48,
 											minHeight: 48,

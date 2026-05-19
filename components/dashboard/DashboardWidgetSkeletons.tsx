@@ -1,9 +1,11 @@
 'use client';
 
 import { Box, Skeleton } from '@mui/joy';
-import { kronaSkeletonSx, kronaWidgetListItemSx } from '@/lib/kronaStyles';
-const NOTE_CARD_WIDTH = 'calc((100% - 36px) / 3.25)';
-
+import {
+	kronaSkeletonSx,
+	kronaWidgetListGap,
+	kronaWidgetListItemSx,
+} from '@/lib/kronaStyles';
 function LineSkeleton({
 	width,
 	height = 12,
@@ -58,46 +60,28 @@ export function TaskListSkeleton({ count = 4 }: { count?: number }) {
 	);
 }
 
-export function NotesCarouselSkeleton({ count = 4 }: { count?: number }) {
+export function NotesListSkeleton({ count = 4 }: { count?: number }) {
 	return (
 		<Box
-			aria-busy="true"
+			sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+			aria-busy
 			aria-label="Loading notes"
-			sx={{
-				display: 'flex',
-				flexDirection: 'row',
-				gap: 1.5,
-				minHeight: 72,
-				overflowX: 'hidden',
-				pb: 0.25,
-			}}
 		>
 			{Array.from({ length: count }, (_, i) => (
 				<Box
 					key={i}
 					sx={{
-						flex: '0 0 auto',
-						width: NOTE_CARD_WIDTH,
-						minWidth: 112,
-						maxWidth: 200,
+						...kronaWidgetListItemSx,
+						p: 1.25,
+						display: 'flex',
+						flexDirection: 'column',
+						gap: 0.75,
+						pointerEvents: 'none',
+						boxSizing: 'border-box',
 					}}
 				>
-					<Box
-						sx={{
-							...kronaWidgetListItemSx,
-							minHeight: 72,
-							height: '100%',
-							p: 1.25,
-							display: 'flex',
-							flexDirection: 'column',
-							gap: 0.75,
-							boxSizing: 'border-box',
-							pointerEvents: 'none',
-						}}
-					>
-						<LineSkeleton width={i % 2 === 0 ? '80%' : '65%'} height={14} />
-						<LineSkeleton width="90%" height={10} />
-					</Box>
+					<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} />
+					<LineSkeleton width={i % 2 === 0 ? '88%' : '70%'} height={10} />
 				</Box>
 			))}
 		</Box>
@@ -138,6 +122,57 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 					/>
 				</Box>
 			))}
+		</Box>
+	);
+}
+
+export function RoutineCurrentSkeleton() {
+	return (
+		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }} aria-busy aria-label="Loading routine">
+			<Box
+				sx={{
+					...kronaWidgetListItemSx,
+					p: 1.5,
+					display: 'flex',
+					alignItems: 'center',
+					gap: 1.25,
+					minHeight: 72,
+					boxSizing: 'border-box',
+				}}
+			>
+				<Skeleton
+					variant="circular"
+					animation="wave"
+					sx={{ ...kronaSkeletonSx, width: 28, height: 28, flexShrink: 0 }}
+				/>
+				<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+					<LineSkeleton width="55%" height={14} />
+					<LineSkeleton width="40%" height={10} />
+				</Box>
+				<LineSkeleton width={52} height={22} />
+			</Box>
+			<Box
+				sx={{
+					...kronaWidgetListItemSx,
+					py: 0.75,
+					px: 1.25,
+					display: 'flex',
+					alignItems: 'center',
+					gap: 1.25,
+					boxSizing: 'border-box',
+				}}
+			>
+				<Skeleton
+					variant="circular"
+					animation="wave"
+					sx={{ ...kronaSkeletonSx, width: 22, height: 22, flexShrink: 0 }}
+				/>
+				<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.35 }}>
+					<LineSkeleton width="45%" height={14} />
+					<LineSkeleton width={28} height={10} />
+				</Box>
+				<LineSkeleton width={44} height={10} />
+			</Box>
 		</Box>
 	);
 }

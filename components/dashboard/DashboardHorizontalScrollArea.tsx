@@ -3,10 +3,6 @@
 import * as React from 'react';
 import { Box } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
-import {
-	kronaWidgetHorizontalEdgeFadeLeftSx,
-	kronaWidgetHorizontalEdgeFadeRightSx,
-} from '@/lib/kronaStyles';
 
 /** Ignore sub-pixel overflow; match tasks scroll-end tolerance. */
 const SCROLL_EDGE_PX = 8;
@@ -25,10 +21,8 @@ function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
 		const scrolledFromStart = scrollLeft > SCROLL_EDGE_PX;
 		const canScrollRight = scrollLeft + clientWidth < scrollWidth - SCROLL_EDGE_PX;
 
-		// Left: content hidden to the left after scrolling.
 		setFadeLeft(hasOverflow && scrolledFromStart);
-		// Right: more content off-screen, but not at initial peek (card partial shows affordance).
-		setFadeRight(hasOverflow && canScrollRight && scrolledFromStart);
+		setFadeRight(hasOverflow && canScrollRight);
 		setMeasured(true);
 	}, [ref]);
 
@@ -57,7 +51,21 @@ function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
 	return { fadeLeft, fadeRight, measured };
 }
 
-/** Horizontal scroll row with edge fades on the side that has more content. */
+function horizontalScrollFadeClass(
+	fadeLeft: boolean,
+	fadeRight: boolean,
+	edgeFades: boolean,
+	measured: boolean,
+): string {
+	const base = 'krona-widget-scroll';
+	if (!edgeFades || !measured) return base;
+	if (fadeLeft && fadeRight) return `${base} krona-widget-scroll-fade-x-both`;
+	if (fadeRight) return `${base} krona-widget-scroll-fade-end-x`;
+	if (fadeLeft) return `${base} krona-widget-scroll-fade-start-x`;
+	return base;
+}
+
+/** Horizontal scroll row with the same mask end-fade as dashboard task lists. */
 export default function DashboardHorizontalScrollArea({
 	children,
 	sx,
@@ -67,14 +75,11 @@ export default function DashboardHorizontalScrollArea({
 	children: React.ReactNode;
 	sx?: SxProps;
 	fullBleed?: boolean;
-	/** When false, no edge gradients (e.g. skeleton placeholders). */
+	/** When false, no edge fades (e.g. skeleton placeholders). */
 	edgeFades?: boolean;
 }) {
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const { fadeLeft, fadeRight, measured } = useHorizontalScrollFades(scrollRef);
-
-	const showLeft = edgeFades && measured && fadeLeft;
-	const showRight = edgeFades && measured && fadeRight;
 
 	return (
 		<Box
@@ -85,17 +90,17 @@ export default function DashboardHorizontalScrollArea({
 				...(fullBleed ? { mx: '-24px' } : {}),
 			}}
 		>
-			{showLeft ? <Box aria-hidden sx={kronaWidgetHorizontalEdgeFadeLeftSx} /> : null}
-			{showRight ? <Box aria-hidden sx={kronaWidgetHorizontalEdgeFadeRightSx} /> : null}
 			<Box
 				ref={scrollRef}
-				className="krona-widget-scroll"
+				className={horizontalScrollFadeClass(fadeLeft, fadeRight, edgeFades, measured)}
 				sx={{
 					display: 'flex',
 					flexDirection: 'row',
 					alignItems: 'stretch',
 					overflowX: 'auto',
 					overflowY: 'hidden',
+					overscrollBehaviorX: 'contain',
+					scrollBehavior: 'auto',
 					height: '100%',
 					...(fullBleed ? { px: '24px' } : {}),
 					...sx,

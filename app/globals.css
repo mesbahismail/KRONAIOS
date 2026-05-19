@@ -51,6 +51,7 @@
   --krona-top-height: 60px;
   --krona-floating-offset: 0px;
   --krona-control-height: 32px;
+  --krona-control-font-size: 14px;
   --krona-bg-gradient: linear-gradient(
     135deg,
     #faf8ff 0%,
@@ -67,7 +68,7 @@
   --krona-widget-bg: rgba(255, 255, 255, 0.04);
   --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
   --krona-input-bg: transparent;
-  --krona-input-border: rgba(26, 16, 46, 0.14);
+  --krona-input-border: rgba(26, 16, 46, 0.48);
   --krona-secondary-bg: rgba(26, 16, 46, 0.08);
   --krona-secondary-border: rgba(26, 16, 46, 0.14);
   --krona-accent-gradient: linear-gradient(45deg, #6320DE 0%, #534FFF 34%, #15A1F1 68%, #00BDD3 100%);
@@ -124,7 +125,7 @@
   --krona-widget-bg: rgba(255, 255, 255, 0.04);
   --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
   --krona-input-bg: transparent;
-  --krona-input-border: rgba(255, 255, 255, 0.2);
+  --krona-input-border: rgba(255, 255, 255, 0.48);
   --krona-secondary-bg: rgba(255, 255, 255, 0.16);
   --krona-secondary-border: rgba(255, 255, 255, 0.2);
   --background: #101010;
@@ -234,6 +235,13 @@ body {
     max-width: 40px !important;
   }
   [class*='MuiInput-root'] input,
+  [class*='MuiSelect-button'],
+  [class*='MuiTextarea-root'] textarea,
+  [class*='MuiButton-root']:not(.krona-timer-control):not(.krona-timer-control--primary) {
+    font-size: var(--krona-control-font-size) !important;
+    font-family: Poppins, sans-serif !important;
+  }
+  [class*='MuiInput-root'] input,
   [class*='MuiTextarea-root'] textarea {
     background-color: transparent !important;
   }
@@ -327,6 +335,54 @@ body {
     -webkit-mask-image: linear-gradient(
       to bottom,
       #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+  }
+
+  /* Notes carousel / horizontal strips — same 2.75rem end fade as task lists */
+  .krona-widget-scroll-fade-end-x {
+    mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+  }
+
+  .krona-widget-scroll-fade-start-x {
+    mask-image: linear-gradient(
+      to left,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to left,
+      #000 0%,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+  }
+
+  .krona-widget-scroll-fade-x-both {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 2.75rem,
+      #000 calc(100% - 2.75rem),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 2.75rem,
       #000 calc(100% - 2.75rem),
       transparent 100%
     );

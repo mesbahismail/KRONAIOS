@@ -19,11 +19,12 @@ import {
 	ChevronLeft,
 	List,
 	ListChecks,
-	SquarePen,
+	Copy,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import {
+	addChecklistItem,
 	groupNotesByDate,
 	formatNoteEditorTimestamp,
 	formatNoteListMeta,
@@ -31,11 +32,12 @@ import {
 	noteTitle,
 	type NoteRow,
 } from '@/lib/notes';
+import NoteChecklistPanel from '@/components/notes/NoteChecklistPanel';
 import {
-	kronaInputSx,
+	kronaControlTextSx,
 	kronaListItemSelectedSx,
 	kronaPrimaryButtonSx,
-	kronaPrimaryIconButtonSx,
+	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
 } from '@/lib/kronaStyles';
 
@@ -210,6 +212,33 @@ export default function NotesApp() {
 		onBodyChange(next);
 	};
 
+	const insertChecklist = () => {
+		onBodyChange(addChecklistItem(body));
+	};
+
+	const duplicateActive = React.useCallback(async () => {
+		if (!activeNote) return;
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) return;
+		const copyTitle = activeNote.title.trim()
+			? `${activeNote.title.trim()} (copy)`
+			: '';
+		const { data, error } = await supabase
+			.from('notes')
+			.insert({
+				user_id: user.id,
+				title: copyTitle,
+				body: activeNote.body,
+			})
+			.select('id, title, body, created_at, updated_at')
+			.single();
+		if (error || !data) return;
+		const row = data as NoteRow;
+		setNotes((prev) => [row, ...prev]);
+		selectNote(row);
+	}, [activeNote, selectNote]);
+
 	const deleteActive = async () => {
 		if (!activeId) return;
 		await supabase.from('notes').delete().eq('id', activeId);
@@ -288,34 +317,13 @@ export default function NotesApp() {
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						sx={{
-							...kronaInputSx,
+							...kronaSearchInputSx,
 							flex: 1,
-							minHeight: 'var(--krona-control-height)',
-							height: 'var(--krona-control-height)',
-							maxHeight: 'var(--krona-control-height)',
-							'--Input-minHeight': 'var(--krona-control-height)',
-							'--Input-paddingInline': '0px',
-							px: 0,
-							border: 'none',
-							boxShadow: 'none',
-							'&:hover, &:focus-within': {
-								bgcolor: 'transparent',
-								boxShadow: 'none',
-							},
 						}}
 					/>
-					<Tooltip title="New note">
-						<IconButton
-							aria-label="New note"
-							onClick={() => void createNote()}
-							sx={kronaPrimaryIconButtonSx}
-						>
-							<SquarePen size={17} />
-						</IconButton>
-					</Tooltip>
 				</Box>
 
-				<Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', py: 1, minWidth: 0 }}>
+				<Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', py: 1, minWidth: 0, px: 0 }}>
 					{loading ? (
 						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', px: 2, py: 2 }}>
 							Loading…
@@ -352,15 +360,6 @@ export default function NotesApp() {
 									? 'Try a different search term.'
 									: 'Capture ideas, specs, and meeting notes in one place.'}
 							</Typography>
-							{!query.trim() && (
-								<Button
-									size="sm"
-									onClick={() => void createNote()}
-									sx={{ ...kronaPrimaryButtonSx, mt: 0.5 }}
-								>
-									New note
-								</Button>
-							)}
 						</Box>
 					) : (
 						grouped.map((group) => (
@@ -372,7 +371,6 @@ export default function NotesApp() {
 										fontWeight: 600,
 										textTransform: 'uppercase',
 										letterSpacing: '0.04em',
-										px: 2,
 										py: 0.75,
 										fontSize: 11,
 									}}
@@ -400,13 +398,11 @@ export default function NotesApp() {
 												bgcolor: 'transparent',
 												color: 'inherit',
 												font: 'inherit',
-												px: 1.5,
 												py: 0.5,
 											}}
 										>
 											<Box
 												sx={{
-													px: 1.25,
 													py: 1,
 													borderRadius: '10px',
 													...(selected ? kronaListItemSelectedSx : {}),
@@ -491,7 +487,7 @@ export default function NotesApp() {
 								py: 1,
 								borderBottom: '1px solid var(--krona-surface-border)',
 								flexShrink: 0,
-								minHeight: 48,
+								minHeight: 'var(--krona-control-height)',
 								minWidth: 0,
 								maxWidth: '100%',
 								overflow: 'hidden',
@@ -504,54 +500,78 @@ export default function NotesApp() {
 								sx={{
 									...kronaSecondaryIconButtonSx,
 									display: { xs: 'inline-flex', md: 'none' },
+									flexShrink: 0,
 								}}
 							>
 								<ChevronLeft size={18} />
 							</IconButton>
 
-							<Box sx={{ flex: 1, minWidth: 0 }} />
+							<Typography
+								level="body-xs"
+								sx={{
+									flex: 1,
+									minWidth: 0,
+									color: 'var(--krona-text-muted)',
+									...kronaControlTextSx,
+									overflow: 'hidden',
+									textOverflow: 'ellipsis',
+									whiteSpace: 'nowrap',
+								}}
+							>
+								Last updates ({formatNoteEditorTimestamp(activeNote.updated_at)})
+								{saving ? ' · Saving…' : ''}
+							</Typography>
 
-							<Tooltip title="Checklist line">
-								<IconButton
-									size="sm"
-									aria-label="Insert checklist"
-									onClick={() => insertBodyPrefix('- [ ] ')}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<ListChecks size={16} />
-								</IconButton>
-							</Tooltip>
-							<Tooltip title="Bullet list">
-								<IconButton
-									size="sm"
-									aria-label="Insert bullet"
-									onClick={() => insertBodyPrefix('- ')}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<List size={16} />
-								</IconButton>
-							</Tooltip>
-							<Tooltip title="New note">
-								<IconButton
-									size="sm"
-									aria-label="New note"
-									onClick={() => void createNote()}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<Plus size={16} />
-								</IconButton>
-							</Tooltip>
-							<Divider orientation="vertical" sx={{ mx: 0.25, height: 24 }} />
-							<Tooltip title="Delete note">
-								<IconButton
-									size="sm"
-									aria-label="Delete note"
-									onClick={() => void deleteActive()}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<Trash2 size={16} />
-								</IconButton>
-							</Tooltip>
+							<Box
+								sx={{
+									display: 'flex',
+									alignItems: 'center',
+									gap: 0.5,
+									flexShrink: 0,
+								}}
+							>
+								<Tooltip title="Add checklist item">
+									<IconButton
+										size="sm"
+										aria-label="Add checklist item"
+										onClick={insertChecklist}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<ListChecks size={16} />
+									</IconButton>
+								</Tooltip>
+								<Tooltip title="Bullet list">
+									<IconButton
+										size="sm"
+										aria-label="Insert bullet"
+										onClick={() => insertBodyPrefix('- ')}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<List size={16} />
+									</IconButton>
+								</Tooltip>
+								<Tooltip title="Duplicate note">
+									<IconButton
+										size="sm"
+										aria-label="Duplicate note"
+										onClick={() => void duplicateActive()}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<Copy size={16} />
+									</IconButton>
+								</Tooltip>
+								<Divider orientation="vertical" sx={{ mx: 0.25, height: 24 }} />
+								<Tooltip title="Delete note">
+									<IconButton
+										size="sm"
+										aria-label="Delete note"
+										onClick={() => void deleteActive()}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<Trash2 size={16} />
+									</IconButton>
+								</Tooltip>
+							</Box>
 						</Box>
 
 						<Box
@@ -570,19 +590,6 @@ export default function NotesApp() {
 								boxSizing: 'border-box',
 							}}
 						>
-							<Typography
-								level="body-xs"
-								sx={{
-									color: 'var(--krona-text-muted)',
-									textAlign: 'center',
-									mb: 2,
-									fontSize: 12,
-								}}
-							>
-								{formatNoteEditorTimestamp(activeNote.updated_at)}
-								{saving ? ' · Saving…' : ''}
-							</Typography>
-
 							<Input
 								placeholder="Title"
 								value={title}
@@ -613,6 +620,8 @@ export default function NotesApp() {
 									},
 								}}
 							/>
+
+							<NoteChecklistPanel body={body} onBodyChange={onBodyChange} />
 
 							<Textarea
 								slotProps={{ textarea: { ref: bodyRef } }}
