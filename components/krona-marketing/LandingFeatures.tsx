@@ -12,6 +12,7 @@ import {
 	Receipt,
 	Bot,
 } from 'lucide-react';
+import { landingContainerClass } from './landingLayout';
 import { FeatureVisual } from './mockups';
 
 const FEATURES = [
@@ -54,8 +55,8 @@ const FEATURES = [
 
 export default function LandingFeatures() {
 	return (
-		<section id="features" className="scroll-mt-24 px-4 py-20 sm:px-6 lg:px-8">
-			<div className="mx-auto max-w-6xl">
+		<section id="features" className="scroll-mt-24 py-20">
+			<div className={landingContainerClass}>
 				<motion.div
 					className="mx-auto max-w-2xl text-center"
 					initial={{ opacity: 0, y: 16 }}
@@ -93,7 +94,7 @@ export default function LandingFeatures() {
 									</p>
 									<Link
 										href="/signin/signup"
-										className="krona-btn-gradient mt-8 inline-flex rounded-full px-7 py-3 text-sm font-semibold"
+										className="krona-btn-gradient mt-8 px-7 py-3 text-sm"
 									>
 										Get Started
 									</Link>

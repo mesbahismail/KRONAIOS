@@ -28,7 +28,7 @@ export default function MarketingThemeShell({
 }: {
 	children: React.ReactNode;
 }) {
-	const [theme, setThemeState] = React.useState<MarketingTheme>('dark');
+	const [theme, setThemeState] = React.useState<MarketingTheme>('light');
 	const [mounted, setMounted] = React.useState(false);
 
 	React.useEffect(() => {
@@ -87,7 +87,7 @@ export default function MarketingThemeShell({
 		<MarketingThemeContext.Provider value={value}>
 			<div
 				className="krona-marketing min-h-dvh w-full max-w-full overflow-x-hidden transition-colors duration-300"
-				data-krona-theme={mounted ? theme : 'dark'}
+				data-krona-theme={theme}
 				style={{
 					background: 'var(--krona-bg-gradient)',
 					backgroundAttachment: 'fixed',

@@ -7,6 +7,7 @@ import {
 	AccordionItem,
 	AccordionTrigger,
 } from '@/components/ui/accordion';
+import { landingContainerClass } from './landingLayout';
 
 const FAQS = [
 	{
@@ -37,8 +38,9 @@ const FAQS = [
 
 export default function LandingFAQ() {
 	return (
-		<section id="faq" className="scroll-mt-24 px-4 py-20 sm:px-6 lg:px-8">
-			<div className="mx-auto max-w-2xl">
+		<section id="faq" className="scroll-mt-24 py-20">
+			<div className={landingContainerClass}>
+				<div className="mx-auto max-w-2xl">
 				<h2 className="text-center text-3xl font-bold text-[var(--km-text)] sm:text-4xl">FAQs</h2>
 				<p className="mt-3 text-center text-[var(--km-text-muted)]">Everything you need to know</p>
 				<Accordion type="single" collapsible className="mt-10 w-full space-y-2">
@@ -55,6 +57,7 @@ export default function LandingFAQ() {
 						</AccordionItem>
 					))}
 				</Accordion>
+				</div>
 			</div>
 		</section>
 	);

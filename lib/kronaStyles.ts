@@ -319,6 +319,10 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	},
 });
 
+/** Routine page content column max widths (view is narrower than editor) */
+export const ROUTINE_VIEW_PAGE_MAX_WIDTH = 560;
+export const ROUTINE_EDITOR_PAGE_MAX_WIDTH = 720;
+
 export const kronaPrimaryButtonSx: SxProps = {
 	...kronaControlTextSx,
 	borderRadius: '999px',

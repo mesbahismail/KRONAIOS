@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import LandingNavbar from './LandingNavbar';
+import LandingTopChrome from './LandingTopChrome';
 import LandingHero from './LandingHero';
-import LandingFeatures from './LandingFeatures';
 import LandingReviews from './LandingReviews';
+import LandingTrustMetrics from './LandingTrustMetrics';
+import LandingFeatures from './LandingFeatures';
+import LandingPricing from './LandingPricing';
 import LandingFAQ from './LandingFAQ';
 import { LandingCTA } from './LandingCTA';
 import LandingFooter from './LandingFooter';
@@ -12,11 +14,13 @@ import LandingFooter from './LandingFooter';
 export default function LandingPageView() {
 	return (
 		<>
-			<LandingNavbar />
+			<LandingTopChrome />
 			<main>
 				<LandingHero />
-				<LandingFeatures />
 				<LandingReviews />
+				<LandingTrustMetrics />
+				<LandingFeatures />
+				<LandingPricing />
 				<LandingFAQ />
 				<LandingCTA />
 			</main>

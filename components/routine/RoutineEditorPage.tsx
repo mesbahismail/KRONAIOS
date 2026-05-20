@@ -54,6 +54,7 @@ import {
 	kronaMenuItemDeleteSx,
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
+	ROUTINE_EDITOR_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -442,7 +443,7 @@ export default function RoutineEditorPage() {
 						overflowY: 'auto',
 						px: { xs: 2, md: 3 },
 						py: 3,
-						maxWidth: 720,
+						maxWidth: ROUTINE_EDITOR_PAGE_MAX_WIDTH,
 						mx: 'auto',
 						width: '100%',
 					}}

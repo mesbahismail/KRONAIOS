@@ -1,8 +1,28 @@
 'use client';
 
 import * as React from 'react';
+import { motion } from 'framer-motion';
+import { landingContainerClass } from './landingLayout';
 
 const REVIEWS = [
+	{
+		name: 'Dylan R.',
+		role: 'Web Designer',
+		text: 'I replaced 4 different tools with Krona. It saves me at least 6 hours every week.',
+		initials: 'DR',
+	},
+	{
+		name: 'Sofia M.',
+		role: 'Brand Designer',
+		text: 'Invoices, tasks, clients—everything organized and super easy to use.',
+		initials: 'SM',
+	},
+	{
+		name: 'Mark T.',
+		role: 'Freelance Developer',
+		text: 'The focus timer and dashboard keep me productive all day.',
+		initials: 'MT',
+	},
 	{
 		name: 'Alex Rivera',
 		role: 'Freelance designer',
@@ -16,42 +36,12 @@ const REVIEWS = [
 		initials: 'JL',
 	},
 	{
-		name: 'Sam Okonkwo',
-		role: 'Indie creator',
-		text: 'Premium UX. I actually want to open Krona every morning.',
-		initials: 'SO',
-	},
-	{
 		name: 'Morgan Chen',
 		role: 'Solopreneur',
 		text: 'Invoices and earnings in one glance. No spreadsheet gymnastics.',
 		initials: 'MC',
 	},
-	{
-		name: 'Riley Park',
-		role: 'Creative director',
-		text: 'Beautiful rhythm for deep work. My team asks what tool I use.',
-		initials: 'RP',
-	},
-	{
-		name: 'Casey Bloom',
-		role: 'Freelance writer',
-		text: 'Sticky notes + schedule keeps my pitches and drafts organized.',
-		initials: 'CB',
-	},
 ];
-
-function StarRow() {
-	return (
-		<div className="mb-3 flex gap-0.5 text-[var(--km-star)]">
-			{Array.from({ length: 5 }).map((_, i) => (
-				<svg key={i} className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-					<path d="M10 1.5l2.47 5.01L18 7.36l-4 3.9.94 5.49L10 14.77 5.06 16.75 6 11.26 2 7.36l5.53-.85L10 1.5z" />
-				</svg>
-			))}
-		</div>
-	);
-}
 
 function ReviewCard({
 	name,
@@ -65,52 +55,65 @@ function ReviewCard({
 	initials: string;
 }) {
 	return (
-		<div
-			className="w-[300px] shrink-0 rounded-[var(--km-radius-lg)] border border-[var(--km-border)] p-5 transition duration-300 hover:-translate-y-1 sm:w-[320px]"
-			style={{ background: '#282e41' }}
-		>
-			<StarRow />
-			<p className="text-sm leading-relaxed text-white/90">&ldquo;{text}&rdquo;</p>
-			<div className="mt-4 flex items-center gap-3">
-				<div
-					className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold text-white"
-					style={{ background: 'var(--km-gradient)' }}
-				>
-					{initials}
-				</div>
-				<div>
-					<p className="font-semibold text-white">{name}</p>
-					<p className="text-xs text-white/55">{role}</p>
-				</div>
+		<article className="krona-landing-review-card krona-landing-review-card--marquee w-[300px] shrink-0 sm:w-[340px]">
+			<div
+				className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+				style={{ background: 'var(--km-gradient)' }}
+				aria-hidden
+			>
+				{initials}
 			</div>
-		</div>
+			<p className="mt-4 flex-1 text-base font-semibold leading-snug text-[var(--km-text)]">
+				&ldquo;{text}&rdquo;
+			</p>
+			<div className="mt-4 shrink-0">
+				<p className="text-sm font-semibold text-[var(--km-text)]">{name}</p>
+				<p className="text-sm text-[var(--km-text-muted)]">{role}</p>
+			</div>
+		</article>
 	);
 }
 
 export default function LandingReviews() {
-	const row = [...REVIEWS, ...REVIEWS];
+	const marqueeRow = React.useMemo(() => [...REVIEWS, ...REVIEWS], []);
+
 	return (
-		<section id="reviews" className="scroll-mt-24 py-20">
-			<div className="mx-auto max-w-6xl px-4 text-center sm:px-6 lg:px-8">
-				<h2 className="text-3xl font-bold text-[var(--km-text)] sm:text-4xl">Loved by focused builders</h2>
-				<p className="mt-3 text-[var(--km-text-muted)]">Freelancers, designers, developers & creators</p>
+		<section id="reviews" className="scroll-mt-28 py-16 sm:py-20">
+			<div className={landingContainerClass}>
+				<motion.div
+					className="mx-auto max-w-2xl text-center"
+					initial={{ opacity: 0, y: 16 }}
+					whileInView={{ opacity: 1, y: 0 }}
+					viewport={{ once: true }}
+					transition={{ duration: 0.5 }}
+				>
+					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
+						Loved by focused builders
+					</h2>
+					<p className="mt-3 text-[var(--km-text-muted)]">
+						Freelancers, designers, developers & creators
+					</p>
+				</motion.div>
 			</div>
-			<div className="relative mt-12 w-full overflow-hidden">
+
+			<div className="krona-landing-reviews-marquee relative mt-10 w-full overflow-hidden">
 				<div
-					className="pointer-events-none absolute left-0 top-0 z-10 h-full w-16 sm:w-24"
+					className="pointer-events-none absolute left-0 top-0 z-10 h-full w-12 sm:w-20"
 					style={{
 						background: 'linear-gradient(to right, var(--km-bg), transparent)',
 					}}
+					aria-hidden
 				/>
 				<div
-					className="pointer-events-none absolute right-0 top-0 z-10 h-full w-16 sm:w-24"
+					className="pointer-events-none absolute right-0 top-0 z-10 h-full w-12 sm:w-20"
 					style={{
 						background: 'linear-gradient(to left, var(--km-bg), transparent)',
 					}}
+					aria-hidden
 				/>
-				<div className="krona-marquee gap-5 pl-4">
-					{row.map((r, i) => (
-						<ReviewCard key={`${r.name}-${i}`} {...r} />
+				<div className="krona-marquee gap-5 px-4 sm:gap-6 sm:px-6">
+					{marqueeRow.map((review, i) => (
+						<ReviewCard key={`${review.name}-${i}`} {...review} />
 					))}
 				</div>
 			</div>

@@ -20,7 +20,12 @@ import {
 	type RoutineItem,
 } from '@/lib/routine';
 import { resolveActivityEndSql } from '@/lib/routineDb';
-import { kronaPrimaryButtonSx, kronaSecondaryButtonSx } from '@/lib/kronaStyles';
+import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
+import {
+	kronaPrimaryButtonSx,
+	kronaSecondaryButtonSx,
+	ROUTINE_VIEW_PAGE_MAX_WIDTH,
+} from '@/lib/kronaStyles';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -256,25 +261,18 @@ export default function RoutinePage() {
 							px: { xs: 2, sm: 3 },
 							pb: 4,
 							pt: { xs: 1, sm: 2 },
-							maxWidth: 560,
+							maxWidth: ROUTINE_VIEW_PAGE_MAX_WIDTH,
 							mx: 'auto',
 							width: '100%',
 							gap: 2.5,
 						}}
 					>
 						{/* Week date strip */}
-						<Box
+						<KronaHorizontalScrollStrip
 							sx={{
-								display: 'flex',
 								gap: 1,
-								overflowX: 'auto',
 								pb: 0.5,
-								mx: { xs: -1, sm: 0 },
-								'&::-webkit-scrollbar': { height: 4 },
-								'&::-webkit-scrollbar-thumb': {
-									borderRadius: 4,
-									bgcolor: 'rgba(255,255,255,0.15)',
-								},
+								mx: { xs: -0.5, sm: 0 },
 							}}
 						>
 							{weekDays.map((d) => {
@@ -287,7 +285,7 @@ export default function RoutinePage() {
 										onClick={() => setViewDate(startOfLocalDay(d))}
 										sx={{
 											flex: '1 0 auto',
-											minWidth: 76,
+											minWidth: 88,
 											py: 1.25,
 											px: 1.5,
 											borderRadius: '14px',
@@ -337,7 +335,7 @@ export default function RoutinePage() {
 									</Button>
 								);
 							})}
-						</Box>
+						</KronaHorizontalScrollStrip>
 
 						{/* Title + edit */}
 						<Box
@@ -428,8 +426,8 @@ export default function RoutinePage() {
 									border: '1px solid rgba(255,255,255,0.14)',
 									bgcolor: 'rgba(255,255,255,0.04)',
 									backdropFilter: 'blur(12px)',
-									px: { xs: 2, sm: 2.5 },
-									py: { xs: 1.5, sm: 2 },
+									px: { xs: 2.5, sm: 3 },
+									py: { xs: 1.75, sm: 2.25 },
 									overflow: 'hidden',
 								}}
 							>

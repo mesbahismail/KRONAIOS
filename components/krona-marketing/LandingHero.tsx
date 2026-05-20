@@ -3,72 +3,101 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { ArrowRight, CircleCheck, Play } from 'lucide-react';
+import { landingContainerClass } from './landingLayout';
 import { HeroDashboardMockup } from './mockups';
 import { ThemeToggleButton } from './MarketingThemeShell';
 
+const motionViewport = { once: true, margin: '-40px' as const };
+const motionEase = [0.22, 1, 0.36, 1] as const;
+
+const TRUST_ITEMS = [
+	'No credit card required',
+	'Free forever plan',
+	'Cancel anytime',
+] as const;
+
 export default function LandingHero() {
 	return (
-		<section className="relative overflow-hidden pt-[72px]">
+		<section className="relative overflow-hidden">
 			<div
-				className="pointer-events-none absolute -left-40 top-20 h-[420px] w-[420px] rounded-full opacity-30 blur-3xl"
+				className="pointer-events-none absolute -left-40 top-20 h-[420px] w-[420px] rounded-full opacity-20 blur-3xl"
 				style={{ background: 'radial-gradient(circle, #6320de 0%, transparent 70%)' }}
 			/>
 			<div
-				className="pointer-events-none absolute -right-32 top-40 h-[380px] w-[380px] rounded-full opacity-25 blur-3xl"
+				className="pointer-events-none absolute -right-32 top-40 h-[380px] w-[380px] rounded-full opacity-15 blur-3xl"
 				style={{ background: 'radial-gradient(circle, #00bdd3 0%, transparent 70%)' }}
 			/>
 
-			<div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-24">
-				<div className="md:hidden">
+			<div className={`${landingContainerClass} relative py-12 sm:py-16 lg:py-20`}>
+				<div className="mb-6 flex justify-end md:hidden">
 					<ThemeToggleButton />
 				</div>
 
-				<motion.div
-					initial={{ opacity: 0, y: 24 }}
-					whileInView={{ opacity: 1, y: 0 }}
-					viewport={{ once: true, margin: '-40px' }}
-					transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-				>
-					<h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[var(--km-text)] sm:text-5xl lg:text-[3.25rem] xl:text-6xl">
-						You&apos;re in
-						<br />
-						<span className="krona-gradient-text">THE ZONE</span>
-						<br />
-						now!
-					</h1>
-					<p className="mt-6 max-w-lg text-lg leading-relaxed text-[var(--km-text-muted)] sm:text-xl">
-						You juggle deadlines, clients, invoices, and creative blocks.
-						<br />
-						<span className="font-medium text-[var(--km-text)]">Krona brings it all together!</span>
-					</p>
-					<div className="mt-8 flex flex-wrap items-center gap-4">
-						<Link
-							href="/signin/signup"
-							className="krona-btn-gradient inline-flex rounded-full px-8 py-3.5 text-base"
-						>
-							Get Started
-						</Link>
-						<Link
-							href="/signin/password_signin"
-							className="rounded-full border border-[var(--km-border)] bg-[var(--km-surface)] px-6 py-3.5 text-base font-semibold text-[var(--km-text)] transition hover:bg-[var(--km-surface-hover)]"
-						>
-							Login
-						</Link>
-					</div>
-					<p className="mt-8 text-sm italic text-[var(--km-text-muted)]">
-						“It helped me improve a mile away!”
-					</p>
-				</motion.div>
+				<div className="krona-landing-hero-split">
+					<motion.div
+						className="krona-landing-hero-copy-col min-w-0"
+						initial={{ opacity: 0, y: 24 }}
+						whileInView={{ opacity: 1, y: 0 }}
+						viewport={motionViewport}
+						transition={{ duration: 0.55, ease: motionEase }}
+					>
+						<span className="krona-landing-badge">All-in-one workspace</span>
 
-				<motion.div
-					className="flex justify-center lg:justify-end"
-					initial={{ opacity: 0, y: 28 }}
-					whileInView={{ opacity: 1, y: 0 }}
-					viewport={{ once: true, margin: '-40px' }}
-					transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-				>
-					<HeroDashboardMockup />
-				</motion.div>
+						<h1 className="mt-5 text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-[2.5rem] xl:text-[2.75rem]">
+							Run your freelance business{' '}
+							<span className="krona-gradient-text">in one place</span>
+						</h1>
+
+						<p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--km-text-muted)] sm:text-[1.0625rem]">
+							Krona helps freelancers and creators manage tasks, invoices, notes, and work
+							sessions from one clean dashboard.
+						</p>
+
+						<div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
+							<Link
+								href="/signin/signup"
+								className="krona-btn-gradient px-7 py-3.5 text-base"
+							>
+								Get Started Free
+								<ArrowRight size={18} aria-hidden />
+							</Link>
+							<Link
+								href="#features"
+								className="krona-landing-btn px-6 py-3.5 text-base"
+							>
+								<Play size={18} aria-hidden className="fill-current opacity-80" />
+								Watch Demo
+							</Link>
+						</div>
+
+						<ul className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+							{TRUST_ITEMS.map((item) => (
+								<li
+									key={item}
+									className="flex items-center gap-2 text-sm text-[var(--km-text-muted)]"
+								>
+									<CircleCheck
+										size={16}
+										className="shrink-0 text-[#534fff]"
+										aria-hidden
+									/>
+									{item}
+								</li>
+							))}
+						</ul>
+					</motion.div>
+
+					<motion.div
+						className="krona-landing-hero-mockup-col min-w-0"
+						initial={{ opacity: 0, y: 28 }}
+						whileInView={{ opacity: 1, y: 0 }}
+						viewport={motionViewport}
+						transition={{ duration: 0.6, delay: 0.08, ease: motionEase }}
+					>
+						<HeroDashboardMockup />
+					</motion.div>
+				</div>
 			</div>
 		</section>
 	);

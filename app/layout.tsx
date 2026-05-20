@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 import Providers from '@/app/providers';
 import '@/app/globals.css';
@@ -49,6 +50,7 @@ export default function RootLayout({
 						<FooterVisibility />
 					</div>
 				</Providers>
+				<SpeedInsights />
 			</body>
 		</html>
 	);

@@ -3,12 +3,14 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { landingContainerClass } from './landingLayout';
 
 export function LandingCTA() {
 	return (
-		<section className="px-4 py-16 sm:px-6 lg:px-8">
+		<section className="py-16">
+			<div className={landingContainerClass}>
 			<motion.div
-				className="relative mx-auto max-w-5xl overflow-hidden rounded-[var(--km-radius-xl)] px-6 py-16 text-center sm:px-12 sm:py-20"
+				className="krona-landing-cta-surface relative w-full overflow-hidden rounded-[var(--km-radius-xl)] px-6 py-16 text-center sm:px-12 sm:py-20"
 				initial={{ opacity: 0, scale: 0.98 }}
 				whileInView={{ opacity: 1, scale: 1 }}
 				viewport={{ once: true }}
@@ -24,11 +26,12 @@ export function LandingCTA() {
 				</p>
 				<Link
 					href="/signin/signup"
-					className="relative mt-8 inline-flex rounded-full bg-white px-10 py-4 text-base font-bold text-[#171b28] transition hover:bg-white/95"
+					className="krona-btn-gradient relative mt-8 px-10 py-4 text-base"
 				>
 					Get Started
 				</Link>
 			</motion.div>
+			</div>
 		</section>
 	);
 }

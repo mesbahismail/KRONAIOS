@@ -18,6 +18,8 @@
 	--km-shadow: 0 24px 80px rgba(15, 18, 35, 0.45);
 	--km-radius-lg: 20px;
 	--km-radius-xl: 28px;
+	--km-glass-fill: rgba(255, 255, 255, 0.08);
+	--km-glass-stroke: rgba(255, 255, 255, 0.12);
 	font-family: var(--font-geist-sans), 'Poppins', system-ui, sans-serif;
 	transition:
 		background-color 0.35s ease,
@@ -73,6 +75,22 @@
 	animation-play-state: paused;
 }
 
+.krona-landing-reviews-marquee .krona-marquee {
+	align-items: stretch;
+	gap: 1.25rem;
+}
+
+@media (min-width: 640px) {
+	.krona-landing-reviews-marquee .krona-marquee {
+		gap: 1.5rem;
+	}
+}
+
+.krona-landing-review-card--marquee {
+	min-height: 240px;
+	height: 240px;
+}
+
 @keyframes krona-marquee-scroll {
 	0% {
 		transform: translateX(0);
@@ -120,9 +138,15 @@
 }
 
 .krona-btn-gradient {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border-radius: 9999px;
 	background: var(--km-gradient);
 	color: #fff !important;
 	font-weight: 600;
+	text-decoration: none;
 	border: none;
 	box-shadow: 0 8px 32px rgba(99, 32, 222, 0.35);
 	transition:
@@ -142,9 +166,240 @@
 	transform: translateY(0);
 }
 
+/* Auth / static marketing bars — always visible */
 .krona-glass-nav {
-	background: var(--krona-widget-bg);
-	backdrop-filter: blur(20px) saturate(160%);
-	-webkit-backdrop-filter: blur(20px) saturate(160%);
-	border-bottom: 1px solid var(--krona-surface-border);
+	background: var(--km-glass);
+	backdrop-filter: blur(24px) saturate(180%);
+	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	border-bottom: 1px solid var(--km-nav-border);
+}
+
+/* Landing nav — transparent at top; frosted blur layer on scroll */
+.krona-landing-nav {
+	isolation: isolate;
+	background: transparent;
+	border-bottom: 1px solid transparent;
+}
+
+.krona-landing-nav::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	opacity: 0;
+	visibility: hidden;
+	background: rgba(255, 255, 255, 0.08);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+	backdrop-filter: blur(24px) saturate(180%);
+	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	transition:
+		opacity 0.3s ease,
+		visibility 0.3s ease;
+}
+
+.krona-landing-nav--scrolled::before {
+	opacity: 1;
+	visibility: visible;
+}
+
+.krona-marketing[data-krona-theme='light'] .krona-landing-nav--scrolled::before {
+	background: rgba(255, 255, 255, 0.72);
+	border-bottom-color: rgba(18, 21, 31, 0.08);
+}
+
+/* Slightly stronger blur where supported */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+	.krona-landing-nav--scrolled::before {
+		backdrop-filter: blur(32px) saturate(200%);
+		-webkit-backdrop-filter: blur(32px) saturate(200%);
+	}
+}
+
+.krona-marketing {
+	background: var(--km-bg);
+	color: var(--km-text);
+}
+
+.krona-landing-top-chrome .krona-landing-nav {
+	position: relative;
+}
+
+.krona-landing-eyebrow {
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--km-text-muted);
+}
+
+.krona-landing-trust-panel {
+	box-shadow: 0 12px 48px rgba(99, 32, 222, 0.2);
+}
+
+.krona-landing-badge {
+	display: inline-block;
+	border-radius: 999px;
+	padding: 0.35rem 0.85rem;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #534fff;
+	background: color-mix(in srgb, #534fff 12%, transparent);
+	border: 1px solid color-mix(in srgb, #534fff 22%, transparent);
+}
+
+/* Landing buttons & review surfaces — pill shape, 8% white fill, 12% white border */
+.krona-landing-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border-radius: 9999px;
+	font-weight: 600;
+	color: var(--km-text) !important;
+	text-decoration: none;
+	background: var(--km-glass-fill);
+	border: 1px solid var(--km-glass-stroke);
+	backdrop-filter: blur(16px) saturate(160%);
+	-webkit-backdrop-filter: blur(16px) saturate(160%);
+	box-shadow: none;
+	transition:
+		background-color 0.2s ease,
+		border-color 0.2s ease,
+		transform 0.2s ease;
+}
+
+.krona-landing-btn:hover {
+	background: rgba(255, 255, 255, 0.12);
+	border-color: rgba(255, 255, 255, 0.16);
+	transform: translateY(-1px);
+}
+
+.krona-landing-btn:active {
+	transform: translateY(0);
+}
+
+.krona-landing-cta-surface .krona-btn-gradient {
+	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.krona-marketing[data-krona-theme='light'] .krona-landing-btn,
+.krona-marketing[data-krona-theme='light'] .krona-landing-review-card {
+	box-shadow: 0 2px 12px rgba(18, 21, 31, 0.04);
+}
+
+/* Hero: two columns — copy left, mockup right */
+.krona-landing-hero-split {
+	display: grid;
+	align-items: center;
+	gap: 3rem;
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-hero-split {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: 4rem;
+	}
+}
+
+.krona-landing-hero-copy-col {
+	text-align: left;
+}
+
+.krona-landing-hero-mockup-col {
+	width: 100%;
+	min-width: 0;
+}
+
+/* Landing app screenshots / feature mockup frames */
+.krona-web-mockup {
+	box-sizing: border-box;
+	overflow: hidden;
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.krona-web-mockup--hero {
+	box-shadow: 0 20px 60px rgba(99, 32, 222, 0.12), 0 8px 24px rgba(18, 21, 31, 0.08);
+}
+
+.krona-landing-metrics-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 2rem 1.5rem;
+}
+
+@media (min-width: 768px) {
+	.krona-landing-metrics-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 2rem;
+	}
+}
+
+.krona-landing-trust-panel .krona-landing-metric-cell {
+	position: relative;
+	text-align: center;
+}
+
+.krona-landing-metric-value {
+	font-size: 2.5rem;
+	font-weight: 800;
+	line-height: 1.1;
+	letter-spacing: -0.02em;
+	color: #fff;
+}
+
+@media (min-width: 640px) {
+	.krona-landing-metric-value {
+		font-size: 3.25rem;
+	}
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-metric-value {
+		font-size: 3.75rem;
+	}
+}
+
+.krona-landing-metric-divider {
+	position: absolute;
+	top: 0;
+	right: -1rem;
+	width: 1px;
+	height: 100%;
+	background: rgba(255, 255, 255, 0.2);
+}
+
+.krona-landing-trust-panel .krona-landing-metric-divider {
+	background: rgba(255, 255, 255, 0.2);
+}
+
+.krona-landing-review-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	border-radius: var(--km-radius-lg);
+	border: 1px solid var(--km-glass-stroke);
+	background: var(--km-glass-fill);
+	backdrop-filter: blur(16px) saturate(160%);
+	-webkit-backdrop-filter: blur(16px) saturate(160%);
+	padding: 1.5rem;
+	box-shadow: 0 4px 24px rgba(18, 21, 31, 0.04);
+}
+
+/* Max content 1400px; 80px horizontal inset below 1560px viewport */
+.krona-landing-container {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 1400px;
+	margin-inline: auto;
+	padding-inline: 80px;
+}
+
+@media (min-width: 1560px) {
+	.krona-landing-container {
+		padding-inline: 0;
+	}
 }
