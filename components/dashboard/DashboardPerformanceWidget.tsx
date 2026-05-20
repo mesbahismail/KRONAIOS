@@ -10,6 +10,10 @@ import {
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
 import {
+	kronaWidgetMetricUnitSx,
+	kronaWidgetMetricValueSx,
+} from '@/lib/kronaStyles';
+import {
 	computeAvgDailyWorkHours,
 	computeWorkTrendVsPreviousDay,
 } from '@/lib/performanceMetrics';
@@ -74,11 +78,15 @@ export default function DashboardPerformanceWidget() {
 							<Typography
 								level="h2"
 								sx={{
-									color: 'var(--krona-text)',
-									fontWeight: 700,
+									...kronaWidgetMetricValueSx,
+									whiteSpace: 'nowrap',
 								}}
 							>
-								{avgHours} Hrs
+								{avgHours}
+								<Typography component="span" sx={kronaWidgetMetricUnitSx}>
+									{' '}
+									Hrs
+								</Typography>
 							</Typography>
 							{trend === 'up' ? (
 								<Typography

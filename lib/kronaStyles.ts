@@ -85,28 +85,6 @@ export const kronaSkeletonSx: SxProps = {
 	},
 };
 
-/** Edge overlay when horizontally scrolling widget strips (matches tasks toolbar fade). */
-export const kronaWidgetHorizontalEdgeFadeSx: SxProps = {
-	position: 'absolute',
-	top: 0,
-	bottom: 0,
-	width: '2.75rem',
-	pointerEvents: 'none',
-	zIndex: 2,
-};
-
-export const kronaWidgetHorizontalEdgeFadeLeftSx: SxProps = {
-	...kronaWidgetHorizontalEdgeFadeSx,
-	left: 0,
-	background: 'linear-gradient(to right, var(--krona-widget-bg) 0%, transparent 100%)',
-};
-
-export const kronaWidgetHorizontalEdgeFadeRightSx: SxProps = {
-	...kronaWidgetHorizontalEdgeFadeSx,
-	right: 0,
-	background: 'linear-gradient(to left, var(--krona-widget-bg) 0%, transparent 100%)',
-};
-
 /** “All projects” / “All notes” chip on widget title links (revealed on widget hover). */
 export const kronaWidgetNavHintSx: SxProps = {
 	display: 'inline-flex',
@@ -470,6 +448,46 @@ export const kronaTabButtonSx = (active: boolean): SxProps => ({
 			: 'var(--krona-secondary-bg)',
 	},
 });
+
+/** Gradient display type shared by timer counter and widget metrics. */
+export const kronaMetricGradientTextSx: SxProps = {
+	lineHeight: 1.05,
+	fontFamily: 'Poppins, sans-serif',
+	fontWeight: 600,
+	background:
+		'linear-gradient(to bottom, var(--krona-text), color-mix(in srgb, var(--krona-text) 64%, transparent))',
+	WebkitBackgroundClip: 'text',
+	WebkitTextFillColor: 'transparent',
+	backgroundClip: 'text',
+};
+
+/** Pomodoro timer digits. */
+export const kronaTimerCounterSx: SxProps = {
+	...kronaMetricGradientTextSx,
+	fontSize: { xs: '56px', sm: '68px', md: '76px' },
+	letterSpacing: '-1px',
+};
+
+/** Single hero metric (e.g. performance widget). */
+export const kronaWidgetMetricValueSx: SxProps = {
+	...kronaMetricGradientTextSx,
+	fontSize: { xs: '36px', md: '44px' },
+	letterSpacing: '-0.75px',
+};
+
+/** Compact metric in a multi-column widget (e.g. today's progress). */
+export const kronaWidgetMetricValueCompactSx: SxProps = {
+	...kronaMetricGradientTextSx,
+	fontSize: { xs: '28px', md: '34px' },
+	letterSpacing: '-0.5px',
+};
+
+export const kronaWidgetMetricUnitSx: SxProps = {
+	...kronaMetricGradientTextSx,
+	fontSize: '0.42em',
+	fontWeight: 600,
+	letterSpacing: '-0.02em',
+};
 
 export const kronaTimerPlayButtonSx: SxProps = {
 	...kronaPrimaryButtonSx,

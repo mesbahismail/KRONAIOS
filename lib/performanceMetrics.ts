@@ -2,31 +2,6 @@
 
 export type WorkTrendDirection = 'up' | 'down';
 
-function clamp(value: number, min: number, max: number) {
-	return Math.max(min, Math.min(max, value));
-}
-
-/** 1–10 score from completion, focus consistency, and rest balance (matches performance page weights). */
-export function computeProductivityScore1to10(
-	avgDailyWorkHours: number,
-	avgDailyRestHours: number,
-	completionRate: number,
-): number {
-	const workConsistency = clamp(avgDailyWorkHours / 6, 0, 1);
-	const restBalance = clamp(avgDailyRestHours > 0 ? 1 : 0.6, 0, 1);
-	const raw = completionRate * 50 + workConsistency * 35 + restBalance * 15;
-	return clamp(Math.round(raw / 10) || 1, 1, 10);
-}
-
-export function formatAvgDailyHours(hours: number): string {
-	if (hours <= 0) return '0h';
-	if (hours < 1) return `${Math.round(hours * 60)}m`;
-	const h = Math.floor(hours);
-	const m = Math.round((hours - h) * 60);
-	if (m === 0) return `${h}h`;
-	return `${h}h ${m}m`;
-}
-
 export function isTaskDone(task: {
 	status?: string | null;
 	time_assigned_minutes?: number | null;

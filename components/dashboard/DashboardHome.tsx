@@ -54,6 +54,8 @@ import {
 	kronaMetaDotSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
+	kronaWidgetMetricUnitSx,
+	kronaWidgetMetricValueCompactSx,
 	kronaHeaderActionsSx,
 	kronaTaskCheckboxSx,
 } from '@/lib/kronaStyles';
@@ -632,16 +634,13 @@ function TodayProgressStat({
 			<Typography
 				level="h2"
 				sx={{
-					color: 'var(--krona-text)',
-					fontWeight: 800,
-					fontSize: { xs: '24px', md: '28px' },
-					lineHeight: 1.1,
+					...kronaWidgetMetricValueCompactSx,
 					whiteSpace: 'nowrap',
 				}}
 			>
 				{value}
 				{unit ? (
-					<Typography component="span" sx={{ fontSize: '13px', fontWeight: 600 }}>
+					<Typography component="span" sx={kronaWidgetMetricUnitSx}>
 						{' '}
 						{unit}
 					</Typography>
@@ -656,7 +655,8 @@ function TodayProgressDivider() {
 		<Box
 			sx={{
 				width: '1px',
-				alignSelf: 'stretch',
+				height: 48,
+				alignSelf: 'center',
 				flexShrink: 0,
 				bgcolor: 'var(--krona-surface-border)',
 			}}

@@ -9,6 +9,7 @@ import {
 	kronaActiveTaskChipSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
+	kronaTimerCounterSx,
 	kronaTimerPlayButtonSx,
 	kronaTimerSecondaryControlSx,
 } from '@/lib/kronaStyles';
@@ -126,19 +127,7 @@ export default function DashboardTimerWidget({
 					>
 						{statusLine}
 					</Typography>
-					<Typography
-						level="h1"
-						sx={{
-							fontSize: { xs: '52px', sm: '64px', md: '72px' },
-							lineHeight: 1.05,
-							background:
-								'linear-gradient(to bottom, var(--krona-text), color-mix(in srgb, var(--krona-text) 64%, transparent))',
-							WebkitBackgroundClip: 'text',
-							WebkitTextFillColor: 'transparent',
-							letterSpacing: '-1px',
-							fontWeight: 600,
-						}}
-					>
+					<Typography level="h1" sx={kronaTimerCounterSx}>
 						{format(remaining)}
 					</Typography>
 				</Box>

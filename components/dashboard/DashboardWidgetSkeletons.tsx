@@ -1,11 +1,7 @@
 'use client';
 
 import { Box, Skeleton } from '@mui/joy';
-import {
-	kronaSkeletonSx,
-	kronaWidgetListGap,
-	kronaWidgetListItemSx,
-} from '@/lib/kronaStyles';
+import { kronaSkeletonSx, kronaWidgetListItemSx } from '@/lib/kronaStyles';
 function LineSkeleton({
 	width,
 	height = 12,
@@ -173,35 +169,6 @@ export function RoutineCurrentSkeleton() {
 				</Box>
 				<LineSkeleton width={44} height={10} />
 			</Box>
-		</Box>
-	);
-}
-
-export function RoutineListSkeleton({ count = 6 }: { count?: number }) {
-	return (
-		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }} aria-busy aria-label="Loading routine">
-			{Array.from({ length: count }, (_, i) => (
-				<Box
-					key={i}
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1,
-						minHeight: 28,
-					}}
-				>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0 }}>
-						<Skeleton
-							variant="circular"
-							animation="wave"
-							sx={{ ...kronaSkeletonSx, width: 18, height: 18, flexShrink: 0 }}
-						/>
-						<LineSkeleton width={i % 2 === 0 ? '62%' : '48%'} height={12} />
-					</Box>
-					<LineSkeleton width={36} height={10} />
-				</Box>
-			))}
 		</Box>
 	);
 }
