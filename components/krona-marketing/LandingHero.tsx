@@ -12,8 +12,8 @@ const motionViewport = { once: true, margin: '-40px' as const };
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
 const TRUST_ITEMS = [
-	'No credit card required',
-	'Free forever plan',
+	'7-day free trial',
+	'Full workspace access',
 	'Cancel anytime',
 ] as const;
 
@@ -59,7 +59,7 @@ export default function LandingHero() {
 								href="/signin/signup"
 								className="krona-btn-gradient px-7 py-3.5 text-base"
 							>
-								Get Started Free
+								Start free trial
 								<ArrowRight size={18} aria-hidden />
 							</Link>
 							<Link

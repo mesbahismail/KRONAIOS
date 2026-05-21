@@ -1,11 +1,33 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { hasAppAccess, subscriptionBypassEnabled } from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
 		const { name, value, ...opts } = cookie;
 		to.cookies.set(name, value, opts);
 	}
+}
+
+const PUBLIC_PATH_PREFIXES = [
+	'/landing',
+	'/signin',
+	'/auth',
+	'/login',
+	'/about',
+	'/terms',
+	'/contact',
+] as const;
+
+const SUBSCRIPTION_EXEMPT_PREFIXES = [
+	'/subscribe',
+	'/complete-profile',
+	'/signin',
+	'/auth',
+] as const;
+
+function pathStartsWith(pathname: string, prefixes: readonly string[]) {
+	return prefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
 export async function updateSession(request: NextRequest) {
@@ -47,16 +69,37 @@ export async function updateSession(request: NextRequest) {
 		const pathname = request.nextUrl.pathname;
 		const isPublicPath =
 			pathname === '/' ||
-			['/landing', '/signin', '/auth', '/login', '/about', '/terms', '/contact'].some(
-				(path) => pathname.startsWith(path),
-			);
+			pathStartsWith(pathname, PUBLIC_PATH_PREFIXES);
 
-		if (!user && !isPublicPath && !pathname.startsWith('/api/webhook')) {
+		if (
+			!user &&
+			!isPublicPath &&
+			!pathname.startsWith('/api/webhooks')
+		) {
 			const redirect = NextResponse.redirect(
 				new URL('/signin', request.nextUrl.origin),
 			);
 			copyCookies(supabaseResponse, redirect);
 			return redirect;
+		}
+
+		let hasAccess = subscriptionBypassEnabled();
+
+		if (user && !hasAccess) {
+			const { data: subscription, error: subError } = await supabase
+				.from('user_subscriptions')
+				.select('status,trial_ends_at,current_period_end,ends_at')
+				.eq('user_id', user.id)
+				.maybeSingle();
+
+			if (subError) {
+				console.warn(
+					'[middleware] subscription lookup failed:',
+					subError.message,
+				);
+			} else {
+				hasAccess = hasAppAccess(subscription);
+			}
 		}
 
 		if (user && !pathname.startsWith('/complete-profile')) {
@@ -74,10 +117,13 @@ export async function updateSession(request: NextRequest) {
 					typeof meta?.birth_date === 'string' &&
 					/^\d{4}-\d{2}-\d{2}$/.test(meta.birth_date);
 				const birthdayMissing = !personal?.birthday && !metaBirth;
-				const isAllowedPath =
-					pathname.startsWith('/signin') || pathname.startsWith('/auth');
+				const profileExempt = pathStartsWith(pathname, [
+					'/signin',
+					'/auth',
+					'/subscribe',
+				]);
 
-				if (birthdayMissing && !isAllowedPath) {
+				if (birthdayMissing && !profileExempt) {
 					const redirect = NextResponse.redirect(
 						new URL('/complete-profile', request.nextUrl.origin),
 					);
@@ -85,6 +131,18 @@ export async function updateSession(request: NextRequest) {
 					return redirect;
 				}
 			}
+		}
+
+		if (
+			user &&
+			!hasAccess &&
+			!pathStartsWith(pathname, SUBSCRIPTION_EXEMPT_PREFIXES)
+		) {
+			const redirect = NextResponse.redirect(
+				new URL('/subscribe', request.nextUrl.origin),
+			);
+			copyCookies(supabaseResponse, redirect);
+			return redirect;
 		}
 
 		if (user && pathname === '/timer') {
@@ -101,6 +159,15 @@ export async function updateSession(request: NextRequest) {
 				pathname.startsWith('/login') ||
 				pathname.startsWith('/signin'))
 		) {
+			const destination = hasAccess ? '/' : '/subscribe';
+			const redirect = NextResponse.redirect(
+				new URL(destination, request.nextUrl.origin),
+			);
+			copyCookies(supabaseResponse, redirect);
+			return redirect;
+		}
+
+		if (user && hasAccess && pathname.startsWith('/subscribe')) {
 			const redirect = NextResponse.redirect(
 				new URL('/', request.nextUrl.origin),
 			);

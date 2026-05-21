@@ -43,9 +43,6 @@ export default function LandingNavbar() {
 					<a href="#features" className={navLink}>
 						Features
 					</a>
-					<a href="#pricing" className={navLink}>
-						Pricing
-					</a>
 					<a href="#faq" className={navLink}>
 						FAQ
 					</a>
@@ -63,7 +60,7 @@ export default function LandingNavbar() {
 						href="/signin/signup"
 						className="krona-btn-gradient px-5 py-2.5 text-sm"
 					>
-						Get Started Free
+						Start free trial
 					</Link>
 				</div>
 			</div>

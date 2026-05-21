@@ -28,7 +28,7 @@ export function LandingCTA() {
 					href="/signin/signup"
 					className="krona-btn-gradient relative mt-8 px-10 py-4 text-base"
 				>
-					Get Started
+					Start free trial
 				</Link>
 			</motion.div>
 			</div>

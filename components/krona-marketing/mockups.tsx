@@ -80,14 +80,6 @@ const FEATURE_SCREEN_BY_VARIANT: Record<number, { src: string; alt: string }> = 
 		src: APP_SCREENS.performance,
 		alt: 'Krona performance and analytics',
 	},
-	5: {
-		src: APP_SCREENS.dashboard,
-		alt: 'Krona dashboard with earnings overview',
-	},
-	6: {
-		src: APP_SCREENS.reminders,
-		alt: 'Krona reminders and planning',
-	},
 };
 
 type FeatureVisualProps = { variant: number };
