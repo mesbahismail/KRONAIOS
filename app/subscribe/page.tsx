@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { buildCheckoutUrl, hasAppAccess } from '@/lib/subscription';
+import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
+import { hasAppAccess } from '@/lib/subscription';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/utils/supabase/server';
 
@@ -37,16 +38,9 @@ export default async function SubscribePage() {
 		redirect('/');
 	}
 
-	const appOrigin =
-		process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-		(process.env.VERCEL_URL
-			? `https://${process.env.VERCEL_URL}`
-			: 'http://localhost:3000');
-
-	const checkoutUrl = buildCheckoutUrl({
+	const checkoutUrl = await createSubscriptionCheckoutUrl({
 		userId: user.id,
 		email: user.email,
-		appOrigin,
 	});
 
 	return (

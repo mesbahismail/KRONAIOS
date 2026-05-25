@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { getLemonSqueezyWebhookSecret } from '@/lib/lemonsqueezyConfig';
 import {
 	LEMON_SUBSCRIPTION_EVENTS,
 	parseUserIdFromWebhook,
@@ -10,7 +11,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const runtime = 'nodejs';
 
 function verifySignature(rawBody: string, signatureHeader: string | null): boolean {
-	const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET?.trim();
+	const secret = getLemonSqueezyWebhookSecret();
 	const signature = signatureHeader?.trim();
 	if (!secret || !signature || !rawBody) return false;
 

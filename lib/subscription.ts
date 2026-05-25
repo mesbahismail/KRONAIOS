@@ -79,8 +79,9 @@ export function mapLemonSubscriptionStatus(
 	}
 }
 
-export const DEFAULT_CHECKOUT_URL =
-	'https://krona.lemonsqueezy.com/checkout/buy/20ab77eb-06f4-4de3-8b51-b9fca10c01e5';
+import { LEMON_CHECKOUT_BUY_SLUG } from '@/lib/lemonsqueezyConfig';
+
+export const DEFAULT_CHECKOUT_URL = `https://krona.lemonsqueezy.com/checkout/buy/${LEMON_CHECKOUT_BUY_SLUG}`;
 
 export function buildCheckoutUrl(options: {
 	userId: string;
