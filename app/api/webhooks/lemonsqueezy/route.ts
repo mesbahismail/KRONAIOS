@@ -10,24 +10,30 @@ import { createAdminClient } from '@/utils/supabase/admin';
 
 export const runtime = 'nodejs';
 
-function verifySignature(rawBody: string, signatureHeader: string | null): boolean {
+function verifySignature(rawBody: string, signatureHeader: string): boolean {
 	const secret = getLemonSqueezyWebhookSecret();
-	const signature = signatureHeader?.trim();
-	if (!secret || !signature || !rawBody) return false;
+	if (!secret || !rawBody) return false;
 
-	// X-Signature is the HMAC-SHA256 digest as a hex string (see Lemon Squeezy webhook docs).
-	const expected = crypto.createHmac('sha256', secret).update(rawBody).digest();
-	const received = Buffer.from(signature, 'hex');
+	// https://docs.lemonsqueezy.com/help/webhooks/signing-requests
+	const digest = Buffer.from(
+		crypto.createHmac('sha256', secret).update(rawBody).digest('hex'),
+		'utf8',
+	);
+	const signature = Buffer.from(signatureHeader.trim(), 'utf8');
 
-	if (expected.length === 0 || received.length === 0) return false;
-	if (expected.length !== received.length) return false;
+	if (digest.length === 0 || signature.length === 0) return false;
+	if (digest.length !== signature.length) return false;
 
-	return crypto.timingSafeEqual(expected, received);
+	return crypto.timingSafeEqual(digest, signature);
 }
 
 export async function POST(request: NextRequest) {
 	const rawBody = await request.text();
-	const signature = request.headers.get('X-Signature');
+	const signature = request.headers.get('x-signature');
+
+	if (!signature) {
+		return NextResponse.json({ error: 'No signature' }, { status: 400 });
+	}
 
 	if (!verifySignature(rawBody, signature)) {
 		return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
