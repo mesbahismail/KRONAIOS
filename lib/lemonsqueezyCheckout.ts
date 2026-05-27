@@ -6,14 +6,14 @@ import {
 	lemonSqueezyVariantIdLooksLikeBuySlug,
 } from '@/lib/lemonsqueezyConfig';
 import { ensureLemonSqueezySdk, requireLemonSqueezyStoreId } from '@/lib/lemonsqueezyServer';
-import { buildCheckoutUrl } from '@/lib/subscription';
+import { buildCheckoutUrl, getPostCheckoutRedirectUrl } from '@/lib/subscription';
 
 export async function createSubscriptionCheckoutUrl(options: {
 	userId: string;
 	email?: string | null;
 }): Promise<string> {
 	const appOrigin = getAppOrigin();
-	const redirectUrl = `${appOrigin}/subscribe/success`;
+	const redirectUrl = getPostCheckoutRedirectUrl(appOrigin);
 
 	if (!isLemonSqueezyApiConfigured() || !ensureLemonSqueezySdk()) {
 		return buildCheckoutUrl({ ...options, appOrigin });

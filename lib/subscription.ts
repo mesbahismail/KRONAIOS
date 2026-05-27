@@ -83,6 +83,17 @@ import { LEMON_CHECKOUT_BUY_SLUG } from '@/lib/lemonsqueezyConfig';
 
 export const DEFAULT_CHECKOUT_URL = `https://krona.lemonsqueezy.com/checkout/buy/${LEMON_CHECKOUT_BUY_SLUG}`;
 
+/** Query flag used after Lemon Squeezy redirect while the webhook activates access. */
+export const POST_CHECKOUT_QUERY = 'checkout=success';
+
+export function getPostCheckoutRedirectUrl(appOrigin: string): string {
+	return new URL(`/?${POST_CHECKOUT_QUERY}`, appOrigin).toString();
+}
+
+export function isPostCheckoutReturn(pathname: string, search: string): boolean {
+	return pathname === '/' && new URLSearchParams(search).get('checkout') === 'success';
+}
+
 export function buildCheckoutUrl(options: {
 	userId: string;
 	email?: string | null;
@@ -96,7 +107,9 @@ export function buildCheckoutUrl(options: {
 	if (options.email) {
 		url.searchParams.set('checkout[email]', options.email);
 	}
-	const redirect = new URL('/subscribe/success', options.appOrigin).toString();
-	url.searchParams.set('checkout[redirect_url]', redirect);
+	url.searchParams.set(
+		'checkout[redirect_url]',
+		getPostCheckoutRedirectUrl(options.appOrigin),
+	);
 	return url.toString();
 }

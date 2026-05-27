@@ -63,7 +63,7 @@ export default async function SubscribePage() {
 
 			<p className="mt-4 text-center text-xs text-muted-foreground">
 				Already subscribed?{' '}
-				<Link href="/subscribe/success" className="underline underline-offset-2">
+				<Link href="/?checkout=success" className="underline underline-offset-2">
 					Refresh access
 				</Link>
 			</p>

@@ -1,0 +1,121 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+
+const POLL_INTERVAL_MS = 1500;
+const MAX_ATTEMPTS = 40;
+
+async function fetchHasAccess(): Promise<boolean | 'unauthorized'> {
+	const res = await fetch('/api/subscription/status', {
+		cache: 'no-store',
+		credentials: 'same-origin',
+	});
+	if (res.status === 401) return 'unauthorized';
+	if (!res.ok) return false;
+	const data = (await res.json()) as { hasAccess?: boolean };
+	return Boolean(data.hasAccess);
+}
+
+export default function PostCheckoutActivator() {
+	const router = useRouter();
+	const searchParams = useSearchParams();
+	const isActivating = searchParams.get('checkout') === 'success';
+
+	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>('checking');
+
+	const finishWithAccess = useCallback(() => {
+		router.replace('/');
+	}, [router]);
+
+	const handleTimedOut = useCallback(() => setPhase('timedOut'), []);
+
+	useEffect(() => {
+		if (!isActivating) return;
+
+		let cancelled = false;
+		let attempts = 0;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+
+		async function poll() {
+			if (cancelled) return;
+
+			const access = await fetchHasAccess();
+			if (cancelled) return;
+
+			if (access === 'unauthorized') {
+				router.replace('/signin');
+				return;
+			}
+			if (access) {
+				finishWithAccess();
+				return;
+			}
+
+			attempts += 1;
+			if (attempts >= MAX_ATTEMPTS) {
+				handleTimedOut();
+				return;
+			}
+
+			setPhase((p) => (p === 'checking' ? 'waiting' : p));
+			timer = setTimeout(poll, POLL_INTERVAL_MS);
+		}
+
+		setPhase('checking');
+		attempts = 0;
+		void fetchHasAccess().then((access) => {
+			if (cancelled) return;
+			if (access === 'unauthorized') {
+				router.replace('/signin');
+				return;
+			}
+			if (access) {
+				finishWithAccess();
+				return;
+			}
+			timer = setTimeout(poll, 400);
+		});
+
+		return () => {
+			cancelled = true;
+			if (timer) clearTimeout(timer);
+		};
+	}, [isActivating, router, finishWithAccess, handleTimedOut]);
+
+	if (!isActivating) return null;
+
+	return (
+		<div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 px-6 backdrop-blur-sm">
+			<div className="w-full max-w-md text-center">
+				<h1 className="text-2xl font-semibold tracking-tight">
+					{phase === 'timedOut' ? 'Almost there' : 'Payment successful'}
+				</h1>
+				<p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+					{phase === 'timedOut'
+						? 'Your subscription is still syncing. This usually takes under a minute.'
+						: 'Thanks for subscribing. Opening your dashboard…'}
+				</p>
+
+				{phase !== 'timedOut' && (
+					<p className="mt-6 text-sm text-muted-foreground" role="status" aria-live="polite">
+						{phase === 'checking' ? 'Checking your subscription…' : 'Setting up your account…'}
+					</p>
+				)}
+
+				{phase === 'timedOut' && (
+					<div className="mt-8 flex flex-col gap-3">
+						<Button className="w-full" onClick={() => window.location.reload()}>
+							Check again
+						</Button>
+						<Button asChild variant="outline" className="w-full">
+							<Link href="/subscribe">Back to subscribe</Link>
+						</Button>
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}

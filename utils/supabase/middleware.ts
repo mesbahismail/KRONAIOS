@@ -1,6 +1,10 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { hasAppAccess, subscriptionBypassEnabled } from '@/lib/subscription';
+import {
+	hasAppAccess,
+	isPostCheckoutReturn,
+	subscriptionBypassEnabled,
+} from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
@@ -133,10 +137,16 @@ export async function updateSession(request: NextRequest) {
 			}
 		}
 
+		const postCheckoutReturn = isPostCheckoutReturn(
+			pathname,
+			request.nextUrl.search,
+		);
+
 		if (
 			user &&
 			!hasAccess &&
-			!pathStartsWith(pathname, SUBSCRIPTION_EXEMPT_PREFIXES)
+			!pathStartsWith(pathname, SUBSCRIPTION_EXEMPT_PREFIXES) &&
+			!postCheckoutReturn
 		) {
 			const redirect = NextResponse.redirect(
 				new URL('/subscribe', request.nextUrl.origin),
