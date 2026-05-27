@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import {
 	Box,
 	Input,
@@ -21,15 +20,23 @@ import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
-import { getURL } from '@/utils/helpers';
+import { getAuthCallbackURL } from '@/utils/helpers';
 
 export default function LoginPage() {
-	const router = useRouter();
 	const [email, setEmail] = React.useState('');
 	const [password, setPassword] = React.useState('');
 	const [submitted, setSubmitted] = React.useState(false);
 	const [loading, setLoading] = React.useState(false);
 	const [error, setError] = React.useState('');
+
+	React.useEffect(() => {
+		const supabase = createClient();
+		void supabase.auth.getSession().then(({ data: { session } }) => {
+			if (session) {
+				window.location.replace('/');
+			}
+		});
+	}, []);
 
 	const validateEmail = (email: string) => {
 		const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -69,7 +76,8 @@ export default function LoginPage() {
 			}
 
 			if (data.user) {
-				router.push('/');
+				window.location.replace('/');
+				return;
 			}
 		} catch (err: unknown) {
 			const message =
@@ -88,7 +96,7 @@ export default function LoginPage() {
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
-				redirectTo: getURL('/auth/callback'),
+				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
 			},
 		});
 
@@ -104,7 +112,7 @@ export default function LoginPage() {
 		const { error } = await supabase.auth.signInWithOAuth({
 			provider: 'twitter',
 			options: {
-				redirectTo: getURL('/auth/callback'),
+				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
 			},
 		});
 

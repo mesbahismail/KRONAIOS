@@ -56,6 +56,10 @@ export default async function SignInView(props: {
 		return redirect('/signin');
 	}
 
+	if (user) {
+		redirect('/');
+	}
+
 	return (
 		<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] p-8 sm:p-10">
 			<div className="space-y-2 text-center">

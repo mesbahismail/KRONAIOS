@@ -2,7 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client'
 import { type Provider } from '@supabase/supabase-js'
-import { getURL } from '@/utils/helpers'
+import { getAuthCallbackURL } from '@/utils/helpers'
 import { redirectToPath } from './server'
 import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 
@@ -34,7 +34,9 @@ export async function signInWithOAuth(
 	const provider = String(formData.get('provider')).trim() as Provider;
 
 	const supabase = createClient();
-	const redirectURL = getURL('/auth/callback');
+	const redirectURL = `${getAuthCallbackURL(
+		typeof window !== 'undefined' ? window.location.origin : undefined,
+	)}?next=${encodeURIComponent('/')}`;
 
 	const { error } = await supabase.auth.signInWithOAuth({
 		provider,

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import SignOutLink from '@/components/auth/SignOutLink';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
 import { hasAppAccess } from '@/lib/subscription';
@@ -69,9 +70,9 @@ export default async function SubscribePage() {
 			</p>
 
 			<p className="mt-8 text-center text-xs text-muted-foreground">
-				<Link href="/signin" className="underline underline-offset-2">
+				<SignOutLink className="underline underline-offset-2">
 					Sign out
-				</Link>
+				</SignOutLink>
 			</p>
 		</div>
 	);

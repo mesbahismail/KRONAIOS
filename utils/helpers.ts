@@ -1,3 +1,26 @@
+/** Production site origin from NEXT_PUBLIC_SITE_URL (avoids www / apex cookie mismatches). */
+export function getCanonicalSiteOrigin(): string {
+	const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+	if (site) {
+		const normalized = site.replace(/\/+$/, '');
+		return normalized.includes('http') ? normalized : `https://${normalized}`;
+	}
+	return getURL('');
+}
+
+/** Where to send users after auth; dev uses the incoming request origin. */
+export function getAuthRedirectOrigin(requestOrigin?: string): string {
+	if (process.env.NODE_ENV === 'development' && requestOrigin) {
+		return requestOrigin.replace(/\/+$/, '');
+	}
+	return getCanonicalSiteOrigin();
+}
+
+export function getAuthCallbackURL(requestOrigin?: string): string {
+	const base = getAuthRedirectOrigin(requestOrigin);
+	return `${base}/auth/callback`;
+}
+
 export const getURL = (path: string = '') => {
 	path = path.replace(/^\/+/, '');
 

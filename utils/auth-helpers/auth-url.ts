@@ -1,4 +1,4 @@
-import { getURL } from '@/utils/helpers';
+import { getAuthCallbackURL as buildAuthCallbackURL } from '@/utils/helpers';
 
 /** Absolute callback URL for the current request (magic link, OAuth, signup confirm). */
 export async function getAuthCallbackURL(): Promise<string> {
@@ -11,12 +11,12 @@ export async function getAuthCallbackURL(): Promise<string> {
 			const proto =
 				protoHeader?.split(',')[0]?.trim() ||
 				(host.includes('localhost') ? 'http' : 'https');
-			const base = `${proto}://${host}`.replace(/\/+$/, '');
-			return `${base}/auth/callback`;
+			const requestOrigin = `${proto}://${host}`.replace(/\/+$/, '');
+			return buildAuthCallbackURL(requestOrigin);
 		}
 	} catch {
 		/* headers() unavailable outside a request */
 	}
 
-	return getURL('/auth/callback');
+	return buildAuthCallbackURL();
 }

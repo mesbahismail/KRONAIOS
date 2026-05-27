@@ -2,7 +2,10 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { getErrorRedirect } from '@/utils/helpers';
+import {
+	getAuthRedirectOrigin,
+	getErrorRedirect,
+} from '@/utils/helpers';
 
 function sanitizeNext(next: string | null): string {
 	if (!next || !next.startsWith('/') || next.startsWith('//')) {
@@ -17,24 +20,9 @@ function isEmailOtpType(value: string): value is EmailOtpType {
 	);
 }
 
-function buildRedirectResponse(
-	request: NextRequest,
-	requestUrl: URL,
-	next: string,
-): NextResponse {
-	const forwardedHost = request.headers.get('x-forwarded-host');
-	const isLocalEnv = process.env.NODE_ENV === 'development';
-	const origin = requestUrl.origin;
-
-	const destination = isLocalEnv
-		? `${origin}${next}`
-		: forwardedHost
-			? `https://${forwardedHost}${next}`
-			: `${origin}${next}`;
-
-	const response = NextResponse.redirect(destination);
-	response.headers.set('Cache-Control', 'no-store');
-	return response;
+function buildRedirectUrl(requestUrl: URL, next: string): string {
+	const origin = getAuthRedirectOrigin(requestUrl.origin);
+	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
 }
 
 export async function GET(request: NextRequest) {
@@ -45,7 +33,7 @@ export async function GET(request: NextRequest) {
 	const oauthError = requestUrl.searchParams.get('error');
 	const oauthErrorDesc = requestUrl.searchParams.get('error_description');
 	const next = sanitizeNext(requestUrl.searchParams.get('next'));
-	const origin = requestUrl.origin;
+	const origin = getAuthRedirectOrigin(requestUrl.origin);
 
 	if (oauthError) {
 		return NextResponse.redirect(
@@ -83,7 +71,8 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	const response = buildRedirectResponse(request, requestUrl, next);
+	let response = NextResponse.redirect(buildRedirectUrl(requestUrl, next));
+	response.headers.set('Cache-Control', 'no-store');
 
 	const supabase = createServerClient(supabaseUrl, supabaseKey, {
 		cookies: {
@@ -91,9 +80,14 @@ export async function GET(request: NextRequest) {
 				return request.cookies.getAll();
 			},
 			setAll(cookiesToSet) {
-				for (const { name, value, options } of cookiesToSet) {
+				cookiesToSet.forEach(({ name, value }) => {
+					request.cookies.set(name, value);
+				});
+				response = NextResponse.redirect(buildRedirectUrl(requestUrl, next));
+				response.headers.set('Cache-Control', 'no-store');
+				cookiesToSet.forEach(({ name, value, options }) => {
 					response.cookies.set(name, value, options);
-				}
+				});
 			},
 		},
 	});
