@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { hasAppAccess } from '@/lib/subscription';
+import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
 import { createClient } from '@/utils/supabase/server';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,12 +23,8 @@ export default async function CompleteProfilePage() {
 		.maybeSingle();
 
 	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
-		const { data: subscription } = await supabase
-			.from('user_subscriptions')
-			.select('status,trial_ends_at,current_period_end,ends_at')
-			.eq('user_id', user.id)
-			.maybeSingle();
-		redirect(hasAppAccess(subscription) ? '/' : '/subscribe');
+		const access = await fetchUserAccessContext(supabase, user.id);
+		redirect(userHasAppAccess(access) ? '/' : '/subscribe');
 	}
 
 	const birthDefault = resolveBirthday(

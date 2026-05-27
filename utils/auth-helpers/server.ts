@@ -30,6 +30,7 @@ export async function SignOut(formData: FormData) {
 		);
 	}
 
+	revalidatePath('/', 'layout');
 	return '/signin';
 }
 

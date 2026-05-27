@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
-import { hasAppAccess } from '@/lib/subscription';
+import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/utils/supabase/server';
 
@@ -29,13 +29,9 @@ export default async function SubscribePage() {
 		redirect('/complete-profile');
 	}
 
-	const { data: subscription } = await supabase
-		.from('user_subscriptions')
-		.select('status,trial_ends_at,current_period_end,ends_at,portal_url')
-		.eq('user_id', user.id)
-		.maybeSingle();
+	const access = await fetchUserAccessContext(supabase, user.id);
 
-	if (hasAppAccess(subscription)) {
+	if (userHasAppAccess(access)) {
 		redirect('/');
 	}
 

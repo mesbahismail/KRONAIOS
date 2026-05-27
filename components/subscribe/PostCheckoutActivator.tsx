@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
-const POLL_INTERVAL_MS = 1500;
-const MAX_ATTEMPTS = 40;
+const POLL_INTERVAL_MS = 2000;
+const MAX_ATTEMPTS = 45;
 
 async function fetchHasAccess(): Promise<boolean | 'unauthorized'> {
-	const res = await fetch('/api/subscription/status', {
+	const res = await fetch('/api/subscription/sync', {
+		method: 'POST',
 		cache: 'no-store',
 		credentials: 'same-origin',
 	});
@@ -20,15 +21,14 @@ async function fetchHasAccess(): Promise<boolean | 'unauthorized'> {
 }
 
 export default function PostCheckoutActivator() {
-	const router = useRouter();
 	const searchParams = useSearchParams();
 	const isActivating = searchParams.get('checkout') === 'success';
 
 	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>('checking');
 
 	const finishWithAccess = useCallback(() => {
-		router.replace('/');
-	}, [router]);
+		window.location.replace('/');
+	}, []);
 
 	const handleTimedOut = useCallback(() => setPhase('timedOut'), []);
 
@@ -46,7 +46,7 @@ export default function PostCheckoutActivator() {
 			if (cancelled) return;
 
 			if (access === 'unauthorized') {
-				router.replace('/signin');
+				window.location.replace('/signin');
 				return;
 			}
 			if (access) {
@@ -69,21 +69,21 @@ export default function PostCheckoutActivator() {
 		void fetchHasAccess().then((access) => {
 			if (cancelled) return;
 			if (access === 'unauthorized') {
-				router.replace('/signin');
+				window.location.replace('/signin');
 				return;
 			}
 			if (access) {
 				finishWithAccess();
 				return;
 			}
-			timer = setTimeout(poll, 400);
+			timer = setTimeout(poll, POLL_INTERVAL_MS);
 		});
 
 		return () => {
 			cancelled = true;
 			if (timer) clearTimeout(timer);
 		};
-	}, [isActivating, router, finishWithAccess, handleTimedOut]);
+	}, [isActivating, finishWithAccess, handleTimedOut]);
 
 	if (!isActivating) return null;
 
@@ -95,13 +95,15 @@ export default function PostCheckoutActivator() {
 				</h1>
 				<p className="mt-3 text-sm leading-relaxed text-muted-foreground">
 					{phase === 'timedOut'
-						? 'Your subscription is still syncing. This usually takes under a minute.'
+						? 'Your subscription is still syncing. Try again in a moment or use Refresh access on the subscribe page.'
 						: 'Thanks for subscribing. Opening your dashboard…'}
 				</p>
 
 				{phase !== 'timedOut' && (
 					<p className="mt-6 text-sm text-muted-foreground" role="status" aria-live="polite">
-						{phase === 'checking' ? 'Checking your subscription…' : 'Setting up your account…'}
+						{phase === 'checking'
+							? 'Confirming your subscription…'
+							: 'Setting up your account…'}
 					</p>
 				)}
 

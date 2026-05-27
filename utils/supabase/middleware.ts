@@ -1,10 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import {
-	hasAppAccess,
-	isPostCheckoutReturn,
-	subscriptionBypassEnabled,
-} from '@/lib/subscription';
+import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import { isPostCheckoutReturn } from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
@@ -91,22 +88,14 @@ export async function updateSession(request: NextRequest) {
 			return redirect;
 		}
 
-		let hasAccess = subscriptionBypassEnabled();
+		let hasAccess = false;
 
-		if (user && !hasAccess) {
-			const { data: subscription, error: subError } = await supabase
-				.from('user_subscriptions')
-				.select('status,trial_ends_at,current_period_end,ends_at')
-				.eq('user_id', user.id)
-				.maybeSingle();
-
-			if (subError) {
-				console.warn(
-					'[middleware] subscription lookup failed:',
-					subError.message,
-				);
-			} else {
-				hasAccess = hasAppAccess(subscription);
+		if (user) {
+			try {
+				const access = await fetchUserAccessContext(supabase, user.id);
+				hasAccess = userHasAppAccess(access);
+			} catch (err) {
+				console.warn('[middleware] access lookup failed:', err);
 			}
 		}
 

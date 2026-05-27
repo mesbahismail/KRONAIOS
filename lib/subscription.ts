@@ -1,3 +1,5 @@
+import { isAdminRole, type UserRole } from '@/lib/userRole';
+
 export type SubscriptionStatus =
 	| 'inactive'
 	| 'trialing'
@@ -17,10 +19,6 @@ export type UserSubscriptionRow = {
 	portal_url: string | null;
 };
 
-export function subscriptionBypassEnabled(): boolean {
-	return process.env.SUBSCRIPTION_BYPASS === 'true';
-}
-
 function periodStillValid(
 	endIso: string | null | undefined,
 	nowMs: number,
@@ -35,11 +33,12 @@ export type SubscriptionAccessFields = Pick<
 	'status' | 'trial_ends_at' | 'current_period_end' | 'ends_at'
 >;
 
-/** Whether the user may use the app (trial or paid period). */
+/** Whether the user may use the app (admin, trial, or paid period). */
 export function hasAppAccess(
 	sub: SubscriptionAccessFields | null | undefined,
+	role?: UserRole | string | null,
 ): boolean {
-	if (subscriptionBypassEnabled()) return true;
+	if (isAdminRole(role)) return true;
 	if (!sub) return false;
 
 	const nowMs = Date.now();

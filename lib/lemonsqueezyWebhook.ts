@@ -8,14 +8,17 @@ type LemonWebhookPayload = {
 	};
 	data?: {
 		id?: string;
+		type?: string;
 		attributes?: {
 			status?: string;
 			customer_id?: number | string;
 			order_id?: number | string;
+			subscription_id?: number | string;
 			variant_id?: number | string;
 			trial_ends_at?: string | null;
 			renews_at?: string | null;
 			ends_at?: string | null;
+			billing_reason?: string;
 			urls?: {
 				customer_portal?: string;
 				update_payment_method?: string;
@@ -27,10 +30,48 @@ type LemonWebhookPayload = {
 export function parseUserIdFromWebhook(
 	payload: LemonWebhookPayload,
 ): string | null {
-	const raw = payload.meta?.custom_data?.user_id;
+	const custom = payload.meta?.custom_data;
+	if (!custom) return null;
+
+	const raw = custom.user_id ?? custom.userId;
 	if (raw == null) return null;
 	const id = String(raw).trim();
 	return id.length > 0 ? id : null;
+}
+
+function subscriptionRowFromAttributes(
+	attrs: NonNullable<LemonWebhookPayload['data']>['attributes'],
+	options: {
+		subscriptionId: string | null;
+		defaultStatus?: SubscriptionStatus;
+	},
+) {
+	const lemonStatus = attrs?.status;
+	const status = lemonStatus
+		? mapLemonSubscriptionStatus(lemonStatus)
+		: (options.defaultStatus ?? null);
+	if (!status) return null;
+
+	const trialEnds = attrs?.trial_ends_at ?? null;
+	const renewsAt = attrs?.renews_at ?? null;
+	const endsAt = attrs?.ends_at ?? null;
+
+	return {
+		status,
+		trial_ends_at: trialEnds,
+		current_period_end:
+			status === 'trialing' ? trialEnds ?? renewsAt : renewsAt ?? trialEnds,
+		ends_at: endsAt,
+		lemon_subscription_id: options.subscriptionId,
+		lemon_customer_id:
+			attrs?.customer_id != null ? String(attrs.customer_id) : null,
+		lemon_order_id: attrs?.order_id != null ? String(attrs.order_id) : null,
+		variant_id: attrs?.variant_id != null ? String(attrs.variant_id) : null,
+		portal_url:
+			attrs?.urls?.customer_portal ??
+			attrs?.urls?.update_payment_method ??
+			null,
+	};
 }
 
 export function subscriptionRowFromWebhook(payload: LemonWebhookPayload): {
@@ -44,30 +85,26 @@ export function subscriptionRowFromWebhook(payload: LemonWebhookPayload): {
 	variant_id: string | null;
 	portal_url: string | null;
 } | null {
-	const attrs = payload.data?.attributes;
-	if (!attrs?.status) return null;
+	const data = payload.data;
+	const attrs = data?.attributes;
+	if (!attrs) return null;
 
-	const status = mapLemonSubscriptionStatus(attrs.status);
-	const trialEnds = attrs.trial_ends_at ?? null;
-	const renewsAt = attrs.renews_at ?? null;
-	const endsAt = attrs.ends_at ?? null;
+	const dataType = data?.type ?? '';
 
-	return {
-		status,
-		trial_ends_at: trialEnds,
-		current_period_end:
-			status === 'trialing' ? trialEnds ?? renewsAt : renewsAt ?? trialEnds,
-		ends_at: endsAt,
-		lemon_subscription_id: payload.data?.id ? String(payload.data.id) : null,
-		lemon_customer_id:
-			attrs.customer_id != null ? String(attrs.customer_id) : null,
-		lemon_order_id: attrs.order_id != null ? String(attrs.order_id) : null,
-		variant_id: attrs.variant_id != null ? String(attrs.variant_id) : null,
-		portal_url:
-			attrs.urls?.customer_portal ??
-			attrs.urls?.update_payment_method ??
-			null,
-	};
+	if (dataType === 'subscription-invoices') {
+		const subscriptionId =
+			attrs.subscription_id != null ? String(attrs.subscription_id) : null;
+		return subscriptionRowFromAttributes(attrs, {
+			subscriptionId,
+			defaultStatus: 'active',
+		});
+	}
+
+	if (!attrs.status) return null;
+
+	return subscriptionRowFromAttributes(attrs, {
+		subscriptionId: data?.id ? String(data.id) : null,
+	});
 }
 
 export const LEMON_SUBSCRIPTION_EVENTS = new Set([

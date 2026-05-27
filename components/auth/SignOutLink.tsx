@@ -1,31 +1,15 @@
-'use client';
-
-import { createClient } from '@/utils/supabase/client';
+import Link from 'next/link';
 
 type Props = {
 	className?: string;
-	redirectTo?: string;
 	children?: React.ReactNode;
 };
 
-export default function SignOutLink({
-	className,
-	redirectTo = '/signin',
-	children = 'Sign out',
-}: Props) {
-	const handleSignOut = async () => {
-		const supabase = createClient();
-		await supabase.auth.signOut();
-		window.location.replace(redirectTo);
-	};
-
+/** Server-side sign out — clears HTTP-only Supabase session cookies. */
+export default function SignOutLink({ className, children = 'Sign out' }: Props) {
 	return (
-		<button
-			type="button"
-			onClick={() => void handleSignOut()}
-			className={`cursor-pointer border-0 bg-transparent p-0 font-inherit text-inherit ${className ?? ''}`}
-		>
+		<Link href="/auth/signout" className={className} prefetch={false}>
 			{children}
-		</button>
+		</Link>
 	);
 }
