@@ -2,14 +2,13 @@
 
 import * as React from 'react';
 import NextLink from 'next/link';
-import { Box, Button, Chip, IconButton, Typography } from '@mui/joy';
-import { Bell, Plus } from 'lucide-react';
+import { Box, Chip, IconButton, Typography } from '@mui/joy';
+import { ArrowRight, Bell, Plus } from 'lucide-react';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import { daysUntilLabel, formatReminderDue, reminderDueIso } from '@/lib/reminders';
 import {
 	kronaPrimaryIconButtonSx,
-	kronaWidgetListItemSx,
-	kronaWidgetListScrollSx,
+	kronaWidgetHorizontalCardSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { ReminderListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
@@ -17,7 +16,7 @@ import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
-import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
+import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 import { useDashboardReminders } from '@/components/dashboard/useDashboardReminders';
 
 export default function DashboardRemindersWidget() {
@@ -54,15 +53,15 @@ export default function DashboardRemindersWidget() {
 			{loading ? (
 				<ReminderListSkeleton />
 			) : reminders.length > 0 ? (
-				<Box
+				<KronaHorizontalScrollStrip
 					sx={{
+						gap: 1.25,
+						pb: 0.5,
 						flex: 1,
 						minHeight: 0,
-						display: 'flex',
-						flexDirection: 'column',
+						alignItems: 'stretch',
 					}}
 				>
-					<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
 					{reminders.map((reminder) => {
 						const dueIso = reminderDueIso(reminder);
 						const badge = daysUntilLabel(dueIso);
@@ -71,16 +70,18 @@ export default function DashboardRemindersWidget() {
 							<NextLink
 								key={reminder.id}
 								href="/reminders"
-								style={{ textDecoration: 'none' }}
+								style={{ textDecoration: 'none', flexShrink: 0 }}
 							>
 								<Box
 									sx={{
-										...kronaWidgetListItemSx,
-										p: 1.25,
+										...kronaWidgetHorizontalCardSx,
+										width: 154,
+										p: 1.5,
 										display: 'flex',
-										alignItems: 'flex-start',
+										flexDirection: 'column',
 										justifyContent: 'space-between',
 										gap: 1,
+										height: '100%',
 									}}
 								>
 									<Box
@@ -89,64 +90,77 @@ export default function DashboardRemindersWidget() {
 											alignItems: 'flex-start',
 											gap: 0.75,
 											minWidth: 0,
-											flex: 1,
 										}}
 									>
 										<Box sx={{ mt: 0.125, flexShrink: 0 }}>
 											<ReminderTypeIcon type={reminder.type} size={16} />
 										</Box>
-										<Box sx={{ minWidth: 0, flex: 1 }}>
-											<Typography
-												level="title-sm"
-												sx={{
-													color: 'var(--krona-text)',
-													fontWeight: 600,
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-												}}
-											>
-												{reminder.name}
-											</Typography>
-											<Typography
-												level="body-xs"
-												sx={{
-													color: 'var(--krona-text-muted)',
-													mt: 0.25,
-												}}
-											>
-												{formatReminderDue(dueIso)}
-											</Typography>
-										</Box>
+										<Typography
+											level="title-sm"
+											sx={{
+												color: 'var(--krona-text)',
+												fontWeight: 600,
+												overflow: 'hidden',
+												display: '-webkit-box',
+												WebkitLineClamp: 2,
+												WebkitBoxOrient: 'vertical',
+												lineHeight: 1.35,
+												flex: 1,
+												minWidth: 0,
+											}}
+										>
+											{reminder.name}
+										</Typography>
 									</Box>
-									<Chip
-										size="sm"
-										color="danger"
-										variant="soft"
-										sx={{ fontWeight: 600, flexShrink: 0 }}
+									<Box
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'space-between',
+											gap: 0.75,
+										}}
 									>
-										{badge}
-									</Chip>
+										<Typography
+											level="body-xs"
+											sx={{ color: 'var(--krona-text-muted)', minWidth: 0 }}
+										>
+											{formatReminderDue(dueIso)}
+										</Typography>
+										<Chip
+											size="sm"
+											color="neutral"
+											variant="soft"
+											sx={{ fontWeight: 600, flexShrink: 0 }}
+										>
+											{badge}
+										</Chip>
+									</Box>
 								</Box>
 							</NextLink>
 						);
 					})}
-						<Button
-							component={NextLink}
-							href="/reminders"
-							size="sm"
-							variant="plain"
+					<NextLink href="/reminders" style={{ textDecoration: 'none', flexShrink: 0 }}>
+						<Box
 							sx={{
+								...kronaWidgetHorizontalCardSx,
+								width: 104,
+								minHeight: 108,
+								p: 1.5,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'center',
+								gap: 0.75,
 								color: 'var(--krona-text-muted)',
-								mt: 'auto',
-								flexShrink: 0,
-								alignSelf: 'center',
 							}}
 						>
-							View all reminders
-						</Button>
-					</DashboardWidgetScrollArea>
-				</Box>
+							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'inherit' }}>
+								View all
+							</Typography>
+							<ArrowRight size={18} aria-hidden />
+						</Box>
+					</NextLink>
+				</KronaHorizontalScrollStrip>
 			) : (
 				<DashboardWidgetEmpty icon={Bell}>
 					Stay on top of deadlines and events with reminders.

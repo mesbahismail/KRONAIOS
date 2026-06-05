@@ -147,6 +147,16 @@ export const kronaWidgetListItemSx: SxProps = {
 	},
 };
 
+/** Fixed-width cards in horizontal widget strips (notes, reminders). */
+export const kronaWidgetHorizontalCardSx: SxProps = {
+	...kronaWidgetListItemSx,
+	flex: '0 0 auto',
+	width: 140,
+	minHeight: 108,
+	boxSizing: 'border-box',
+	borderRadius: '16px',
+};
+
 /** Widget chrome padding (top reduced for tighter dashboard layout). */
 export const kronaWidgetPaddingSx: SxProps = {
 	pt: '16px',

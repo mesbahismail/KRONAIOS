@@ -109,14 +109,7 @@
 }
 
 .dark {
-  --krona-bg-gradient: linear-gradient(
-    135deg,
-    #2a1848 0%,
-    #221538 28%,
-    #1a102e 52%,
-    #171528 78%,
-    #141a2e 100%
-  );
+  --krona-bg-gradient: linear-gradient(135deg, #0c0f19 0%, #171638 100%);
   --krona-text: #ffffff;
   --krona-text-muted: rgba(255, 255, 255, 0.55);
   --krona-surface-bg: rgba(24, 24, 28, 0.55);
@@ -128,7 +121,7 @@
   --krona-input-border: rgba(255, 255, 255, 0.48);
   --krona-secondary-bg: rgba(255, 255, 255, 0.16);
   --krona-secondary-border: rgba(255, 255, 255, 0.2);
-  --background: #101010;
+  --background: #0c0f19;
   --foreground: #ffffff;
   --card: #181818;
   --card-foreground: #ffffff;

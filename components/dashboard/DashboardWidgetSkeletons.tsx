@@ -1,7 +1,12 @@
 'use client';
 
 import { Box, Skeleton } from '@mui/joy';
-import { kronaSkeletonSx, kronaWidgetListItemSx } from '@/lib/kronaStyles';
+import {
+	kronaSkeletonSx,
+	kronaWidgetHorizontalCardSx,
+	kronaWidgetListItemSx,
+} from '@/lib/kronaStyles';
+import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 function LineSkeleton({
 	width,
 	height = 12,
@@ -58,8 +63,8 @@ export function TaskListSkeleton({ count = 4 }: { count?: number }) {
 
 export function NotesListSkeleton({ count = 4 }: { count?: number }) {
 	return (
-		<Box
-			sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+		<KronaHorizontalScrollStrip
+			sx={{ gap: 1.25, pb: 0.5, alignItems: 'stretch' }}
 			aria-busy
 			aria-label="Loading notes"
 		>
@@ -67,58 +72,63 @@ export function NotesListSkeleton({ count = 4 }: { count?: number }) {
 				<Box
 					key={i}
 					sx={{
-						...kronaWidgetListItemSx,
-						p: 1.25,
+						...kronaWidgetHorizontalCardSx,
+						p: 1.5,
 						display: 'flex',
 						flexDirection: 'column',
 						gap: 0.75,
 						pointerEvents: 'none',
-						boxSizing: 'border-box',
 					}}
 				>
-					<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} />
-					<LineSkeleton width={i % 2 === 0 ? '88%' : '70%'} height={10} />
+					<LineSkeleton width="72%" height={14} />
+					<LineSkeleton width="100%" height={10} />
+					<LineSkeleton width="88%" height={10} />
 				</Box>
 			))}
-		</Box>
+		</KronaHorizontalScrollStrip>
 	);
 }
 
 export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 	return (
-		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }} aria-busy aria-label="Loading reminders">
+		<KronaHorizontalScrollStrip
+			sx={{ gap: 1.25, pb: 0.5, alignItems: 'stretch' }}
+			aria-busy
+			aria-label="Loading reminders"
+		>
 			{Array.from({ length: count }, (_, i) => (
 				<Box
 					key={i}
 					sx={{
-						...kronaWidgetListItemSx,
-						p: 1.25,
+						...kronaWidgetHorizontalCardSx,
+						width: 154,
+						p: 1.5,
 						display: 'flex',
-						alignItems: 'flex-start',
+						flexDirection: 'column',
 						justifyContent: 'space-between',
 						gap: 1,
 						pointerEvents: 'none',
 					}}
 				>
-					<Box sx={{ display: 'flex', gap: 0.75, flex: 1, minWidth: 0 }}>
+					<Box sx={{ display: 'flex', gap: 0.75, minWidth: 0 }}>
 						<Skeleton
 							variant="rectangular"
 							animation="wave"
 							sx={{ ...kronaSkeletonSx, width: 16, height: 16, borderRadius: 4, flexShrink: 0 }}
 						/>
-						<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-							<LineSkeleton width={i % 2 === 0 ? '70%' : '55%'} height={14} />
-							<LineSkeleton width="40%" height={10} />
-						</Box>
+						<LineSkeleton width={i % 2 === 0 ? '80%' : '65%'} height={14} />
 					</Box>
-					<Skeleton
-						variant="rectangular"
-						animation="wave"
-						sx={{ ...kronaSkeletonSx, width: 52, height: 22, borderRadius: '999px', flexShrink: 0 }}
-					/>
+					<Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.75 }}>
+						<LineSkeleton width="45%" height={10} />
+						<Skeleton
+							variant="rectangular"
+							animation="wave"
+							sx={{ ...kronaSkeletonSx, width: 52, height: 22, borderRadius: '999px', flexShrink: 0 }}
+						/>
+					</Box>
 				</Box>
 			))}
-		</Box>
+		</KronaHorizontalScrollStrip>
 	);
 }
 

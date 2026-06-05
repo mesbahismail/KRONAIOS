@@ -3,13 +3,12 @@
 import * as React from 'react';
 import NextLink from 'next/link';
 import { Box, Typography, IconButton } from '@mui/joy';
-import { Plus, FileText } from 'lucide-react';
+import { Plus, FileText, ArrowRight } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
 import {
 	kronaPrimaryIconButtonSx,
-	kronaWidgetListItemSx,
-	kronaWidgetListScrollSx,
+	kronaWidgetHorizontalCardSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { NotesListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
@@ -17,9 +16,9 @@ import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
-import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
+import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 
-const NOTES_FETCH_LIMIT = 6;
+const NOTES_FETCH_LIMIT = 8;
 
 export default function DashboardNotesWidget() {
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
@@ -80,31 +79,33 @@ export default function DashboardNotesWidget() {
 			{loading ? (
 				<NotesListSkeleton />
 			) : notes.length > 0 ? (
-				<Box
+				<KronaHorizontalScrollStrip
 					sx={{
+						gap: 1.25,
+						pb: 0.5,
 						flex: 1,
 						minHeight: 0,
-						display: 'flex',
-						flexDirection: 'column',
+						alignItems: 'stretch',
 					}}
 				>
-					<DashboardWidgetScrollArea sx={kronaWidgetListScrollSx}>
-						{notes.map((note) => (
-							<NextLink
-								key={note.id}
-								href={`/notes?id=${note.id}`}
-								style={{ textDecoration: 'none' }}
+					{notes.map((note) => (
+						<NextLink
+							key={note.id}
+							href={`/notes?id=${note.id}`}
+							style={{ textDecoration: 'none', flexShrink: 0 }}
+						>
+							<Box
+								sx={{
+									...kronaWidgetHorizontalCardSx,
+									p: 1.5,
+									display: 'flex',
+									flexDirection: 'column',
+									justifyContent: 'space-between',
+									gap: 0.75,
+									height: '100%',
+								}}
 							>
-								<Box
-									sx={{
-										...kronaWidgetListItemSx,
-										p: 1.25,
-										display: 'flex',
-										flexDirection: 'column',
-										gap: 0.35,
-										boxSizing: 'border-box',
-									}}
-								>
+								<Box sx={{ minWidth: 0 }}>
 									<Typography
 										level="title-sm"
 										sx={{
@@ -121,18 +122,42 @@ export default function DashboardNotesWidget() {
 										level="body-xs"
 										sx={{
 											color: 'var(--krona-text-muted)',
+											mt: 0.5,
 											overflow: 'hidden',
-											textOverflow: 'ellipsis',
-											whiteSpace: 'nowrap',
+											display: '-webkit-box',
+											WebkitLineClamp: 3,
+											WebkitBoxOrient: 'vertical',
+											lineHeight: 1.45,
 										}}
 									>
-										{notePreview(note.body, 64)}
+										{notePreview(note.body, 96)}
 									</Typography>
 								</Box>
-							</NextLink>
-						))}
-					</DashboardWidgetScrollArea>
-				</Box>
+							</Box>
+						</NextLink>
+					))}
+					<NextLink href="/notes" style={{ textDecoration: 'none', flexShrink: 0 }}>
+						<Box
+							sx={{
+								...kronaWidgetHorizontalCardSx,
+								width: 104,
+								minHeight: 108,
+								p: 1.5,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'center',
+								gap: 0.75,
+								color: 'var(--krona-text-muted)',
+							}}
+						>
+							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'inherit' }}>
+								All notes
+							</Typography>
+							<ArrowRight size={18} aria-hidden />
+						</Box>
+					</NextLink>
+				</KronaHorizontalScrollStrip>
 			) : (
 				<DashboardWidgetEmpty icon={FileText}>
 					Capture ideas, specs, and meeting notes in one place.

@@ -42,10 +42,11 @@ function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
 export default function KronaHorizontalScrollStrip({
 	children,
 	sx,
+	...boxProps
 }: {
 	children: React.ReactNode;
 	sx?: SxProps;
-}) {
+} & Omit<React.ComponentProps<typeof Box>, 'children' | 'sx' | 'ref'>) {
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const { fadeStart, fadeEnd } = useHorizontalScrollFades(scrollRef);
 
@@ -68,6 +69,7 @@ export default function KronaHorizontalScrollStrip({
 				WebkitOverflowScrolling: 'touch',
 				...sx,
 			}}
+			{...boxProps}
 		>
 			{children}
 		</Box>
