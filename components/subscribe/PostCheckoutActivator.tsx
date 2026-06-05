@@ -8,16 +8,21 @@ import { Button } from '@/components/ui/button';
 const POLL_INTERVAL_MS = 2000;
 const MAX_ATTEMPTS = 45;
 
-async function fetchHasAccess(): Promise<boolean | 'unauthorized'> {
+type AccessStatus = { hasAccess: boolean; role?: string };
+
+async function fetchAccessStatus(): Promise<AccessStatus | 'unauthorized'> {
 	const res = await fetch('/api/subscription/sync', {
 		method: 'POST',
 		cache: 'no-store',
 		credentials: 'same-origin',
 	});
 	if (res.status === 401) return 'unauthorized';
-	if (!res.ok) return false;
-	const data = (await res.json()) as { hasAccess?: boolean };
-	return Boolean(data.hasAccess);
+	if (!res.ok) return { hasAccess: false };
+	const data = (await res.json()) as { hasAccess?: boolean; role?: string };
+	return {
+		hasAccess: Boolean(data.hasAccess) || data.role === 'admin',
+		role: data.role,
+	};
 }
 
 export default function PostCheckoutActivator() {
@@ -27,7 +32,9 @@ export default function PostCheckoutActivator() {
 	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>('checking');
 
 	const finishWithAccess = useCallback(() => {
-		window.location.replace('/');
+		// Drop ?checkout=success so we do not re-enter this overlay on reload.
+		const path = window.location.pathname || '/';
+		window.location.replace(path);
 	}, []);
 
 	const handleTimedOut = useCallback(() => setPhase('timedOut'), []);
@@ -42,14 +49,14 @@ export default function PostCheckoutActivator() {
 		async function poll() {
 			if (cancelled) return;
 
-			const access = await fetchHasAccess();
+			const status = await fetchAccessStatus();
 			if (cancelled) return;
 
-			if (access === 'unauthorized') {
+			if (status === 'unauthorized') {
 				window.location.replace('/signin');
 				return;
 			}
-			if (access) {
+			if (status.hasAccess) {
 				finishWithAccess();
 				return;
 			}
@@ -66,13 +73,13 @@ export default function PostCheckoutActivator() {
 
 		setPhase('checking');
 		attempts = 0;
-		void fetchHasAccess().then((access) => {
+		void fetchAccessStatus().then((status) => {
 			if (cancelled) return;
-			if (access === 'unauthorized') {
+			if (status === 'unauthorized') {
 				window.location.replace('/signin');
 				return;
 			}
-			if (access) {
+			if (status.hasAccess) {
 				finishWithAccess();
 				return;
 			}
