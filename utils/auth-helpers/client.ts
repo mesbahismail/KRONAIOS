@@ -38,7 +38,7 @@ export async function signInWithOAuth(
 		typeof window !== 'undefined' ? window.location.origin : undefined,
 	)}?next=${encodeURIComponent('/')}`;
 
-	const { error } = await supabase.auth.signInWithOAuth({
+	const { data, error } = await supabase.auth.signInWithOAuth({
 		provider,
 		options: {
 			redirectTo: redirectURL,
@@ -49,5 +49,14 @@ export async function signInWithOAuth(
 		return { error: error.message };
 	}
 
-	return { error: null };
+	// Ensure redirect to Google (or other provider); required for some SSR/PKCE setups.
+	if (data?.url && typeof window !== 'undefined') {
+		window.location.assign(data.url);
+		return { error: null };
+	}
+
+	return {
+		error:
+			'Could not start sign-in. In Supabase, enable the provider under Authentication → Providers and add your site callback URL under Authentication → URL configuration.',
+	};
 }

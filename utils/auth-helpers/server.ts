@@ -459,9 +459,10 @@ export async function updatePassword(
 
 	// Check that the password and confirmation match
 	if (password !== passwordConfirm) {
-		throw new Error(
-			'Your password could not be updated. Passwords do not match.',
-		);
+		return {
+			message: 'Your password could not be updated. Passwords do not match.',
+			type: 'error',
+		};
 	}
 
 	const supabase = await createClient();

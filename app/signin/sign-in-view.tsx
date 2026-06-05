@@ -56,7 +56,8 @@ export default async function SignInView(props: {
 		return redirect('/signin');
 	}
 
-	if (user) {
+	// Recovery flow signs the user in before they set a new password — do not bounce them home.
+	if (user && viewProp !== 'update_password') {
 		redirect('/');
 	}
 

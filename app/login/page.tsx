@@ -93,7 +93,7 @@ export default function LoginPage() {
 		setError('');
 
 		const supabase = createClient();
-		const { error } = await supabase.auth.signInWithOAuth({
+		const { data, error } = await supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
 				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
@@ -103,13 +103,24 @@ export default function LoginPage() {
 		if (error) {
 			setError(error.message);
 			setLoading(false);
+			return;
 		}
+
+		if (data?.url) {
+			window.location.assign(data.url);
+			return;
+		}
+
+		setError(
+			'Could not start Google sign-in. Enable Google in Supabase → Authentication → Providers and allow your callback URL under URL configuration.',
+		);
+		setLoading(false);
 	};
 
 	const handleTwitterSignIn = async () => {
 		setLoading(true);
 		const supabase = createClient();
-		const { error } = await supabase.auth.signInWithOAuth({
+		const { data, error } = await supabase.auth.signInWithOAuth({
 			provider: 'twitter',
 			options: {
 				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
@@ -119,7 +130,16 @@ export default function LoginPage() {
 		if (error) {
 			setError(error.message);
 			setLoading(false);
+			return;
 		}
+
+		if (data?.url) {
+			window.location.assign(data.url);
+			return;
+		}
+
+		setError('Could not start Twitter sign-in. Check Supabase provider and URL configuration.');
+		setLoading(false);
 	};
 
 	return (
