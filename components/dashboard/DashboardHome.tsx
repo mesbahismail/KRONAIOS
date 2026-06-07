@@ -63,6 +63,11 @@ import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroStats, usePomodoroTimer } from '@/components/PomodoroContext';
 import { useTodayTasksFinished } from '@/components/dashboard/useDashboardPerformance';
 import { supabase } from '@/lib/supabaseClient';
+import {
+	formatDecimalHours,
+	secondsToDisplayHours,
+} from '@/lib/taskTime';
+import { useTopBarWidth } from '@/hooks/useTopBarWidth';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
 import {
@@ -310,7 +315,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setNewTaskProjectId(task.projectId);
 		if (task.assignedSeconds && task.assignedSeconds > 0) {
 			setNewTaskHasTime(true);
-			setNewTaskHours(String(task.assignedSeconds / 3600));
+			setNewTaskHours(formatDecimalHours(task.assignedSeconds / 3600));
 		} else {
 			setNewTaskHasTime(false);
 			setNewTaskHours('');
@@ -672,8 +677,8 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 			? todayTotal
 			: { work: 0, rest: 0 };
 
-	const workHrs = (safeToday.work / 3600).toFixed(1);
-	const restHrs = (safeToday.rest / 3600).toFixed(1);
+	const workHrs = secondsToDisplayHours(safeToday.work);
+	const restHrs = secondsToDisplayHours(safeToday.rest);
 
 	return (
 		<DashboardWidgetShell
@@ -716,8 +721,12 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 });
 
 export default function DashboardHome() {
+	const mobileHeaderRef = React.useRef<HTMLElement>(null);
+	const desktopHeaderRef = React.useRef<HTMLElement>(null);
 	const [firstName, setFirstName] = React.useState('');
 	const [dateLabel, setDateLabel] = React.useState('');
+	useTopBarWidth(mobileHeaderRef);
+	useTopBarWidth(desktopHeaderRef);
 
 	React.useEffect(() => {
 		setDateLabel(
@@ -794,6 +803,7 @@ export default function DashboardHome() {
 			<Background />
 			{/* Mobile header */}
 			<Box
+				ref={mobileHeaderRef}
 				component="header"
 				sx={{
 					display: { xs: 'flex', sm: 'none' },
@@ -851,6 +861,7 @@ export default function DashboardHome() {
 
 			{/* Tablet/desktop header */}
 			<Box
+				ref={desktopHeaderRef}
 				component="header"
 				sx={{
 					display: { xs: 'none', sm: 'flex' },
@@ -892,6 +903,8 @@ export default function DashboardHome() {
 						display: 'flex',
 						justifyContent: 'center',
 						minWidth: 0,
+						width: '100%',
+						maxWidth: '100%',
 						px: 1,
 					}}
 				>

@@ -186,12 +186,13 @@ export default async function SignInView(props: {
 			<p className="mt-6 text-center text-xs text-[var(--km-text-muted)]">
 				By signing in, you agree to our{' '}
 				<a href="/terms" className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline">
-					Terms of use
+					Terms of Service
 				</a>{' '}
 				and{' '}
-				<a href="/terms" className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline">
-					Privacy policy
+				<a href="/privacy" className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline">
+					Privacy Policy
 				</a>
+				.
 			</p>
 		</div>
 	);

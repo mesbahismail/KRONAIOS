@@ -1,6 +1,10 @@
 import { redirect } from 'next/navigation';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import { userIsAdmin } from '@/lib/admin';
+import {
+	fetchUserAccessContextForUser,
+	userHasAppAccess,
+} from '@/lib/access';
 import { createClient } from '@/utils/supabase/server';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +20,11 @@ export default async function CompleteProfilePage() {
 		redirect('/signin');
 	}
 
+	const access = await fetchUserAccessContextForUser(supabase, user);
+	if (userIsAdmin({ email: access.email, role: access.role })) {
+		redirect('/');
+	}
+
 	const { data: personal } = await supabase
 		.from('personal')
 		.select('first_name,last_name,birthday')
@@ -23,7 +32,6 @@ export default async function CompleteProfilePage() {
 		.maybeSingle();
 
 	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
-		const access = await fetchUserAccessContext(supabase, user.id);
 		redirect(userHasAppAccess(access) ? '/' : '/subscribe');
 	}
 

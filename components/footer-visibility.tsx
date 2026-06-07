@@ -9,6 +9,8 @@ const HIDE_FOOTER_PATHS = new Set([
 	'/about',
 	'/contact',
 	'/terms',
+	'/privacy',
+	'/refund',
 	'/account',
 	'/profile',
 	'/help',

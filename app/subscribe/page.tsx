@@ -3,7 +3,11 @@ import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
-import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import { userIsAdmin } from '@/lib/admin';
+import {
+	fetchUserAccessContextForUser,
+	userHasAppAccess,
+} from '@/lib/access';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/utils/supabase/server';
 
@@ -17,6 +21,15 @@ export default async function SubscribePage() {
 		redirect('/signin');
 	}
 
+	const access = await fetchUserAccessContextForUser(supabase, user);
+
+	if (
+		userIsAdmin({ email: access.email, role: access.role }) ||
+		userHasAppAccess(access)
+	) {
+		redirect('/');
+	}
+
 	const { data: personal } = await supabase
 		.from('personal')
 		.select('birthday')
@@ -27,12 +40,6 @@ export default async function SubscribePage() {
 		!hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)
 	) {
 		redirect('/complete-profile');
-	}
-
-	const access = await fetchUserAccessContext(supabase, user.id);
-
-	if (userHasAppAccess(access)) {
-		redirect('/');
 	}
 
 	const checkoutUrl = await createSubscriptionCheckoutUrl({
@@ -65,7 +72,23 @@ export default async function SubscribePage() {
 				</Link>
 			</p>
 
-			<p className="mt-8 text-center text-xs text-muted-foreground">
+			<p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
+				By starting checkout you agree to our{' '}
+				<Link href="/terms" className="underline underline-offset-2">
+					Terms of Service
+				</Link>
+				,{' '}
+				<Link href="/privacy" className="underline underline-offset-2">
+					Privacy Policy
+				</Link>
+				, and{' '}
+				<Link href="/refund" className="underline underline-offset-2">
+					Refund Policy
+				</Link>
+				.
+			</p>
+
+			<p className="mt-4 text-center text-xs text-muted-foreground">
 				<SignOutLink className="underline underline-offset-2">
 					Sign out
 				</SignOutLink>

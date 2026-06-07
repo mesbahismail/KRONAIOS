@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import { userIsAdmin } from '@/lib/admin';
+import {
+	fetchUserAccessContextForUser,
+	userHasAppAccess,
+} from '@/lib/access';
 import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +18,11 @@ export async function GET() {
 		return NextResponse.json({ hasAccess: false }, { status: 401 });
 	}
 
-	const access = await fetchUserAccessContext(supabase, user.id);
+	const access = await fetchUserAccessContextForUser(supabase, user);
 
 	return NextResponse.json({
 		hasAccess: userHasAppAccess(access),
 		role: access.role,
+		admin: userIsAdmin({ email: access.email, role: access.role }),
 	});
 }

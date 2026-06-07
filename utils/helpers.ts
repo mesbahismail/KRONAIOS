@@ -8,9 +8,9 @@ export function getCanonicalSiteOrigin(): string {
 	return getURL('');
 }
 
-/** Where to send users after auth; dev uses the incoming request origin. */
+/** Auth redirect base — prefer the live request origin so PKCE cookies match the callback. */
 export function getAuthRedirectOrigin(requestOrigin?: string): string {
-	if (process.env.NODE_ENV === 'development' && requestOrigin) {
+	if (requestOrigin) {
 		return requestOrigin.replace(/\/+$/, '');
 	}
 	return getCanonicalSiteOrigin();
@@ -19,6 +19,12 @@ export function getAuthRedirectOrigin(requestOrigin?: string): string {
 export function getAuthCallbackURL(requestOrigin?: string): string {
 	const base = getAuthRedirectOrigin(requestOrigin);
 	return `${base}/auth/callback`;
+}
+
+/** OAuth (Google etc.) — server route exchanges code using PKCE verifier cookies from the browser. */
+export function getOAuthCallbackURL(requestOrigin?: string): string {
+	const base = getAuthRedirectOrigin(requestOrigin);
+	return `${base}/auth/oauth-callback`;
 }
 
 export const getURL = (path: string = '') => {

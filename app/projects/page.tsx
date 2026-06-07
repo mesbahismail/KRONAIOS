@@ -48,6 +48,11 @@ import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
 import {
+	formatDecimalHours,
+	formatDecimalHoursLabel,
+	hoursFromMinutes,
+} from '@/lib/taskTime';
+import {
 	kronaInputSx,
 	kronaMenuItemDeleteSx,
 	kronaMenuSx,
@@ -312,13 +317,13 @@ export default function App() {
 						mode: row.schedule_mode === 'deadline' ? 'deadline' : 'manual',
 						manualHours:
 							row.schedule_mode === 'manual'
-								? (row.time_assigned_minutes || 0) / 60
+								? hoursFromMinutes(row.time_assigned_minutes || 0)
 								: undefined,
 						deadline: row.deadline ? new Date(row.deadline) : undefined,
-						trackedHours: (row.total_time_worked_minutes || 0) / 60,
+						trackedHours: hoursFromMinutes(row.total_time_worked_minutes || 0),
 						dailyGoal:
 							row.schedule_mode === 'deadline'
-								? (row.daily_goal_minutes || 0) / 60
+								? hoursFromMinutes(row.daily_goal_minutes || 0)
 								: undefined,
 					},
 				};
@@ -339,8 +344,8 @@ export default function App() {
 						reminder: Boolean(row.reminder),
 						tasks: taskGroup,
 						projectTime: {
-							totalHours: (row.time_assigned_minutes || 0) / 60,
-							trackedHours: (row.time_worked_minutes || 0) / 60,
+							totalHours: hoursFromMinutes(row.time_assigned_minutes || 0),
+							trackedHours: hoursFromMinutes(row.time_worked_minutes || 0),
 						},
 					};
 				}),
@@ -668,9 +673,13 @@ export default function App() {
 
 		if (task.time) {
 			setTaskTimeMode(task.time.mode);
-			setTaskTimeManualHours(task.time.manualHours || 0);
+			setTaskTimeManualHours(
+				Number(formatDecimalHours(task.time.manualHours || 0)),
+			);
 			setTaskTimeDeadline(task.time.deadline || null);
-			setTaskTimeDailyGoal(task.time.dailyGoal || 2);
+			setTaskTimeDailyGoal(
+				Number(formatDecimalHours(task.time.dailyGoal || 2)),
+			);
 		} else {
 			setTaskTimeMode('manual');
 			setTaskTimeManualHours(0);
@@ -867,7 +876,7 @@ export default function App() {
 			(sum, task) => sum + (task.time?.trackedHours || 0),
 			0,
 		);
-		return pendingTotal + doneTotal;
+		return Number(formatDecimalHours(pendingTotal + doneTotal));
 	};
 
 	// Format days left
@@ -888,7 +897,9 @@ export default function App() {
 	const handleOpenProjectTimeModal = (idx: number) => {
 		const project = projects[idx];
 		setEditingProjectTimeIdx(idx);
-		setProjectTimeTotalHours(project.projectTime?.totalHours || 0);
+		setProjectTimeTotalHours(
+			Number(formatDecimalHours(project.projectTime?.totalHours || 0)),
+		);
 		setProjectTimeModalOpen(true);
 	};
 
@@ -935,13 +946,13 @@ export default function App() {
 		} = task.time;
 
 		if (mode === 'manual') {
-			return `${trackedHours}h / ${manualHours}h`;
+			return `${formatDecimalHoursLabel(trackedHours)} / ${formatDecimalHoursLabel(manualHours ?? 0)}`;
 		} else if (mode === 'deadline' && deadline) {
 			const daysLeft = Math.ceil(
 				(deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
 			);
 			const totalNeeded = daysLeft * (dailyGoal || 2);
-			return `${trackedHours}h / ~${totalNeeded}h (${daysLeft}d left)`;
+			return `${formatDecimalHoursLabel(trackedHours)} / ~${formatDecimalHoursLabel(totalNeeded)} (${daysLeft}d left)`;
 		}
 
 		return null;
@@ -1212,7 +1223,8 @@ export default function App() {
 															fontSize: 13,
 														}}
 													>
-														{trackedHours}h / {project.projectTime.totalHours}h
+														{formatDecimalHoursLabel(trackedHours)} /{' '}
+														{formatDecimalHoursLabel(project.projectTime.totalHours)}
 													</Typography>
 													{daysLeft !== null && (
 														<Typography
@@ -1346,8 +1358,10 @@ export default function App() {
 																	fontSize: 13,
 																}}
 															>
-																{trackedHours}h /{' '}
-																{project.projectTime.totalHours}h
+																{formatDecimalHoursLabel(trackedHours)} /{' '}
+																{formatDecimalHoursLabel(
+																	project.projectTime.totalHours,
+																)}
 															</Typography>
 														</Box>
 													)}
@@ -2143,8 +2157,13 @@ background: 'var(--krona-accent-gradient-hover)',
 												level="body-md"
 												sx={{ color: '#fff', fontWeight: 500 }}
 											>
-												{getTotalTrackedHours(selectedProject)}h /{' '}
-												{selectedProject.projectTime.totalHours}h
+												{formatDecimalHoursLabel(
+													getTotalTrackedHours(selectedProject),
+												)}{' '}
+												/{' '}
+												{formatDecimalHoursLabel(
+													selectedProject.projectTime.totalHours,
+												)}
 											</Typography>
 										</Box>
 									)}

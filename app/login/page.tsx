@@ -20,7 +20,7 @@ import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
-import { getAuthCallbackURL } from '@/utils/helpers';
+import { getOAuthCallbackURL } from '@/utils/helpers';
 
 export default function LoginPage() {
 	const [email, setEmail] = React.useState('');
@@ -96,7 +96,7 @@ export default function LoginPage() {
 		const { data, error } = await supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
-				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
+				redirectTo: `${getOAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
 			},
 		});
 
@@ -123,7 +123,7 @@ export default function LoginPage() {
 		const { data, error } = await supabase.auth.signInWithOAuth({
 			provider: 'twitter',
 			options: {
-				redirectTo: `${getAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
+				redirectTo: `${getOAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
 			},
 		});
 

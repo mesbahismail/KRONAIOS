@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
+import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import { secondsToWorkedMinutes } from '@/lib/taskTime';
 import { createReminderForTask } from '@/lib/createTaskReminder';
 
@@ -203,17 +204,14 @@ export function useDashboardTasks({
 	}, [tasks, selectedTaskId]);
 
 	useEffect(() => {
-		try {
-			if (selectedTaskId) {
-				window.localStorage.setItem('krona:selectedTaskId', selectedTaskId);
-				logEventSync('task_select', { task_id: selectedTaskId });
-			} else {
-				window.localStorage.removeItem('krona:selectedTaskId');
-			}
-		} catch {
-			/* ignore */
+		const task = selectedTaskId
+			? tasks.find((t) => t.id === selectedTaskId)
+			: undefined;
+		persistSelectedTimerTask(selectedTaskId, task?.name ?? null);
+		if (selectedTaskId) {
+			logEventSync('task_select', { task_id: selectedTaskId });
 		}
-	}, [selectedTaskId]);
+	}, [selectedTaskId, tasks]);
 
 	const sortedTasks = useMemo(() => {
 		const list = [...tasks];

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -11,6 +11,27 @@ const MAX_ATTEMPTS = 45;
 type AccessStatus = { hasAccess: boolean; role?: string };
 
 async function fetchAccessStatus(): Promise<AccessStatus | 'unauthorized'> {
+	const res = await fetch('/api/subscription/status', {
+		method: 'GET',
+		cache: 'no-store',
+		credentials: 'same-origin',
+	});
+	if (res.status === 401) return 'unauthorized';
+	if (!res.ok) return { hasAccess: false };
+
+	const data = (await res.json()) as {
+		hasAccess?: boolean;
+		role?: string;
+		admin?: boolean;
+	};
+	const isAdmin = data.admin === true || data.role === 'admin';
+	return {
+		hasAccess: Boolean(data.hasAccess) || isAdmin,
+		role: data.role,
+	};
+}
+
+async function syncSubscriptionAccess(): Promise<AccessStatus | 'unauthorized'> {
 	const res = await fetch('/api/subscription/sync', {
 		method: 'POST',
 		cache: 'no-store',
@@ -18,24 +39,30 @@ async function fetchAccessStatus(): Promise<AccessStatus | 'unauthorized'> {
 	});
 	if (res.status === 401) return 'unauthorized';
 	if (!res.ok) return { hasAccess: false };
-	const data = (await res.json()) as { hasAccess?: boolean; role?: string };
+
+	const data = (await res.json()) as {
+		hasAccess?: boolean;
+		role?: string;
+		admin?: boolean;
+	};
+	const isAdmin = data.admin === true || data.role === 'admin';
 	return {
-		hasAccess: Boolean(data.hasAccess) || data.role === 'admin',
+		hasAccess: Boolean(data.hasAccess) || isAdmin,
 		role: data.role,
 	};
 }
 
 export default function PostCheckoutActivator() {
+	const router = useRouter();
 	const searchParams = useSearchParams();
 	const isActivating = searchParams.get('checkout') === 'success';
 
 	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>('checking');
 
 	const finishWithAccess = useCallback(() => {
-		// Drop ?checkout=success so we do not re-enter this overlay on reload.
-		const path = window.location.pathname || '/';
-		window.location.replace(path);
-	}, []);
+		router.replace('/');
+		router.refresh();
+	}, [router]);
 
 	const handleTimedOut = useCallback(() => setPhase('timedOut'), []);
 
@@ -49,11 +76,14 @@ export default function PostCheckoutActivator() {
 		async function poll() {
 			if (cancelled) return;
 
-			const status = await fetchAccessStatus();
+			const status =
+				attempts === 0
+					? await fetchAccessStatus()
+					: await syncSubscriptionAccess();
 			if (cancelled) return;
 
 			if (status === 'unauthorized') {
-				window.location.replace('/signin');
+				router.replace('/signin');
 				return;
 			}
 			if (status.hasAccess) {
@@ -73,24 +103,13 @@ export default function PostCheckoutActivator() {
 
 		setPhase('checking');
 		attempts = 0;
-		void fetchAccessStatus().then((status) => {
-			if (cancelled) return;
-			if (status === 'unauthorized') {
-				window.location.replace('/signin');
-				return;
-			}
-			if (status.hasAccess) {
-				finishWithAccess();
-				return;
-			}
-			timer = setTimeout(poll, POLL_INTERVAL_MS);
-		});
+		void poll();
 
 		return () => {
 			cancelled = true;
 			if (timer) clearTimeout(timer);
 		};
-	}, [isActivating, finishWithAccess, handleTimedOut]);
+	}, [isActivating, finishWithAccess, handleTimedOut, router]);
 
 	if (!isActivating) return null;
 
@@ -116,7 +135,7 @@ export default function PostCheckoutActivator() {
 
 				{phase === 'timedOut' && (
 					<div className="mt-8 flex flex-col gap-3">
-						<Button className="w-full" onClick={() => window.location.reload()}>
+						<Button className="w-full" onClick={() => router.refresh()}>
 							Check again
 						</Button>
 						<Button asChild variant="outline" className="w-full">

@@ -12,6 +12,7 @@ import { usePomodoroStats } from '@/components/PomodoroContext';
 import { kronaTabBarSx, kronaTabButtonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { supabase } from '@/lib/supabaseClient';
+import { formatDecimalHours, secondsToDisplayHours } from '@/lib/taskTime';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -72,7 +73,7 @@ function buildChartDays(
 			});
 			return {
 				label: mStart.format('MMM'),
-				workHours: Number((workSeconds / 3600).toFixed(2)),
+				workHours: Number(formatDecimalHours(workSeconds / 3600)),
 			};
 		});
 	}
@@ -87,7 +88,7 @@ function buildChartDays(
 			}
 			return {
 				label: wStart.format('MMM D'),
-				workHours: Number((workSeconds / 3600).toFixed(2)),
+				workHours: Number(formatDecimalHours(workSeconds / 3600)),
 			};
 		});
 	}
@@ -99,7 +100,9 @@ function buildChartDays(
 		const entry = byDate.get(key);
 		return {
 			label: period === 'week' ? d.format('ddd') : d.format('D'),
-			workHours: entry ? Number((entry.workSeconds / 3600).toFixed(2)) : 0,
+			workHours: entry
+				? Number(formatDecimalHours(entry.workSeconds / 3600))
+				: 0,
 		};
 	});
 }
@@ -186,7 +189,8 @@ export default function App() {
 		{ key: 'year' as const, label: 'Last year' },
 	];
 
-	const toHours = (minutes: number) => minutes / 60;
+	const toHours = (minutes: number) =>
+		Number(formatDecimalHours(minutes / 60));
 	const avg = (arr: number[]) =>
 		arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 	const clamp = (value: number, min: number, max: number) =>
@@ -262,8 +266,12 @@ export default function App() {
 				const dailyRows = [...byDate.entries()].map(([work_date, totals]) => ({
 					user_id: userRes.user.id,
 					work_date,
-					hours_worked_daily: Number((totals.workSeconds / 3600).toFixed(2)),
-					hours_rested_daily: Number((totals.restSeconds / 3600).toFixed(2)),
+					hours_worked_daily: Number(
+						formatDecimalHours(totals.workSeconds / 3600),
+					),
+					hours_rested_daily: Number(
+						formatDecimalHours(totals.restSeconds / 3600),
+					),
 				}));
 				if (dailyRows.length > 0) {
 					await supabase.from('work').upsert(dailyRows, {
@@ -373,11 +381,14 @@ export default function App() {
 					(r) => r.session_kind === 'work',
 				);
 				const timerSessions = workSessionRows.length;
-				const totalFocusHours =
-					workSessionRows.reduce(
-						(s, r) => s + Number(r.duration_seconds || 0),
-						0,
-					) / 3600;
+				const totalFocusHours = Number(
+					formatDecimalHours(
+						workSessionRows.reduce(
+							(s, r) => s + Number(r.duration_seconds || 0),
+							0,
+						) / 3600,
+					),
+				);
 				const activeProjects = (projectRows || []).length;
 				const chartDays = buildChartDays(selectedPeriod, byDate, now);
 
@@ -514,7 +525,7 @@ export default function App() {
 									Total focus (period)
 								</Typography>
 								<Typography level="h3" sx={{ color: 'var(--krona-text)', mt: 0.5 }}>
-									{metrics.totalFocusHours.toFixed(1)} hrs
+									{formatDecimalHours(metrics.totalFocusHours)} hrs
 								</Typography>
 							</Sheet>
 							<Sheet sx={{ ...kronaWidgetCardSx, p: 2, height: 'auto' }}>
@@ -522,8 +533,8 @@ export default function App() {
 									Today (live timer)
 								</Typography>
 								<Typography level="h3" sx={{ color: 'var(--krona-text)', mt: 0.5 }}>
-									{(todayTotal.work / 3600).toFixed(1)} hrs work ·{' '}
-									{(todayTotal.rest / 3600).toFixed(1)} hrs rest
+									{secondsToDisplayHours(todayTotal.work)} hrs work ·{' '}
+									{secondsToDisplayHours(todayTotal.rest)} hrs rest
 								</Typography>
 							</Sheet>
 						</Box>
@@ -545,8 +556,9 @@ export default function App() {
 									tasks completed · {metrics.projectsFinished} projects finished
 								</Typography>
 								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
-									Avg delivery {metrics.taskDeliveryAvgHours.toFixed(1)} hrs/task ·{' '}
-									{metrics.projectDeliveryAvgHours.toFixed(1)} hrs/project
+									Avg delivery {formatDecimalHours(metrics.taskDeliveryAvgHours)}{' '}
+									hrs/task ·{' '}
+									{formatDecimalHours(metrics.projectDeliveryAvgHours)} hrs/project
 								</Typography>
 							</Sheet>
 							<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: 'auto' }}>
@@ -558,8 +570,8 @@ export default function App() {
 									{metrics.productivityScore}
 								</Typography>
 								<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mt: 1 }}>
-									Avg {metrics.avgDailyWorkHours.toFixed(1)} hrs work /{' '}
-									{metrics.avgDailyRestHours.toFixed(1)} hrs rest per day
+									Avg {formatDecimalHours(metrics.avgDailyWorkHours)} hrs work /{' '}
+									{formatDecimalHours(metrics.avgDailyRestHours)} hrs rest per day
 								</Typography>
 							</Sheet>
 						</Box>

@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
-import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import { userIsAdmin } from '@/lib/admin';
+import {
+	fetchUserAccessContextForUser,
+	userHasAppAccess,
+} from '@/lib/access';
 import { syncSubscriptionFromLemonSqueezy } from '@/lib/lemonsqueezySync';
-import { isAdminRole } from '@/lib/userRole';
 import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -17,12 +20,13 @@ export async function POST() {
 		return NextResponse.json({ hasAccess: false }, { status: 401 });
 	}
 
-	const access = await fetchUserAccessContext(supabase, user.id);
+	const access = await fetchUserAccessContextForUser(supabase, user);
 
-	if (isAdminRole(access.role)) {
+	if (userIsAdmin({ email: access.email, role: access.role })) {
 		return NextResponse.json({
 			hasAccess: true,
-			role: access.role,
+			role: 'admin',
+			admin: true,
 		});
 	}
 
@@ -34,7 +38,7 @@ export async function POST() {
 		}
 	}
 
-	const refreshed = await fetchUserAccessContext(supabase, user.id);
+	const refreshed = await fetchUserAccessContextForUser(supabase, user);
 
 	return NextResponse.json({
 		hasAccess: userHasAppAccess(refreshed),

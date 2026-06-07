@@ -1,6 +1,10 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { fetchUserAccessContext, userHasAppAccess } from '@/lib/access';
+import {
+	fetchUserAccessContextForUser,
+	userHasAppAccess,
+} from '@/lib/access';
+import { userIsAdmin } from '@/lib/admin';
 import { isPostCheckoutReturn } from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
@@ -17,6 +21,8 @@ const PUBLIC_PATH_PREFIXES = [
 	'/login',
 	'/about',
 	'/terms',
+	'/privacy',
+	'/refund',
 	'/contact',
 ] as const;
 
@@ -72,6 +78,24 @@ export async function updateSession(request: NextRequest) {
 		} = await supabase.auth.getUser();
 
 		const pathname = request.nextUrl.pathname;
+
+		// Supabase may redirect to Site URL (/) with ?code= when callback path is misconfigured.
+		if (
+			(pathname === '/' || pathname === '/landing') &&
+			request.nextUrl.searchParams.has('code')
+		) {
+			const dest = new URL('/auth/oauth-callback', request.nextUrl.origin);
+			request.nextUrl.searchParams.forEach((value, key) => {
+				dest.searchParams.set(key, value);
+			});
+			if (!dest.searchParams.has('next')) {
+				dest.searchParams.set('next', '/');
+			}
+			const redirect = NextResponse.redirect(dest);
+			copyCookies(supabaseResponse, redirect);
+			return redirect;
+		}
+
 		const isPublicPath =
 			pathname === '/' ||
 			pathStartsWith(pathname, PUBLIC_PATH_PREFIXES);
@@ -89,14 +113,62 @@ export async function updateSession(request: NextRequest) {
 		}
 
 		let hasAccess = false;
+		let isAdmin = false;
 
 		if (user) {
 			try {
-				const access = await fetchUserAccessContext(supabase, user.id);
-				hasAccess = userHasAppAccess(access);
+				const accessContext = await fetchUserAccessContextForUser(
+					supabase,
+					user,
+				);
+				isAdmin = userIsAdmin({
+					email: accessContext.email,
+					role: accessContext.role,
+				});
+				hasAccess = userHasAppAccess(accessContext);
 			} catch (err) {
 				console.warn('[middleware] access lookup failed:', err);
+				isAdmin = userIsAdmin({ email: user.email });
+				hasAccess = isAdmin;
 			}
+		}
+
+		const postCheckoutReturn = isPostCheckoutReturn(
+			pathname,
+			request.nextUrl.search,
+		);
+
+		// Admins skip subscribe, profile, and post-checkout flows entirely.
+		if (user && isAdmin) {
+			const adminBlockedPaths = [
+				'/subscribe',
+				'/complete-profile',
+				'/landing',
+				'/login',
+				'/signin',
+			];
+			const shouldSendAdminHome =
+				postCheckoutReturn ||
+				adminBlockedPaths.some((prefix) => pathname.startsWith(prefix));
+
+			if (shouldSendAdminHome) {
+				const redirect = NextResponse.redirect(
+					new URL('/', request.nextUrl.origin),
+				);
+				copyCookies(supabaseResponse, redirect);
+				return redirect;
+			}
+
+			return supabaseResponse;
+		}
+
+		// Subscribed users should not sit on the post-checkout URL.
+		if (user && postCheckoutReturn && hasAccess) {
+			const redirect = NextResponse.redirect(
+				new URL('/', request.nextUrl.origin),
+			);
+			copyCookies(supabaseResponse, redirect);
+			return redirect;
 		}
 
 		if (user && !pathname.startsWith('/complete-profile')) {
@@ -129,11 +201,6 @@ export async function updateSession(request: NextRequest) {
 				}
 			}
 		}
-
-		const postCheckoutReturn = isPostCheckoutReturn(
-			pathname,
-			request.nextUrl.search,
-		);
 
 		if (
 			user &&

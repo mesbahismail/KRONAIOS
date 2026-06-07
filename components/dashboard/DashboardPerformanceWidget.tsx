@@ -17,6 +17,7 @@ import {
 	computeAvgDailyWorkHours,
 	computeWorkTrendVsPreviousDay,
 } from '@/lib/performanceMetrics';
+import { formatDecimalHours } from '@/lib/taskTime';
 
 const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
 const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
@@ -25,7 +26,7 @@ export default function DashboardPerformanceWidget() {
 	const { last7Days } = usePomodoroStats();
 
 	const avgHours = React.useMemo(() => {
-		return computeAvgDailyWorkHours(last7Days).toFixed(2);
+		return formatDecimalHours(computeAvgDailyWorkHours(last7Days));
 	}, [last7Days]);
 
 	const trend = React.useMemo(

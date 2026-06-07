@@ -13,6 +13,11 @@ import React, {
 import { isSameLocalDay, localDateKey, localDayStart } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
+import {
+	POMODORO_PREFS_CHANGED_EVENT,
+	readPomodoroPreferences,
+} from '@/lib/pomodoroPreferences';
+import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import { secondsToWorkedMinutes } from '@/lib/taskTime';
 
 export type PomodoroStatsState = {
@@ -171,6 +176,17 @@ export const PomodoroProvider = ({
 	const durationsRef = useRef(durationsSeconds);
 	const remainingRef = useRef(remaining);
 	const workCycleCountRef = useRef(workCycleCount);
+	const autoAdvanceRef = useRef(readPomodoroPreferences().autoAdvance);
+
+	useEffect(() => {
+		autoAdvanceRef.current = readPomodoroPreferences().autoAdvance;
+		const syncPrefs = () => {
+			autoAdvanceRef.current = readPomodoroPreferences().autoAdvance;
+		};
+		window.addEventListener(POMODORO_PREFS_CHANGED_EVENT, syncPrefs);
+		return () =>
+			window.removeEventListener(POMODORO_PREFS_CHANGED_EVENT, syncPrefs);
+	}, []);
 
 	useLayoutEffect(() => {
 		runningRef.current = running;
@@ -429,6 +445,9 @@ export const PomodoroProvider = ({
 		if (remaining > 0) return;
 
 		const currentDurations = durationsRef.current;
+		const shouldAutoAdvance = autoAdvanceRef.current;
+		playTimerPeriodBell();
+
 		if (modeRef.current === 'work') {
 			const finishedDuration = currentDurations.work;
 			flushActiveWork(finishedDuration);
@@ -439,7 +458,7 @@ export const PomodoroProvider = ({
 			setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
 			setRemaining(secondsForMode(nextMode, currentDurations));
-			setRunning(true);
+			setRunning(shouldAutoAdvance);
 			return;
 		}
 
@@ -478,7 +497,12 @@ export const PomodoroProvider = ({
 			})();
 			setModeState('work');
 			setRemaining(currentDurations.work);
-			setRunning(false);
+			if (shouldAutoAdvance) {
+				activeStartAtRef.current = Date.now();
+			} else {
+				activeStartAtRef.current = null;
+			}
+			setRunning(shouldAutoAdvance);
 		}
 	}, [remaining]); // flushActiveWork reads refs; keep stable transition logic
 
@@ -540,6 +564,7 @@ export const PomodoroProvider = ({
 	);
 
 	const start = useCallback(() => {
+		primeTimerAlertAudio();
 		if (remainingRef.current <= 0) {
 			const m = modeRef.current;
 			const seconds = secondsForMode(m, durationsRef.current);

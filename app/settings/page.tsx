@@ -27,6 +27,11 @@ import Top from '@/components/Top';
 import Background from '@/components/Background';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import {
+	persistPomodoroPreferences,
+	readPomodoroPreferences,
+} from '@/lib/pomodoroPreferences';
+import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
+import {
 	kronaPrimaryButtonSx,
 	kronaSettingsInputSx,
 	kronaSettingsPanelSx,
@@ -184,6 +189,14 @@ export default function App() {
 		durations.longBreakMinutes,
 	);
 	const [timerSaved, setTimerSaved] = React.useState(false);
+	const [autoAdvance, setAutoAdvance] = React.useState(true);
+
+	React.useEffect(() => {
+		const prefs = readPomodoroPreferences();
+		setAllowSound(prefs.allowSound);
+		setNotifyTimer(prefs.notifyTimer);
+		setAutoAdvance(prefs.autoAdvance);
+	}, []);
 
 	React.useEffect(() => {
 		setWorkMinutes(durations.workMinutes);
@@ -205,8 +218,24 @@ export default function App() {
 			breakMinutes: Math.max(1, Number(shortBreakMinutes) || 1),
 			longBreakMinutes: Math.max(1, Number(longBreakMinutes) || 1),
 		});
+		persistPomodoroPreferences({ autoAdvance });
 		setTimerSaved(true);
 		window.setTimeout(() => setTimerSaved(false), 1500);
+	};
+
+	const handleAllowSoundChange = (checked: boolean) => {
+		setAllowSound(checked);
+		persistPomodoroPreferences({ allowSound: checked });
+	};
+
+	const handleNotifyTimerChange = (checked: boolean) => {
+		setNotifyTimer(checked);
+		persistPomodoroPreferences({ notifyTimer: checked });
+	};
+
+	const handleAutoAdvanceChange = (checked: boolean) => {
+		setAutoAdvance(checked);
+		persistPomodoroPreferences({ autoAdvance: checked });
 	};
 
 	const handleToggle = (
@@ -382,13 +411,15 @@ export default function App() {
 												label: 'Allow Sound',
 												desc: 'Play sounds for reminders and timer alerts',
 												value: allowSound,
-												onToggle: () => handleToggle(setAllowSound),
+												onToggle: () =>
+													handleAllowSoundChange(!allowSound),
 											},
 											{
 												label: 'Timer Alerts',
-												desc: 'Notify when a pomodoro timer finishes',
+												desc: 'Play a bell when a work or rest period finishes',
 												value: notifyTimer,
-												onToggle: () => handleToggle(setNotifyTimer),
+												onToggle: () =>
+													handleNotifyTimerChange(!notifyTimer),
 											},
 											{
 												label: 'Reminders',
@@ -1029,6 +1060,62 @@ export default function App() {
 												}}
 											/>
 										</SettingsField>
+										<Box
+											sx={{
+												p: 2,
+												bgcolor: 'rgba(255,255,255,0.04)',
+												borderRadius: '20px',
+												border: '1px solid rgba(255,255,255,0.1)',
+												display: 'flex',
+												justifyContent: 'space-between',
+												alignItems: 'center',
+												gap: 2,
+											}}
+										>
+											<Box sx={{ minWidth: 0 }}>
+												<Typography
+													level="title-sm"
+													sx={{ color: '#fff', fontWeight: 600 }}
+												>
+													Auto-start next period
+												</Typography>
+												<Typography
+													level="body-sm"
+													sx={{ color: 'rgba(255,255,255,0.6)', mt: 0.5 }}
+												>
+													When off, a bell rings at the end of work or rest and
+													you press play to begin the next period.
+												</Typography>
+											</Box>
+											<Switch
+												checked={autoAdvance}
+												onChange={(e) =>
+													handleAutoAdvanceChange(e.target.checked)
+												}
+												sx={{
+													'--Switch-trackWidth': '48px',
+													'--Switch-trackHeight': '24px',
+													'--Switch-trackRadius': '24px',
+													flexShrink: 0,
+												}}
+											/>
+										</Box>
+										<Button
+											variant="outlined"
+											onClick={() => {
+												primeTimerAlertAudio();
+												playTimerPeriodBell();
+											}}
+											sx={{
+												alignSelf: 'flex-start',
+												borderRadius: '999px',
+												color: 'var(--krona-text)',
+												border: '1px solid var(--krona-surface-border)',
+												'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+											}}
+										>
+											Test bell sound
+										</Button>
 										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
 											<Button
 												variant="solid"

@@ -298,6 +298,20 @@ export const kronaActiveTaskChipSx: SxProps = {
 	color: '#fff',
 };
 
+/** Task name badge in the top nav timer (max 30% of top bar width). */
+export const kronaNavTimerTaskBadgeSx: SxProps = {
+	display: 'inline-flex',
+	alignItems: 'center',
+	minWidth: 0,
+	maxWidth: 'calc(var(--krona-top-width, 100vw) * 0.3)',
+	borderRadius: '999px',
+	border: '1px solid color-mix(in srgb, #534fff 45%, transparent)',
+	bgcolor: 'color-mix(in srgb, #534fff 18%, var(--krona-widget-bg))',
+	px: 1,
+	py: 0.35,
+	color: 'var(--krona-text)',
+};
+
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	...kronaControlTextSx,
 	borderRadius: '999px',

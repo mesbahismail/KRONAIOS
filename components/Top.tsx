@@ -19,6 +19,7 @@ import PomodoroMiniWidget from './PomodoroMiniWidget';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useTopBarWidth } from '@/hooks/useTopBarWidth';
 import { kronaDateChipSx, kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kronaStyles';
 
 type TopProps = {
@@ -28,8 +29,10 @@ type TopProps = {
 export default function Top({ title = '' }: TopProps) {
 	const router = useRouter();
 	const pathname = usePathname();
+	const navRef = React.useRef<HTMLDivElement>(null);
 	const [openMenu, setOpenMenu] = React.useState(false);
 	const [dateLabel, setDateLabel] = React.useState('');
+	useTopBarWidth(navRef);
 
 	const showBack = pathname !== '/';
 
@@ -66,11 +69,12 @@ export default function Top({ title = '' }: TopProps) {
 
 	return (
 		<Sheet
+			ref={navRef}
 			sx={{
 				display: 'grid',
 				gridTemplateColumns: {
 					xs: 'auto 1fr auto',
-					sm: 'minmax(0,1fr) auto minmax(0,1fr)',
+					sm: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
 				},
 				alignItems: 'center',
 				gap: { xs: 1, sm: 2 },
@@ -134,6 +138,8 @@ export default function Top({ title = '' }: TopProps) {
 					display: { xs: 'none', sm: 'flex' },
 					justifyContent: 'center',
 					minWidth: 0,
+					width: '100%',
+					maxWidth: '100%',
 					justifySelf: 'center',
 				}}
 			>

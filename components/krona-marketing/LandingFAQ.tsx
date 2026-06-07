@@ -34,6 +34,10 @@ const FAQS = [
 		q: 'Can I use Krona for client work?',
 		a: 'Absolutely. Organize client projects, time, invoices, and performance in one place built for professional workflows.',
 	},
+	{
+		q: 'How do trials, billing, and refunds work?',
+		a: 'Krona includes a 7-day free trial with full workspace access. Billing is handled by Lemon Squeezy; you can cancel anytime before the trial ends to avoid charges. See our Refund Policy for details on paid subscriptions.',
+	},
 ];
 
 export default function LandingFAQ() {

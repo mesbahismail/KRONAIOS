@@ -51,20 +51,29 @@ export default function LandingFooter() {
 					</SocialLink>
 				</div>
 
-				<div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+				<nav
+					aria-label="Legal"
+					className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+				>
 					<Link
 						href="/terms"
 						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"
 					>
-						Terms
+						Terms of Service
 					</Link>
 					<Link
 						href="/privacy"
 						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"
 					>
-						Privacy
+						Privacy Policy
 					</Link>
-				</div>
+					<Link
+						href="/refund"
+						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"
+					>
+						Refund Policy
+					</Link>
+				</nav>
 
 				<p className="text-xs text-[var(--km-text-muted)]">
 					© 2026 Krona. All rights reserved.

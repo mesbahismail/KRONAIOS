@@ -2,7 +2,8 @@ import React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
 import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
-import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { kronaNavTimerTaskBadgeSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 
 const navControlSx = {
 	...kronaSecondaryIconButtonSx,
@@ -13,39 +14,79 @@ const navControlSx = {
 	},
 };
 
+function TimerTaskBadge({ taskName }: { taskName: string }) {
+	return (
+		<Box
+			sx={kronaNavTimerTaskBadgeSx}
+			title={taskName}
+			aria-label={`Task: ${taskName}`}
+		>
+			<Typography
+				level="body-sm"
+				sx={{
+					fontWeight: 600,
+					fontSize: 13,
+					overflow: 'hidden',
+					textOverflow: 'ellipsis',
+					whiteSpace: 'nowrap',
+					minWidth: 0,
+				}}
+			>
+				{taskName}
+			</Typography>
+		</Box>
+	);
+}
+
 export default function PomodoroMiniWidget() {
 	const pomodoro = usePomodoroTimer();
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		pomodoro;
+	const { taskName } = useSelectedTimerTask();
+	const showTaskBadge = mode === 'work' && Boolean(taskName);
 
 	return (
-		<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+		<Box
+			sx={{
+				display: 'flex',
+				alignItems: 'center',
+				gap: 1,
+				width: '100%',
+				minWidth: 0,
+			}}
+		>
 			<Box
 				sx={{
 					display: { xs: 'none', sm: 'flex' },
 					alignItems: 'center',
-					gap: 1,
+					gap: 0.75,
+					minWidth: 0,
+					flex: '1 1 auto',
 				}}
 			>
 				<Typography
 					level="body-md"
+					component="span"
 					sx={{
 						fontFamily: 'Poppins, sans-serif',
 						fontSize: '16px',
 						fontWeight: 500,
-						display: 'flex',
-						alignItems: 'center',
-						gap: '0.5em',
 						color: 'var(--krona-text)',
+						whiteSpace: 'nowrap',
+						flexShrink: 0,
 					}}
 				>
-					<span>
-						{mode === 'work' && '💪 Work'}
-						{mode === 'break' && '🔋 Short Break'}
-						{mode === 'longBreak' && '☕ Long Break'}
-					</span>
+					{mode === 'work' && '💪 Work'}
+					{mode === 'break' && '🔋 Short Break'}
+					{mode === 'longBreak' && '☕ Long Break'}
 				</Typography>
+				{showTaskBadge && taskName ? <TimerTaskBadge taskName={taskName} /> : null}
 			</Box>
+			{showTaskBadge && taskName ? (
+				<Box sx={{ display: { xs: 'inline-flex', sm: 'none' }, minWidth: 0 }}>
+					<TimerTaskBadge taskName={taskName} />
+				</Box>
+			) : null}
 			<Typography
 				level="body-md"
 				sx={{
@@ -55,6 +96,7 @@ export default function PomodoroMiniWidget() {
 					color: 'var(--krona-text)',
 					minWidth: 64,
 					textAlign: 'center',
+					flexShrink: 0,
 				}}
 			>
 				{format(remaining)}

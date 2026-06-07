@@ -50,20 +50,29 @@ export default function KronaFooter() {
 					</SocialLink>
 				</div>
 
-				<div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+				<nav
+					aria-label="Legal"
+					className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+				>
 					<Link
 						href="/terms"
 						className="text-[var(--krona-text-muted)] no-underline hover:text-[var(--krona-text)]"
 					>
-						Terms
+						Terms of Service
 					</Link>
 					<Link
 						href="/privacy"
 						className="text-[var(--krona-text-muted)] no-underline hover:text-[var(--krona-text)]"
 					>
-						Privacy
+						Privacy Policy
 					</Link>
-				</div>
+					<Link
+						href="/refund"
+						className="text-[var(--krona-text-muted)] no-underline hover:text-[var(--krona-text)]"
+					>
+						Refund Policy
+					</Link>
+				</nav>
 
 				<p className="text-xs text-[var(--krona-text-muted)]">
 					© 2026 Krona. All rights reserved.
