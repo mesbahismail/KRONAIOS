@@ -110,20 +110,13 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 						pointerEvents: 'none',
 					}}
 				>
-					<Box sx={{ display: 'flex', gap: 0.75, minWidth: 0 }}>
+					<LineSkeleton width={i % 2 === 0 ? '80%' : '65%'} height={14} />
+					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
+						<LineSkeleton width="55%" height={10} />
 						<Skeleton
 							variant="rectangular"
 							animation="wave"
-							sx={{ ...kronaSkeletonSx, width: 16, height: 16, borderRadius: 4, flexShrink: 0 }}
-						/>
-						<LineSkeleton width={i % 2 === 0 ? '80%' : '65%'} height={14} />
-					</Box>
-					<Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.75 }}>
-						<LineSkeleton width="45%" height={10} />
-						<Skeleton
-							variant="rectangular"
-							animation="wave"
-							sx={{ ...kronaSkeletonSx, width: 52, height: 22, borderRadius: '999px', flexShrink: 0 }}
+							sx={{ ...kronaSkeletonSx, width: 52, height: 22, borderRadius: '999px' }}
 						/>
 					</Box>
 				</Box>

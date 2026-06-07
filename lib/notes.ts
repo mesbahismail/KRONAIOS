@@ -12,12 +12,23 @@ export function notePreview(body: string, maxLen = 120): string {
 	return plain.length > maxLen ? `${plain.slice(0, maxLen)}…` : plain;
 }
 
+/** Default title from the first words of note prose (ignores checklist lines). */
+export function deriveNoteTitleFromBody(body: string, maxWords = 8): string {
+	const prose = getProseBody(body).trim();
+	if (!prose) return '';
+
+	const oneLine = prose.replace(/\s+/g, ' ').trim();
+	const words = oneLine.split(' ').filter(Boolean).slice(0, maxWords);
+	if (words.length === 0) return '';
+
+	const derived = words.join(' ');
+	return derived.length > 80 ? `${derived.slice(0, 80)}…` : derived;
+}
+
 export function noteTitle(title: string, body: string): string {
 	const t = title.trim();
 	if (t) return t;
-	const first = body.split('\n')[0]?.trim() ?? '';
-	if (first) return first.slice(0, 80);
-	return 'Untitled';
+	return deriveNoteTitleFromBody(body) || 'Untitled';
 }
 
 export type NoteGroup = {
@@ -224,12 +235,7 @@ export function insertChecklistAtCursor(body: string, cursorLine: number): strin
 	return lines.join('\n');
 }
 
-/** First line of body for list preview (skips checkbox markers). */
+/** Sidebar preview from prose only (skips checklist lines). */
 export function noteListPreview(body: string, maxLen = 72): string {
-	const lines = body.split('\n');
-	for (const line of lines) {
-		const trimmed = line.replace(/^- \[[ xX]\]\s*/, '').trim();
-		if (trimmed) return notePreview(trimmed, maxLen);
-	}
-	return notePreview(body, maxLen);
+	return notePreview(getProseBody(body), maxLen);
 }

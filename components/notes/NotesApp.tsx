@@ -25,6 +25,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	addChecklistItem,
+	deriveNoteTitleFromBody,
 	getProseBody,
 	groupNotesByDate,
 	formatNoteEditorTimestamp,
@@ -40,6 +41,7 @@ import {
 	kronaControlTextSx,
 	kronaListItemSelectedSx,
 	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
 } from '@/lib/kronaStyles';
@@ -130,6 +132,7 @@ export default function NotesApp() {
 		const row = data as NoteRow;
 		setNotes((prev) => [row, ...prev]);
 		selectNote(row);
+		requestAnimationFrame(() => bodyRef.current?.focus());
 	}, [selectNote]);
 
 	React.useEffect(() => {
@@ -194,17 +197,35 @@ export default function NotesApp() {
 		[activeId, persist],
 	);
 
+	const patchActiveInList = React.useCallback(
+		(nextTitle: string, nextBody: string) => {
+			if (!activeId) return;
+			setNotes((prev) =>
+				prev.map((n) =>
+					n.id === activeId ? { ...n, title: nextTitle, body: nextBody } : n,
+				),
+			);
+		},
+		[activeId],
+	);
+
 	const onTitleChange = (v: string) => {
 		setTitle(v);
+		patchActiveInList(v, body);
 		scheduleSave(v, body);
 	};
 
 	const onBodyChange = (v: string) => {
 		setBody(v);
+		patchActiveInList(title, v);
 		scheduleSave(title, v);
 	};
 
 	const proseBody = React.useMemo(() => getProseBody(body), [body]);
+	const titlePlaceholder = React.useMemo(
+		() => deriveNoteTitleFromBody(body) || 'Untitled',
+		[body],
+	);
 
 	const onProseChange = (prose: string) => {
 		const next = mergeProseIntoBody(prose, body);
@@ -295,7 +316,7 @@ export default function NotesApp() {
 				overflow: 'hidden',
 			}}
 		>
-			{/* Sidebar */}
+			{/* Sidebar — search, add, and note list only */}
 			<Box
 				sx={{
 					width: { xs: '100%', md: SIDEBAR_WIDTH },
@@ -323,14 +344,25 @@ export default function NotesApp() {
 				>
 					<Input
 						startDecorator={<Search size={16} aria-hidden />}
-						placeholder="Search"
+						placeholder="Search notes"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						sx={{
 							...kronaSearchInputSx,
 							flex: 1,
+							minWidth: 0,
 						}}
 					/>
+					<Tooltip title="New note">
+						<IconButton
+							size="sm"
+							aria-label="New note"
+							onClick={() => void createNote()}
+							sx={{ ...kronaPrimaryIconButtonSx, flexShrink: 0 }}
+						>
+							<Plus size={16} />
+						</IconButton>
+					</Tooltip>
 				</Box>
 
 				<Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', py: 1, minWidth: 0, px: 0 }}>
@@ -516,20 +548,49 @@ export default function NotesApp() {
 								<ChevronLeft size={18} />
 							</IconButton>
 
-							<Typography
-								level="body-xs"
+							<Input
+								placeholder={titlePlaceholder}
+								value={title}
+								onChange={(e) => onTitleChange(e.target.value)}
 								sx={{
 									flex: 1,
 									minWidth: 0,
-									color: 'var(--krona-text-muted)',
-									...kronaControlTextSx,
-									overflow: 'hidden',
-									textOverflow: 'ellipsis',
-									whiteSpace: 'nowrap',
+									'--Input-radius': '0',
+									border: 'none',
+									bgcolor: 'transparent',
+									boxShadow: 'none',
+									px: 0,
+									'&::before': { display: 'none' },
+									'& input': {
+										color: 'var(--krona-text)',
+										fontWeight: 700,
+										fontSize: { xs: '1.05rem', md: '1.25rem' },
+										lineHeight: 1.2,
+										padding: 0,
+										width: '100%',
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+									},
+									'& input::placeholder': {
+										color: 'var(--krona-text-muted)',
+										opacity: 0.7,
+									},
 								}}
-							>
-								{saving ? 'Saving…' : ''}
-							</Typography>
+							/>
+
+							{saving ? (
+								<Typography
+									level="body-xs"
+									sx={{
+										color: 'var(--krona-text-muted)',
+										...kronaControlTextSx,
+										flexShrink: 0,
+										display: { xs: 'none', sm: 'block' },
+									}}
+								>
+									Saving…
+								</Typography>
+							) : null}
 
 							<Box
 								sx={{
@@ -599,47 +660,16 @@ export default function NotesApp() {
 								boxSizing: 'border-box',
 							}}
 						>
-							<Box sx={{ mb: 2 }}>
-								<Input
-									placeholder="Title"
-									value={title}
-									onChange={(e) => onTitleChange(e.target.value)}
-									sx={{
-										width: '100%',
-										maxWidth: '100%',
-										'--Input-radius': '0',
-										border: 'none',
-										bgcolor: 'transparent',
-										boxShadow: 'none',
-										px: 0,
-										mb: 0.75,
-										'&::before': { display: 'none' },
-										'& input': {
-											color: 'var(--krona-text)',
-											fontWeight: 700,
-											fontSize: { xs: '1.75rem', md: '2rem' },
-											lineHeight: 1.2,
-											padding: 0,
-											width: '100%',
-											overflow: 'hidden',
-											textOverflow: 'ellipsis',
-										},
-										'& input::placeholder': {
-											color: 'var(--krona-text-muted)',
-											opacity: 0.7,
-										},
-									}}
-								/>
-								<Typography
-									level="body-sm"
-									sx={{
-										color: 'var(--krona-text-muted)',
-										...kronaControlTextSx,
-									}}
-								>
-									Last edited {formatNoteEditorTimestamp(activeNote.updated_at)}
-								</Typography>
-							</Box>
+							<Typography
+								level="body-sm"
+								sx={{
+									color: 'var(--krona-text-muted)',
+									...kronaControlTextSx,
+									mb: 2,
+								}}
+							>
+								Last edited {formatNoteEditorTimestamp(activeNote.updated_at)}
+							</Typography>
 
 							<NoteChecklistPanel body={body} onBodyChange={onBodyChange} />
 

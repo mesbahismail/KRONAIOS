@@ -4,7 +4,6 @@ import * as React from 'react';
 import NextLink from 'next/link';
 import { Box, Chip, IconButton, Typography } from '@mui/joy';
 import { ArrowRight, Bell, Plus } from 'lucide-react';
-import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import { daysUntilLabel, formatReminderDue, reminderDueIso } from '@/lib/reminders';
 import {
 	kronaPrimaryIconButtonSx,
@@ -86,53 +85,44 @@ export default function DashboardRemindersWidget() {
 										height: '100%',
 									}}
 								>
-									<Box
+									<Typography
+										level="title-sm"
 										sx={{
-											display: 'flex',
-											alignItems: 'flex-start',
-											gap: 0.75,
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											overflow: 'hidden',
+											display: '-webkit-box',
+											WebkitLineClamp: 2,
+											WebkitBoxOrient: 'vertical',
+											lineHeight: 1.35,
 											minWidth: 0,
 										}}
 									>
-										<Box sx={{ mt: 0.125, flexShrink: 0 }}>
-											<ReminderTypeIcon type={reminder.type} size={16} />
-										</Box>
-										<Typography
-											level="title-sm"
-											sx={{
-												color: 'var(--krona-text)',
-												fontWeight: 600,
-												overflow: 'hidden',
-												display: '-webkit-box',
-												WebkitLineClamp: 2,
-												WebkitBoxOrient: 'vertical',
-												lineHeight: 1.35,
-												flex: 1,
-												minWidth: 0,
-											}}
-										>
-											{reminder.name}
-										</Typography>
-									</Box>
+										{reminder.name}
+									</Typography>
 									<Box
 										sx={{
 											display: 'flex',
-											alignItems: 'center',
-											justifyContent: 'space-between',
-											gap: 0.75,
+											flexDirection: 'column',
+											alignItems: 'flex-start',
+											gap: 0.5,
 										}}
 									>
 										<Typography
 											level="body-xs"
-											sx={{ color: 'var(--krona-text-muted)', minWidth: 0 }}
+											sx={{ color: 'var(--krona-text-muted)' }}
 										>
 											{formatReminderDue(dueIso)}
 										</Typography>
 										<Chip
 											size="sm"
-											color="neutral"
 											variant="soft"
-											sx={{ fontWeight: 600, flexShrink: 0 }}
+											sx={{
+												fontWeight: 600,
+												bgcolor: 'rgba(248, 113, 113, 0.14)',
+												color: '#f87171',
+												border: '1px solid rgba(248, 113, 113, 0.32)',
+											}}
 										>
 											{badge}
 										</Chip>

@@ -117,6 +117,8 @@ export default function NoteChecklistPanel({
 		update(insertProjectTasksIntoNote(body, project.name, taskNames));
 	};
 
+	if (items.length === 0) return null;
+
 	return (
 		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mb: 2 }}>
 			<Typography
