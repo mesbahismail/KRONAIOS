@@ -9,6 +9,8 @@ import { daysUntilLabel, formatReminderDue, reminderDueIso } from '@/lib/reminde
 import {
 	kronaPrimaryIconButtonSx,
 	kronaWidgetHorizontalCardSx,
+	kronaWidgetHorizontalStripLinkStyle,
+	kronaWidgetViewAllCardSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { ReminderListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
@@ -70,7 +72,7 @@ export default function DashboardRemindersWidget() {
 							<NextLink
 								key={reminder.id}
 								href="/reminders"
-								style={{ textDecoration: 'none', flexShrink: 0 }}
+								style={kronaWidgetHorizontalStripLinkStyle}
 							>
 								<Box
 									sx={{
@@ -139,21 +141,8 @@ export default function DashboardRemindersWidget() {
 							</NextLink>
 						);
 					})}
-					<NextLink href="/reminders" style={{ textDecoration: 'none', flexShrink: 0 }}>
-						<Box
-							sx={{
-								...kronaWidgetHorizontalCardSx,
-								width: 104,
-								minHeight: 108,
-								p: 1.5,
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								justifyContent: 'center',
-								gap: 0.75,
-								color: 'var(--krona-text-muted)',
-							}}
-						>
+					<NextLink href="/reminders" style={kronaWidgetHorizontalStripLinkStyle}>
+						<Box sx={kronaWidgetViewAllCardSx}>
 							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'inherit' }}>
 								View all
 							</Typography>

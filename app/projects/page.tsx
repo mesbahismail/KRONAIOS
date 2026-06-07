@@ -28,7 +28,6 @@ import {
 	Check,
 	Edit,
 	Trash2,
-	SearchIcon,
 	Calendar as CalendarIcon,
 	ClipboardList,
 	CheckCircle2,
@@ -58,6 +57,7 @@ import {
 	kronaMenuSx,
 	kronaPrimaryButtonSx,
 	kronaSearchInputSx,
+	kronaToolbarRowSx,
 } from '@/lib/kronaStyles';
 
 const theme = extendTheme({
@@ -224,8 +224,6 @@ export default function App() {
 	const [newProjectReminder, setNewProjectReminder] = React.useState(false);
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
-	const [taskSearch, setTaskSearch] = React.useState('');
-	const [showAddTaskForm, setShowAddTaskForm] = React.useState(false);
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
 	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
 		number | null
@@ -369,13 +367,22 @@ export default function App() {
 		(proj) => proj.tasks.pending.length === 0 && proj.tasks.done.length > 0,
 	);
 
-	// Filter projects by search
-	const filteredPendingProjects = pendingProjects.filter((proj) =>
-		proj.name.toLowerCase().includes(projectSearch.toLowerCase()),
+	const searchQuery = projectSearch.trim().toLowerCase();
+
+	const projectMatchesSearch = React.useCallback(
+		(proj: Project) => {
+			if (!searchQuery) return true;
+			if (proj.name.toLowerCase().includes(searchQuery)) return true;
+			return [...proj.tasks.pending, ...proj.tasks.done].some((task) =>
+				task.text.toLowerCase().includes(searchQuery),
+			);
+		},
+		[searchQuery],
 	);
-	const filteredDoneProjects = doneProjects.filter((proj) =>
-		proj.name.toLowerCase().includes(projectSearch.toLowerCase()),
-	);
+
+	// Filter projects by name or matching task text
+	const filteredPendingProjects = pendingProjects.filter(projectMatchesSearch);
+	const filteredDoneProjects = doneProjects.filter(projectMatchesSearch);
 
 	// Add new project
 	const handleAddProject = () => {
@@ -663,7 +670,7 @@ export default function App() {
 		})();
 		setNewTask('');
 		setNewTaskTime(0);
-		setShowAddTaskForm(false);
+		requestAnimationFrame(() => addTaskInputRef.current?.focus());
 	};
 
 	// Open task time modal
@@ -959,10 +966,13 @@ export default function App() {
 	};
 
 	const selectedProject = projects[selectedProjectIdx];
-	const taskQuery = taskSearch.trim().toLowerCase();
 	const matchesTaskSearch = React.useCallback(
-		(task: Task) => !taskQuery || task.text.toLowerCase().includes(taskQuery),
-		[taskQuery],
+		(task: Task) => {
+			if (!searchQuery) return true;
+			if (selectedProject?.name.toLowerCase().includes(searchQuery)) return true;
+			return task.text.toLowerCase().includes(searchQuery);
+		},
+		[searchQuery, selectedProject?.name],
 	);
 	const filteredPendingTasks =
 		selectedProject?.tasks.pending.filter(matchesTaskSearch) ?? [];
@@ -1103,7 +1113,7 @@ export default function App() {
 								) : (
 									<>
 								<KronaSearchCreateToolbar
-									searchPlaceholder="Search projects"
+									searchPlaceholder="Search projects and tasks"
 									searchValue={projectSearch}
 									onSearchChange={setProjectSearch}
 									createLabel="Create New"
@@ -2216,73 +2226,54 @@ background: 'var(--krona-accent-gradient-hover)',
 								</Box>
 							</Box>
 
-							<KronaSearchCreateToolbar
-								searchPlaceholder="Search tasks"
-								searchValue={taskSearch}
-								onSearchChange={setTaskSearch}
-								createLabel="Create New"
-								onCreate={() => {
-									setShowAddTaskForm(true);
-									requestAnimationFrame(() => addTaskInputRef.current?.focus());
-								}}
-								sx={{ mb: showAddTaskForm ? 1.5 : 3 }}
-							/>
-							{showAddTaskForm ? (
-								<Box
-									sx={{
-										display: 'flex',
-										gap: 1,
-										mb: 3,
-										flexDirection: { xs: 'column', md: 'row' },
+							<Box sx={{ ...kronaToolbarRowSx, mb: 3 }}>
+								<Input
+									placeholder="Task name"
+									slotProps={{ input: { ref: addTaskInputRef } }}
+									value={newTask}
+									onChange={(e) => setNewTask(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter') handleAddTask();
 									}}
-								>
-									<Input
-										placeholder="Task name"
-										slotProps={{ input: { ref: addTaskInputRef } }}
-										value={newTask}
-										onChange={(e) => setNewTask(e.target.value)}
-										onKeyDown={(e) => {
-											if (e.key === 'Enter') handleAddTask();
-										}}
-										sx={{
-											...kronaSearchInputSx,
-											flex: 1,
-											color: '#fff',
-											'& input': { color: '#fff' },
-											'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
-										}}
-									/>
-									<Input
-										placeholder="Hours"
-										type="number"
-										startDecorator={
-											<Clock size={16} color="rgba(255,255,255,0.64)" />
-										}
-										value={newTaskTime || ''}
-										onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
-										onKeyDown={(e) => {
-											if (e.key === 'Enter') handleAddTask();
-										}}
-										slotProps={{
-											input: {
-												min: 0,
-												step: 0.5,
-											},
-										}}
-										sx={{
-											...kronaSearchInputSx,
-											width: { xs: '100%', md: '160px' },
-											flexShrink: 0,
-											color: '#fff',
-											'& input': { color: '#fff' },
-											'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
-										}}
-									/>
-									<Button onClick={handleAddTask} sx={kronaPrimaryButtonSx}>
-										Add
-									</Button>
-								</Box>
-							) : null}
+									sx={{
+										...kronaSearchInputSx,
+										flex: 1,
+										minWidth: 140,
+										color: '#fff',
+										'& input': { color: '#fff' },
+										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+									}}
+								/>
+								<Input
+									placeholder="Hours"
+									type="number"
+									startDecorator={
+										<Clock size={16} color="rgba(255,255,255,0.64)" />
+									}
+									value={newTaskTime || ''}
+									onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter') handleAddTask();
+									}}
+									slotProps={{
+										input: {
+											min: 0,
+											step: 0.5,
+										},
+									}}
+									sx={{
+										...kronaSearchInputSx,
+										width: { xs: '100%', md: '160px' },
+										flexShrink: 0,
+										color: '#fff',
+										'& input': { color: '#fff' },
+										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+									}}
+								/>
+								<Button onClick={handleAddTask} sx={kronaPrimaryButtonSx}>
+									Add
+								</Button>
+							</Box>
 
 							{/* Empty State Logic */}
 							{selectedProject &&

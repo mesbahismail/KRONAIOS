@@ -15,7 +15,9 @@ import {
 	Menu as MenuIcon,
 	CalendarDays,
 } from 'lucide-react';
-import PomodoroMiniWidget from './PomodoroMiniWidget';
+import Logo from '@/components/Logo';
+import NavBarTimer from '@/components/NavBarTimer';
+import NavBarTimerCenter from '@/components/NavBarTimerCenter';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -24,9 +26,19 @@ import { kronaDateChipSx, kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kron
 
 type TopProps = {
 	title?: string;
+	/** Home dashboard greeting, e.g. "Morning, Alex!" */
+	greetingLabel?: string;
+	showLogo?: boolean;
 };
 
-export default function Top({ title = '' }: TopProps) {
+const navSideSx = {
+	flex: '1 1 0',
+	minWidth: 0,
+	display: 'flex',
+	alignItems: 'center',
+} as const;
+
+export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
@@ -34,7 +46,8 @@ export default function Top({ title = '' }: TopProps) {
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
-	const showBack = pathname !== '/';
+	const isHome = pathname === '/';
+	const showBack = !isHome;
 
 	const navItems = [
 		{ path: '/', label: 'Home' },
@@ -70,20 +83,18 @@ export default function Top({ title = '' }: TopProps) {
 	return (
 		<Sheet
 			ref={navRef}
+			component="header"
 			sx={{
-				display: 'grid',
-				gridTemplateColumns: {
-					xs: 'auto 1fr auto',
-					sm: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',
-				},
+				display: 'flex',
 				alignItems: 'center',
-				gap: { xs: 1, sm: 2 },
+				justifyContent: 'space-between',
+				gap: 1,
 				px: { xs: 2, sm: '36px' },
 				py: 0,
 				bgcolor: 'transparent',
-				height: '60px',
-				minHeight: '60px',
-				maxHeight: '60px',
+				height: 'var(--krona-top-height, 60px)',
+				minHeight: 'var(--krona-top-height, 60px)',
+				maxHeight: 'var(--krona-top-height, 60px)',
 				position: 'fixed',
 				top: 0,
 				left: 0,
@@ -95,11 +106,11 @@ export default function Top({ title = '' }: TopProps) {
 		>
 			<Box
 				sx={{
-					display: 'flex',
-					alignItems: 'center',
-					gap: 2,
-					minWidth: 0,
-					justifySelf: 'start',
+					...navSideSx,
+					gap: { xs: 1, sm: 2 },
+					justifyContent: 'flex-start',
+					maxWidth: { xs: '30%', sm: '38%' },
+					pr: 0.5,
 				}}
 			>
 				{showBack && (
@@ -112,41 +123,63 @@ export default function Top({ title = '' }: TopProps) {
 							color: 'var(--krona-text)',
 							border: '1px solid rgba(255,255,255,0.22)',
 							background: 'rgba(255,255,255,0.06)',
+							flexShrink: 0,
 							'&:hover': { background: 'rgba(255,255,255,0.12)' },
 						}}
 					>
 						<ChevronLeft size={20} />
 					</IconButton>
 				)}
-				<Typography
-					level="title-lg"
-					sx={{
-						color: 'var(--krona-text)',
-						fontSize: { xs: 17, sm: 22 },
-						fontWeight: 700,
-						overflow: 'hidden',
-						textOverflow: 'ellipsis',
-						whiteSpace: 'nowrap',
-					}}
-				>
-					{title}
-				</Typography>
+				{showLogo ? (
+					<Logo width={32} height={32} gradient />
+				) : null}
+				{greetingLabel ? (
+					<Typography
+						level="title-lg"
+						sx={{
+							color: 'var(--krona-text)',
+							fontSize: { xs: '0.95rem', sm: '1.1rem', md: '1.25rem' },
+							fontWeight: 700,
+							fontFamily: 'Poppins, sans-serif',
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap',
+							minWidth: 0,
+						}}
+					>
+						{greetingLabel}
+					</Typography>
+				) : title ? (
+					<Typography
+						level="title-lg"
+						sx={{
+							color: 'var(--krona-text)',
+							fontSize: { xs: 17, sm: 22 },
+							fontWeight: 700,
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap',
+							minWidth: 0,
+						}}
+					>
+						{title}
+					</Typography>
+				) : null}
 			</Box>
+
+			<NavBarTimerCenter data-tour={isHome ? 'dashboard-header' : undefined}>
+				<NavBarTimer />
+			</NavBarTimerCenter>
 
 			<Box
 				sx={{
-					display: { xs: 'none', sm: 'flex' },
-					justifyContent: 'center',
-					minWidth: 0,
-					width: '100%',
-					maxWidth: '100%',
-					justifySelf: 'center',
+					...navSideSx,
+					...kronaHeaderActionsSx,
+					justifyContent: 'flex-end',
+					maxWidth: { xs: '30%', sm: '38%' },
+					pl: 0.5,
 				}}
 			>
-				<PomodoroMiniWidget />
-			</Box>
-
-			<Box sx={{ ...kronaHeaderActionsSx, justifySelf: 'end' }}>
 				<Chip
 					variant="soft"
 					color="neutral"
@@ -164,31 +197,46 @@ export default function Top({ title = '' }: TopProps) {
 					{dateLabel || '—'}
 				</Chip>
 
-				<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
-					<ThemeToggle />
-				</Box>
+				{isHome ? (
+					<Box
+						sx={{
+							display: { xs: 'inline-flex', sm: 'inline-flex' },
+							alignItems: 'center',
+							gap: { xs: 1.5, md: 3 },
+						}}
+					>
+						<ThemeToggle />
+						<UserAccountControls />
+					</Box>
+				) : (
+					<>
+						<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+							<ThemeToggle />
+						</Box>
 
-				<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
-					<UserAccountControls />
-				</Box>
+						<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+							<UserAccountControls />
+						</Box>
 
-				<IconButton
-					size="sm"
-					aria-label="Open menu"
-					onClick={() => {
-						setOpenMenu(true);
-						logEventSync('mobile_menu_open');
-					}}
-					sx={{
-						display: { xs: 'inline-flex', sm: 'none' },
-						color: 'var(--krona-text)',
-						borderRadius: '48px',
-						background: '#ffffff24',
-						'&:hover': { background: 'rgba(255,255,255,0.08)' },
-					}}
-				>
-					<MenuIcon size={16} />
-				</IconButton>
+						<IconButton
+							size="sm"
+							aria-label="Open menu"
+							onClick={() => {
+								setOpenMenu(true);
+								logEventSync('mobile_menu_open');
+							}}
+							sx={{
+								display: { xs: 'inline-flex', sm: 'none' },
+								color: 'var(--krona-text)',
+								borderRadius: '48px',
+								background: '#ffffff24',
+								'&:hover': { background: 'rgba(255,255,255,0.08)' },
+							}}
+						>
+							<MenuIcon size={16} />
+						</IconButton>
+					</>
+				)}
 			</Box>
 
 			{openMenu && (
@@ -258,9 +306,6 @@ export default function Top({ title = '' }: TopProps) {
 				</Box>
 
 				<Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-					<Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
-						<PomodoroMiniWidget />
-					</Box>
 					{navItems.map(({ path, label }) => {
 						const isActive = pathname === path;
 						return (

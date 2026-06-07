@@ -9,6 +9,8 @@ import { notePreview, noteTitle, type NoteRow } from '@/lib/notes';
 import {
 	kronaPrimaryIconButtonSx,
 	kronaWidgetHorizontalCardSx,
+	kronaWidgetHorizontalStripLinkStyle,
+	kronaWidgetViewAllCardSx,
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { NotesListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
@@ -92,7 +94,7 @@ export default function DashboardNotesWidget() {
 						<NextLink
 							key={note.id}
 							href={`/notes?id=${note.id}`}
-							style={{ textDecoration: 'none', flexShrink: 0 }}
+							style={kronaWidgetHorizontalStripLinkStyle}
 						>
 							<Box
 								sx={{
@@ -136,21 +138,8 @@ export default function DashboardNotesWidget() {
 							</Box>
 						</NextLink>
 					))}
-					<NextLink href="/notes" style={{ textDecoration: 'none', flexShrink: 0 }}>
-						<Box
-							sx={{
-								...kronaWidgetHorizontalCardSx,
-								width: 104,
-								minHeight: 108,
-								p: 1.5,
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								justifyContent: 'center',
-								gap: 0.75,
-								color: 'var(--krona-text-muted)',
-							}}
-						>
+					<NextLink href="/notes" style={kronaWidgetHorizontalStripLinkStyle}>
+						<Box sx={kronaWidgetViewAllCardSx}>
 							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'inherit' }}>
 								All notes
 							</Typography>

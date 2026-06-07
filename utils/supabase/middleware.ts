@@ -5,6 +5,7 @@ import {
 	userHasAppAccess,
 } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
+import { hasBirthday } from '@/lib/profileBirthday';
 import { isPostCheckoutReturn } from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
@@ -181,11 +182,10 @@ export async function updateSession(request: NextRequest) {
 			if (error) {
 				console.warn('[middleware] personal row lookup failed:', error.message);
 			} else {
-				const meta = user.user_metadata as Record<string, unknown> | undefined;
-				const metaBirth =
-					typeof meta?.birth_date === 'string' &&
-					/^\d{4}-\d{2}-\d{2}$/.test(meta.birth_date);
-				const birthdayMissing = !personal?.birthday && !metaBirth;
+				const birthdayMissing = !hasBirthday(
+					personal?.birthday,
+					user.user_metadata as Record<string, unknown>,
+				);
 				const profileExempt = pathStartsWith(pathname, [
 					'/signin',
 					'/auth',

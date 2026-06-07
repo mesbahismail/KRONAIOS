@@ -25,9 +25,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	addChecklistItem,
+	getProseBody,
 	groupNotesByDate,
 	formatNoteEditorTimestamp,
 	formatNoteListMeta,
+	mergeProseIntoBody,
+	normalizeNoteBody,
 	noteListPreview,
 	noteTitle,
 	type NoteRow,
@@ -108,7 +111,7 @@ export default function NotesApp() {
 		(note: NoteRow) => {
 			setActiveId(note.id);
 			setTitle(note.title);
-			setBody(note.body);
+			setBody(normalizeNoteBody(note.body));
 			router.replace(`/notes?id=${note.id}`, { scroll: false });
 		},
 		[router],
@@ -150,7 +153,7 @@ export default function NotesApp() {
 			if (found && found.id !== activeId) {
 				setActiveId(found.id);
 				setTitle(found.title);
-				setBody(found.body);
+				setBody(normalizeNoteBody(found.body));
 			}
 			return;
 		}
@@ -201,15 +204,22 @@ export default function NotesApp() {
 		scheduleSave(title, v);
 	};
 
+	const proseBody = React.useMemo(() => getProseBody(body), [body]);
+
+	const onProseChange = (prose: string) => {
+		const next = mergeProseIntoBody(prose, body);
+		onBodyChange(next);
+	};
+
 	const insertBodyPrefix = (prefix: string) => {
 		const el = bodyRef.current;
 		if (!el) {
-			const next = body ? `${body}\n${prefix}` : prefix;
-			onBodyChange(next);
+			const next = proseBody ? `${proseBody}\n${prefix}` : prefix;
+			onProseChange(next);
 			return;
 		}
 		const next = insertAtCursor(el, prefix);
-		onBodyChange(next);
+		onProseChange(next);
 	};
 
 	const insertChecklist = () => {
@@ -518,8 +528,7 @@ export default function NotesApp() {
 									whiteSpace: 'nowrap',
 								}}
 							>
-								Last updates ({formatNoteEditorTimestamp(activeNote.updated_at)})
-								{saving ? ' · Saving…' : ''}
+								{saving ? 'Saving…' : ''}
 							</Typography>
 
 							<Box
@@ -590,44 +599,55 @@ export default function NotesApp() {
 								boxSizing: 'border-box',
 							}}
 						>
-							<Input
-								placeholder="Title"
-								value={title}
-								onChange={(e) => onTitleChange(e.target.value)}
-								sx={{
-									width: '100%',
-									maxWidth: '100%',
-									'--Input-radius': '0',
-									border: 'none',
-									bgcolor: 'transparent',
-									boxShadow: 'none',
-									px: 0,
-									mb: 1.5,
-									'&::before': { display: 'none' },
-									'& input': {
-										color: 'var(--krona-text)',
-										fontWeight: 700,
-										fontSize: { xs: '1.75rem', md: '2rem' },
-										lineHeight: 1.2,
-										padding: 0,
+							<Box sx={{ mb: 2 }}>
+								<Input
+									placeholder="Title"
+									value={title}
+									onChange={(e) => onTitleChange(e.target.value)}
+									sx={{
 										width: '100%',
-										overflow: 'hidden',
-										textOverflow: 'ellipsis',
-									},
-									'& input::placeholder': {
+										maxWidth: '100%',
+										'--Input-radius': '0',
+										border: 'none',
+										bgcolor: 'transparent',
+										boxShadow: 'none',
+										px: 0,
+										mb: 0.75,
+										'&::before': { display: 'none' },
+										'& input': {
+											color: 'var(--krona-text)',
+											fontWeight: 700,
+											fontSize: { xs: '1.75rem', md: '2rem' },
+											lineHeight: 1.2,
+											padding: 0,
+											width: '100%',
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+										},
+										'& input::placeholder': {
+											color: 'var(--krona-text-muted)',
+											opacity: 0.7,
+										},
+									}}
+								/>
+								<Typography
+									level="body-sm"
+									sx={{
 										color: 'var(--krona-text-muted)',
-										opacity: 0.7,
-									},
-								}}
-							/>
+										...kronaControlTextSx,
+									}}
+								>
+									Last edited {formatNoteEditorTimestamp(activeNote.updated_at)}
+								</Typography>
+							</Box>
 
 							<NoteChecklistPanel body={body} onBodyChange={onBodyChange} />
 
 							<Textarea
 								slotProps={{ textarea: { ref: bodyRef } }}
 								placeholder="Start writing…"
-								value={body}
-								onChange={(e) => onBodyChange(e.target.value)}
+								value={proseBody}
+								onChange={(e) => onProseChange(e.target.value)}
 								minRows={16}
 								sx={{
 									flex: 1,

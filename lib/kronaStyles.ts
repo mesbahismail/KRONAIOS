@@ -157,6 +157,28 @@ export const kronaWidgetHorizontalCardSx: SxProps = {
 	borderRadius: '16px',
 };
 
+/** NextLink wrapper so strip cards share the tallest row height. */
+export const kronaWidgetHorizontalStripLinkStyle = {
+	textDecoration: 'none',
+	flexShrink: 0,
+	alignSelf: 'stretch',
+	display: 'flex',
+} as const;
+
+/** Trailing “View all” card in notes / reminders strips. */
+export const kronaWidgetViewAllCardSx: SxProps = {
+	...kronaWidgetHorizontalCardSx,
+	width: 104,
+	height: '100%',
+	p: 1.5,
+	display: 'flex',
+	flexDirection: 'column',
+	alignItems: 'center',
+	justifyContent: 'center',
+	gap: 0.75,
+	color: 'var(--krona-text-muted)',
+};
+
 /** Widget chrome padding (top reduced for tighter dashboard layout). */
 export const kronaWidgetPaddingSx: SxProps = {
 	pt: '16px',

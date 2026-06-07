@@ -9,7 +9,6 @@ import {
 	Input,
 	Checkbox,
 	IconButton,
-	Chip,
 	Modal,
 	ModalDialog,
 	FormControl,
@@ -24,7 +23,6 @@ import {
 import {
 	Plus,
 	Clock3,
-	CalendarDays,
 	ClipboardList,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
@@ -34,14 +32,10 @@ import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
 import DashboardRoutineWidget from '@/components/dashboard/DashboardRoutineWidget';
 import DashboardPerformanceWidget from '@/components/dashboard/DashboardPerformanceWidget';
-import Logo from '@/components/Logo';
 import Background from '@/components/Background';
-import PomodoroMiniWidget from '@/components/PomodoroMiniWidget';
-import UserAccountControls from '@/components/UserAccountControls';
-import ThemeToggle from '@/components/ThemeToggle';
+import Top from '@/components/Top';
 import {
 	kronaWidgetCardSx,
-	kronaDateChipSx,
 	kronaDropdownControlSx,
 	kronaInputSx,
 	kronaMenuItemDeleteSx,
@@ -49,14 +43,12 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
-	kronaHeaderBarSx,
 	kronaMenuSx,
 	kronaMetaDotSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueCompactSx,
-	kronaHeaderActionsSx,
 	kronaTaskCheckboxSx,
 } from '@/lib/kronaStyles';
 import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
@@ -67,7 +59,6 @@ import {
 	formatDecimalHours,
 	secondsToDisplayHours,
 } from '@/lib/taskTime';
-import { useTopBarWidth } from '@/hooks/useTopBarWidth';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
 import {
@@ -721,22 +712,7 @@ const DashboardWorkHoursCard = React.memo(function DashboardWorkHoursCard() {
 });
 
 export default function DashboardHome() {
-	const mobileHeaderRef = React.useRef<HTMLElement>(null);
-	const desktopHeaderRef = React.useRef<HTMLElement>(null);
 	const [firstName, setFirstName] = React.useState('');
-	const [dateLabel, setDateLabel] = React.useState('');
-	useTopBarWidth(mobileHeaderRef);
-	useTopBarWidth(desktopHeaderRef);
-
-	React.useEffect(() => {
-		setDateLabel(
-			new Date().toLocaleDateString('en-US', {
-				weekday: 'short',
-				month: 'short',
-				day: 'numeric',
-			}),
-		);
-	}, []);
 
 	React.useEffect(() => {
 		(async () => {
@@ -801,141 +777,14 @@ export default function DashboardHome() {
 			}}
 		>
 			<Background />
-			{/* Mobile header */}
-			<Box
-				ref={mobileHeaderRef}
-				component="header"
-				sx={{
-					display: { xs: 'flex', sm: 'none' },
-					flexDirection: 'column',
-					gap: 1,
-					position: 'fixed',
-					top: 0,
-					left: 0,
-					right: 0,
-					zIndex: 1300,
-					px: 2,
-					py: 1.25,
-					...kronaHeaderBarSx,
-				}}
-			>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1.5,
-						width: '100%',
-						minWidth: 0,
-					}}
-				>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-						<Logo width={32} height={32} gradient />
-						<Typography
-							level="h4"
-							sx={{
-								color: 'var(--krona-text)',
-								fontWeight: 700,
-								fontFamily: 'Poppins, sans-serif',
-								fontSize: '1rem',
-								whiteSpace: 'nowrap',
-								overflow: 'hidden',
-								textOverflow: 'ellipsis',
-							}}
-						>
-							{greetingPrefix()}, {firstName || 'there'}!
-						</Typography>
-					</Box>
-					<Box sx={kronaHeaderActionsSx}>
-						<ThemeToggle />
-						<UserAccountControls />
-					</Box>
-				</Box>
-				<Box
-					data-tour="dashboard-header"
-					sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}
-				>
-					<PomodoroMiniWidget />
-				</Box>
-			</Box>
-
-			{/* Tablet/desktop header */}
-			<Box
-				ref={desktopHeaderRef}
-				component="header"
-				sx={{
-					display: { xs: 'none', sm: 'flex' },
-					alignItems: 'center',
-					justifyContent: 'space-between',
-					gap: 2,
-					position: 'fixed',
-					top: 0,
-					left: 0,
-					right: 0,
-					zIndex: 1300,
-					minHeight: 'var(--krona-top-height, 60px)',
-					px: 3,
-					py: 1.25,
-					...kronaHeaderBarSx,
-				}}
-			>
-				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: '0 1 auto' }}>
-					<Logo width={32} height={32} gradient />
-					<Typography
-						level="h4"
-						sx={{
-							color: 'var(--krona-text)',
-							fontWeight: 700,
-							fontFamily: 'Poppins, sans-serif',
-							fontSize: { sm: '1.1rem', md: '1.25rem' },
-							whiteSpace: 'nowrap',
-							overflow: 'hidden',
-							textOverflow: 'ellipsis',
-						}}
-					>
-						{greetingPrefix()}, {firstName || 'there'}!
-					</Typography>
-				</Box>
-				<Box
-					data-tour="dashboard-header"
-					sx={{
-						flex: '1 1 auto',
-						display: 'flex',
-						justifyContent: 'center',
-						minWidth: 0,
-						width: '100%',
-						maxWidth: '100%',
-						px: 1,
-					}}
-				>
-					<PomodoroMiniWidget />
-				</Box>
-				<Box sx={kronaHeaderActionsSx}>
-					<Chip
-						variant="soft"
-						color="neutral"
-						startDecorator={<CalendarDays size={16} aria-hidden />}
-						sx={{
-							...kronaDateChipSx,
-							display: { xs: 'none', md: 'inline-flex' },
-							background: 'none',
-							color: 'var(--krona-text)',
-							fontSize: 15,
-						}}
-					>
-						{dateLabel || '—'}
-					</Chip>
-					<ThemeToggle />
-					<UserAccountControls />
-				</Box>
-			</Box>
+			<Top
+				showLogo
+				greetingLabel={`${greetingPrefix()}, ${firstName || 'there'}!`}
+			/>
 
 			<Box
 				sx={{
-					pt: {
-						xs: 'calc(118px + 24px)',
-						sm: 'calc(var(--krona-top-height, 60px) + 24px)',
-					},
+					pt: 'calc(var(--krona-top-height, 60px) + 24px)',
 					pb: 3,
 					px: 3,
 					width: '100%',

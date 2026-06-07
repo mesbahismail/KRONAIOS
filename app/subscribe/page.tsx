@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
+import { getAppOrigin } from '@/lib/lemonsqueezyConfig';
+import { buildCheckoutUrl } from '@/lib/subscription';
 import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
@@ -42,9 +43,10 @@ export default async function SubscribePage() {
 		redirect('/complete-profile');
 	}
 
-	const checkoutUrl = await createSubscriptionCheckoutUrl({
+	const checkoutUrl = buildCheckoutUrl({
 		userId: user.id,
 		email: user.email,
+		appOrigin: getAppOrigin(),
 	});
 
 	return (

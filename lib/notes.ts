@@ -89,22 +89,45 @@ export function formatNoteEditorTimestamp(updatedAt: string): string {
 	});
 }
 
-const CHECKLIST_RE = /^- \[([ xX])\] (.*)$/;
+const CHECKLIST_STRICT_RE = /^- \[([ xX])\] (.*)$/;
+const CHECKLIST_LOOSE_RE = /^- \[([ xX]?)\]\s*(.*)$/;
 
 export type ChecklistLine = {
-	lineIndex: number;
+	/** Stable index within the checklist (not raw body line number). */
+	id: number;
 	checked: boolean;
 	text: string;
 };
 
+export function isChecklistLine(line: string): boolean {
+	return CHECKLIST_LOOSE_RE.test(line.trim());
+}
+
+function formatChecklistLine(checked: boolean, text: string) {
+	return `- [${checked ? 'x' : ' '}] ${text}`;
+}
+
+/** Fix malformed lines like `- []` so the checklist parser can read them. */
+export function normalizeNoteBody(body: string): string {
+	return body
+		.split('\n')
+		.map((line) => {
+			const match = line.match(CHECKLIST_LOOSE_RE);
+			if (!match) return line;
+			return formatChecklistLine(match[1].toLowerCase() === 'x', match[2] ?? '');
+		})
+		.join('\n');
+}
+
 export function parseChecklistLines(body: string): ChecklistLine[] {
-	const lines = body.split('\n');
+	const lines = normalizeNoteBody(body).split('\n');
 	const items: ChecklistLine[] = [];
+	let id = 0;
 	for (let i = 0; i < lines.length; i++) {
-		const match = lines[i].match(CHECKLIST_RE);
+		const match = lines[i].match(CHECKLIST_STRICT_RE);
 		if (!match) continue;
 		items.push({
-			lineIndex: i,
+			id: id++,
 			checked: match[1].toLowerCase() === 'x',
 			text: match[2],
 		});
@@ -112,40 +135,83 @@ export function parseChecklistLines(body: string): ChecklistLine[] {
 	return items;
 }
 
-function formatChecklistLine(checked: boolean, text: string) {
-	return `- [${checked ? 'x' : ' '}] ${text}`;
+/** Note prose only — checklist lines are edited in the checklist panel. */
+export function getProseBody(body: string): string {
+	const lines = normalizeNoteBody(body).split('\n');
+	const prose = lines.filter((line) => !isChecklistLine(line));
+	return prose.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
-export function toggleChecklistLine(body: string, lineIndex: number): string {
-	const lines = body.split('\n');
-	const match = lines[lineIndex]?.match(CHECKLIST_RE);
-	if (!match) return body;
-	const checked = match[1].toLowerCase() === 'x';
-	lines[lineIndex] = formatChecklistLine(!checked, match[2]);
-	return lines.join('\n');
+function checklistLinesFromItems(items: Pick<ChecklistLine, 'checked' | 'text'>[]): string[] {
+	return items.map((item) => formatChecklistLine(item.checked, item.text));
 }
 
-export function setChecklistItemText(body: string, lineIndex: number, text: string): string {
-	const lines = body.split('\n');
-	const match = lines[lineIndex]?.match(CHECKLIST_RE);
-	if (!match) return body;
-	const checked = match[1].toLowerCase() === 'x';
-	lines[lineIndex] = formatChecklistLine(checked, text);
-	return lines.join('\n');
+/** Rebuild stored note body from prose + checklist items. */
+export function composeNoteBody(
+	prose: string,
+	items: Pick<ChecklistLine, 'checked' | 'text'>[],
+): string {
+	const proseTrimmed = prose.replace(/\s+$/, '');
+	const checklist = checklistLinesFromItems(items);
+	if (checklist.length === 0) return proseTrimmed;
+	if (!proseTrimmed) return `${checklist.join('\n')}\n`;
+	return `${proseTrimmed}\n\n${checklist.join('\n')}\n`;
 }
 
-export function removeChecklistLine(body: string, lineIndex: number): string {
-	const lines = body.split('\n');
-	if (!lines[lineIndex]?.match(CHECKLIST_RE)) return body;
-	lines.splice(lineIndex, 1);
-	return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+/** Merge prose edits with checklist lines already in `body`. */
+export function mergeProseIntoBody(prose: string, body: string): string {
+	return composeNoteBody(prose, parseChecklistLines(body));
+}
+
+export function insertProjectTasksIntoNote(
+	body: string,
+	projectName: string,
+	taskNames: string[],
+): string {
+	const trimmedTasks = taskNames.map((t) => t.trim()).filter(Boolean);
+	if (trimmedTasks.length === 0) return body;
+
+	const prose = getProseBody(body).trim();
+	const existing = parseChecklistLines(body);
+	const header = `### Tasks · ${projectName.trim()}`;
+	const nextProse = prose ? `${prose}\n\n${header}` : header;
+	const newItems = [
+		...existing.map((item) => ({ checked: item.checked, text: item.text })),
+		...trimmedTasks.map((text) => ({ checked: false, text })),
+	];
+	return composeNoteBody(nextProse, newItems);
+}
+
+export function toggleChecklistLine(body: string, itemId: number): string {
+	const items = parseChecklistLines(body);
+	if (!items.some((item) => item.id === itemId)) return body;
+	const next = items.map((item) =>
+		item.id === itemId ? { ...item, checked: !item.checked } : item,
+	);
+	return composeNoteBody(getProseBody(body), next);
+}
+
+export function setChecklistItemText(body: string, itemId: number, text: string): string {
+	const items = parseChecklistLines(body);
+	if (!items.some((item) => item.id === itemId)) return body;
+	const next = items.map((item) =>
+		item.id === itemId ? { ...item, text } : item,
+	);
+	return composeNoteBody(getProseBody(body), next);
+}
+
+export function removeChecklistLine(body: string, itemId: number): string {
+	const items = parseChecklistLines(body);
+	const next = items.filter((item) => item.id !== itemId);
+	return composeNoteBody(getProseBody(body), next);
 }
 
 export function addChecklistItem(body: string, text = ''): string {
-	const trimmed = body.replace(/\s+$/, '');
-	const line = formatChecklistLine(false, text);
-	if (!trimmed) return `${line}\n`;
-	return `${trimmed}\n${line}\n`;
+	const items = parseChecklistLines(body);
+	return composeNoteBody(getProseBody(body), [
+		...items.map((item) => ({ checked: item.checked, text: item.text })),
+		{ checked: false, text },
+	]);
 }
 
 export function insertChecklistAtCursor(body: string, cursorLine: number): string {
