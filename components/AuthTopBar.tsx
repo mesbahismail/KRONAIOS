@@ -5,15 +5,20 @@ import { Box, IconButton } from '@mui/joy';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import Logo from '@/components/Logo';
-import { ThemeToggleButton } from '@/components/krona-marketing/MarketingThemeShell';
+import {
+	LANDING_NAV_LOGO_SIZE,
+	landingLogoSrc,
+} from '@/components/krona-marketing/landingLayout';
+import { ThemeToggleButton, useMarketingTheme } from '@/components/krona-marketing/MarketingThemeShell';
 
 export default function AuthTopBar() {
 	const router = useRouter();
+	const { theme } = useMarketingTheme();
 
 	return (
 		<Box
 			component="header"
-			className="krona-glass-nav"
+			className="krona-auth-nav"
 			sx={{
 				display: 'grid',
 				gridTemplateColumns: '1fr auto 1fr',
@@ -23,11 +28,9 @@ export default function AuthTopBar() {
 				height: 'var(--krona-top-height, 60px)',
 				minHeight: 'var(--krona-top-height, 60px)',
 				maxHeight: 'var(--krona-top-height, 60px)',
-				position: 'fixed',
-				top: 0,
-				left: 0,
-				right: 0,
-				zIndex: 1300,
+				position: 'relative',
+				flexShrink: 0,
+				zIndex: 1,
 			}}
 		>
 			<IconButton
@@ -47,14 +50,19 @@ export default function AuthTopBar() {
 			</IconButton>
 
 			<Box
+				className="krona-marketing-wordmark"
 				sx={{
 					justifySelf: 'center',
 					display: 'flex',
 					alignItems: 'center',
-					gap: 1,
 				}}
 			>
-				<Logo width={32} height={32} variant="marketing" />
+				<Logo
+					src={landingLogoSrc(theme)}
+					variant="marketing"
+					width={LANDING_NAV_LOGO_SIZE.width}
+					height={LANDING_NAV_LOGO_SIZE.height}
+				/>
 			</Box>
 
 			<Box sx={{ justifySelf: 'end', display: 'flex', alignItems: 'center' }}>

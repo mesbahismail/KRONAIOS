@@ -174,11 +174,65 @@
 	border-bottom: 1px solid var(--km-nav-border);
 }
 
+/* Sign-in / login top bar — transparent, scrolls with page */
+.krona-auth-nav {
+	position: relative;
+	background: transparent;
+	border-bottom: none;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
 /* Landing nav — transparent at top; frosted blur layer on scroll */
 .krona-landing-nav {
+	--km-nav-btn-height: 2.5rem;
 	isolation: isolate;
 	background: transparent;
 	border-bottom: 1px solid transparent;
+}
+
+/* Shared wordmark sizing — landing nav + auth top bar */
+.krona-marketing-wordmark {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	height: var(--km-nav-btn-height, 2.5rem);
+}
+
+.krona-marketing-wordmark > span {
+	display: block !important;
+	height: var(--km-nav-btn-height, 2.5rem) !important;
+	width: auto !important;
+}
+
+.krona-marketing-wordmark img {
+	display: block;
+	flex-shrink: 0;
+	height: var(--km-nav-btn-height, 2.5rem) !important;
+	width: auto !important;
+	max-height: none;
+	max-width: none;
+}
+
+.krona-landing-wordmark,
+.krona-landing-wordmark img {
+	display: block;
+	height: 2.25rem;
+	width: auto;
+}
+
+.krona-landing-wordmark > span {
+	display: block !important;
+	height: 2.25rem !important;
+	width: auto !important;
+}
+
+.krona-landing-nav .krona-landing-nav-btn {
+	box-sizing: border-box;
+	height: var(--km-nav-btn-height);
+	min-height: var(--km-nav-btn-height);
+	padding-top: 0;
+	padding-bottom: 0;
 }
 
 .krona-landing-nav::before {
@@ -284,6 +338,19 @@
 
 .krona-landing-btn:active {
 	transform: translateY(0);
+}
+
+.krona-social-link svg {
+	display: block;
+	flex-shrink: 0;
+}
+
+.krona-marketing .krona-social-link.krona-landing-btn {
+	color: var(--km-text-muted) !important;
+}
+
+.krona-marketing .krona-social-link.krona-landing-btn:hover {
+	color: var(--km-text) !important;
 }
 
 .krona-landing-cta-surface .krona-btn-gradient {

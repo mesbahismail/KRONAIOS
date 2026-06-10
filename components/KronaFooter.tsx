@@ -2,28 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Github, Linkedin } from 'lucide-react';
 import Logo from '@/components/Logo';
-
-function SocialLink({
-	href,
-	label,
-	children,
-}: {
-	href: string;
-	label: string;
-	children: React.ReactNode;
-}) {
-	return (
-		<a
-			href={href}
-			aria-label={label}
-			className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--krona-surface-border)] bg-[var(--krona-secondary-bg)] text-[var(--krona-text-muted)] transition hover:text-[var(--krona-text)]"
-		>
-			{children}
-		</a>
-	);
-}
+import KronaSocialLinks from '@/components/KronaSocialLinks';
 
 export default function KronaFooter() {
 	return (
@@ -36,19 +16,7 @@ export default function KronaFooter() {
 					</span>
 				</Link>
 
-				<div className="flex items-center gap-3">
-					<SocialLink href="https://x.com" label="X (Twitter)">
-						<svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-							<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-						</svg>
-					</SocialLink>
-					<SocialLink href="https://linkedin.com" label="LinkedIn">
-						<Linkedin size={16} />
-					</SocialLink>
-					<SocialLink href="https://github.com" label="GitHub">
-						<Github size={16} />
-					</SocialLink>
-				</div>
+				<KronaSocialLinks variant="app" />
 
 				<nav
 					aria-label="Legal"

@@ -13,6 +13,8 @@ interface LogoProps {
 	gradient?: boolean;
 	/** App shell uses /logo.svg; marketing/auth uses theme-aware light/dark assets */
 	variant?: 'app' | 'marketing';
+	/** Override marketing wordmark asset (e.g. /logo-dark.svg) */
+	src?: string;
 }
 
 const Logo: React.FC<LogoProps> = ({
@@ -22,11 +24,12 @@ const Logo: React.FC<LogoProps> = ({
 	color = '#ffffff',
 	gradient = false,
 	variant = 'marketing',
+	src,
 }) => {
 	const [dark, setDark] = React.useState(true);
 
 	React.useEffect(() => {
-		if (variant !== 'marketing' || gradient) return;
+		if (variant !== 'marketing' || gradient || src) return;
 		const sync = () => {
 			setDark(document.documentElement.classList.contains('dark'));
 		};
@@ -37,7 +40,7 @@ const Logo: React.FC<LogoProps> = ({
 			attributeFilter: ['class'],
 		});
 		return () => observer.disconnect();
-	}, [variant, gradient]);
+	}, [variant, gradient, src]);
 
 	if (variant === 'app') {
 		return (
@@ -55,7 +58,7 @@ const Logo: React.FC<LogoProps> = ({
 	if (!gradient) {
 		return (
 			<Image
-				src={dark ? '/logo-dark.svg' : '/logo-light.svg'}
+				src={src ?? (dark ? '/logo-dark.svg' : '/logo-light.svg')}
 				alt="Krona"
 				width={width}
 				height={height}

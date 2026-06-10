@@ -17,7 +17,6 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 				width: '100%',
 				maxWidth: '100%',
 				overflowX: 'hidden',
-				overflowY: 'auto',
 				background: 'var(--krona-bg-gradient)',
 				backgroundAttachment: 'fixed',
 				color: 'var(--km-text)',
@@ -49,7 +48,7 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 					minHeight:
 						'calc(100dvh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px) - 48px)',
 					boxSizing: 'border-box',
-					pt: 'calc(var(--krona-top-height, 60px) + var(--krona-top-gap, 24px))',
+					pt: 'var(--krona-top-gap, 24px)',
 					pb: { xs: 4, md: 6 },
 					px: { xs: 2, sm: 3 },
 					display: 'flex',

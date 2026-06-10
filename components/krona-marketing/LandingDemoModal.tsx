@@ -28,7 +28,7 @@ export default function LandingDemoModal({ open, onClose }: LandingDemoModalProp
 
 	return (
 		<div
-			className="fixed inset-0 z-[2000] flex items-center justify-center p-4 sm:p-8"
+			className="fixed inset-0 z-[2000] flex items-center justify-center"
 			role="dialog"
 			aria-modal="true"
 			aria-label="Krona demo video"
@@ -39,28 +39,22 @@ export default function LandingDemoModal({ open, onClose }: LandingDemoModalProp
 				aria-label="Close demo"
 				onClick={onClose}
 			/>
-			<div
-				className="relative z-10 w-full max-w-4xl rounded-3xl border border-white/16 p-6 sm:p-8"
-				style={{
-					background: 'var(--krona-modal-bg)',
-					backdropFilter: 'blur(32px) saturate(200%)',
-				}}
+			<button
+				type="button"
+				onClick={onClose}
+				aria-label="Close"
+				className="fixed right-4 top-4 z-[2001] rounded-full p-2 text-white/48 transition hover:bg-white/8 hover:text-white/80"
 			>
-				<button
-					type="button"
-					onClick={onClose}
-					aria-label="Close"
-					className="absolute right-4 top-4 rounded-full p-2 text-white/48 transition hover:bg-white/8 hover:text-white/80"
-				>
-					<X size={20} />
-				</button>
-				<div className="aspect-video w-full overflow-hidden rounded-2xl bg-black/40">
+				<X size={20} />
+			</button>
+			<div className="relative z-10 w-full max-w-4xl">
+				<div className="aspect-video w-full overflow-hidden">
 					<iframe
 						title="Krona demo"
 						src={`https://www.youtube.com/embed/${DEMO_VIDEO_ID}?autoplay=1`}
 						allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
 						allowFullScreen
-						className="h-full w-full min-w-[70%]"
+						className="h-full w-full"
 					/>
 				</div>
 			</div>

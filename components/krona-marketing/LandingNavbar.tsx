@@ -3,8 +3,12 @@
 import * as React from 'react';
 import Link from 'next/link';
 import Logo from '@/components/Logo';
-import { landingContainerClass } from './landingLayout';
-import { ThemeToggleButton } from './MarketingThemeShell';
+import {
+	LANDING_NAV_LOGO_SIZE,
+	landingContainerClass,
+	landingLogoSrc,
+} from './landingLayout';
+import { ThemeToggleButton, useMarketingTheme } from './MarketingThemeShell';
 
 const navLink =
 	'text-sm font-medium text-[var(--km-text-muted)] transition hover:text-[var(--km-text)]';
@@ -12,6 +16,7 @@ const navLink =
 const SCROLL_THRESHOLD_PX = 12;
 
 export default function LandingNavbar() {
+	const { theme } = useMarketingTheme();
 	const [scrolled, setScrolled] = React.useState(false);
 
 	React.useEffect(() => {
@@ -31,9 +36,13 @@ export default function LandingNavbar() {
 			<div
 				className={`${landingContainerClass} flex h-[72px] items-center justify-between gap-4`}
 			>
-				<Link href="/landing" className="flex shrink-0 items-center gap-2">
-					<Logo width={32} height={32} variant="marketing" />
-					<span className="text-lg font-bold tracking-tight text-[var(--km-text)]">Krona</span>
+				<Link href="/landing" className="krona-marketing-wordmark" aria-label="Krona home">
+					<Logo
+						src={landingLogoSrc(theme)}
+						variant="marketing"
+						width={LANDING_NAV_LOGO_SIZE.width}
+						height={LANDING_NAV_LOGO_SIZE.height}
+					/>
 				</Link>
 
 				<nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 lg:flex">
@@ -50,27 +59,29 @@ export default function LandingNavbar() {
 
 				<div className="flex items-center gap-2 sm:gap-9">
 					<ThemeToggleButton className="hidden sm:inline-flex" />
-					<Link
-						href="/signin/password_signin"
-						className="krona-landing-btn hidden px-5 py-2.5 text-sm sm:inline-flex"
-					>
-						Log in
-					</Link>
-					<Link
-						href="/signin/signup"
-						className="krona-btn-gradient inline-flex items-center gap-2 px-5 py-2.5 text-sm"
-					>
-						Start 7 Days Free Trial
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-							<path
-								d="M5 12h14M13 6l6 6-6 6"
-								stroke="currentColor"
-								strokeWidth="2"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						</svg>
-					</Link>
+					<div className="flex items-center gap-1 sm:gap-[18px]">
+						<Link
+							href="/signin/password_signin"
+							className="krona-landing-btn krona-landing-nav-btn hidden px-5 text-sm sm:inline-flex"
+						>
+							Log in
+						</Link>
+						<Link
+							href="/signin/signup"
+							className="krona-btn-gradient krona-landing-nav-btn inline-flex items-center gap-2 px-5 text-sm"
+						>
+							Start 7 Days Free Trial
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+								<path
+									d="M5 12h14M13 6l6 6-6 6"
+									stroke="currentColor"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</svg>
+						</Link>
+					</div>
 				</div>
 			</div>
 		</header>
