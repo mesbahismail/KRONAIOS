@@ -6,13 +6,9 @@ import AuthTopBar from '@/components/AuthTopBar';
 
 type AuthPageShellProps = {
 	children: React.ReactNode;
-	topBarTitle?: string;
 };
 
-export default function AuthPageShell({
-	children,
-	topBarTitle,
-}: AuthPageShellProps) {
+export default function AuthPageShell({ children }: AuthPageShellProps) {
 	return (
 		<Box
 			sx={{
@@ -40,7 +36,7 @@ export default function AuthPageShell({
 						'radial-gradient(600px 400px at 15% 10%, rgba(99,32,222,0.12), transparent), radial-gradient(500px 360px at 90% 20%, rgba(0,189,211,0.1), transparent)',
 				}}
 			/>
-			<AuthTopBar title={topBarTitle} />
+			<AuthTopBar />
 			<Box
 				component="main"
 				sx={{

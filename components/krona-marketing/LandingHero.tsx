@@ -7,6 +7,7 @@ import { ArrowRight, CircleCheck, Play } from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 import { HeroDashboardMockup } from './mockups';
 import { ThemeToggleButton } from './MarketingThemeShell';
+import LandingDemoModal from './LandingDemoModal';
 
 const motionViewport = { once: true, margin: '-40px' as const };
 const motionEase = [0.22, 1, 0.36, 1] as const;
@@ -18,6 +19,8 @@ const TRUST_ITEMS = [
 ] as const;
 
 export default function LandingHero() {
+	const [demoOpen, setDemoOpen] = React.useState(false);
+
 	return (
 		<section className="relative overflow-hidden">
 			<div
@@ -57,18 +60,19 @@ export default function LandingHero() {
 						<div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
 							<Link
 								href="/signin/signup"
-								className="krona-btn-gradient px-7 py-3.5 text-base"
+								className="krona-btn-gradient inline-flex items-center gap-2 px-7 py-3.5 text-base"
 							>
-								Start free trial
+								Start 7 Days Free Trial
 								<ArrowRight size={18} aria-hidden />
 							</Link>
-							<Link
-								href="#features"
-								className="krona-landing-btn px-6 py-3.5 text-base"
+							<button
+								type="button"
+								onClick={() => setDemoOpen(true)}
+								className="krona-landing-btn inline-flex items-center gap-2 px-6 py-3.5 text-base"
 							>
 								<Play size={18} aria-hidden className="fill-current opacity-80" />
 								Watch Demo
-							</Link>
+							</button>
 						</div>
 
 						<ul className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
@@ -99,6 +103,7 @@ export default function LandingHero() {
 					</motion.div>
 				</div>
 			</div>
+			<LandingDemoModal open={demoOpen} onClose={() => setDemoOpen(false)} />
 		</section>
 	);
 }

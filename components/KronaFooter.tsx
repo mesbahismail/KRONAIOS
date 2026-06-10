@@ -30,7 +30,7 @@ export default function KronaFooter() {
 		<footer className="mt-auto w-full border-t border-[var(--krona-surface-border)] px-4 py-10 sm:px-6">
 			<div className="mx-auto flex max-w-4xl flex-col items-center gap-6 text-center">
 				<Link href="/landing" className="inline-flex items-center gap-2 no-underline">
-					<Logo width={36} height={36} color="var(--krona-text)" />
+					<Logo width={36} height={36} variant="app" />
 					<span className="text-lg font-bold tracking-wide text-[var(--krona-text)]">
 						Krona
 					</span>

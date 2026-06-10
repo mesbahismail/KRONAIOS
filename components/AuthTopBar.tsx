@@ -1,23 +1,23 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Typography, Link as JoyLink } from '@mui/joy';
-import NextLink from 'next/link';
+import { Box, IconButton } from '@mui/joy';
+import { useRouter } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
+import Logo from '@/components/Logo';
 import { ThemeToggleButton } from '@/components/krona-marketing/MarketingThemeShell';
 
-type AuthTopBarProps = {
-	title?: string;
-};
+export default function AuthTopBar() {
+	const router = useRouter();
 
-export default function AuthTopBar({ title }: AuthTopBarProps) {
 	return (
 		<Box
 			component="header"
 			className="krona-glass-nav"
 			sx={{
-				display: 'flex',
+				display: 'grid',
+				gridTemplateColumns: '1fr auto 1fr',
 				alignItems: 'center',
-				justifyContent: 'space-between',
 				px: { xs: 2, sm: '36px' },
 				py: 0,
 				height: 'var(--krona-top-height, 60px)',
@@ -30,65 +30,35 @@ export default function AuthTopBar({ title }: AuthTopBarProps) {
 				zIndex: 1300,
 			}}
 		>
-			<JoyLink
-				component={NextLink}
-				href="/landing"
-				underline="none"
+			<IconButton
+				size="sm"
+				aria-label="Back"
+				onClick={() => router.push('/landing')}
 				sx={{
+					justifySelf: 'start',
+					borderRadius: '999px',
+					color: 'var(--km-text)',
+					border: '1px solid rgba(255,255,255,0.22)',
+					background: 'rgba(255,255,255,0.06)',
+					'&:hover': { background: 'rgba(255,255,255,0.12)' },
+				}}
+			>
+				<ChevronLeft size={20} />
+			</IconButton>
+
+			<Box
+				sx={{
+					justifySelf: 'center',
 					display: 'flex',
 					alignItems: 'center',
 					gap: 1,
-					color: 'var(--km-text)',
-					'&:hover': { opacity: 0.92 },
 				}}
 			>
-				<span
-					className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white"
-					style={{
-						background: 'var(--km-gradient)',
-					}}
-				>
-					K
-				</span>
-				<Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
-					<Typography
-						level="title-lg"
-						sx={{
-							fontFamily: "'Poppins', Poppins, sans-serif",
-							fontWeight: 700,
-							letterSpacing: '0.5px',
-							color: 'var(--km-text)',
-							fontSize: { xs: 18, sm: 20 },
-						}}
-					>
-						Krona
-					</Typography>
-					{title ? (
-						<Typography
-							level="body-md"
-							sx={{
-								color: 'var(--km-text-muted)',
-								fontWeight: 500,
-								display: { xs: 'none', sm: 'inline' },
-							}}
-						>
-							· {title}
-						</Typography>
-					) : null}
-				</Box>
-			</JoyLink>
+				<Logo width={32} height={32} variant="marketing" />
+			</Box>
 
-			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+			<Box sx={{ justifySelf: 'end', display: 'flex', alignItems: 'center' }}>
 				<ThemeToggleButton />
-				<JoyLink
-					component={NextLink}
-					href="/landing"
-					level="body-sm"
-					fontWeight={600}
-					sx={{ color: 'var(--km-text-muted)', '&:hover': { color: 'var(--km-text)' } }}
-				>
-					Home
-				</JoyLink>
 			</Box>
 		</Box>
 	);

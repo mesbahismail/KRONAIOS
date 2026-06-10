@@ -16,7 +16,7 @@ export const DASHBOARD_WIDGET_NAV_HINTS: Partial<Record<DashboardWidgetId, strin
 	notes: 'All notes',
 	routine: 'View routine',
 	reminders: 'All reminders',
-	'work-hours': 'View performance',
+	'work-hours': 'View challenges',
 	performance: 'All performance',
 };
 

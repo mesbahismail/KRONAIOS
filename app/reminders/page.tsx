@@ -8,13 +8,11 @@ import {
 	CssVarsProvider,
 	Input,
 	Sheet,
-	Table,
 	Typography,
-	Tab,
-	TabList,
-	Tabs,
 	FormHelperText,
+	Dropdown,
 	IconButton,
+	MenuButton,
 	Menu,
 	MenuItem,
 	Snackbar,
@@ -28,20 +26,33 @@ import Select from '@mui/joy/Select';
 import Option from '@mui/joy/Option';
 import {
 	Plus,
-	ArrowDown,
-	ArrowUp,
-	List as ListIcon,
-	Calendar as CalendarIcon,
 	Search,
-	MoreVertical,
 	Edit,
 	Trash2,
 	Undo2,
+	X,
+	Bell,
 } from 'lucide-react';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
+import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import dayjs from 'dayjs';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { notifyRemindersUpdated } from '@/lib/kronaDataEvents';
+import { projectsDeepLink } from '@/lib/reminderSync';
+import {
+	kronaDropdownControlSx,
+	kronaInputSx,
+	kronaMenuItemDeleteSx,
+	kronaMenuSx,
+	kronaModalCloseButtonSx,
+	kronaModalDialogSx,
+	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
+	kronaSearchInputSx,
+	kronaWidgetListItemSx,
+} from '@/lib/kronaStyles';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 
 const theme = extendTheme({
@@ -80,47 +91,37 @@ type Reminder = {
 	date: string;
 	created: string;
 	occurrence: string;
+	taskId?: string | null;
+	projectId?: string | null;
 };
 
-// Example reminders data
-const reminders: Reminder[] = [
-	{
-		name: 'Doctor Appointment',
-		type: 'Health',
-		date: '2025-11-05T10:00:00.000Z',
-		created: '2025-10-25T09:00:00.000Z',
-		occurrence: 'One time',
-	},
-	{
-		name: 'Project Deadline',
-		type: 'Work',
-		date: '2025-11-10T12:00:00.000Z',
-		created: '2025-10-26T09:00:00.000Z',
-		occurrence: 'Monthly',
-	},
-	{
-		name: 'Buy Groceries',
-		type: 'Personal',
-		date: '2025-10-30T18:00:00.000Z',
-		created: '2025-10-24T09:00:00.000Z',
-		occurrence: 'Weekly',
-	},
-	{
-		name: 'Call Mom',
-		type: 'Family',
-		date: '2025-10-29T20:00:00.000Z',
-		created: '2025-10-23T09:00:00.000Z',
-		occurrence: 'Yearly',
-	},
-	{
-		name: 'Pay Rent',
-		type: 'Finance',
-		date: '2025-11-01T09:00:00.000Z',
-		created: '2025-10-22T09:00:00.000Z',
-		occurrence: 'One time',
-	},
-];
 type DeletedReminder = Reminder & { idx: number };
+
+function mapReminderRow(row: {
+	id: string;
+	name: string;
+	type: string;
+	date_created: string;
+	due_date: string | null;
+	occurrence: string | null;
+	task_id?: string | null;
+	project_id?: string | null;
+	tasks?: { project_id: string | null } | { project_id: string | null }[] | null;
+}): Reminder {
+	const taskProjectId = Array.isArray(row.tasks)
+		? row.tasks[0]?.project_id
+		: row.tasks?.project_id;
+	return {
+		id: row.id,
+		name: row.name,
+		type: row.type,
+		date: row.due_date ?? new Date(row.date_created).toISOString(),
+		created: new Date(row.date_created).toISOString(),
+		occurrence: fromDbOccurrence(row.occurrence),
+		taskId: row.task_id ?? null,
+		projectId: row.project_id ?? taskProjectId ?? null,
+	};
+}
 
 const toDbOccurrence = (value: string) => {
 	switch (value.toLowerCase()) {
@@ -184,14 +185,17 @@ function AddEditReminderModal({
 	const [occurrence, setOccurrence] = React.useState(
 		initial?.occurrence || 'One time',
 	);
-	const [error, setError] = React.useState('');
+	const [formErrors, setFormErrors] = React.useState<{
+		name?: string;
+		date?: string;
+	}>({});
 
 	React.useEffect(() => {
 		setName(initial?.name || '');
 		setType(initial?.type || 'Personal');
 		setDate(initial?.date ? initial.date.slice(0, 10) : '');
 		setOccurrence(initial?.occurrence || 'One time');
-		setError('');
+		setFormErrors({});
 	}, [open, initial]);
 
 	const typeOptions = ['Health', 'Work', 'Personal', 'Family', 'Finance'];
@@ -205,11 +209,16 @@ function AddEditReminderModal({
 	];
 
 	const handleSave = () => {
-		if (!name.trim() || !date.trim()) {
-			setError('Please enter all required fields.');
-			return;
+		const errors: { name?: string; date?: string } = {};
+		if (!name.trim()) {
+			errors.name = 'Name is required.';
 		}
-		setError('');
+		if (!date.trim()) {
+			errors.date = 'Date is required.';
+		}
+		setFormErrors(errors);
+		if (Object.keys(errors).length > 0) return;
+
 		onSave({
 			...initial,
 			name,
@@ -223,27 +232,50 @@ function AddEditReminderModal({
 
 	return (
 		<Modal open={open} onClose={onClose}>
-			<ModalDialog>
-				<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
-					{initial ? 'Edit Reminder' : 'Add New Reminder'}
+			<ModalDialog
+				sx={{
+					...kronaModalDialogSx,
+					position: 'relative',
+					px: { xs: '20px', sm: '24px' },
+					py: '18px',
+				}}
+			>
+				<IconButton
+					size="sm"
+					aria-label="Close"
+					onClick={onClose}
+					sx={kronaModalCloseButtonSx}
+				>
+					<X size={18} />
+				</IconButton>
+				<Typography
+					level="h4"
+					sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
+				>
+					{initial ? 'Edit reminder' : 'New reminder'}
 				</Typography>
-				<FormControl sx={{ mb: 2 }} error={!!error && !name.trim()}>
-					<FormLabel sx={{ color: '#fff' }}>Name</FormLabel>
+				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.name)}>
+					<FormLabel sx={{ color: 'var(--krona-text)' }}>Name</FormLabel>
 					<Input
 						value={name}
-						onChange={(e) => setName(e.target.value)}
-						sx={{
-							color: '#fff',
-							'& input': { color: '#fff' },
+						onChange={(e) => {
+							setName(e.target.value);
+							if (formErrors.name) {
+								setFormErrors((prev) => ({ ...prev, name: undefined }));
+							}
 						}}
+						sx={kronaInputSx}
 					/>
-					{!!error && !name.trim() && <FormHelperText>{error}</FormHelperText>}
+					{formErrors.name ? (
+						<FormHelperText>{formErrors.name}</FormHelperText>
+					) : null}
 				</FormControl>
-				<FormControl sx={{ mb: 2 }}>
-					<FormLabel sx={{ color: '#fff' }}>Type</FormLabel>
+				<FormControl sx={{ mb: 1.25 }}>
+					<FormLabel sx={{ color: 'var(--krona-text)' }}>Type</FormLabel>
 					<Select
 						value={type}
 						onChange={(_, v) => setType(v || 'Personal')}
+						sx={kronaDropdownControlSx}
 					>
 						{typeOptions.map((opt) => (
 							<Option key={opt} value={opt}>
@@ -255,11 +287,12 @@ function AddEditReminderModal({
 						))}
 					</Select>
 				</FormControl>
-				<FormControl sx={{ mb: 2 }}>
-					<FormLabel sx={{ color: '#fff' }}>Occurrence</FormLabel>
+				<FormControl sx={{ mb: 1.25 }}>
+					<FormLabel sx={{ color: 'var(--krona-text)' }}>Occurrence</FormLabel>
 					<Select
 						value={occurrence}
 						onChange={(_, v) => setOccurrence(v || 'One time')}
+						sx={kronaDropdownControlSx}
 					>
 						{occurrenceOptions.map((opt) => (
 							<Option key={opt} value={opt}>
@@ -268,27 +301,25 @@ function AddEditReminderModal({
 						))}
 					</Select>
 				</FormControl>
-				<FormControl sx={{ mb: 2 }} error={!!error && !date.trim()}>
-					<FormLabel sx={{ color: '#fff' }}>Date</FormLabel>
+				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.date)}>
+					<FormLabel sx={{ color: 'var(--krona-text)' }}>Date</FormLabel>
 					<Input
 						type="date"
 						value={date}
-						onChange={(e) => setDate(e.target.value)}
-						sx={{
-							color: '#fff',
-							'& input': { color: '#fff' },
+						onChange={(e) => {
+							setDate(e.target.value);
+							if (formErrors.date) {
+								setFormErrors((prev) => ({ ...prev, date: undefined }));
+							}
 						}}
+						sx={kronaInputSx}
 					/>
-					{!!error && !date.trim() && <FormHelperText>{error}</FormHelperText>}
+					{formErrors.date ? (
+						<FormHelperText>{formErrors.date}</FormHelperText>
+					) : null}
 				</FormControl>
-				<Button
-					onClick={handleSave}
-					variant="solid"
-					color="primary"
-					fullWidth
-					sx={{ color: '#fff' }}
-				>
-					{initial ? 'Save Changes' : 'Add Reminder'}
+				<Button onClick={handleSave} fullWidth sx={kronaPrimaryButtonSx}>
+					{initial ? 'Save changes' : 'Create reminder'}
 				</Button>
 			</ModalDialog>
 		</Modal>
@@ -298,48 +329,98 @@ function AddEditReminderModal({
 type SortKey = 'name' | 'type' | 'date' | 'duration' | 'occurrence';
 type SortOrder = 'asc' | 'desc';
 
+const REMINDERS_SIDEBAR_WIDTH = 320;
+
 export default function RemindersPage() {
+	const router = useRouter();
 	const [openAddModal, setOpenAddModal] = React.useState(false);
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
-	const [remindersList, setRemindersList] = React.useState(reminders);
+	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
 	const [sortKey, setSortKey] = React.useState<SortKey>('date');
 	const [sortOrder, setSortOrder] = React.useState<SortOrder>('asc');
-	const [tab, setTab] = React.useState(0);
 	const [search, setSearch] = React.useState('');
-	const [menuAnchor, setMenuAnchor] = React.useState<null | HTMLElement>(null);
-	const [menuIdx, setMenuIdx] = React.useState<number | null>(null);
+	const [selectedId, setSelectedId] = React.useState<string | null>(null);
+	const [calendarFocus, setCalendarFocus] = React.useState<dayjs.Dayjs | null>(null);
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
 	const [showUndo, setShowUndo] = React.useState(false);
 	const [userId, setUserId] = React.useState<string | null>(null);
 
+	const reloadReminders = React.useCallback(async () => {
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			setRemindersList([]);
+			setUserId(null);
+			return;
+		}
+		setUserId(user.id);
+		const { data } = await supabase
+			.from('reminders')
+			.select(
+				'id, name, type, date_created, due_date, occurrence, task_id, project_id, tasks(project_id)',
+			)
+			.eq('user_id', user.id)
+			.order('created_at', { ascending: true });
+		if (!data) return;
+		setRemindersList(data.map((row) => mapReminderRow(row)));
+	}, []);
+
 	React.useEffect(() => {
-		(async () => {
-			const { data: userRes } = await supabase.auth.getUser();
-			const user = userRes.user;
-			if (!user) {
-				setRemindersList([]);
-				setUserId(null);
+		void reloadReminders();
+		const onRefresh = () => {
+			void reloadReminders();
+		};
+		window.addEventListener('krona:reminders-updated', onRefresh);
+		window.addEventListener('krona:tasks-updated', onRefresh);
+		window.addEventListener('focus', onRefresh);
+		return () => {
+			window.removeEventListener('krona:reminders-updated', onRefresh);
+			window.removeEventListener('krona:tasks-updated', onRefresh);
+			window.removeEventListener('focus', onRefresh);
+		};
+	}, [reloadReminders]);
+
+	const openLinkedReminder = React.useCallback(
+		(rem: Reminder) => {
+			const navigateToProject = (projectId: string, taskId?: string | null) => {
+				try {
+					sessionStorage.setItem(
+						'krona:projects-focus',
+						JSON.stringify({ projectId, taskId: taskId ?? null }),
+					);
+				} catch {
+					/* ignore */
+				}
+				router.push(projectsDeepLink(projectId, taskId));
+			};
+
+			if (rem.projectId) {
+				navigateToProject(rem.projectId, rem.taskId);
 				return;
 			}
-			setUserId(user.id);
-			const { data } = await supabase
-				.from('reminders')
-				.select('id, name, type, date_created, due_date, occurrence')
-				.eq('user_id', user.id)
-				.order('created_at', { ascending: true });
-			if (!data) return;
-			setRemindersList(
-				data.map((row) => ({
-					id: row.id,
-					name: row.name,
-					type: row.type,
-					date: row.due_date ?? new Date(row.date_created).toISOString(),
-					created: new Date(row.date_created).toISOString(),
-					occurrence: fromDbOccurrence(row.occurrence),
-				})),
-			);
-		})();
-	}, []);
+
+			if (rem.taskId) {
+				void (async () => {
+					const { data } = await supabase
+						.from('tasks')
+						.select('project_id')
+						.eq('id', rem.taskId!)
+						.maybeSingle();
+					if (data?.project_id) {
+						navigateToProject(data.project_id, rem.taskId);
+						return;
+					}
+					setSelectedId(rem.id ?? null);
+					setCalendarFocus(dayjs(rem.date));
+				})();
+				return;
+			}
+
+			setSelectedId(rem.id ?? null);
+			setCalendarFocus(dayjs(rem.date));
+		},
+		[router],
+	);
 
 	// Sorting logic
 	const sortedReminders = React.useMemo(() => {
@@ -359,8 +440,8 @@ export default function RemindersPage() {
 					bVal = b.type.toLowerCase();
 					break;
 				case 'date':
-					aVal = new Date(a.created).getTime();
-					bVal = new Date(b.created).getTime();
+					aVal = new Date(a.date).getTime();
+					bVal = new Date(b.date).getTime();
 					break;
 				case 'duration':
 					const aDur =
@@ -393,33 +474,9 @@ export default function RemindersPage() {
 		return arr;
 	}, [remindersList, sortKey, sortOrder, search]);
 
-	// Handle sort click
-	const handleSort = (key: SortKey) => {
-		if (sortKey === key) {
-			setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-		} else {
-			setSortKey(key);
-			setSortOrder('asc');
-		}
-	};
-
-	// Handle menu open/close
-	const handleMenuOpen = (
-		event: React.MouseEvent<HTMLButtonElement>,
-		idx: number,
-	) => {
-		setMenuAnchor(event.currentTarget);
-		setMenuIdx(idx);
-	};
-	const handleMenuClose = () => {
-		setMenuAnchor(null);
-		setMenuIdx(null);
-	};
-
 	// Handle edit
 	const handleEdit = (idx: number) => {
 		setEditIdx(idx);
-		handleMenuClose();
 	};
 
 	// Handle delete
@@ -433,13 +490,13 @@ export default function RemindersPage() {
 				.eq('id', toDelete.id)
 				.eq('user_id', userId);
 		}
+		notifyRemindersUpdated();
 		setRemindersList((list) =>
 			toDelete?.id
 				? list.filter((r) => r.id !== toDelete.id)
 				: list.filter((_, i) => i !== idx),
 		);
 		setShowUndo(true);
-		handleMenuClose();
 	};
 
 	// Undo delete
@@ -458,6 +515,8 @@ export default function RemindersPage() {
 								date_created: deleted.created.slice(0, 10),
 								due_date: deleted.date,
 								occurrence: toDbOccurrence(deleted.occurrence),
+								task_id: deleted.taskId ?? null,
+								project_id: deleted.projectId ?? null,
 							},
 						])
 						.select('id')
@@ -498,11 +557,17 @@ export default function RemindersPage() {
 					existing?.id ? r.id === existing.id : r.created === existing.created,
 				);
 				if (idxInOriginal !== -1) {
-					newList[idxInOriginal] = { ...reminder, id: existing?.id };
+					newList[idxInOriginal] = {
+						...reminder,
+						id: existing?.id,
+						taskId: existing?.taskId,
+						projectId: existing?.projectId,
+					};
 				}
 				return newList;
 			});
 			setEditIdx(null);
+			notifyRemindersUpdated();
 		} else {
 			if (userId) {
 				void (async () => {
@@ -521,6 +586,7 @@ export default function RemindersPage() {
 						.select('id')
 						.single();
 					setRemindersList((prev) => [...prev, { ...reminder, id: data?.id }]);
+					notifyRemindersUpdated();
 				})();
 				return;
 			}
@@ -547,19 +613,31 @@ export default function RemindersPage() {
 		return matrix;
 	}
 
-	function CalendarView({ reminders }: { reminders: Reminder[] }) {
+	function CalendarView({
+		reminders,
+		focusDate,
+	}: {
+		reminders: Reminder[];
+		focusDate?: dayjs.Dayjs | null;
+	}) {
 		const [current, setCurrent] = React.useState(dayjs());
+
+		React.useEffect(() => {
+			if (focusDate) {
+				setCurrent(focusDate.startOf('month'));
+			}
+		}, [focusDate]);
 		const matrix = getMonthMatrix(current.year(), current.month());
 
 		const remindersByDate = React.useMemo(() => {
 			const map: Record<string, Reminder[]> = {};
 			reminders.forEach((rem) => {
-				const createdDay = dayjs(rem.created).format('YYYY-MM-DD');
-				if (!map[createdDay]) map[createdDay] = [];
-				map[createdDay].push(rem);
+				const dueDay = dayjs(rem.date).format('YYYY-MM-DD');
+				if (!map[dueDay]) map[dueDay] = [];
+				map[dueDay].push(rem);
 
 				if (rem.occurrence && rem.occurrence !== 'One time') {
-					const repeatStart = dayjs(rem.created);
+					const repeatStart = dayjs(rem.date);
 					const repeatEnd = dayjs(current).endOf('month');
 					let interval = 0;
 					switch (rem.occurrence) {
@@ -754,463 +832,280 @@ export default function RemindersPage() {
 						flexDirection: 'column',
 						position: 'relative',
 						zIndex: 1,
+						minHeight: 0,
+						overflow: 'hidden',
 					}}
 				>
 					<Top title="Reminders" />
-						<Box sx={{ px: { xs: 2, md: 0 }, pb: { xs: 2, md: 0 }, flex: 1 }}>
-						{/* Tabs, Search, Add Button */}
+					<Box
+						sx={{
+							flex: 1,
+							display: 'flex',
+							flexDirection: { xs: 'column', md: 'row' },
+							minHeight: 0,
+							minWidth: 0,
+							overflow: 'hidden',
+							px: { xs: 2, md: 0 },
+							pb: { xs: 2, md: 0 },
+						}}
+					>
 						<Box
 							sx={{
+								width: { xs: '100%', md: REMINDERS_SIDEBAR_WIDTH },
+								maxWidth: { xs: '100%', md: REMINDERS_SIDEBAR_WIDTH },
+								flex: {
+									xs: '0 0 auto',
+									md: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
+								},
 								display: 'flex',
-								flexDirection: { xs: 'column', md: 'row' },
-								alignItems: { xs: 'stretch', md: 'center' },
-								gap: { xs: 2, md: 0 },
-								bgcolor: 'transparent',
-								minHeight: { md: 96 },
-								position: 'relative',
+								flexDirection: 'column',
+								minHeight: { xs: 'auto', md: 0 },
+								maxHeight: { xs: '42vh', md: 'none' },
+								minWidth: 0,
+								overflow: 'hidden',
+								pr: { xs: 0, md: 3 },
+								borderRight: { md: '1px solid var(--krona-surface-border)' },
 							}}
 						>
-							{/* Custom Toggle Tabs */}
 							<Box
 								sx={{
-									minWidth: 220,
-									height: 48,
+									py: 1.5,
 									display: 'flex',
 									alignItems: 'center',
-									gap: '8px',
-									flexWrap: { xs: 'wrap', md: 'nowrap' },
-									background: 'transparent',
-									borderRadius: '100px',
-										border: '1px solid rgba(255,255,255,0.24)',
-										boxShadow: 'none',
-										p: 0.5,
-									}}
+									gap: 1,
+									flexShrink: 0,
+								}}
 							>
-								<Button
-									variant={tab === 0 ? 'solid' : 'plain'}
-									color="primary"
-									sx={{
-										fontWeight: 600,
-										fontSize: 16,
-										display: 'flex',
-										alignItems: 'center',
-										gap: 1,
-										height: 40,
-										minHeight: 40,
-										maxHeight: 40,
-										borderRadius: '100px',
-										px: 2.5,
-										color: tab === 0 ? '#fff' : 'var(--krona-text)',
-										background:
-											tab === 0
-												? 'var(--krona-accent-gradient)'
-												: 'transparent',
-											'&:hover': {
-												backgroundColor:
-													tab === 0
-														? 'var(--krona-accent-gradient-hover)'
-														: 'rgba(255,255,255,0.08)',
-											},
+								<Input
+									startDecorator={<Search size={16} aria-hidden />}
+									placeholder="Search reminders"
+									value={search}
+									onChange={(e) => setSearch(e.target.value)}
+									sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
+								/>
+								<IconButton
+									size="sm"
+									aria-label="Add reminder"
+									onClick={() => {
+										setEditIdx(null);
+										setOpenAddModal(true);
 									}}
-									onClick={() => setTab(0)}
-									startDecorator={<CalendarIcon size={18} />}
+									sx={kronaPrimaryIconButtonSx}
 								>
-									Calendar
-								</Button>
-								<Button
-									variant={tab === 1 ? 'solid' : 'plain'}
-									color="primary"
-									sx={{
-										fontWeight: 600,
-										fontSize: 16,
-										display: 'flex',
-										alignItems: 'center',
-										gap: 1,
-										height: 40,
-										minHeight: 40,
-										maxHeight: 40,
-										borderRadius: '100px',
-										px: 2.5,
-										color: tab === 1 ? '#fff' : 'var(--krona-text)',
-										background:
-											tab === 1
-												? 'var(--krona-accent-gradient)'
-												: 'transparent',
-											'&:hover': {
-												backgroundColor:
-													tab === 1
-														? 'var(--krona-accent-gradient-hover)'
-														: 'rgba(255,255,255,0.08)',
-											},
-									}}
-									onClick={() => setTab(1)}
-									startDecorator={<ListIcon size={18} />}
-								>
-									List
-								</Button>
+									<Plus size={16} />
+								</IconButton>
 							</Box>
-							{/* Centered Search */}
+
 							<Box
 								sx={{
 									flex: 1,
-									display: 'flex',
-									justifyContent: { xs: 'stretch', md: 'center' },
-								}}
-							>
-								{tab === 1 ? (
-									<Input
-										placeholder="Search reminders…"
-										value={search}
-										onChange={(e) => setSearch(e.target.value)}
-										startDecorator={
-											<Search size={18} color="rgba(255,255,255,0.64)" />
-										}
-										sx={{
-											borderRadius: '100px',
-											width: 600,
-											maxWidth: '100%',
-											bgcolor: 'transparent',
-											border: '1px solid var(--krona-input-border)',
-											fontSize: 16,
-											height: 48,
-											minHeight: 48,
-											maxHeight: 48,
-											display: 'flex',
-											alignItems: 'center',
-											color: '#fff',
-											'& input': { color: '#fff' },
-											'& input::placeholder': {
-												color: 'rgba(255,255,255,0.64)',
-											},
-										}}
-									/>
-								) : null}
-							</Box>
-							{/* Add Button */}
-							<Button
-								variant="solid"
-								color="primary"
-								startDecorator={<Plus size={20} />}
-								sx={{
-									borderRadius: '100px',
-									fontWeight: 600,
-									fontSize: 16,
-									px: 3,
-									py: 1.25,
-									height: 48,
-									minHeight: 48,
-									maxHeight: 48,
-									display: 'flex',
-									alignItems: 'center',
-									background: 'var(--krona-accent-gradient)',
-									color: '#fff',
-									width: { xs: '100%', md: 'auto' },
-									'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-								}}
-								onClick={() => {
-									setEditIdx(null);
-									setOpenAddModal(true);
-								}}
-							>
-								Add New
-							</Button>
-						</Box>
-						<AddEditReminderModal
-							open={openAddModal || editIdx !== null}
-							onClose={() => {
-								setOpenAddModal(false);
-								setEditIdx(null);
-							}}
-							onSave={handleSaveReminder}
-							initial={editIdx !== null ? sortedReminders[editIdx] : undefined}
-						/>
-						<Snackbar
-							open={showUndo}
-							autoHideDuration={4000}
-							onClose={() => setShowUndo(false)}
-							anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-						>
-							<Sheet
-								variant="soft"
-								color="danger"
-								sx={{
-									borderRadius: 10,
-									fontWeight: 500,
-									fontSize: 16,
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'space-between',
-									gap: 2,
-									px: 2,
+									overflowY: 'auto',
+									overflowX: 'hidden',
 									py: 1,
+									minHeight: 0,
 								}}
 							>
-								<span>Reminder deleted</span>
-								<Button
-									size="sm"
-									variant="soft"
-									color="primary"
-									startDecorator={<Undo2 size={16} />}
-									onClick={handleUndo}
-									sx={{ color: '#fff' }}
-								>
-									Revert
-								</Button>
-							</Sheet>
-						</Snackbar>
-						{tab === 1 && (
-							<Box sx={{ overflowX: { xs: 'auto', md: 'visible' } }}>
-								<Table
-									borderAxis="xBetween"
-									size="lg"
-									sx={{
-										borderRadius: '16px',
-										background: 'transparent',
-										boxShadow: 'none',
-										minWidth: 1100,
-										mt: 3,
-										'& th': {
-											fontWeight: 700,
-											fontSize: 16,
-											cursor: 'pointer',
-											userSelect: 'none',
-											color: '#fff',
-											backgroundColor: 'transparent',
-											borderColor: 'rgba(255,255,255,0.24)',
-										},
-										'& td': {
-											fontSize: 15,
-											color: '#fff',
-											backgroundColor: 'transparent',
-											borderColor: 'rgba(255,255,255,0.24)',
-										},
-										'& tr': {
-											backgroundColor: 'transparent',
-										},
-									}}
-								>
-									<thead>
-										<tr>
-											<th
-												onClick={() => handleSort('name')}
-												style={{ width: '30%' }}
+								{sortedReminders.length === 0 ? (
+									<Box
+										sx={{
+											display: 'flex',
+											flexDirection: 'column',
+											alignItems: 'center',
+											textAlign: 'center',
+											gap: 1.5,
+											px: 2,
+											py: 4,
+										}}
+									>
+										<Bell
+											size={40}
+											strokeWidth={1.25}
+											color="var(--krona-text)"
+											style={{ opacity: 0.48 }}
+											aria-hidden
+										/>
+										<Typography
+											level="title-sm"
+											sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+										>
+											{search.trim() ? 'No matching reminders' : 'No reminders yet'}
+										</Typography>
+										<Typography
+											level="body-sm"
+											sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
+										>
+											{search.trim()
+												? 'Try a different search term.'
+												: 'Add a reminder to see it here and on the calendar.'}
+										</Typography>
+									</Box>
+								) : (
+									sortedReminders.map((rem, idx) => {
+										const selected = rem.id === selectedId;
+										return (
+											<Box
+												key={rem.id ?? `${rem.name}-${idx}`}
+												component="button"
+												type="button"
+												onClick={() => openLinkedReminder(rem)}
+												sx={{
+													display: 'block',
+													width: '100%',
+													textAlign: 'left',
+													border: 'none',
+													cursor: 'pointer',
+													bgcolor: 'transparent',
+													color: 'inherit',
+													font: 'inherit',
+													p: 0,
+													mb: 0.5,
+												}}
 											>
 												<Box
 													sx={{
+														...kronaWidgetListItemSx,
 														display: 'flex',
-														alignItems: 'center',
-														gap: 0.5,
+														alignItems: 'flex-start',
+														gap: 1,
+														p: 1.25,
+														bgcolor: selected
+															? 'var(--krona-secondary-bg)'
+															: 'var(--krona-widget-bg)',
 													}}
 												>
-													Name
-													{sortKey === 'name' ? (
-														sortOrder === 'asc' ? (
-															<ArrowUp size={16} color="#6366f1" />
-														) : (
-															<ArrowDown size={16} color="#6366f1" />
-														)
-													) : (
-														<ArrowUp
-															size={16}
-															color="#bbb"
-															style={{ opacity: 0.5 }}
-														/>
-													)}
-												</Box>
-											</th>
-											<th onClick={() => handleSort('type')}>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 0.5,
-													}}
-												>
-													Type
-													{sortKey === 'type' ? (
-														sortOrder === 'asc' ? (
-															<ArrowUp size={16} color="#6366f1" />
-														) : (
-															<ArrowDown size={16} color="#6366f1" />
-														)
-													) : (
-														<ArrowUp
-															size={16}
-															color="#bbb"
-															style={{ opacity: 0.5 }}
-														/>
-													)}
-												</Box>
-											</th>
-											<th onClick={() => handleSort('occurrence')}>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 0.5,
-													}}
-												>
-													Occurrence
-													{sortKey === 'occurrence' ? (
-														sortOrder === 'asc' ? (
-															<ArrowUp size={16} color="#6366f1" />
-														) : (
-															<ArrowDown size={16} color="#6366f1" />
-														)
-													) : (
-														<ArrowUp
-															size={16}
-															color="#bbb"
-															style={{ opacity: 0.5 }}
-														/>
-													)}
-												</Box>
-											</th>
-											<th onClick={() => handleSort('date')}>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 0.5,
-													}}
-												>
-													Date Created
-													{sortKey === 'date' ? (
-														sortOrder === 'asc' ? (
-															<ArrowUp size={16} color="#6366f1" />
-														) : (
-															<ArrowDown size={16} color="#6366f1" />
-														)
-													) : (
-														<ArrowUp
-															size={16}
-															color="#bbb"
-															style={{ opacity: 0.5 }}
-														/>
-													)}
-												</Box>
-											</th>
-											<th onClick={() => handleSort('duration')}>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 0.5,
-													}}
-												>
-													Days Left
-													{sortKey === 'duration' ? (
-														sortOrder === 'asc' ? (
-															<ArrowUp size={16} color="#6366f1" />
-														) : (
-															<ArrowDown size={16} color="#6366f1" />
-														)
-													) : (
-														<ArrowUp
-															size={16}
-															color="#bbb"
-															style={{ opacity: 0.5 }}
-														/>
-													)}
-												</Box>
-											</th>
-										</tr>
-									</thead>
-									<tbody>
-										{sortedReminders.map((rem, idx) => (
-											<tr key={rem.name + idx}>
-												<td style={{ width: '30%' }}>{rem.name}</td>
-												<td>
-													<Box
-														sx={{
-															display: 'inline-flex',
-															alignItems: 'center',
-															gap: 1,
-														}}
-													>
-														<ReminderTypeIcon type={rem.type} size={18} />
-														{rem.type}
-													</Box>
-												</td>
-												<td>{rem.occurrence}</td>
-												<td>
-													{new Date(rem.created).toLocaleDateString(undefined, {
-														year: 'numeric',
-														month: 'short',
-														day: 'numeric',
-													})}
-												</td>
-												<td>
-													<Box
-														sx={{
-															display: 'flex',
-															alignItems: 'center',
-															justifyContent: 'space-between',
-														}}
-													>
-														<span>{getDurationLeft(rem.date)}</span>
-														<IconButton
-															variant="plain"
-															color="neutral"
-															onClick={(
-																e: React.MouseEvent<HTMLButtonElement>,
-															) => handleMenuOpen(e, idx)}
+													<ReminderTypeIcon type={rem.type} size={18} />
+													<Box sx={{ flex: 1, minWidth: 0 }}>
+														<Typography
+															level="title-sm"
 															sx={{
-																color: '#fff',
-																ml: 2,
+																color: 'var(--krona-text)',
+																fontWeight: 600,
+																overflow: 'hidden',
+																textOverflow: 'ellipsis',
+																whiteSpace: 'nowrap',
 															}}
 														>
-															<MoreVertical size={20} />
-														</IconButton>
-														{menuIdx === idx && (
-															<Menu
-																open={Boolean(menuAnchor)}
-																anchorEl={menuAnchor}
-																onClose={handleMenuClose}
-																placement="bottom-end"
-																sx={{ zIndex: 1500 }}
-															>
-																<MenuItem onClick={() => handleEdit(idx)}>
-																	<Edit size={16} style={{ marginRight: 8 }} />
-																	Edit
-																</MenuItem>
-																<MenuItem
-																	color="danger"
-																	onClick={() => handleDelete(idx)}
-																>
-																	<Trash2
-																		size={16}
-																		style={{ marginRight: 8 }}
-																	/>
-																	Delete
-																</MenuItem>
-															</Menu>
-														)}
+															{rem.name}
+														</Typography>
+														<Typography
+															level="body-xs"
+															sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+														>
+															{dayjs(rem.date).format('MMM D, YYYY')} ·{' '}
+															{getDurationLeft(rem.date)}
+														</Typography>
+														<Typography
+															level="body-xs"
+															sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+														>
+															{rem.occurrence}
+														</Typography>
 													</Box>
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</Table>
+													<Dropdown>
+														<MenuButton
+															slots={{ root: KronaMoreMenuButton }}
+															slotProps={{
+																root: {
+																	onClick: (e: React.MouseEvent) =>
+																		e.stopPropagation(),
+																},
+															}}
+														/>
+														<Menu
+															placement="bottom-end"
+															sx={{ ...kronaMenuSx, zIndex: 1500 }}
+														>
+															<MenuItem
+																onClick={(e) => {
+																	e.stopPropagation();
+																	handleEdit(idx);
+																}}
+															>
+																<Edit size={16} style={{ marginRight: 8 }} />
+																Edit
+															</MenuItem>
+															<MenuItem
+																onClick={(e) => {
+																	e.stopPropagation();
+																	handleDelete(idx);
+																}}
+																sx={kronaMenuItemDeleteSx}
+															>
+																<Trash2 size={16} style={{ marginRight: 8 }} />
+																Delete
+															</MenuItem>
+														</Menu>
+													</Dropdown>
+												</Box>
+											</Box>
+										);
+									})
+								)}
 							</Box>
-						)}
-						{tab === 0 && (
-							<Box
-								sx={{
-									borderRadius: '16px',
-									background: 'transparent',
-									minHeight: 300,
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-								}}
-							>
-								<CalendarView reminders={remindersList} />
-							</Box>
-						)}
+						</Box>
+
+						<Box
+							sx={{
+								flex: 1,
+								minWidth: 0,
+								minHeight: 0,
+								display: 'flex',
+								flexDirection: 'column',
+								overflow: 'auto',
+								pl: { xs: 0, md: '36px' },
+								pt: { xs: 2, md: 1.5 },
+							}}
+						>
+							<CalendarView
+								reminders={remindersList}
+								focusDate={calendarFocus}
+							/>
+						</Box>
 					</Box>
+
+					<AddEditReminderModal
+						open={openAddModal || editIdx !== null}
+						onClose={() => {
+							setOpenAddModal(false);
+							setEditIdx(null);
+						}}
+						onSave={handleSaveReminder}
+						initial={editIdx !== null ? sortedReminders[editIdx] : undefined}
+					/>
+					<Snackbar
+						open={showUndo}
+						autoHideDuration={4000}
+						onClose={() => setShowUndo(false)}
+						anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+					>
+						<Sheet
+							variant="soft"
+							color="danger"
+							sx={{
+								borderRadius: 10,
+								fontWeight: 500,
+								fontSize: 16,
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								gap: 2,
+								px: 2,
+								py: 1,
+							}}
+						>
+							<span>Reminder deleted</span>
+							<Button
+								size="sm"
+								variant="soft"
+								color="primary"
+								startDecorator={<Undo2 size={16} />}
+								onClick={handleUndo}
+								sx={{ color: '#fff' }}
+							>
+								Revert
+							</Button>
+						</Sheet>
+					</Snackbar>
 				</Box>
 			</Box>
 		</CssVarsProvider>

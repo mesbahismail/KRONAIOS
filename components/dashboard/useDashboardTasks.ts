@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
+import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
+import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
-import { secondsToWorkedMinutes } from '@/lib/taskTime';
-import { createReminderForTask } from '@/lib/createTaskReminder';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -32,20 +32,12 @@ type TaskRow = {
 
 export type DashboardProject = { id: string; name: string };
 
-export function useDashboardTasks({
-	running,
-	mode,
-}: {
-	running: boolean;
-	mode: 'work' | 'break' | 'longBreak';
-}) {
+export function useDashboardTasks() {
 	const [tasks, setTasks] = useState<DashboardTask[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [projects, setProjects] = useState<DashboardProject[]>([]);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-	const [elapsedWorkTime, setElapsedWorkTime] = useState(0);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
-	const prevModeRef = useRef(mode);
 	const userIdRef = useRef<string | null>(null);
 
 	const mapRows = useCallback(
@@ -115,77 +107,6 @@ export function useDashboardTasks({
 		};
 	}, [reloadTasks]);
 
-	const addTaskWorkedSeconds = useCallback(
-		async (taskId: string, seconds: number): Promise<number | null> => {
-			const uid = userIdRef.current;
-			if (!uid || seconds <= 0) return null;
-			const addedMinutes = secondsToWorkedMinutes(seconds);
-			if (addedMinutes <= 0) return null;
-			const { data: t } = await supabase
-				.from('tasks')
-				.select('id,total_time_worked_minutes')
-				.eq('id', taskId)
-				.eq('user_id', uid)
-				.maybeSingle();
-			if (!t) return null;
-			const current = Number(t.total_time_worked_minutes || 0);
-			const newTotalMinutes = current + addedMinutes;
-			await supabase
-				.from('tasks')
-				.update({ total_time_worked_minutes: newTotalMinutes })
-				.eq('id', taskId)
-				.eq('user_id', uid);
-			window.dispatchEvent(new Event('krona:tasks-updated'));
-			return newTotalMinutes;
-		},
-		[],
-	);
-
-	useEffect(() => {
-		if (running && mode === 'work' && selectedTaskId) {
-			const interval = setInterval(() => {
-				setElapsedWorkTime((prev) => prev + 1);
-			}, 1000);
-			return () => clearInterval(interval);
-		}
-	}, [running, mode, selectedTaskId]);
-
-	const flushElapsedToTask = useCallback(
-		async (taskId: string, seconds: number) => {
-			if (seconds <= 0) return;
-			const newTotalMinutes = await addTaskWorkedSeconds(taskId, seconds);
-			if (newTotalMinutes == null) return;
-			const totalSeconds = newTotalMinutes * 60;
-			setTasks((prev) =>
-				prev.map((task) =>
-					task.id !== taskId ? task : { ...task, totalTime: totalSeconds },
-				),
-			);
-		},
-		[addTaskWorkedSeconds],
-	);
-
-	useEffect(() => {
-		if (!running && elapsedWorkTime > 0 && selectedTaskId) {
-			void flushElapsedToTask(selectedTaskId, elapsedWorkTime);
-			setElapsedWorkTime(0);
-		}
-	}, [running, selectedTaskId, elapsedWorkTime, flushElapsedToTask]);
-
-	useEffect(() => {
-		const prevMode = prevModeRef.current;
-		if (
-			prevMode === 'work' &&
-			mode !== 'work' &&
-			elapsedWorkTime > 0 &&
-			selectedTaskId
-		) {
-			void flushElapsedToTask(selectedTaskId, elapsedWorkTime);
-			setElapsedWorkTime(0);
-		}
-		prevModeRef.current = mode;
-	}, [mode, elapsedWorkTime, selectedTaskId, flushElapsedToTask]);
-
 	useEffect(() => {
 		try {
 			const raw = window.localStorage.getItem('krona:selectedTaskId');
@@ -254,7 +175,7 @@ export function useDashboardTasks({
 				.eq('user_id', uid);
 			if (error) return false;
 			await reloadTasks();
-			window.dispatchEvent(new Event('krona:tasks-updated'));
+			notifyTasksUpdated();
 			return true;
 		},
 		[reloadTasks],
@@ -270,9 +191,15 @@ export function useDashboardTasks({
 				.eq('id', taskId)
 				.eq('user_id', uid);
 			if (error) return false;
+			try {
+				await deleteRemindersForTask(uid, taskId);
+			} catch {
+				/* task already deleted; orphan reminder cleanup is best-effort */
+			}
 			setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			await reloadTasks();
-			window.dispatchEvent(new Event('krona:tasks-updated'));
+			notifyTasksUpdated();
+			notifyRemindersUpdated();
 			return true;
 		},
 		[reloadTasks],
@@ -292,7 +219,7 @@ export function useDashboardTasks({
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
 			await reloadTasks();
-			window.dispatchEvent(new Event('krona:tasks-updated'));
+			notifyTasksUpdated();
 			return true;
 		},
 		[reloadTasks],
@@ -325,25 +252,27 @@ export function useDashboardTasks({
 						status: 'pending',
 						schedule_mode: hasDeadline ? 'deadline' : 'manual',
 						daily_goal_minutes: 0,
-						reminder: input.addToReminders && hasDeadline,
+						reminder: hasDeadline,
 					},
 				])
 				.select('id')
 				.single();
 			if (error || !data?.id) return null;
-			if (input.addToReminders && hasDeadline) {
+			if (hasDeadline) {
 				try {
 					await createReminderForTask(
 						uid,
+						data.id as string,
 						input.name.trim(),
 						input.deadline!,
+						input.projectId,
 					);
 				} catch {
 					/* ignore */
 				}
 			}
 			await reloadTasks();
-			window.dispatchEvent(new Event('krona:tasks-updated'));
+			notifyTasksUpdated();
 			return data.id as string;
 		},
 		[reloadTasks],

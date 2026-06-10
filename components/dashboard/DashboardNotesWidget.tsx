@@ -29,7 +29,7 @@ export default function DashboardNotesWidget() {
 	React.useEffect(() => {
 		let cancelled = false;
 
-		(async () => {
+		const load = async () => {
 			try {
 				const { data: userRes } = await supabase.auth.getUser();
 				const user = userRes.user;
@@ -47,10 +47,16 @@ export default function DashboardNotesWidget() {
 			} finally {
 				if (!cancelled) setLoading(false);
 			}
-		})();
+		};
 
+		void load();
+		const onRefresh = () => void load();
+		window.addEventListener('focus', onRefresh);
+		window.addEventListener('krona:notes-updated', onRefresh);
 		return () => {
 			cancelled = true;
+			window.removeEventListener('focus', onRefresh);
+			window.removeEventListener('krona:notes-updated', onRefresh);
 		};
 	}, []);
 

@@ -10,11 +10,12 @@ import {
 	MenuItem,
 	Typography,
 } from '@mui/joy';
-import { CircleHelp, LogOut, Settings, User } from 'lucide-react';
+import { CircleHelp, LogOut, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import ThemeToggle from '@/components/ThemeToggle';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
-import { kronaMenuSx } from '@/lib/kronaStyles';
+import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const LOGOUT_RED = '#f87171';
 
@@ -124,42 +125,59 @@ export default function UserAccountControls({
 					sx={{
 						...kronaMenuSx,
 						minWidth: 220,
+						'--List-padding': '8px',
 					}}
 				>
 					<Box sx={{ px: 2, py: 1.25 }}>
-						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-							Signed in as
-						</Typography>
 						<Typography
-							level="title-sm"
-							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+							level="title-md"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 700,
+								fontSize: '1.125rem',
+								lineHeight: 1.3,
+							}}
 						>
 							{label || '—'}
 						</Typography>
 					</Box>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<MenuItem
-						onClick={() => goTo('/profile')}
-						sx={{ color: 'var(--krona-text)' }}
-					>
-						<User size={16} style={{ marginRight: 8 }} />
-						Profile
-					</MenuItem>
-					<MenuItem
-						onClick={() => goTo('/settings')}
-						sx={{ color: 'var(--krona-text)' }}
+						onClick={() => goTo('/settings?tab=account')}
+						sx={{ ...kronaMenuItemSx, color: 'var(--krona-text)' }}
 					>
 						<Settings size={16} style={{ marginRight: 8 }} />
-						Settings
+						Account Settings
 					</MenuItem>
-					<MenuItem onClick={() => goTo('/help')} sx={{ color: 'var(--krona-text)' }}>
+					<MenuItem
+						onClick={() => goTo('/help')}
+						sx={{ ...kronaMenuItemSx, color: 'var(--krona-text)' }}
+					>
 						<CircleHelp size={16} style={{ marginRight: 8 }} />
 						Help
 					</MenuItem>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
+					<Box
+						sx={{
+							px: 2,
+							py: 1.25,
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: 2,
+						}}
+						onClick={(e) => e.stopPropagation()}
+					>
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+							Dark mode
+						</Typography>
+						<ThemeToggle />
+					</Box>
+					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<MenuItem
 						onClick={() => void handleLogout()}
 						sx={{
+							...kronaMenuItemSx,
 							color: LOGOUT_RED,
 							'&:hover': { bgcolor: 'rgba(248, 113, 113, 0.12)' },
 						}}

@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { PomodoroProvider } from '@/components/PomodoroContext';
+import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
 import KronaThemeSync from '@/components/KronaThemeSync';
 
@@ -11,22 +12,28 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<PomodoroProvider>
+				<DocumentTitleTimer />
 				<ThemeRegistry options={{ key: 'joy' }}>
 					<KronaThemeSync />
 					{children}
 				</ThemeRegistry>
 				<Toaster
-					position="top-center"
+					position="bottom-center"
 					reverseOrder={false}
 					gutter={8}
-					containerClassName=""
-					containerStyle={{}}
 					toastOptions={{
-						duration: 3000,
-						position: 'bottom-center',
+						duration: 5000,
 						style: {
-							background: '#363636',
-							color: '#fff',
+							background: 'rgba(255, 255, 255, 0.08)',
+							border: '1px solid rgba(255, 255, 255, 0.16)',
+							color: 'var(--krona-text, #fff)',
+							backdropFilter: 'blur(32px) saturate(200%)',
+							WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+							boxShadow: '0 12px 40px rgba(0, 0, 0, 0.18)',
+							borderRadius: '16px',
+							padding: '12px 16px',
+							fontSize: '14px',
+							fontFamily: 'Poppins, sans-serif',
 						},
 					}}
 				/>

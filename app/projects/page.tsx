@@ -15,17 +15,18 @@ import Dropdown from '@mui/joy/Dropdown';
 import MenuButton from '@mui/joy/MenuButton';
 import {
 	Modal,
+	ModalDialog,
 	Sheet,
 	Snackbar,
 	FormControl,
 	FormLabel,
+	FormHelperText,
 	Radio,
 	RadioGroup,
 } from '@mui/joy';
 import { styled } from '@mui/joy/styles';
 import {
 	Plus,
-	Check,
 	Edit,
 	Trash2,
 	Calendar as CalendarIcon,
@@ -37,6 +38,7 @@ import {
 	ChevronLeft,
 	MoveHorizontal,
 	Sparkles,
+	X,
 } from 'lucide-react';
 
 import Background from '@/components/Background';
@@ -44,8 +46,18 @@ import Top from '@/components/Top';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
+import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
+import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
+import { notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	deleteRemindersForTask,
+	renameProjectReminder,
+	renameTaskReminder,
+	syncProjectDeadlineReminder,
+	syncTaskDeadlineReminder,
+} from '@/lib/reminderSync';
 import {
 	formatDecimalHours,
 	formatDecimalHoursLabel,
@@ -55,6 +67,8 @@ import {
 	kronaInputSx,
 	kronaMenuItemDeleteSx,
 	kronaMenuSx,
+	kronaModalCloseButtonSx,
+	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
 	kronaSearchInputSx,
 	kronaToolbarRowSx,
@@ -211,7 +225,7 @@ const initialProjects: Project[] = [
 ];
 
 export default function App() {
-	const [projects, setProjects] = React.useState(initialProjects);
+	const [projects, setProjects] = React.useState<Project[]>([]);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [selectedProjectIdx, setSelectedProjectIdx] = React.useState(0);
 	const [addProjectOpen, setAddProjectOpen] = React.useState(false);
@@ -222,6 +236,9 @@ export default function App() {
 	const [newProjectDeadline, setNewProjectDeadline] =
 		React.useState<Date | null>(null);
 	const [newProjectReminder, setNewProjectReminder] = React.useState(false);
+	const [projectFormErrors, setProjectFormErrors] = React.useState<{
+		name?: string;
+	}>({});
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
@@ -242,6 +259,7 @@ export default function App() {
 	const [headerTitleDraft, setHeaderTitleDraft] = React.useState('');
 	const headerTitleInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectSearch, setProjectSearch] = React.useState('');
+	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
 
 	// Task time modal state
 	const [taskTimeModalOpen, setTaskTimeModalOpen] = React.useState(false);
@@ -276,7 +294,8 @@ export default function App() {
 	const undoTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
 	React.useEffect(() => {
-		(async () => {
+		const reload = () => {
+			void (async () => {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user) {
@@ -349,7 +368,53 @@ export default function App() {
 				}),
 			);
 		})();
+		};
+		reload();
+		window.addEventListener('focus', reload);
+		window.addEventListener('krona:tasks-updated', reload);
+		return () => {
+			window.removeEventListener('focus', reload);
+			window.removeEventListener('krona:tasks-updated', reload);
+		};
 	}, []);
+
+	React.useEffect(() => {
+		if (projects.length === 0) return;
+
+		const applyFocus = (projectId: string, taskId?: string | null) => {
+			const idx = projects.findIndex((p) => p.id === projectId);
+			if (idx >= 0) setSelectedProjectIdx(idx);
+			if (taskId) {
+				setHighlightTaskId(taskId);
+				window.setTimeout(() => setHighlightTaskId(null), 4000);
+				window.requestAnimationFrame(() => {
+					document
+						.getElementById(`task-${taskId}`)
+						?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				});
+			}
+		};
+
+		try {
+			const raw = sessionStorage.getItem('krona:projects-focus');
+			if (raw) {
+				sessionStorage.removeItem('krona:projects-focus');
+				const parsed = JSON.parse(raw) as {
+					projectId?: string;
+					taskId?: string | null;
+				};
+				if (parsed.projectId) applyFocus(parsed.projectId, parsed.taskId);
+				return;
+			}
+		} catch {
+			/* ignore */
+		}
+
+		const params = new URLSearchParams(window.location.search);
+		const projectId = params.get('project');
+		const taskId = params.get('task');
+		if (projectId) applyFocus(projectId, taskId);
+	}, [projects]);
 
 	React.useEffect(() => {
 		if (selectedProjectIdx >= projects.length) {
@@ -384,9 +449,25 @@ export default function App() {
 	const filteredPendingProjects = pendingProjects.filter(projectMatchesSearch);
 	const filteredDoneProjects = doneProjects.filter(projectMatchesSearch);
 
+	const resetAddProjectForm = () => {
+		setNewProjectName('');
+		setNewProjectDeadline(null);
+		setNewProjectReminder(false);
+		setProjectFormErrors({});
+	};
+
+	const closeAddProjectModal = () => {
+		setAddProjectOpen(false);
+		resetAddProjectForm();
+	};
+
 	// Add new project
 	const handleAddProject = () => {
-		if (!newProjectName.trim()) return;
+		if (!newProjectName.trim()) {
+			setProjectFormErrors({ name: 'Project name is required.' });
+			return;
+		}
+		setProjectFormErrors({});
 		const tempId = `tmp-${Date.now()}`;
 		setProjects([
 			...projects,
@@ -423,16 +504,24 @@ export default function App() {
 				setProjects((prev) =>
 					prev.map((p) => (p.id === tempId ? { ...p, id: data.id } : p)),
 				);
+				if (newProjectDeadline && newProjectReminder) {
+					try {
+						await syncProjectDeadlineReminder(userId, {
+							projectId: data.id,
+							name: newProjectName,
+							deadline: newProjectDeadline,
+							reminderEnabled: newProjectReminder,
+						});
+					} catch {
+						/* ignore */
+					}
+				}
+				notifyTasksUpdated();
 			} catch {}
 		})();
-		setNewProjectName('');
-		setNewProjectDeadline(null);
-		setNewProjectReminder(false);
-		setAddProjectOpen(false);
 		setSelectedProjectIdx(projects.length);
+		closeAddProjectModal();
 	};
-
-	// Edit project - open modal
 	const handleEditProject = (idx: number) => {
 		setEditingProjectIdx(idx);
 		setEditingProjectName(projects[idx].name);
@@ -449,11 +538,18 @@ export default function App() {
 			list.map((proj, i) => (i === idx ? { ...proj, name: trimmed } : proj)),
 		);
 		if (prev?.id && userId) {
-			void supabase
-				.from('projects')
-				.update({ name: trimmed })
-				.eq('id', prev.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('projects')
+					.update({ name: trimmed })
+					.eq('id', prev.id)
+					.eq('user_id', userId);
+				try {
+					await renameProjectReminder(userId, prev.id!, trimmed);
+				} catch {
+					/* ignore */
+				}
+			})();
 		}
 	};
 
@@ -515,17 +611,29 @@ export default function App() {
 		setEditingProjectDeadline(null);
 		setEditingProjectReminder(false);
 		if (prev?.id && userId) {
-			void supabase
-				.from('projects')
-				.update({
-					name: editingProjectName,
-					deadline: editingProjectDeadline
-						? new Date(editingProjectDeadline)
-						: null,
-					reminder: editingProjectReminder,
-				})
-				.eq('id', prev.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('projects')
+					.update({
+						name: editingProjectName,
+						deadline: editingProjectDeadline
+							? new Date(editingProjectDeadline)
+							: null,
+						reminder: editingProjectReminder,
+					})
+					.eq('id', prev.id)
+					.eq('user_id', userId);
+				try {
+					await syncProjectDeadlineReminder(userId, {
+						projectId: prev.id!,
+						name: editingProjectName,
+						deadline: editingProjectDeadline,
+						reminderEnabled: editingProjectReminder,
+					});
+				} catch {
+					/* ignore */
+				}
+			})();
 		}
 	};
 
@@ -551,11 +659,13 @@ export default function App() {
 
 		undoTimerRef.current = setTimeout(() => {
 			if (projectToDelete?.id && userId) {
-				void supabase
-					.from('projects')
-					.delete()
-					.eq('id', projectToDelete.id)
-					.eq('user_id', userId);
+				void (async () => {
+					await supabase
+						.from('projects')
+						.delete()
+						.eq('id', projectToDelete.id)
+						.eq('user_id', userId);
+				})();
 			}
 			setShowUndoToast(false);
 			setDeletedProject(null);
@@ -728,22 +838,40 @@ export default function App() {
 		setEditingTaskTime(null);
 		const task =
 			projects[selectedProjectIdx]?.tasks[editingTaskTime.type][editingTaskTime.idx];
+		const project = projects[selectedProjectIdx];
 		if (task?.id && userId) {
-			void supabase
-				.from('tasks')
-				.update({
-					time_assigned_minutes:
-						taskTimeMode === 'manual' ? Math.round(taskTimeManualHours * 60) : 0,
-					deadline:
-						taskTimeMode === 'deadline' && taskTimeDeadline
-							? taskTimeDeadline.toISOString()
-							: null,
-					schedule_mode: taskTimeMode,
-					daily_goal_minutes:
-						taskTimeMode === 'deadline' ? Math.round(taskTimeDailyGoal * 60) : 0,
-				})
-				.eq('id', task.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('tasks')
+					.update({
+						time_assigned_minutes:
+							taskTimeMode === 'manual' ? Math.round(taskTimeManualHours * 60) : 0,
+						deadline:
+							taskTimeMode === 'deadline' && taskTimeDeadline
+								? taskTimeDeadline.toISOString()
+								: null,
+						schedule_mode: taskTimeMode,
+						daily_goal_minutes:
+							taskTimeMode === 'deadline' ? Math.round(taskTimeDailyGoal * 60) : 0,
+						reminder: taskTimeMode === 'deadline' && taskTimeDeadline != null,
+					})
+					.eq('id', task.id)
+					.eq('user_id', userId);
+				try {
+					await syncTaskDeadlineReminder(userId, {
+						taskId: task.id!,
+						projectId: project?.id ?? null,
+						name: task.text,
+						deadline:
+							taskTimeMode === 'deadline' && taskTimeDeadline
+								? taskTimeDeadline
+								: null,
+						scheduleMode: taskTimeMode,
+					});
+				} catch {
+					/* ignore */
+				}
+			})();
 		}
 	};
 
@@ -791,11 +919,18 @@ export default function App() {
 		setEditingTaskIdx(null);
 		setEditingTaskText('');
 		if (task?.id && userId) {
-			void supabase
-				.from('tasks')
-				.update({ name: nextText })
-				.eq('id', task.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('tasks')
+					.update({ name: nextText })
+					.eq('id', task.id)
+					.eq('user_id', userId);
+				try {
+					await renameTaskReminder(userId, task.id!, nextText);
+				} catch {
+					/* ignore */
+				}
+			})();
 		}
 	};
 
@@ -811,11 +946,14 @@ export default function App() {
 			}),
 		);
 		if (task?.id && userId) {
-			void supabase
-				.from('tasks')
-				.delete()
-				.eq('id', task.id)
-				.eq('user_id', userId);
+			void (async () => {
+				try {
+					await deleteRemindersForTask(userId, task.id!);
+				} catch {
+					/* ignore */
+				}
+				await supabase.from('tasks').delete().eq('id', task.id).eq('user_id', userId);
+			})();
 		}
 	};
 
@@ -1116,7 +1254,8 @@ export default function App() {
 									searchPlaceholder="Search projects and tasks"
 									searchValue={projectSearch}
 									onSearchChange={setProjectSearch}
-									createLabel="Create New"
+									createLabel="Create project"
+									createIconOnly
 									onCreate={() => setAddProjectOpen(true)}
 									sx={{ mb: 2 }}
 								/>
@@ -1144,7 +1283,7 @@ export default function App() {
 												gap: 0.5,
 												position: 'relative',
 												px: 1,
-												py: 1,
+												py: 0.5,
 												cursor: 'pointer',
 												borderRadius: '8px',
 												bgcolor:
@@ -1284,7 +1423,7 @@ export default function App() {
 														gap: 0.5,
 														position: 'relative',
 														px: 1,
-														py: 1,
+														py: 0.5,
 														cursor: 'pointer',
 														borderRadius: '8px',
 														bgcolor:
@@ -1386,53 +1525,59 @@ export default function App() {
 								)}
 
 								{/* Modal for adding new project */}
-								<Modal
-								open={addProjectOpen}
-								onClose={() => setAddProjectOpen(false)}
-								sx={{
-									zIndex: 1400,
-									p: 0,
-									m: 0,
-									display: 'flex',
-									alignItems: 'flex-start',
-									justifyContent: 'flex-end',
-								}}
-								slotProps={{
-									backdrop: {
-										sx: {
-											background: 'rgba(0,0,0,0.12)',
-											backdropFilter: 'blur(2px)',
-										},
-									},
-								}}
-							>
-								<SlideSheet>
-									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
-										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
-											Create New Project
+								<Modal open={addProjectOpen} onClose={closeAddProjectModal}>
+									<ModalDialog
+										sx={{
+											...kronaModalDialogSx,
+											position: 'relative',
+											px: { xs: '20px', sm: '24px' },
+											py: '18px',
+										}}
+									>
+										<IconButton
+											size="sm"
+											aria-label="Close"
+											onClick={closeAddProjectModal}
+											sx={kronaModalCloseButtonSx}
+										>
+											<X size={18} />
+										</IconButton>
+										<Typography
+											level="h4"
+											sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
+										>
+											New project
 										</Typography>
-										<Input
-											placeholder="Project name"
-											value={newProjectName}
-											onChange={(e) => setNewProjectName(e.target.value)}
-											sx={{
-												mb: 2,
-												bgcolor: 'transparent',
-												border: '1px solid var(--krona-input-border)',
-												borderRadius: '110px',
-												height: '48px',
-												color: '#fff',
-												'& input': { color: '#fff' },
-												'& input::placeholder': {
-													color: 'rgba(255,255,255,0.64)',
-												},
-											}}
-											autoFocus
-											onKeyDown={(e) => {
-												if (e.key === 'Enter') handleAddProject();
-											}}
-										/>
-										<Box sx={{ mb: 2 }}>
+										<FormControl
+											sx={{ mb: 1.25 }}
+											error={Boolean(projectFormErrors.name)}
+										>
+											<FormLabel sx={{ color: 'var(--krona-text)' }}>
+												Project name
+											</FormLabel>
+											<Input
+												placeholder="Project name"
+												value={newProjectName}
+												onChange={(e) => {
+													setNewProjectName(e.target.value);
+													if (projectFormErrors.name) {
+														setProjectFormErrors({});
+													}
+												}}
+												onKeyDown={(e) => {
+													if (e.key === 'Enter') handleAddProject();
+												}}
+												autoFocus
+												sx={kronaInputSx}
+											/>
+											{projectFormErrors.name ? (
+												<FormHelperText>{projectFormErrors.name}</FormHelperText>
+											) : null}
+										</FormControl>
+										<FormControl sx={{ mb: 1.25 }}>
+											<FormLabel sx={{ color: 'var(--krona-text)' }}>
+												Deadline
+											</FormLabel>
 											<Input
 												type="date"
 												value={
@@ -1440,106 +1585,50 @@ export default function App() {
 														? newProjectDeadline.toISOString().slice(0, 10)
 														: ''
 												}
-												onChange={(e) =>
+												onChange={(e) => {
+													const value = e.target.value;
 													setNewProjectDeadline(
-														e.target.value ? new Date(e.target.value) : null,
-													)
-												}
-												startDecorator={<CalendarIcon size={18} color="#fff" />}
-												placeholder="Deadline"
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid var(--krona-input-border)',
-													borderRadius: '110px',
-													height: '48px',
-													color: '#fff',
-													'& input': { color: '#fff' },
-													'& input::placeholder': {
-														color: 'rgba(255,255,255,0.64)',
-													},
+														value ? new Date(value) : null,
+													);
+													if (!value) {
+														setNewProjectReminder(false);
+													}
 												}}
+												sx={kronaInputSx}
 											/>
-										</Box>
+										</FormControl>
 										<Box
 											sx={{
-												mb: 3,
 												display: 'flex',
 												alignItems: 'center',
 												gap: 1,
+												mb: 1.25,
 											}}
 										>
 											<Checkbox
 												checked={newProjectReminder}
+												disabled={!newProjectDeadline}
 												onChange={(e) =>
 													setNewProjectReminder(e.target.checked)
 												}
-												size="sm"
+												sx={{ color: 'var(--krona-text)' }}
 											/>
-											<Typography level="body-md" sx={{ color: '#fff' }}>
-												Add to Reminders
+											<Typography
+												level="body-sm"
+												sx={{ color: 'var(--krona-text)' }}
+											>
+												Add to reminders
 											</Typography>
 										</Box>
-										<Box
-											sx={{
-												display: 'flex',
-												flexDirection: 'column',
-												gap: 1.5,
-												mt: 4,
-											}}
+										<Button
+											fullWidth
+											onClick={handleAddProject}
+											sx={kronaPrimaryButtonSx}
 										>
-											<Button
-												variant="solid"
-												onClick={handleAddProject}
-												disabled={!newProjectName.trim()}
-												fullWidth
-												sx={{
-													background: 'var(--krona-accent-gradient)',
-													color: '#fff',
-													borderRadius: '110px',
-													height: '48px',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-													'&:disabled': {
-														backgroundColor: 'rgba(96,97,243,0.5)',
-													},
-												}}
-											>
-												Save
-											</Button>
-											<Button
-												variant="plain"
-												color="neutral"
-												onClick={() => setAddProjectOpen(false)}
-												fullWidth
-												sx={{
-													color: '#fff !important',
-													borderRadius: '110px',
-													height: '48px',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														bgcolor: 'rgba(255,255,255,0.08)',
-														color: '#fff !important',
-													},
-													'&:active': {
-														color: '#fff !important',
-													},
-													'&:focus': {
-														color: '#fff !important',
-													},
-												}}
-											>
-												Cancel
-											</Button>
-										</Box>
-									</Box>
-								</SlideSheet>
-							</Modal>
+											Create project
+										</Button>
+									</ModalDialog>
+								</Modal>
 
 							{/* Modal for editing project */}
 							<Modal
@@ -2098,12 +2187,7 @@ background: 'var(--krona-accent-gradient-hover)',
 									>
 										<ChevronLeft size={20} />
 									</IconButton>
-									<Typography
-										level="h4"
-										sx={{ color: '#fff', fontWeight: 600 }}
-									>
-										Projects
-									</Typography>
+									<KronaPageNavDropdown title="Projects" />
 								</Box>
 								{editingHeaderTitle ? (
 									<Input
@@ -2156,16 +2240,16 @@ background: 'var(--krona-accent-gradient-hover)',
 												alignItems: 'center',
 												gap: 0.5,
 												px: 2,
-												py: 1,
+												py: 0.5,
 												borderRadius: '100px',
 												bgcolor: 'rgba(96, 97, 243, 0.12)',
 												border: '1px solid rgba(96, 97, 243, 0.24)',
 											}}
 										>
-											<Clock size={16} color="#6061F3" />
+											<Clock size={14} color="#6061F3" />
 											<Typography
-												level="body-md"
-												sx={{ color: '#fff', fontWeight: 500 }}
+												level="body-sm"
+												sx={{ color: '#fff', fontWeight: 600, fontSize: 13 }}
 											>
 												{formatDecimalHoursLabel(
 													getTotalTrackedHours(selectedProject),
@@ -2205,28 +2289,34 @@ background: 'var(--krona-accent-gradient-hover)',
 									)}
 									<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 										<ClipboardList
-											size={18}
+											size={15}
 											style={{ verticalAlign: 'middle' }}
 											color="#fff"
 										/>
-										<Typography level="body-md" sx={{ color: '#fff' }}>
+										<Typography
+											level="body-sm"
+											sx={{ color: '#fff', fontWeight: 600, fontSize: 13 }}
+										>
 											{selectedProject?.tasks.pending.length ?? 0} pending
 										</Typography>
 									</Box>
 									<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 										<CheckCircle2
-											size={18}
+											size={15}
 											style={{ verticalAlign: 'middle' }}
 											color="#fff"
 										/>
-										<Typography level="body-md" sx={{ color: '#fff' }}>
+										<Typography
+											level="body-sm"
+											sx={{ color: '#fff', fontWeight: 600, fontSize: 13 }}
+										>
 											{selectedProject?.tasks.done.length ?? 0} done
 										</Typography>
 									</Box>
 								</Box>
 							</Box>
 
-							<Box sx={{ ...kronaToolbarRowSx, mb: 3 }}>
+							<Box sx={{ ...kronaToolbarRowSx, mb: 1.5 }}>
 								<Input
 									placeholder="Task name"
 									slotProps={{ input: { ref: addTaskInputRef } }}
@@ -2318,14 +2408,15 @@ background: 'var(--krona-accent-gradient-hover)',
 										<>
 											{filteredPendingTasks.length > 0 ? (
 												<>
-													<KronaListDivider label="Pending tasks" />
-													<Box sx={{ mt: '20px' }}>
+													<KronaListDivider label="Pending tasks" compact />
+													<Box sx={{ mt: '10px' }}>
 														{selectedProject.tasks.pending.map((task, index) => {
 															if (!matchesTaskSearch(task)) return null;
 															return (
 																<TaskItem
-																	key={index}
+																	key={task.id ?? index}
 																	task={task}
+																	highlighted={highlightTaskId === task.id}
 																	completed={false}
 																	onComplete={() => handleCompleteTask(index)}
 																	onEdit={() =>
@@ -2354,15 +2445,16 @@ background: 'var(--krona-accent-gradient-hover)',
 											) : null}
 
 											{filteredDoneTasks.length > 0 ? (
-												<Box sx={{ mt: '20px' }}>
-													<KronaListDivider label="Done tasks" />
-													<Box sx={{ mt: '20px' }}>
+												<Box sx={{ mt: '10px' }}>
+													<KronaListDivider label="Done tasks" compact />
+													<Box sx={{ mt: '10px' }}>
 														{selectedProject.tasks.done.map((task, index) => {
 															if (!matchesTaskSearch(task)) return null;
 															return (
 																<TaskItem
-																	key={index}
+																	key={task.id ?? index}
 																	task={task}
+																	highlighted={highlightTaskId === task.id}
 																	completed={true}
 																	onComplete={() => handleUncompleteTask(index)}
 																	onEdit={() =>
@@ -2465,6 +2557,7 @@ background: 'var(--krona-accent-gradient-hover)',
 function TaskItem({
 	task,
 	completed = false,
+	highlighted = false,
 	onComplete,
 	onEdit,
 	onDelete,
@@ -2478,6 +2571,7 @@ function TaskItem({
 }: {
 	task: Task;
 	completed?: boolean;
+	highlighted?: boolean;
 	onComplete?: () => void;
 	onEdit?: () => void;
 	onDelete?: () => void;
@@ -2505,62 +2599,20 @@ function TaskItem({
 
 	return (
 		<Box
+			id={task.id ? `task-${task.id}` : undefined}
 			sx={{
 				display: 'flex',
 				alignItems: 'center',
 				gap: 1.5,
 				py: 1.5,
+				borderRadius: '8px',
+				px: highlighted ? 1 : 0,
+				bgcolor: highlighted ? 'var(--krona-secondary-bg)' : 'transparent',
+				outline: highlighted ? '1px solid var(--krona-surface-border)' : 'none',
+				transition: 'background 0.2s ease',
 			}}
 		>
-			<Checkbox
-				checked={completed}
-				variant={completed ? 'solid' : 'outlined'}
-				color="primary"
-				sx={{
-					width: 24,
-					height: 24,
-					borderRadius: '6px',
-					flexShrink: 0,
-					background: completed
-						? 'var(--krona-accent-gradient)'
-						: 'transparent',
-					border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
-					color: '#fff',
-					overflow: 'visible',
-						'&:hover': {
-							background: completed
-								? 'var(--krona-accent-gradient-hover)'
-								: 'rgba(255,255,255,0.05)',
-							border: completed ? 'none' : '1.5px solid rgba(255,255,255,0.48)',
-						},
-					'& .MuiCheckbox-checkbox': {
-						width: 24,
-						height: 24,
-						border: 'none',
-						backgroundColor: 'transparent',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-					},
-					'& svg': {
-						color: '#fff',
-						fill: '#fff',
-						width: 16,
-						height: 16,
-					},
-					'--Checkbox-size': '24px',
-				}}
-				slotProps={{
-					checkbox: {
-						sx: {
-							border: 'none !important',
-							backgroundColor: 'transparent !important',
-						},
-					},
-				}}
-				checkedIcon={<Check size={16} color="#fff" strokeWidth={3} />}
-				onChange={onComplete}
-			/>
+			<KronaTaskCheckbox checked={completed} onChange={onComplete} />
 			{editing ? (
 				<Input
 					slotProps={{ input: { ref: editInputRef } }}

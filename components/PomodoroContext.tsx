@@ -12,13 +12,16 @@ import React, {
 } from 'react';
 import { isSameLocalDay, localDateKey, localDayStart } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
+import { addTaskWorkedSeconds, recordDailyWorkRest } from '@/lib/taskTimeSync';
+import { notifySessionsUpdated } from '@/lib/kronaDataEvents';
 import { logEventSync } from '@/lib/telemetry';
 import {
 	POMODORO_PREFS_CHANGED_EVENT,
 	readPomodoroPreferences,
 } from '@/lib/pomodoroPreferences';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
-import { secondsToWorkedMinutes } from '@/lib/taskTime';
+import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
+import { showKronaToast } from '@/lib/kronaToast';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -197,7 +200,19 @@ export const PomodoroProvider = ({
 	}, [running, mode, durationsSeconds, remaining, workCycleCount]);
 
 	const activeStartAtRef = useRef<number | null>(null);
+	const periodEndAtRef = useRef<number | null>(null);
 	const clientReadyRef = useRef(false);
+
+	const syncRemainingFromDeadline = useCallback(() => {
+		if (!runningRef.current || periodEndAtRef.current == null) return;
+		const next = Math.max(
+			0,
+			Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
+		);
+		if (next !== remainingRef.current) {
+			setRemaining(next);
+		}
+	}, []);
 
 	const getSelectedTaskId = () => {
 		try {
@@ -233,6 +248,7 @@ export const PomodoroProvider = ({
 						task_id: getSelectedTaskId() || null,
 					},
 				]);
+				await recordDailyWorkRest(user.id, 'work', duration, timestamp);
 			} catch {
 				/* ignore */
 			}
@@ -268,23 +284,7 @@ export const PomodoroProvider = ({
 						data: { user },
 					} = await supabase.auth.getUser();
 					if (!user) return;
-					const { data: t } = await supabase
-						.from('tasks')
-						.select('id,total_time_worked_minutes')
-						.eq('id', taskId)
-						.eq('user_id', user.id)
-						.maybeSingle();
-					if (!t) return;
-					const current = Number(t.total_time_worked_minutes || 0);
-					const addedMinutes = secondsToWorkedMinutes(duration);
-					await supabase
-						.from('tasks')
-						.update({
-							total_time_worked_minutes: current + addedMinutes,
-						})
-						.eq('id', taskId)
-						.eq('user_id', user.id);
-					window.dispatchEvent(new Event('krona:tasks-updated'));
+					await addTaskWorkedSeconds(user.id, taskId, duration);
 				} catch {}
 			})();
 		}
@@ -350,28 +350,83 @@ export const PomodoroProvider = ({
 	}, [hydrateSessionsFromDb]);
 
 	useEffect(() => {
+		if (typeof window === 'undefined') return;
+
 		const durations = readPomodoroDurations();
 		setDurationsSeconds(durations);
+
+		void (async () => {
+			try {
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				const settings = await loadUserAppSettings(user.id);
+				if (settings.timer) {
+					const t = settings.timer;
+					const updated = {
+						work:
+							Number(t.workMinutes) > 0
+								? Math.round(Number(t.workMinutes) * 60)
+								: durations.work,
+						break:
+							Number(t.breakMinutes) > 0
+								? Math.round(Number(t.breakMinutes) * 60)
+								: durations.break,
+						longBreak:
+							Number(t.longBreakMinutes) > 0
+								? Math.round(Number(t.longBreakMinutes) * 60)
+								: durations.longBreak,
+					};
+					setDurationsSeconds(updated);
+				}
+			} catch {
+				/* ignore */
+			}
+		})();
 
 		try {
 			const saved = localStorage.getItem('pomodoro_state');
 			if (saved) {
-				const { remaining: r, mode: m } = JSON.parse(saved) as {
-					remaining?: number;
-					mode?: string;
-				};
+				const { remaining: r, mode: m, running: wasRunning, periodEndAt } =
+					JSON.parse(saved) as {
+						remaining?: number;
+						mode?: string;
+						running?: boolean;
+						periodEndAt?: number | null;
+					};
 				const restoredMode: 'work' | 'break' | 'longBreak' =
 					m === 'break' || m === 'longBreak' ? m : 'work';
-				const restoredRemaining = Number(r);
-				const clampedRemaining =
-					isFinite(restoredRemaining) && restoredRemaining > 0
-						? Math.min(
-								secondsForMode(restoredMode, durations),
-								restoredRemaining,
-							)
-						: secondsForMode(restoredMode, durations);
+				const maxForMode = secondsForMode(restoredMode, durations);
+				let clampedRemaining = maxForMode;
+				let shouldRun = false;
+
+				if (
+					wasRunning &&
+					typeof periodEndAt === 'number' &&
+					Number.isFinite(periodEndAt)
+				) {
+					periodEndAtRef.current = periodEndAt;
+					const fromDeadline = Math.max(
+						0,
+						Math.ceil((periodEndAt - Date.now()) / 1000),
+					);
+					clampedRemaining = Math.min(maxForMode, fromDeadline);
+					shouldRun = fromDeadline > 0;
+				} else {
+					const restoredRemaining = Number(r);
+					clampedRemaining =
+						isFinite(restoredRemaining) && restoredRemaining > 0
+							? Math.min(maxForMode, restoredRemaining)
+							: maxForMode;
+				}
+
 				setModeState(restoredMode);
 				setRemaining(clampedRemaining);
+				setRunning(shouldRun);
+				if (shouldRun && restoredMode === 'work' && !activeStartAtRef.current) {
+					activeStartAtRef.current = Date.now();
+				}
 			} else {
 				setRemaining(secondsForMode('work', durations));
 			}
@@ -429,24 +484,52 @@ export const PomodoroProvider = ({
 		if (!clientReadyRef.current || typeof window === 'undefined') return;
 		localStorage.setItem(
 			'pomodoro_state',
-			JSON.stringify({ remaining, mode, running }),
+			JSON.stringify({
+				remaining,
+				mode,
+				running,
+				periodEndAt: periodEndAtRef.current,
+			}),
 		);
 	}, [remaining, mode, running]);
 
 	useEffect(() => {
 		if (!running) return;
-		const interval = setInterval(() => {
-			setRemaining((r) => Math.max(0, r - 1));
-		}, 1000);
+		syncRemainingFromDeadline();
+		const interval = setInterval(syncRemainingFromDeadline, 250);
 		return () => clearInterval(interval);
-	}, [running]);
+	}, [running, syncRemainingFromDeadline]);
+
+	useEffect(() => {
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				syncRemainingFromDeadline();
+			}
+		};
+		const onFocus = () => syncRemainingFromDeadline();
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', onFocus);
+		return () => {
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', onFocus);
+		};
+	}, [syncRemainingFromDeadline]);
 
 	useEffect(() => {
 		if (remaining > 0) return;
 
 		const currentDurations = durationsRef.current;
 		const shouldAutoAdvance = autoAdvanceRef.current;
+		periodEndAtRef.current = null;
 		playTimerPeriodBell();
+		const endedMode = modeRef.current;
+		showKronaToast(
+			endedMode === 'work'
+				? 'Work session complete'
+				: endedMode === 'break'
+					? 'Short break complete'
+					: 'Long break complete',
+		);
 
 		if (modeRef.current === 'work') {
 			const finishedDuration = currentDurations.work;
@@ -457,7 +540,11 @@ export const PomodoroProvider = ({
 			const nextMode = (wc + 1) % 4 === 0 ? 'longBreak' : 'break';
 			setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
-			setRemaining(secondsForMode(nextMode, currentDurations));
+			const nextRemaining = secondsForMode(nextMode, currentDurations);
+			setRemaining(nextRemaining);
+			if (shouldAutoAdvance) {
+				periodEndAtRef.current = Date.now() + nextRemaining * 1000;
+			}
 			setRunning(shouldAutoAdvance);
 			return;
 		}
@@ -493,14 +580,23 @@ export const PomodoroProvider = ({
 							task_id: null,
 						},
 					]);
+					await recordDailyWorkRest(
+						user.id,
+						'rest',
+						finishedDuration,
+						Date.now(),
+					);
+					notifySessionsUpdated();
 				} catch {}
 			})();
 			setModeState('work');
 			setRemaining(currentDurations.work);
 			if (shouldAutoAdvance) {
 				activeStartAtRef.current = Date.now();
+				periodEndAtRef.current = Date.now() + currentDurations.work * 1000;
 			} else {
 				activeStartAtRef.current = null;
+				periodEndAtRef.current = null;
 			}
 			setRunning(shouldAutoAdvance);
 		}
@@ -508,6 +604,7 @@ export const PomodoroProvider = ({
 
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {
 		const seconds = secondsForMode(m, durationsRef.current);
+		periodEndAtRef.current = null;
 		setRemaining(seconds);
 		setModeState(m);
 		setRunning(false);
@@ -531,6 +628,7 @@ export const PomodoroProvider = ({
 			setRemaining(seconds);
 			setModeState(newMode);
 			setRunning(false);
+			periodEndAtRef.current = null;
 			if (newMode !== 'work') {
 				activeStartAtRef.current = null;
 			}
@@ -559,6 +657,27 @@ export const PomodoroProvider = ({
 			setRemaining((current) =>
 				runningRef.current ? Math.min(current, nextRemaining) : nextRemaining,
 			);
+			void (async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					await saveUserAppSettings(
+						user.id,
+						{
+							timer: {
+								workMinutes: Math.round(work / 60),
+								breakMinutes: Math.round(shortBreak / 60),
+								longBreakMinutes: Math.round(longBreak / 60),
+							},
+						},
+						user.email,
+					);
+				} catch {
+					/* ignore */
+				}
+			})();
 		},
 		[],
 	);
@@ -570,8 +689,9 @@ export const PomodoroProvider = ({
 			const seconds = secondsForMode(m, durationsRef.current);
 			setRemaining(seconds);
 			setModeState(m);
-			setRunning(false);
+			remainingRef.current = seconds;
 		}
+		periodEndAtRef.current = Date.now() + remainingRef.current * 1000;
 		setRunning(true);
 		if (modeRef.current === 'work' && !activeStartAtRef.current) {
 			activeStartAtRef.current = Date.now();
@@ -579,6 +699,14 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const pause = useCallback(() => {
+		if (periodEndAtRef.current != null) {
+			const next = Math.max(
+				0,
+				Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
+			);
+			setRemaining(next);
+			periodEndAtRef.current = null;
+		}
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 		}
@@ -586,6 +714,7 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const skip = useCallback(() => {
+		periodEndAtRef.current = null;
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 			const n = (workCycleCountRef.current + 1) % 4;
@@ -603,6 +732,7 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const reset = useCallback(() => {
+		periodEndAtRef.current = null;
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 		}

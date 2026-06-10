@@ -10,7 +10,7 @@ export default function Layout({
 }>) {
 	return (
 		<MarketingThemeShell>
-			<AuthPageShell topBarTitle="Sign in">
+			<AuthPageShell>
 				<Suspense fallback={null}>
 					<AuthRedirectToast />
 				</Suspense>

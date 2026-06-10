@@ -67,6 +67,7 @@
   --krona-widget-border-hover: rgba(26, 16, 46, 0.24);
   --krona-widget-bg: rgba(255, 255, 255, 0.04);
   --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
+  --krona-widget-item-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   --krona-input-bg: transparent;
   --krona-input-border: rgba(26, 16, 46, 0.48);
   --krona-secondary-bg: rgba(26, 16, 46, 0.08);
@@ -74,6 +75,8 @@
   --krona-accent-gradient: linear-gradient(45deg, #6320DE 0%, #534FFF 34%, #15A1F1 68%, #00BDD3 100%);
   --krona-accent-gradient-hover: linear-gradient(45deg, #7A3AF3 0%, #6A66FF 34%, #36B7FF 68%, #38D9EC 100%);
   --krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
+  --krona-modal-bg: rgba(255, 255, 255, 0.08);
+  --krona-dropdown-bg: var(--krona-modal-bg);
   --radius: 0.625rem;
   --background: #e8e8e8;
   --foreground: #111111;
@@ -117,10 +120,13 @@
   --krona-widget-border-hover: rgba(255, 255, 255, 0.34);
   --krona-widget-bg: rgba(255, 255, 255, 0.04);
   --krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
+  --krona-widget-item-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   --krona-input-bg: transparent;
   --krona-input-border: rgba(255, 255, 255, 0.48);
   --krona-secondary-bg: rgba(255, 255, 255, 0.16);
   --krona-secondary-border: rgba(255, 255, 255, 0.2);
+  --krona-modal-bg: rgba(0, 0, 0, 0.08);
+  --krona-dropdown-bg: var(--krona-modal-bg);
   --background: #0c0f19;
   --foreground: #ffffff;
   --card: #181818;
@@ -210,9 +216,9 @@ body {
     width: var(--krona-control-height) !important;
     max-width: var(--krona-control-height) !important;
   }
-  [class*='MuiInput-root'],
+  [class*='MuiInput-root']:not(.krona-note-inline),
   [class*='MuiSelect-root'],
-  [class*='MuiTextarea-root'] {
+  [class*='MuiTextarea-root']:not(.krona-note-prose) {
     min-height: var(--krona-control-height) !important;
     height: var(--krona-control-height) !important;
     max-height: var(--krona-control-height) !important;
@@ -226,6 +232,38 @@ body {
     width: 40px !important;
     min-width: 40px !important;
     max-width: 40px !important;
+  }
+  .krona-note-prose[class*='MuiTextarea-root'] {
+    min-height: unset !important;
+    height: auto !important;
+    max-height: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .krona-note-prose[class*='MuiTextarea-root']::before,
+  .krona-note-prose[class*='MuiTextarea-root']::after {
+    display: none !important;
+  }
+  .krona-note-prose[class*='MuiTextarea-root'] textarea {
+    min-height: 72px !important;
+    height: auto !important;
+    max-height: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    resize: none !important;
+    white-space: pre-wrap !important;
+  }
+  .krona-note-inline[class*='MuiInput-root'] {
+    min-height: unset !important;
+    height: auto !important;
+    max-height: none !important;
+    background: transparent !important;
+  }
+  .krona-note-inline[class*='MuiInput-root'] input {
+    min-height: 36px !important;
+    height: auto !important;
+    background: transparent !important;
   }
   [class*='MuiInput-root'] input,
   [class*='MuiSelect-button'],
@@ -286,10 +324,65 @@ body {
 
   /* Flat surfaces — accent glow only on primary gradient controls */
   [class*='MuiCard-root'],
-  [class*='MuiModalDialog-root'],
   [class*='MuiSheet-root'],
   [role='menu'] {
     box-shadow: none !important;
+  }
+
+  [class*='MuiModalDialog-root'] {
+    background: var(--krona-modal-bg) !important;
+    box-shadow: none !important;
+  }
+
+  /* Unified dropdown / option menus — 8% glass, 16px radius */
+  [class*='MuiMenu-root'],
+  [class*='MuiSelect-listbox'],
+  [class*='MuiAutocomplete-listbox'] {
+    background: var(--krona-dropdown-bg) !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    box-shadow: none !important;
+    color: var(--krona-text) !important;
+    overflow: hidden !important;
+    --List-padding: 6px;
+    --List-radius: 16px;
+    --ListItem-radius: 10px;
+  }
+
+  [class*='MuiMenu-listbox'] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  [class*='MuiMenuItem-root'],
+  [class*='MuiOption-root'] {
+    border-radius: 10px !important;
+    color: var(--krona-text) !important;
+  }
+
+  [class*='MuiMenuItem-root']:not([aria-disabled='true']):hover,
+  [class*='MuiOption-root']:not([aria-disabled='true']):hover {
+    background: var(--krona-secondary-bg) !important;
+  }
+
+  [data-slot='dropdown-menu-content'],
+  [data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'] {
+    background: var(--krona-dropdown-bg) !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    box-shadow: none !important;
+    color: var(--krona-text) !important;
+  }
+
+  [data-slot='dropdown-menu-item']:not([data-disabled]):hover,
+  [data-slot='dropdown-menu-sub-trigger']:not([data-disabled]):hover {
+    background: var(--krona-secondary-bg) !important;
   }
 
   .krona-dashboard-widget {
@@ -381,4 +474,15 @@ body {
     );
   }
 
+}
+
+/* Hide placeholder as soon as the user types (global). */
+input:not(:placeholder-shown)::placeholder,
+textarea:not(:placeholder-shown)::placeholder {
+  opacity: 0;
+}
+
+input:focus::placeholder,
+textarea:focus::placeholder {
+  opacity: 0.45;
 }

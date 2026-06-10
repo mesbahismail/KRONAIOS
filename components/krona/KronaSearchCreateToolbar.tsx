@@ -1,10 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Button, Input } from '@mui/joy';
+import { Box, Button, IconButton, Input, Tooltip } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
 import { Plus, Search } from 'lucide-react';
 import {
+	kronaPrimaryIconButtonSx,
 	kronaSearchToolbarButtonSx,
 	kronaSearchToolbarInputSx,
 	kronaToolbarRowSx,
@@ -15,6 +16,8 @@ export type KronaSearchCreateToolbarProps = {
 	searchValue: string;
 	onSearchChange: (value: string) => void;
 	createLabel?: string;
+	/** Icon-only create button (Notes-style) instead of labeled button. */
+	createIconOnly?: boolean;
 	/** When omitted, only search (+ optional endSlot) is shown. */
 	onCreate?: () => void;
 	endSlot?: React.ReactNode;
@@ -27,6 +30,7 @@ export default function KronaSearchCreateToolbar({
 	searchValue,
 	onSearchChange,
 	createLabel = 'Create New',
+	createIconOnly = false,
 	onCreate,
 	endSlot,
 	sx,
@@ -47,13 +51,25 @@ export default function KronaSearchCreateToolbar({
 				sx={kronaSearchToolbarInputSx}
 			/>
 			{onCreate ? (
-				<Button
-					startDecorator={<Plus size={16} aria-hidden />}
-					onClick={onCreate}
-					sx={kronaSearchToolbarButtonSx}
-				>
-					{createLabel}
-				</Button>
+				createIconOnly ? (
+					<Tooltip title={createLabel}>
+						<IconButton
+							aria-label={createLabel}
+							onClick={onCreate}
+							sx={kronaPrimaryIconButtonSx}
+						>
+							<Plus size={16} />
+						</IconButton>
+					</Tooltip>
+				) : (
+					<Button
+						startDecorator={<Plus size={16} aria-hidden />}
+						onClick={onCreate}
+						sx={kronaSearchToolbarButtonSx}
+					>
+						{createLabel}
+					</Button>
+				)
 			) : null}
 			{endSlot ? <Box sx={{ flexShrink: 0 }}>{endSlot}</Box> : null}
 		</Box>

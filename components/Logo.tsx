@@ -1,15 +1,18 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 
 interface LogoProps {
 	width?: number;
 	height?: number;
 	className?: string;
-	/** Solid fill color; ignored when gradient is true */
+	/** Solid fill color; used with inline SVG only */
 	color?: string;
-	/** Use brand accent gradient (nav / marketing) */
+	/** Inline SVG with brand gradient (marketing) */
 	gradient?: boolean;
+	/** App shell uses /logo.svg; marketing/auth uses theme-aware light/dark assets */
+	variant?: 'app' | 'marketing';
 }
 
 const Logo: React.FC<LogoProps> = ({
@@ -18,7 +21,50 @@ const Logo: React.FC<LogoProps> = ({
 	className,
 	color = '#ffffff',
 	gradient = false,
+	variant = 'marketing',
 }) => {
+	const [dark, setDark] = React.useState(true);
+
+	React.useEffect(() => {
+		if (variant !== 'marketing' || gradient) return;
+		const sync = () => {
+			setDark(document.documentElement.classList.contains('dark'));
+		};
+		sync();
+		const observer = new MutationObserver(sync);
+		observer.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['class'],
+		});
+		return () => observer.disconnect();
+	}, [variant, gradient]);
+
+	if (variant === 'app') {
+		return (
+			<Image
+				src="/logo.svg"
+				alt="Krona"
+				width={width}
+				height={height}
+				className={className}
+				priority
+			/>
+		);
+	}
+
+	if (!gradient) {
+		return (
+			<Image
+				src={dark ? '/logo-dark.svg' : '/logo-light.svg'}
+				alt="Krona"
+				width={width}
+				height={height}
+				className={className}
+				priority
+			/>
+		);
+	}
+
 	const gradId = React.useId().replace(/:/g, '');
 	const fill = gradient ? `url(#${gradId})` : color;
 
@@ -32,23 +78,21 @@ const Logo: React.FC<LogoProps> = ({
 			className={className}
 			aria-hidden
 		>
-			{gradient && (
-				<defs>
-					<linearGradient
-						id={gradId}
-						x1="0"
-						y1="0"
-						x2="44"
-						y2="44"
-						gradientUnits="userSpaceOnUse"
-					>
-						<stop offset="0%" stopColor="#6320DE" />
-						<stop offset="34%" stopColor="#534FFF" />
-						<stop offset="68%" stopColor="#15A1F1" />
-						<stop offset="100%" stopColor="#00BDD3" />
-					</linearGradient>
-				</defs>
-			)}
+			<defs>
+				<linearGradient
+					id={gradId}
+					x1="0"
+					y1="0"
+					x2="44"
+					y2="44"
+					gradientUnits="userSpaceOnUse"
+				>
+					<stop offset="0%" stopColor="#6320DE" />
+					<stop offset="34%" stopColor="#534FFF" />
+					<stop offset="68%" stopColor="#15A1F1" />
+					<stop offset="100%" stopColor="#00BDD3" />
+				</linearGradient>
+			</defs>
 			<path
 				d="M21.7141 35.6367C21.7141 35.6391 21.7161 35.6411 21.7185 35.6411C21.7209 35.6411 21.7229 35.643 21.7229 35.6454V42.4146C21.7229 43.4032 20.4413 43.7923 19.8917 42.9706L15.0404 35.7179C15.0362 35.7117 15.0293 35.708 15.0219 35.708H15.0157C15.0005 35.708 14.9915 35.6911 15 35.6786L15.0023 35.6751C15.0051 35.6708 15.0051 35.6652 15.0023 35.6609C14.9966 35.6524 15.0027 35.6411 15.0129 35.6411H15.017C15.022 35.6411 15.0267 35.6386 15.0294 35.6344L19.8829 28.3785C20.4326 27.5568 21.7141 27.9459 21.7141 28.9345V35.6367Z"
 				fill={fill}

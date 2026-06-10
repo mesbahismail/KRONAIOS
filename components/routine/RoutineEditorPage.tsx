@@ -52,6 +52,7 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import {
 	kronaMenuItemDeleteSx,
+	kronaMenuSx,
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 	ROUTINE_EDITOR_PAGE_MAX_WIDTH,
@@ -396,7 +397,7 @@ export default function RoutineEditorPage() {
 							<LayoutTemplate size={16} />
 							Template
 						</MenuButton>
-						<Menu placement="bottom-end" sx={{ minWidth: 220 }}>
+						<Menu placement="bottom-end" sx={{ ...kronaMenuSx, minWidth: 220 }}>
 							{templates.length === 0 ? (
 								<MenuItem disabled>No saved templates</MenuItem>
 							) : (
@@ -619,7 +620,7 @@ export default function RoutineEditorPage() {
 								</Box>
 								<Dropdown>
 									<MenuButton slots={{ root: KronaMoreMenuButton }} />
-									<Menu placement="bottom-end">
+									<Menu placement="bottom-end" sx={kronaMenuSx}>
 										<MenuItem
 											onClick={() => removeItem(idx)}
 											sx={kronaMenuItemDeleteSx}

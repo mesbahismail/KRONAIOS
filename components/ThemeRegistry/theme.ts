@@ -153,7 +153,7 @@ const theme = extendTheme({
 					indicator: {
 						component: TbChevronDown,
 						sx: {
-							color: '#999',
+							color: 'var(--krona-text-muted)',
 							transition: 'transform 0.2s ease',
 							'&[data-joy-open]': {
 								transform: 'rotate(-180deg)',
@@ -161,29 +161,44 @@ const theme = extendTheme({
 							marginLeft: '4px',
 						},
 					},
+					listbox: {
+						sx: {
+							borderRadius: '16px',
+							background: 'var(--krona-dropdown-bg)',
+							border: '1px solid rgba(255, 255, 255, 0.16)',
+							backdropFilter: 'blur(24px) saturate(180%)',
+							WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+							boxShadow: 'none',
+							color: 'var(--krona-text)',
+							'--List-padding': '6px',
+							'--List-radius': '16px',
+							'--ListItem-radius': '10px',
+						},
+					},
 				},
 			},
 			styleOverrides: {
-				root: ({ ownerState }) => ({
-					borderRadius: '12px',
-					fontSize: '14px',
-					minHeight: '40px',
-					border: '1px solid #444',
-					background: 'transparent',
-					padding: '8px 12px',
+				root: () => ({
+					borderRadius: '16px',
+					fontSize: 'var(--krona-control-font-size, 14px)',
+					minHeight: 'var(--krona-control-height, 32px)',
+					border: '1px solid var(--krona-input-border)',
+					background: 'var(--krona-dropdown-bg)',
+					padding: '0 12px',
 					fontFamily: poppins.style.fontFamily,
 					transition: 'border-color 0.2s ease, background-color 0.2s ease',
-					color: '#fff',
+					color: 'var(--krona-text)',
+					boxShadow: 'none',
 					'& [class*=selectedValue]': {
 						paddingRight: '8px',
-						color: '#fff',
+						color: 'var(--krona-text)',
 					},
 					'&:hover': {
-						borderColor: '#666',
-						backgroundColor: 'transparent',
+						borderColor: 'var(--krona-input-border)',
+						backgroundColor: 'rgba(255, 255, 255, 0.24)',
 					},
 					'&:focus-within': {
-						borderColor: '#aaa',
+						borderColor: 'var(--krona-input-border)',
 						outline: 'none',
 						boxShadow: 'none',
 					},
@@ -196,12 +211,44 @@ const theme = extendTheme({
 			},
 		},
 
+		JoyMenu: {
+			styleOverrides: {
+				root: {
+					borderRadius: '16px',
+					background: 'var(--krona-dropdown-bg)',
+					border: '1px solid rgba(255, 255, 255, 0.16)',
+					backdropFilter: 'blur(24px) saturate(180%)',
+					WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+					boxShadow: 'none',
+					color: 'var(--krona-text)',
+					overflow: 'hidden',
+					'--List-padding': '6px',
+					'--List-radius': '16px',
+					'--ListItem-radius': '10px',
+				},
+			},
+		},
+
+		JoyMenuItem: {
+			styleOverrides: {
+				root: {
+					borderRadius: '10px',
+					color: 'var(--krona-text)',
+					fontFamily: poppins.style.fontFamily,
+					fontSize: 'var(--krona-control-font-size, 14px)',
+					'&:hover': {
+						backgroundColor: 'var(--krona-secondary-bg)',
+					},
+				},
+			},
+		},
+
 		JoyList: {
 			styleOverrides: {
 				root: {
-					'--List-padding': '8px',
-					'--List-radius': '8px',
-					backgroundColor: '#000',
+					'--List-padding': '6px',
+					'--List-radius': '16px',
+					backgroundColor: 'transparent',
 					fontFamily: poppins.style.fontFamily,
 				},
 			},
@@ -210,16 +257,17 @@ const theme = extendTheme({
 		JoyOption: {
 			styleOverrides: {
 				root: {
-					color: '#ddd',
-					fontSize: '14px',
+					color: 'var(--krona-text)',
+					fontSize: 'var(--krona-control-font-size, 14px)',
 					padding: '8px 12px',
+					borderRadius: '10px',
 					fontFamily: poppins.style.fontFamily,
 					'&:hover': {
-						backgroundColor: '#333',
+						backgroundColor: 'var(--krona-secondary-bg)',
 					},
 					'&[aria-selected="true"]': {
-						backgroundColor: '#2a2a2a',
-						fontWeight: 500,
+						backgroundColor: 'var(--krona-secondary-bg)',
+						fontWeight: 600,
 					},
 				},
 			},

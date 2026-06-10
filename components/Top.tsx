@@ -14,15 +14,25 @@ import {
 	ChevronLeft,
 	Menu as MenuIcon,
 	CalendarDays,
+	MessageSquare,
 } from 'lucide-react';
+import KronaChallengeNavProgress from '@/components/krona/KronaChallengeNavProgress';
+import FeedbackModal from '@/components/FeedbackModal';
 import Logo from '@/components/Logo';
+import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import NavBarTimer from '@/components/NavBarTimer';
 import NavBarTimerCenter from '@/components/NavBarTimerCenter';
 import { logEventSync } from '@/lib/telemetry';
 import UserAccountControls from '@/components/UserAccountControls';
-import ThemeToggle from '@/components/ThemeToggle';
 import { useTopBarWidth } from '@/hooks/useTopBarWidth';
-import { kronaDateChipSx, kronaHeaderActionsSx, kronaNavBarSx } from '@/lib/kronaStyles';
+import {
+	kronaActionDrawerSx,
+	kronaDateChipSx,
+	kronaHeaderActionsSx,
+	kronaNavBarSx,
+	kronaNavTimerControlSx,
+} from '@/lib/kronaStyles';
+import { KRONA_APP_NAV_ITEMS } from '@/lib/kronaAppNav';
 
 type TopProps = {
 	title?: string;
@@ -43,22 +53,14 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
 	const [openMenu, setOpenMenu] = React.useState(false);
+	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
 	const isHome = pathname === '/';
 	const showBack = !isHome;
 
-	const navItems = [
-		{ path: '/', label: 'Home' },
-		{ path: '/projects', label: 'Projects' },
-		{ path: '/notes', label: 'Notes' },
-		{ path: '/performance', label: 'Performance' },
-		{ path: '/routine', label: 'Routine' },
-		{ path: '/reminders', label: 'Reminders' },
-		{ path: '/settings', label: 'Settings' },
-		{ path: '/help', label: 'Help' },
-	];
+	const navItems = KRONA_APP_NAV_ITEMS;
 
 	React.useEffect(() => {
 		setDateLabel(
@@ -130,9 +132,7 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 						<ChevronLeft size={20} />
 					</IconButton>
 				)}
-				{showLogo ? (
-					<Logo width={32} height={32} gradient />
-				) : null}
+				{showLogo ? <Logo width={32} height={32} variant="app" /> : null}
 				{greetingLabel ? (
 					<Typography
 						level="title-lg"
@@ -150,20 +150,7 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 						{greetingLabel}
 					</Typography>
 				) : title ? (
-					<Typography
-						level="title-lg"
-						sx={{
-							color: 'var(--krona-text)',
-							fontSize: { xs: 17, sm: 22 },
-							fontWeight: 700,
-							overflow: 'hidden',
-							textOverflow: 'ellipsis',
-							whiteSpace: 'nowrap',
-							minWidth: 0,
-						}}
-					>
-						{title}
-					</Typography>
+					<KronaPageNavDropdown title={title} />
 				) : null}
 			</Box>
 
@@ -205,14 +192,36 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 							gap: { xs: 1.5, md: 3 },
 						}}
 					>
-						<ThemeToggle />
+						<KronaChallengeNavProgress />
+						<IconButton
+							size="sm"
+							variant="plain"
+							aria-label="Send feedback"
+							onClick={() => setFeedbackOpen(true)}
+							sx={kronaNavTimerControlSx}
+						>
+							<MessageSquare size={18} />
+						</IconButton>
 						<UserAccountControls />
 					</Box>
 				) : (
 					<>
 						<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
-							<ThemeToggle />
+							<KronaChallengeNavProgress />
 						</Box>
+
+						<IconButton
+							size="sm"
+							variant="plain"
+							aria-label="Send feedback"
+							onClick={() => setFeedbackOpen(true)}
+							sx={{
+								...kronaNavTimerControlSx,
+								display: { xs: 'none', sm: 'inline-flex' },
+							}}
+						>
+							<MessageSquare size={18} />
+						</IconButton>
 
 						<Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
 							<UserAccountControls />
@@ -262,16 +271,14 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 					height: '100vh',
 					width: { xs: '85vw', sm: '60vw' },
 					maxWidth: 420,
-					bgcolor: 'rgba(113,90,123,0.24)',
-					backdropFilter: 'blur(16px)',
-					WebkitBackdropFilter: 'blur(16px)',
-					boxShadow: 'none',
+					borderRadius: '0 16px 16px 0',
 					zIndex: 1650,
 					transform: openMenu ? 'translateX(0)' : 'translateX(-100%)',
 					transition: 'transform 300ms ease',
 					display: { xs: 'flex', sm: 'none' },
 					flexDirection: 'column',
 					overflowY: 'auto',
+					...kronaActionDrawerSx,
 				}}
 			>
 				<Box
@@ -284,10 +291,8 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 						pb: 2,
 						position: 'sticky',
 						top: 0,
-						bgcolor: 'rgba(113,90,123,0.24)',
-						backdropFilter: 'blur(16px)',
-						WebkitBackdropFilter: 'blur(16px)',
 						zIndex: 1,
+						...kronaActionDrawerSx,
 					}}
 				>
 					<Typography level="title-md" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
@@ -338,6 +343,8 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 					})}
 				</Box>
 			</Box>
+
+			<FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 		</Sheet>
 	);
 }

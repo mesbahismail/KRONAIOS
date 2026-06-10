@@ -1,0 +1,144 @@
+export type NoteTextFormat =
+	| 'header'
+	| 'subheader1'
+	| 'subheader2'
+	| 'body'
+	| 'bold'
+	| 'italic'
+	| 'strikethrough';
+
+export type NoteFormatOption = {
+	id: NoteTextFormat;
+	label: string;
+	hint?: string;
+};
+
+export const NOTE_TEXT_FORMAT_OPTIONS: NoteFormatOption[] = [
+	{ id: 'header', label: 'Header', hint: '# Heading' },
+	{ id: 'subheader1', label: 'Subheader 1', hint: '## Section' },
+	{ id: 'subheader2', label: 'Subheader 2', hint: '### Subsection' },
+	{ id: 'body', label: 'Body', hint: 'Plain text' },
+	{ id: 'bold', label: 'Bold', hint: '**text**' },
+	{ id: 'italic', label: 'Italic', hint: '*text*' },
+	{ id: 'strikethrough', label: 'Strikethrough', hint: '~~text~~' },
+];
+
+const BLOCK_PREFIX: Record<'header' | 'subheader1' | 'subheader2', string> = {
+	header: '# ',
+	subheader1: '## ',
+	subheader2: '### ',
+};
+
+const INLINE_MARKERS: Record<
+	'bold' | 'italic' | 'strikethrough',
+	{ open: string; close: string }
+> = {
+	bold: { open: '**', close: '**' },
+	italic: { open: '*', close: '*' },
+	strikethrough: { open: '~~', close: '~~' },
+};
+
+function stripBlockPrefix(line: string): string {
+	return line.replace(/^#{1,6}\s+/, '');
+}
+
+function getAffectedLineRange(text: string, start: number, end: number) {
+	const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+	const lineEndRaw = text.indexOf('\n', end);
+	const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+	return { lineStart, lineEnd, segment: text.slice(lineStart, lineEnd) };
+}
+
+function applyBlockFormat(
+	text: string,
+	selectionStart: number,
+	selectionEnd: number,
+	style: 'header' | 'subheader1' | 'subheader2' | 'body',
+) {
+	const { lineStart, lineEnd, segment } = getAffectedLineRange(
+		text,
+		selectionStart,
+		selectionEnd,
+	);
+	const nextSegment = segment
+		.split('\n')
+		.map((line) => {
+			const content = stripBlockPrefix(line);
+			if (style === 'body') return content;
+			return `${BLOCK_PREFIX[style]}${content}`;
+		})
+		.join('\n');
+	const next = text.slice(0, lineStart) + nextSegment + text.slice(lineEnd);
+	return {
+		text: next,
+		selectionStart: lineStart,
+		selectionEnd: lineStart + nextSegment.length,
+	};
+}
+
+function toggleInlineWrap(
+	text: string,
+	start: number,
+	end: number,
+	open: string,
+	close: string,
+) {
+	const selected = text.slice(start, end);
+	if (selected.length > 0) {
+		if (selected.startsWith(open) && selected.endsWith(close)) {
+			const inner = selected.slice(open.length, selected.length - close.length);
+			const next = text.slice(0, start) + inner + text.slice(end);
+			return {
+				text: next,
+				selectionStart: start,
+				selectionEnd: start + inner.length,
+			};
+		}
+		const wrapped = `${open}${selected}${close}`;
+		const next = text.slice(0, start) + wrapped + text.slice(end);
+		return {
+			text: next,
+			selectionStart: start + open.length,
+			selectionEnd: start + open.length + selected.length,
+		};
+	}
+
+	const next = text.slice(0, start) + open + close + text.slice(end);
+	return {
+		text: next,
+		selectionStart: start + open.length,
+		selectionEnd: start + open.length,
+	};
+}
+
+/** Apply a markdown-style format to a prose string and selection range. */
+export function applyNoteTextFormat(
+	text: string,
+	selectionStart: number,
+	selectionEnd: number,
+	format: NoteTextFormat,
+): { text: string; selectionStart: number; selectionEnd: number } {
+	if (format === 'header' || format === 'subheader1' || format === 'subheader2' || format === 'body') {
+		return applyBlockFormat(text, selectionStart, selectionEnd, format);
+	}
+
+	const markers = INLINE_MARKERS[format];
+	return toggleInlineWrap(text, selectionStart, selectionEnd, markers.open, markers.close);
+}
+
+export function applyNoteTextFormatToTextarea(
+	textarea: HTMLTextAreaElement,
+	format: NoteTextFormat,
+): string {
+	const result = applyNoteTextFormat(
+		textarea.value,
+		textarea.selectionStart,
+		textarea.selectionEnd,
+		format,
+	);
+	textarea.value = result.text;
+	textarea.selectionStart = result.selectionStart;
+	textarea.selectionEnd = result.selectionEnd;
+	textarea.focus();
+	return result.text;
+}

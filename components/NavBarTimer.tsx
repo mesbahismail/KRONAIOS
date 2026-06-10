@@ -3,19 +3,9 @@
 import * as React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
-import { Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
-import { kronaNavTimerTaskBadgeSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { Clock, Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
+import { kronaNavTimerControlSx, kronaNavTimerTaskBadgeSx } from '@/lib/kronaStyles';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
-
-const navControlSx = {
-	...kronaSecondaryIconButtonSx,
-	color: 'var(--krona-text)',
-	flexShrink: 0,
-	'&:hover': {
-		bgcolor: 'var(--krona-secondary-bg)',
-		opacity: 0.92,
-	},
-};
 
 function modeLabel(mode: 'work' | 'break' | 'longBreak') {
 	if (mode === 'work') return '💪 Work';
@@ -23,18 +13,26 @@ function modeLabel(mode: 'work' | 'break' | 'longBreak') {
 	return '☕ Long Break';
 }
 
-function TimerTaskBadge({ taskName }: { taskName: string }) {
+function TimerTaskBadge({
+	taskName,
+	sx,
+}: {
+	taskName: string;
+	sx?: React.ComponentProps<typeof Box>['sx'];
+}) {
 	return (
 		<Box
-			sx={kronaNavTimerTaskBadgeSx}
+			sx={[kronaNavTimerTaskBadgeSx, ...(sx ? (Array.isArray(sx) ? sx : [sx]) : [])]}
 			title={taskName}
 			aria-label={`Task: ${taskName}`}
 		>
+			<Clock size={15} strokeWidth={2.25} color="#fff" aria-hidden />
 			<Typography
 				level="body-sm"
 				sx={{
 					fontWeight: 600,
 					fontSize: 13,
+					color: '#fff',
 					overflow: 'hidden',
 					textOverflow: 'ellipsis',
 					whiteSpace: 'nowrap',
@@ -81,7 +79,12 @@ export default function NavBarTimer() {
 			>
 				{modeLabel(mode)}
 			</Typography>
-			{showTaskBadge && taskName ? <TimerTaskBadge taskName={taskName} /> : null}
+			{showTaskBadge && taskName ? (
+				<TimerTaskBadge
+					taskName={taskName}
+					sx={{ ml: { xs: 0.5, sm: 1 } }}
+				/>
+			) : null}
 			<Typography
 				level="body-md"
 				sx={{
@@ -99,24 +102,24 @@ export default function NavBarTimer() {
 			</Typography>
 			{running ? (
 				<Tooltip title="Pause">
-					<IconButton size="sm" variant="plain" onClick={pause} sx={navControlSx}>
+					<IconButton size="sm" variant="plain" onClick={pause} sx={kronaNavTimerControlSx}>
 						<Pause size={18} />
 					</IconButton>
 				</Tooltip>
 			) : (
 				<Tooltip title="Start">
-					<IconButton size="sm" variant="plain" onClick={start} sx={navControlSx}>
+					<IconButton size="sm" variant="plain" onClick={start} sx={kronaNavTimerControlSx}>
 						<Play size={18} />
 					</IconButton>
 				</Tooltip>
 			)}
 			<Tooltip title="Skip">
-				<IconButton size="sm" variant="plain" onClick={skip} sx={navControlSx}>
+				<IconButton size="sm" variant="plain" onClick={skip} sx={kronaNavTimerControlSx}>
 					<SkipForward size={18} />
 				</IconButton>
 			</Tooltip>
 			<Tooltip title="Reset">
-				<IconButton size="sm" variant="plain" onClick={reset} sx={navControlSx}>
+				<IconButton size="sm" variant="plain" onClick={reset} sx={kronaNavTimerControlSx}>
 					<RotateCcw size={18} />
 				</IconButton>
 			</Tooltip>

@@ -1,0 +1,138 @@
+import type { PomodoroPreferences } from '@/lib/pomodoroPreferences';
+import { supabase } from '@/lib/supabaseClient';
+
+export type NotificationPreferences = {
+	allowAll: boolean;
+	notifyReminders: boolean;
+	notifyRoutine: boolean;
+	notifyDeadlines: boolean;
+};
+
+export type TimerDurationSettings = {
+	workMinutes: number;
+	breakMinutes: number;
+	longBreakMinutes: number;
+};
+
+export type UserAppSettings = {
+	pomodoro?: Partial<PomodoroPreferences>;
+	timer?: Partial<TimerDurationSettings>;
+	notifications?: Partial<NotificationPreferences>;
+	theme?: 'light' | 'dark';
+	onboardingDone?: boolean;
+};
+
+const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
+	allowAll: true,
+	notifyReminders: true,
+	notifyRoutine: true,
+	notifyDeadlines: true,
+};
+
+function mergeSettings(raw: unknown): UserAppSettings {
+	if (!raw || typeof raw !== 'object') return {};
+	return raw as UserAppSettings;
+}
+
+export async function loadUserAppSettings(
+	userId: string,
+): Promise<UserAppSettings> {
+	const { data } = await supabase
+		.from('personal')
+		.select('app_settings')
+		.eq('user_id', userId)
+		.maybeSingle();
+
+	return mergeSettings(data?.app_settings);
+}
+
+export async function saveUserAppSettings(
+	userId: string,
+	patch: UserAppSettings,
+	email?: string | null,
+): Promise<UserAppSettings | null> {
+	const current = await loadUserAppSettings(userId);
+	const next: UserAppSettings = {
+		...current,
+		...patch,
+		pomodoro: { ...current.pomodoro, ...patch.pomodoro },
+		timer: { ...current.timer, ...patch.timer },
+		notifications: { ...current.notifications, ...patch.notifications },
+	};
+
+	const { error } = await supabase.from('personal').upsert(
+		{
+			user_id: userId,
+			email_address: email ?? '',
+			app_settings: next,
+		},
+		{ onConflict: 'user_id' },
+	);
+
+	if (error) {
+		console.warn('[userAppSettings] save failed', error.message);
+		return null;
+	}
+
+	return next;
+}
+
+export function resolveNotificationPreferences(
+	settings: UserAppSettings,
+): NotificationPreferences {
+	return {
+		...DEFAULT_NOTIFICATIONS,
+		...settings.notifications,
+	};
+}
+
+export type PersonalProfileRow = {
+	first_name: string;
+	last_name: string;
+	email_address: string;
+};
+
+export async function loadPersonalProfile(
+	userId: string,
+): Promise<PersonalProfileRow | null> {
+	const { data } = await supabase
+		.from('personal')
+		.select('first_name, last_name, email_address')
+		.eq('user_id', userId)
+		.maybeSingle();
+
+	if (!data) return null;
+	return data as PersonalProfileRow;
+}
+
+export async function savePersonalProfile(
+	userId: string,
+	input: { firstName: string; lastName: string; email: string },
+): Promise<boolean> {
+	const settings = await loadUserAppSettings(userId);
+	const { error } = await supabase.from('personal').upsert(
+		{
+			user_id: userId,
+			first_name: input.firstName,
+			last_name: input.lastName,
+			email_address: input.email,
+			app_settings: settings,
+		},
+		{ onConflict: 'user_id' },
+	);
+
+	if (error) return false;
+
+	await supabase.from('profiles').upsert(
+		{
+			id: userId,
+			email: input.email,
+			first_name: input.firstName,
+			last_name: input.lastName,
+			full_name: `${input.firstName} ${input.lastName}`.trim(),
+		},
+		{ onConflict: 'id' },
+	);
+
+	return true;
+}

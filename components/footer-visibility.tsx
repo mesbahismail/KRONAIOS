@@ -18,6 +18,8 @@ const HIDE_FOOTER_PATHS = new Set([
 
 const HIDE_FOOTER_PREFIXES = [
 	'/projects',
+	'/notes',
+	'/challenges',
 	'/performance',
 	'/routine',
 	'/reminders',

@@ -1,5 +1,8 @@
 'use client';
 
+import { supabase } from '@/lib/supabaseClient';
+import { saveUserAppSettings } from '@/lib/userAppSettings';
+
 export type PomodoroPreferences = {
 	allowSound: boolean;
 	notifyTimer: boolean;
@@ -37,6 +40,34 @@ export function readPomodoroPreferences(): PomodoroPreferences {
 	}
 }
 
+/** Merge DB-stored pomodoro prefs into localStorage (cross-device sync). */
+export async function hydratePomodoroPreferencesFromDb(): Promise<PomodoroPreferences> {
+	if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
+	try {
+		const {
+			data: { user },
+		} = await supabase.auth.getUser();
+		if (!user) return readPomodoroPreferences();
+		const { data } = await supabase
+			.from('personal')
+			.select('app_settings')
+			.eq('user_id', user.id)
+			.maybeSingle();
+		const stored = (data?.app_settings as { pomodoro?: Partial<PomodoroPreferences> })
+			?.pomodoro;
+		if (!stored) return readPomodoroPreferences();
+		const merged = normalizePreferences({
+			...readPomodoroPreferences(),
+			...stored,
+		});
+		window.localStorage.setItem(POMODORO_PREFS_KEY, JSON.stringify(merged));
+		window.dispatchEvent(new Event(POMODORO_PREFS_CHANGED_EVENT));
+		return merged;
+	} catch {
+		return readPomodoroPreferences();
+	}
+}
+
 export function persistPomodoroPreferences(
 	patch: Partial<PomodoroPreferences>,
 ): PomodoroPreferences {
@@ -47,6 +78,21 @@ export function persistPomodoroPreferences(
 	try {
 		window.localStorage.setItem(POMODORO_PREFS_KEY, JSON.stringify(next));
 		window.dispatchEvent(new Event(POMODORO_PREFS_CHANGED_EVENT));
+		void (async () => {
+			try {
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				await saveUserAppSettings(
+					user.id,
+					{ pomodoro: next },
+					user.email,
+				);
+			} catch {
+				/* ignore */
+			}
+		})();
 	} catch {
 		/* ignore */
 	}

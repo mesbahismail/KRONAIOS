@@ -3,14 +3,20 @@
 import { Box, Typography } from '@mui/joy';
 
 /** Labeled horizontal rule (dashboard tasks “Done”, projects pending/done sections). */
-export default function KronaListDivider({ label }: { label: string }) {
+export default function KronaListDivider({
+	label,
+	compact = false,
+}: {
+	label: string;
+	compact?: boolean;
+}) {
 	return (
 		<Box
 			sx={{
 				display: 'flex',
 				alignItems: 'center',
 				gap: 1.5,
-				py: 0.75,
+				py: compact ? 0.25 : 0.75,
 				flexShrink: 0,
 			}}
 		>

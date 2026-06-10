@@ -1,5 +1,8 @@
 import type { SxProps } from '@mui/joy/styles/types';
 
+/** Light downward shadow beneath in-widget card rows (8% opacity). */
+export const kronaWidgetItemShadow = 'var(--krona-widget-item-shadow)';
+
 /** Nav-matching glass panel (widgets, cards). */
 export const kronaWidgetCardSx: SxProps = {
 	borderRadius: '20px',
@@ -70,9 +73,10 @@ export const kronaTaskCheckboxSx: SxProps = {
 	},
 	'& svg': {
 		color: '#fff',
-		fill: '#fff',
+		stroke: 'currentColor',
 		width: 16,
 		height: 16,
+		flexShrink: 0,
 	},
 };
 
@@ -141,7 +145,8 @@ export const kronaWidgetListItemSx: SxProps = {
 	borderRadius: '12px',
 	border: '1px solid var(--krona-surface-border)',
 	bgcolor: 'var(--krona-widget-bg)',
-	transition: 'background-color 0.2s ease, border-color 0.2s ease',
+	boxShadow: kronaWidgetItemShadow,
+	transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
 	'&:hover': {
 		bgcolor: 'var(--krona-widget-list-item-hover)',
 	},
@@ -187,15 +192,81 @@ export const kronaWidgetPaddingSx: SxProps = {
 	boxSizing: 'border-box',
 };
 
-export const kronaMenuSx: SxProps = {
-	borderRadius: '20px',
-	background: 'var(--krona-surface-bg)',
-	border: '1px solid var(--krona-surface-border)',
+/** Unified dropdown / action menu surface — light: white 8%, dark: black 8%, 16px radius. */
+export const kronaDropdownSurfaceSx: SxProps = {
+	borderRadius: '16px',
+	background: 'var(--krona-dropdown-bg)',
+	border: '1px solid rgba(255, 255, 255, 0.16)',
 	color: 'var(--krona-text)',
-	backdropFilter: 'blur(20px) saturate(160%)',
-	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+	backdropFilter: 'blur(24px) saturate(180%)',
+	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
 	boxShadow: 'none',
 	overflow: 'hidden',
+	'--List-padding': '6px',
+	'--List-radius': '16px',
+	'--ListItem-radius': '10px',
+};
+
+export const kronaMenuSx: SxProps = {
+	...kronaDropdownSurfaceSx,
+};
+
+/** Standard menu / option row inside dropdown surfaces. */
+export const kronaMenuItemSx: SxProps = {
+	color: 'var(--krona-text)',
+	borderRadius: '10px',
+	'&:hover': {
+		bgcolor: 'var(--krona-secondary-bg)',
+	},
+};
+
+/** Mobile nav / action drawer — same glass tokens as dropdowns. */
+export const kronaActionDrawerSx: SxProps = {
+	background: 'var(--krona-dropdown-bg)',
+	backdropFilter: 'blur(24px) saturate(180%)',
+	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+	borderRight: '1px solid rgba(255, 255, 255, 0.16)',
+	boxShadow: 'none',
+	color: 'var(--krona-text)',
+};
+
+/** Standard modal shell (~40vw, 24px radius). Dark: #000 8%; light: white 8%. */
+export const kronaModalDialogSx: SxProps = {
+	borderRadius: '24px',
+	border: '1px solid rgba(255, 255, 255, 0.16)',
+	background: 'var(--krona-modal-bg)',
+	backdropFilter: 'blur(32px) saturate(200%)',
+	WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+	color: 'var(--krona-text)',
+	boxShadow: '0 24px 64px rgba(0, 0, 0, 0.2)',
+	width: { xs: 'min(92vw, 420px)', sm: '40vw' },
+	minWidth: { xs: 280, sm: 320 },
+	maxWidth: 520,
+	px: '32px',
+	py: '24px',
+	boxSizing: 'border-box',
+};
+
+export const kronaModalCloseButtonSx: SxProps = {
+	position: 'absolute',
+	top: 16,
+	right: 16,
+	color: 'rgba(255, 255, 255, 0.48)',
+	borderRadius: '999px',
+	'&:hover': {
+		bgcolor: 'rgba(255, 255, 255, 0.08)',
+		color: 'rgba(255, 255, 255, 0.72)',
+	},
+};
+
+/** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
+export const kronaSettingsNavListSx: SxProps = {
+	'--ListItem-paddingY': '6px',
+	gap: 1,
+	px: 0,
+	bgcolor: 'transparent',
+	border: 'none',
+	boxShadow: 'none',
 };
 
 /** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
@@ -251,16 +322,16 @@ export const kronaSearchToolbarInputSx: SxProps = {
 export const kronaDropdownControlSx: SxProps = {
 	...kronaInputSx,
 	borderRadius: '16px',
-	bgcolor: 'rgba(255, 255, 255, 0.08)',
+	bgcolor: 'var(--krona-dropdown-bg)',
 	boxShadow: 'none',
 	'&:hover': { bgcolor: 'rgba(255, 255, 255, 0.24)' },
 	'& .MuiSelect-button': { ...kronaControlTextSx },
 };
 
 export const kronaDateChipSx: SxProps = {
-	gap: 0.75,
-	'& .MuiChip-label': { pl: 0.25 },
-	'& .MuiChip-startDecorator': { marginInlineEnd: '6px' },
+	gap: 0.25,
+	'& .MuiChip-label': { pl: 0 },
+	'& .MuiChip-startDecorator': { marginInlineEnd: '2px' },
 };
 
 export const kronaMoreIconButtonSx: SxProps = {
@@ -324,6 +395,7 @@ export const kronaActiveTaskChipSx: SxProps = {
 export const kronaNavTimerTaskBadgeSx: SxProps = {
 	display: 'inline-flex',
 	alignItems: 'center',
+	gap: 0.75,
 	minWidth: 0,
 	maxWidth: 'calc(var(--krona-top-width, 100vw) * 0.3)',
 	borderRadius: '999px',
@@ -331,7 +403,9 @@ export const kronaNavTimerTaskBadgeSx: SxProps = {
 	bgcolor: 'color-mix(in srgb, #534fff 18%, var(--krona-widget-bg))',
 	px: 1,
 	py: 0.35,
-	color: 'var(--krona-text)',
+	color: '#fff',
+	flexShrink: 1,
+	'& svg': { flexShrink: 0 },
 };
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
@@ -441,6 +515,12 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 	width: 'var(--krona-control-height)',
 	minWidth: 'var(--krona-control-height)',
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
+};
+
+/** Nav bar timer transport controls and matching header icon actions (e.g. feedback). */
+export const kronaNavTimerControlSx: SxProps = {
+	...kronaSecondaryIconButtonSx,
+	flexShrink: 0,
 };
 
 /** Fixed top nav / header bars — matches dashboard widget glass. */

@@ -52,11 +52,12 @@ export default function ThemeToggle() {
 			onClick={toggle}
 			className="krona-theme-toggle"
 			sx={{
-				width: 40,
+				width: 44,
 				height: 26,
 				borderRadius: '999px',
 				border: 'none',
-				p: 0,
+				px: '2px',
+				py: 0,
 				cursor: 'pointer',
 				flexShrink: 0,
 				background: 'var(--krona-accent-gradient)',

@@ -34,11 +34,20 @@ import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound
 import {
 	kronaPrimaryButtonSx,
 	kronaSettingsInputSx,
+	kronaSettingsNavListSx,
 	kronaSettingsPanelSx,
 	kronaSettingsTabButtonSx,
 } from '@/lib/kronaStyles';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+	loadPersonalProfile,
+	savePersonalProfile,
+	loadUserAppSettings,
+	saveUserAppSettings,
+} from '@/lib/userAppSettings';
+import { hydratePomodoroPreferencesFromDb } from '@/lib/pomodoroPreferences';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
 	Sun,
 	MoonIcon,
@@ -82,12 +91,13 @@ const joyTheme = extendTheme({
 
 const SETTINGS_TABS = [
 	{ label: 'Notifications', icon: <Bell size={18} /> },
-	{ label: 'Plans', icon: <CreditCard size={18} /> },
-	{ label: 'Account', icon: <User size={18} /> },
+	{ label: 'My Subscription', icon: <CreditCard size={18} /> },
+	{ label: 'Account Settings', icon: <User size={18} /> },
 	{ label: 'Timer', icon: <Clock3 size={18} /> },
 ];
 
 const SETTINGS_TIMER_TAB_INDEX = 3;
+const SETTINGS_ACCOUNT_TAB_INDEX = 2;
 
 function SettingsField({
 	label,
@@ -106,11 +116,16 @@ function SettingsField({
 	);
 }
 
-function OpenTimerTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
+function OpenSettingsTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
 	const searchParams = useSearchParams();
 	useEffect(() => {
-		if (searchParams.get('tab') === 'timer') {
+		const tabParam = searchParams.get('tab');
+		if (tabParam === 'timer') {
 			setTab(SETTINGS_TIMER_TAB_INDEX);
+		} else if (tabParam === 'account' || tabParam === 'profile') {
+			setTab(SETTINGS_ACCOUNT_TAB_INDEX);
+		} else if (tabParam === 'subscription' || tabParam === 'plans') {
+			setTab(1);
 		}
 	}, [searchParams, setTab]);
 	return null;
@@ -190,13 +205,130 @@ export default function App() {
 	);
 	const [timerSaved, setTimerSaved] = React.useState(false);
 	const [autoAdvance, setAutoAdvance] = React.useState(true);
+	const [accountSaving, setAccountSaving] = React.useState(false);
+	const [accountLoaded, setAccountLoaded] = React.useState(false);
 
 	React.useEffect(() => {
-		const prefs = readPomodoroPreferences();
-		setAllowSound(prefs.allowSound);
-		setNotifyTimer(prefs.notifyTimer);
-		setAutoAdvance(prefs.autoAdvance);
+		void (async () => {
+			try {
+				const supabase = createClient();
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+
+				await hydratePomodoroPreferencesFromDb();
+				const prefs = readPomodoroPreferences();
+				setAllowSound(prefs.allowSound);
+				setNotifyTimer(prefs.notifyTimer);
+				setAutoAdvance(prefs.autoAdvance);
+
+				const profile = await loadPersonalProfile(user.id);
+				if (profile) {
+					const full = `${profile.first_name} ${profile.last_name}`.trim();
+					setName(full || user.email?.split('@')[0] || '');
+					setEmail(profile.email_address || user.email || '');
+				} else {
+					setName(
+						(typeof user.user_metadata?.full_name === 'string' &&
+							user.user_metadata.full_name) ||
+							user.email?.split('@')[0] ||
+							'',
+					);
+					setEmail(user.email || '');
+				}
+
+				const settings = await loadUserAppSettings(user.id);
+				if (settings.notifications) {
+					const n = settings.notifications;
+					if (n.allowAll != null) setAllowAllNotifications(n.allowAll);
+					if (n.notifyReminders != null) setNotifyReminders(n.notifyReminders);
+					if (n.notifyRoutine != null) setNotifyRoutine(n.notifyRoutine);
+					if (n.notifyDeadlines != null) setNotifyDeadlines(n.notifyDeadlines);
+				}
+			} catch {
+				/* ignore */
+			} finally {
+				setAccountLoaded(true);
+			}
+		})();
 	}, []);
+
+	const persistNotificationSettings = React.useCallback(
+		async (patch: {
+			allowAll?: boolean;
+			notifyReminders?: boolean;
+			notifyRoutine?: boolean;
+			notifyDeadlines?: boolean;
+		}) => {
+			try {
+				const supabase = createClient();
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				await saveUserAppSettings(
+					user.id,
+					{ notifications: patch },
+					user.email,
+				);
+			} catch {
+				/* ignore */
+			}
+		},
+		[],
+	);
+
+	const handleSaveAccount = async () => {
+		setAccountSaving(true);
+		try {
+			const supabase = createClient();
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (!user) {
+				showKronaError('You must be signed in to save account settings.');
+				return;
+			}
+
+			const parts = name.trim().split(/\s+/);
+			const firstName = parts[0] || '';
+			const lastName = parts.slice(1).join(' ') || '';
+
+			const saved = await savePersonalProfile(user.id, {
+				firstName,
+				lastName,
+				email,
+			});
+			if (!saved) {
+				showKronaError('Could not save profile. Please try again.');
+				return;
+			}
+
+			if (password.trim()) {
+				const { error } = await supabase.auth.updateUser({
+					password: password.trim(),
+				});
+				if (error) {
+					showKronaError(error.message);
+					return;
+				}
+				setPassword('');
+			}
+
+			if (email.trim() && email.trim() !== user.email) {
+				const { error } = await supabase.auth.updateUser({ email: email.trim() });
+				if (error) {
+					showKronaError(error.message);
+					return;
+				}
+			}
+
+			showKronaSuccess('Account settings saved.');
+		} finally {
+			setAccountSaving(false);
+		}
+	};
 
 	React.useEffect(() => {
 		setWorkMinutes(durations.workMinutes);
@@ -238,6 +370,26 @@ export default function App() {
 		persistPomodoroPreferences({ autoAdvance: checked });
 	};
 
+	const handleAllowAllNotificationsChange = (checked: boolean) => {
+		setAllowAllNotifications(checked);
+		void persistNotificationSettings({ allowAll: checked });
+	};
+
+	const handleNotifyRemindersChange = (checked: boolean) => {
+		setNotifyReminders(checked);
+		void persistNotificationSettings({ notifyReminders: checked });
+	};
+
+	const handleNotifyRoutineChange = (checked: boolean) => {
+		setNotifyRoutine(checked);
+		void persistNotificationSettings({ notifyRoutine: checked });
+	};
+
+	const handleNotifyDeadlinesChange = (checked: boolean) => {
+		setNotifyDeadlines(checked);
+		void persistNotificationSettings({ notifyDeadlines: checked });
+	};
+
 	const handleToggle = (
 		setter: React.Dispatch<React.SetStateAction<boolean>>,
 	) => setter((v) => !v);
@@ -271,7 +423,7 @@ export default function App() {
 		<CssVarsProvider theme={joyTheme} defaultMode={colorMode}>
 			<CssBaseline />
 			<Suspense fallback={null}>
-				<OpenTimerTabFromQuery setTab={setTab} />
+				<OpenSettingsTabFromQuery setTab={setTab} />
 			</Suspense>
 			<Box
 				sx={{
@@ -316,21 +468,27 @@ export default function App() {
 						{/* Menu */}
 						<Sheet
 							sx={{
-								...kronaSettingsPanelSx,
 								minWidth: { xs: '100%', md: '25%' },
-								p: { xs: 2, md: 2 },
+								p: 0,
+								bgcolor: 'transparent',
+								border: 'none',
+								boxShadow: 'none',
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 1,
 							}}
 						>
-							<List sx={{ '--ListItem-paddingY': '4px', gap: 0.5, px: 1.5 }}>
+							<List sx={kronaSettingsNavListSx}>
 								{SETTINGS_TABS.map((tabItem, idx) => (
 									<ListItem key={tabItem.label} sx={{ p: 0 }}>
 										<ListItemButton
 											selected={tab === idx}
 											onClick={() => setTab(idx)}
-											sx={kronaSettingsTabButtonSx(tab === idx)}
+											sx={{
+												...kronaSettingsTabButtonSx(tab === idx),
+												py: 1.65,
+												fontSize: 'calc(var(--krona-control-font-size) * 1.1)',
+											}}
 										>
 											<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
 											<ListItemContent>{tabItem.label}</ListItemContent>
@@ -390,7 +548,7 @@ export default function App() {
 										<Switch
 											checked={allowAllNotifications}
 											onChange={(e) =>
-												setAllowAllNotifications(e.target.checked)
+												handleAllowAllNotificationsChange(e.target.checked)
 											}
 											sx={{
 												'--Switch-trackWidth': '48px',
@@ -425,19 +583,22 @@ export default function App() {
 												label: 'Reminders',
 												desc: 'Get notified about upcoming reminders',
 												value: notifyReminders,
-												onToggle: () => handleToggle(setNotifyReminders),
+												onToggle: () =>
+													handleNotifyRemindersChange(!notifyReminders),
 											},
 											{
 												label: 'Routine',
 												desc: 'Receive routine-related notifications',
 												value: notifyRoutine,
-												onToggle: () => handleToggle(setNotifyRoutine),
+												onToggle: () =>
+													handleNotifyRoutineChange(!notifyRoutine),
 											},
 											{
 												label: 'Deadlines',
 												desc: 'Alerts for upcoming or overdue deadlines',
 												value: notifyDeadlines,
-												onToggle: () => handleToggle(setNotifyDeadlines),
+												onToggle: () =>
+													handleNotifyDeadlinesChange(!notifyDeadlines),
 											},
 										].map((row) => (
 											<Box
@@ -518,7 +679,7 @@ export default function App() {
 										<Switch
 											checked={allowAllNotifications}
 											onChange={(e) =>
-												setAllowAllNotifications(e.target.checked)
+												handleAllowAllNotificationsChange(e.target.checked)
 											}
 											sx={{
 												'--Switch-trackWidth': '48px',
@@ -977,7 +1138,13 @@ export default function App() {
 												}}
 											/>
 										</SettingsField>
-										<Button variant="solid" sx={{ ...kronaPrimaryButtonSx, mt: 1 }}>
+										<Button
+											variant="solid"
+											loading={accountSaving}
+											disabled={!accountLoaded}
+											onClick={() => void handleSaveAccount()}
+											sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
+										>
 											Save Changes
 										</Button>
 

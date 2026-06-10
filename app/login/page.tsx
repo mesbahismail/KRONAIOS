@@ -143,7 +143,7 @@ export default function LoginPage() {
 	};
 
 	return (
-		<AuthPageShell topBarTitle="Login">
+		<AuthPageShell>
 			<Box
 				sx={{
 					width: '100%',
