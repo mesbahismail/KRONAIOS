@@ -75,7 +75,9 @@ export default function NotesApp() {
 	const [loading, setLoading] = React.useState(true);
 	const [saving, setSaving] = React.useState(false);
 	const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-	const projectSyncTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+	const projectSyncTimer = React.useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
 	const creatingFromNewRef = React.useRef(false);
 
 	const activeNote = notes.find((n) => n.id === activeId) ?? null;
@@ -318,7 +320,11 @@ export default function NotesApp() {
 	});
 
 	const grouped = groupNotesByDate(filtered);
-	const sidebarDisplay = { xs: activeId ? 'none' : 'flex', md: 'flex' } as const;
+	const listScrollable = filtered.length > 0;
+	const sidebarDisplay = {
+		xs: activeId ? 'none' : 'flex',
+		md: 'flex',
+	} as const;
 	const editorDisplay = { xs: activeId ? 'flex' : 'none', md: 'flex' } as const;
 
 	return (
@@ -327,6 +333,7 @@ export default function NotesApp() {
 				flex: 1,
 				display: 'flex',
 				flexDirection: 'row',
+				height: '100%',
 				minHeight: 0,
 				minWidth: 0,
 				width: '100%',
@@ -339,10 +346,15 @@ export default function NotesApp() {
 				sx={{
 					width: { xs: '100%', md: SIDEBAR_WIDTH },
 					maxWidth: { xs: '100%', md: SIDEBAR_WIDTH },
-					flex: { xs: '1 1 auto', md: `0 0 ${SIDEBAR_WIDTH}px` },
+					flex: {
+						xs: '1 1 auto',
+						md: `0 0 ${SIDEBAR_WIDTH}px`,
+					},
 					display: sidebarDisplay,
 					flexDirection: 'column',
-					minHeight: 0,
+					minHeight: { xs: 0, md: 0 },
+					maxHeight: '100%',
+					height: { md: '100%' },
 					minWidth: 0,
 					overflow: 'hidden',
 					pl: { xs: 0, md: 0 },
@@ -382,23 +394,36 @@ export default function NotesApp() {
 					</Tooltip>
 				</Box>
 
-				<Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', py: 1.5, minWidth: 0, px: 0 }}>
+				<Box
+					className={listScrollable ? 'krona-notes-list-scroll' : undefined}
+					sx={{
+						flex: 1,
+						minHeight: 0,
+						overflowY: listScrollable ? 'auto' : 'hidden',
+						overflowX: 'hidden',
+						overscrollBehavior: 'contain',
+						py: 1.5,
+						minWidth: 0,
+						px: 0,
+					}}
+				>
 					{loading ? (
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', px: 2, py: 2 }}>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text-muted)', px: 2, py: 2 }}
+						>
 							Loading…
 						</Typography>
 					) : grouped.length === 0 ? (
 						<Box
 							sx={{
-								flex: 1,
 								display: 'flex',
 								flexDirection: 'column',
 								alignItems: 'center',
-								justifyContent: 'center',
 								textAlign: 'center',
 								gap: 1.5,
 								px: 3,
-								py: 6,
+								py: 4,
 							}}
 						>
 							<FileText
@@ -414,7 +439,10 @@ export default function NotesApp() {
 							>
 								{query.trim() ? 'No matching notes' : 'Your notes live here'}
 							</Typography>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 280 }}>
+							<Typography
+								level="body-sm"
+								sx={{ color: 'var(--krona-text-muted)', maxWidth: 280 }}
+							>
 								{query.trim()
 									? 'Try a different search term.'
 									: 'Capture ideas, specs, and meeting notes in one place.'}
@@ -466,32 +494,32 @@ export default function NotesApp() {
 													},
 												}}
 											>
-											<Typography
-												level="title-sm"
-												sx={{
-													color: 'var(--krona-text)',
-													fontWeight: 600,
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-												}}
-											>
-												{displayTitle}
-											</Typography>
-											<Typography
-												level="body-xs"
-												sx={{
-													color: 'var(--krona-text-muted)',
-													mt: 0.35,
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-													fontSize: 12,
-												}}
-											>
-												{meta}
-												{preview !== 'No content yet' ? ` · ${preview}` : ''}
-											</Typography>
+												<Typography
+													level="title-sm"
+													sx={{
+														color: 'var(--krona-text)',
+														fontWeight: 600,
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+													}}
+												>
+													{displayTitle}
+												</Typography>
+												<Typography
+													level="body-xs"
+													sx={{
+														color: 'var(--krona-text-muted)',
+														mt: 0.35,
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+														fontSize: 12,
+													}}
+												>
+													{meta}
+													{preview !== 'No content yet' ? ` · ${preview}` : ''}
+												</Typography>
 											</Box>
 										</Box>
 									);
@@ -524,6 +552,8 @@ export default function NotesApp() {
 					display: editorDisplay,
 					flexDirection: 'column',
 					minHeight: 0,
+					maxHeight: '100%',
+					height: { md: '100%' },
 					overflow: 'hidden',
 					pl: { xs: 0, md: '36px' },
 					pr: { xs: 0, md: 0 },
@@ -554,7 +584,15 @@ export default function NotesApp() {
 								overflow: 'hidden',
 							}}
 						>
-							<Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
+							<Box
+								sx={{
+									flex: 1,
+									minWidth: 0,
+									display: 'flex',
+									alignItems: 'flex-start',
+									gap: 0.75,
+								}}
+							>
 								<IconButton
 									size="sm"
 									aria-label="Back to notes list"
@@ -571,6 +609,7 @@ export default function NotesApp() {
 
 								<Box sx={{ flex: 1, minWidth: 0 }}>
 									<Input
+										className="krona-note-title"
 										placeholder={titlePlaceholder}
 										value={title}
 										onChange={(e) => onTitleChange(e.target.value)}
@@ -586,7 +625,7 @@ export default function NotesApp() {
 											'& input': {
 												color: 'var(--krona-text)',
 												fontWeight: 700,
-												fontSize: '48px',
+												fontSize: 'var(--krona-page-nav-title-font-size)',
 												lineHeight: 1.15,
 												padding: 0,
 												width: '100%',
@@ -606,7 +645,8 @@ export default function NotesApp() {
 											fontSize: 12,
 										}}
 									>
-										Last edited {formatNoteEditorTimestamp(activeNote.updated_at)}
+										Last edited{' '}
+										{formatNoteEditorTimestamp(activeNote.updated_at)}
 										{saving ? ' · Saving…' : ''}
 									</Typography>
 								</Box>
@@ -622,16 +662,15 @@ export default function NotesApp() {
 									py: 0.25,
 								}}
 							>
-								<Tooltip title="Text style">
-									<Box component="span" sx={{ display: 'inline-flex' }}>
-										<NoteTextFormatMenu
-											onFormat={(format) => editorRef.current?.applyFormat(format)}
-										/>
-									</Box>
-								</Tooltip>
+								<NoteTextFormatMenu
+									onFormat={(format) => editorRef.current?.applyFormat(format)}
+								/>
 								<Tooltip title="Add tasks folder or project">
 									<Box component="span" sx={{ display: 'inline-flex' }}>
-										<NoteProjectTasksMenu body={body} onBodyChange={onBodyChange} />
+										<NoteProjectTasksMenu
+											body={body}
+											onBodyChange={onBodyChange}
+										/>
 									</Box>
 								</Tooltip>
 								<Tooltip title="Bullet list">
@@ -660,21 +699,24 @@ export default function NotesApp() {
 												<Table2 size={16} />
 											</MenuButton>
 											<Menu placement="bottom-end" sx={kronaMenuSx}>
-										<MenuItem disabled sx={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}>
-											Table size
-										</MenuItem>
-										<MenuItem onClick={() => insertTable(2, 2)}>
-											2 columns × 2 rows
-										</MenuItem>
-										<MenuItem onClick={() => insertTable(3, 3)}>
-											3 columns × 3 rows
-										</MenuItem>
-										<MenuItem onClick={() => insertTable(4, 4)}>
-											4 columns × 4 rows
-										</MenuItem>
-										<MenuItem onClick={() => insertTable(3, 5)}>
-											3 columns × 5 rows
-										</MenuItem>
+												<MenuItem
+													disabled
+													sx={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}
+												>
+													Table size
+												</MenuItem>
+												<MenuItem onClick={() => insertTable(2, 2)}>
+													2 columns × 2 rows
+												</MenuItem>
+												<MenuItem onClick={() => insertTable(3, 3)}>
+													3 columns × 3 rows
+												</MenuItem>
+												<MenuItem onClick={() => insertTable(4, 4)}>
+													4 columns × 4 rows
+												</MenuItem>
+												<MenuItem onClick={() => insertTable(3, 5)}>
+													3 columns × 5 rows
+												</MenuItem>
 											</Menu>
 										</Dropdown>
 									</Box>
@@ -717,6 +759,7 @@ export default function NotesApp() {
 								minHeight: 0,
 								overflowY: 'auto',
 								overflowX: 'hidden',
+								overscrollBehavior: 'contain',
 								WebkitOverflowScrolling: 'touch',
 								pt: { xs: 2, md: 3 },
 								pb: { xs: 2, md: 3 },
@@ -731,6 +774,7 @@ export default function NotesApp() {
 							<NoteChecklistPanel body={body} onBodyChange={onBodyChange} />
 
 							<NoteContentEditor
+								key={activeId}
 								ref={editorRef}
 								prose={proseBody}
 								onProseChange={onProseChange}
@@ -757,10 +801,16 @@ export default function NotesApp() {
 							style={{ opacity: 0.35 }}
 							aria-hidden
 						/>
-						<Typography level="title-lg" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
+						<Typography
+							level="title-lg"
+							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+						>
 							Select a note
 						</Typography>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 320 }}>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text-muted)', maxWidth: 320 }}
+						>
 							Pick a note from the list or create a new one to start writing.
 						</Typography>
 						<Button

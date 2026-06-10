@@ -42,11 +42,18 @@ export function useDashboardReminders() {
 	React.useEffect(() => {
 		void reload();
 		const onRefresh = () => void reload();
+		const onPageShow = (e: PageTransitionEvent) => {
+			if (e.persisted) void reload();
+		};
 		window.addEventListener('focus', onRefresh);
+		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('krona:reminders-updated', onRefresh);
+		window.addEventListener('krona:tasks-updated', onRefresh);
 		return () => {
 			window.removeEventListener('focus', onRefresh);
+			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('krona:reminders-updated', onRefresh);
+			window.removeEventListener('krona:tasks-updated', onRefresh);
 		};
 	}, [reload]);
 

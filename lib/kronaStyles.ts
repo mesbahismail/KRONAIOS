@@ -146,7 +146,8 @@ export const kronaWidgetListItemSx: SxProps = {
 	border: '1px solid var(--krona-surface-border)',
 	bgcolor: 'var(--krona-widget-bg)',
 	boxShadow: kronaWidgetItemShadow,
-	transition: 'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
+	transition:
+		'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
 	'&:hover': {
 		bgcolor: 'var(--krona-widget-list-item-hover)',
 	},
@@ -424,7 +425,9 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 		background: selected
 			? 'var(--krona-accent-gradient-hover)'
 			: 'rgba(255, 255, 255, 0.08)',
-		border: selected ? '1px solid transparent' : '1px solid rgba(255, 255, 255, 0.16)',
+		border: selected
+			? '1px solid transparent'
+			: '1px solid rgba(255, 255, 255, 0.16)',
 		boxShadow: 'none',
 	},
 	'&.Mui-selected': {

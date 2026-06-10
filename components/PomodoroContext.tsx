@@ -12,8 +12,14 @@ import React, {
 } from 'react';
 import { isSameLocalDay, localDateKey, localDayStart } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
-import { addTaskWorkedSeconds, recordDailyWorkRest } from '@/lib/taskTimeSync';
-import { notifySessionsUpdated } from '@/lib/kronaDataEvents';
+import { addTaskWorkedSeconds } from '@/lib/taskTimeSync';
+import {
+	backfillLocalSessionsToDb,
+	persistSessionToDb,
+	POMODORO_REST_SESSIONS_KEY,
+	POMODORO_SESSIONS_KEY,
+	readLocalSessions,
+} from '@/lib/sessionSync';
 import { logEventSync } from '@/lib/telemetry';
 import {
 	POMODORO_PREFS_CHANGED_EVENT,
@@ -81,8 +87,8 @@ export function usePomodoro(): PomodoroState {
 const DEFAULT_WORK_SECONDS = 25 * 60;
 const DEFAULT_BREAK_SECONDS = 5 * 60;
 const DEFAULT_LONG_BREAK_SECONDS = 15 * 60;
-const SESSIONS_KEY = 'pomodoro_sessions';
-const REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
+const SESSIONS_KEY = POMODORO_SESSIONS_KEY;
+const REST_SESSIONS_KEY = POMODORO_REST_SESSIONS_KEY;
 const POMODORO_CONFIG_KEY = 'krona:pomodoro-config';
 
 type PomodoroDurationsSeconds = {
@@ -123,16 +129,6 @@ function readPomodoroDurations(): PomodoroDurationsSeconds {
 }
 
 type SessionEntry = { timestamp: number; duration: number };
-
-function readStoredSessions(key: string): SessionEntry[] {
-	if (typeof window === 'undefined') return [];
-	try {
-		const raw = window.localStorage.getItem(key);
-		return raw ? (JSON.parse(raw) as SessionEntry[]) : [];
-	} catch {
-		return [];
-	}
-}
 
 function mergeSessions(...lists: SessionEntry[][]): SessionEntry[] {
 	const map = new Map<number, SessionEntry>();
@@ -239,16 +235,12 @@ export const PomodoroProvider = ({
 					data: { user },
 				} = await supabase.auth.getUser();
 				if (!user) return;
-				await supabase.from('sessions').insert([
-					{
-						user_id: user.id,
-						started_at: new Date(timestamp - duration * 1000).toISOString(),
-						duration_seconds: duration,
-						session_kind: 'work',
-						task_id: getSelectedTaskId() || null,
-					},
-				]);
-				await recordDailyWorkRest(user.id, 'work', duration, timestamp);
+				await persistSessionToDb(user.id, {
+					timestamp,
+					duration,
+					sessionKind: 'work',
+					taskId: getSelectedTaskId(),
+				});
 			} catch {
 				/* ignore */
 			}
@@ -306,8 +298,10 @@ export const PomodoroProvider = ({
 				.gte('started_at', since.toISOString())
 				.order('started_at', { ascending: false });
 
-			const localWork = readStoredSessions(SESSIONS_KEY);
-			const localRest = readStoredSessions(REST_SESSIONS_KEY);
+			await backfillLocalSessionsToDb(user.id);
+
+			const localWork = readLocalSessions(SESSIONS_KEY);
+			const localRest = readLocalSessions(REST_SESSIONS_KEY);
 			const work: SessionEntry[] = [];
 			const rest: SessionEntry[] = [];
 			for (const row of rows || []) {
@@ -568,25 +562,11 @@ export const PomodoroProvider = ({
 						data: { user },
 					} = await supabase.auth.getUser();
 					if (!user) return;
-					const startedAt = new Date(
-						Date.now() - finishedDuration * 1000,
-					).toISOString();
-					await supabase.from('sessions').insert([
-						{
-							user_id: user.id,
-							started_at: startedAt,
-							duration_seconds: finishedDuration,
-							session_kind: 'rest',
-							task_id: null,
-						},
-					]);
-					await recordDailyWorkRest(
-						user.id,
-						'rest',
-						finishedDuration,
-						Date.now(),
-					);
-					notifySessionsUpdated();
+					await persistSessionToDb(user.id, {
+						timestamp: Date.now(),
+						duration: finishedDuration,
+						sessionKind: 'rest',
+					});
 				} catch {}
 			})();
 			setModeState('work');

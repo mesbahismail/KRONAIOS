@@ -98,11 +98,16 @@ export function useDashboardTasks() {
 	useEffect(() => {
 		void reloadTasks();
 		const onFocus = () => void reloadTasks();
+		const onPageShow = (e: PageTransitionEvent) => {
+			if (e.persisted) void reloadTasks();
+		};
 		const onTasksUpdated = () => void reloadTasks();
 		window.addEventListener('focus', onFocus);
+		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 		return () => {
 			window.removeEventListener('focus', onFocus);
+			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 		};
 	}, [reloadTasks]);

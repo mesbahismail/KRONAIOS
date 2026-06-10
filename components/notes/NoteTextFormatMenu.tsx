@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { Box, Dropdown, IconButton, ListDivider, Menu, MenuButton, MenuItem, Typography } from '@mui/joy';
 import { Type } from 'lucide-react';
 import {
@@ -35,36 +34,39 @@ export default function NoteTextFormatMenu({ onFormat, disabled }: NoteTextForma
 				<MenuItem disabled sx={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}>
 					Text style
 				</MenuItem>
-				{NOTE_TEXT_FORMAT_OPTIONS.map((option, index) => (
-					<React.Fragment key={option.id}>
-						{index === 4 ? <ListDivider /> : null}
-						<MenuItem
-							onClick={() => onFormat(option.id)}
-							sx={{
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'space-between',
-								gap: 2,
-							}}
-						>
-							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'var(--krona-text)' }}>
-								{option.label}
-							</Typography>
-							{option.hint ? (
-								<Box
-									component="span"
-									sx={{
-										fontSize: 11,
-										color: 'var(--krona-text-muted)',
-										fontFamily: 'ui-monospace, monospace',
-									}}
-								>
-									{option.hint}
-								</Box>
-							) : null}
-						</MenuItem>
-					</React.Fragment>
-				))}
+				{NOTE_TEXT_FORMAT_OPTIONS.flatMap((option, index) => [
+					...(index === 4 ? [<ListDivider key="format-divider" />] : []),
+					<MenuItem
+						key={option.id}
+						onMouseDown={(e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							onFormat(option.id);
+						}}
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: 2,
+						}}
+					>
+						<Typography level="body-sm" sx={{ fontWeight: 600, color: 'var(--krona-text)' }}>
+							{option.label}
+						</Typography>
+						{option.hint ? (
+							<Box
+								component="span"
+								sx={{
+									fontSize: 11,
+									color: 'var(--krona-text-muted)',
+									fontFamily: 'ui-monospace, monospace',
+								}}
+							>
+								{option.hint}
+							</Box>
+						) : null}
+					</MenuItem>,
+				])}
 			</Menu>
 		</Dropdown>
 	);

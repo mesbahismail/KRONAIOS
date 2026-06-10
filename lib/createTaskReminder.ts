@@ -25,6 +25,7 @@ export async function createReminderForTask(
 		name: taskName,
 		deadline,
 		scheduleMode: 'deadline',
+		reminderEnabled: true,
 	});
 }
 

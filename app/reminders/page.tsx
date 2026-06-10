@@ -40,7 +40,11 @@ import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated } from '@/lib/kronaDataEvents';
-import { projectsDeepLink } from '@/lib/reminderSync';
+import {
+	deleteUserReminder,
+	projectsDeepLink,
+	restoreUserReminder,
+} from '@/lib/reminderSync';
 import {
 	kronaDropdownControlSx,
 	kronaInputSx,
@@ -370,13 +374,18 @@ export default function RemindersPage() {
 		const onRefresh = () => {
 			void reloadReminders();
 		};
+		const onPageShow = (e: PageTransitionEvent) => {
+			if (e.persisted) void reloadReminders();
+		};
 		window.addEventListener('krona:reminders-updated', onRefresh);
 		window.addEventListener('krona:tasks-updated', onRefresh);
 		window.addEventListener('focus', onRefresh);
+		window.addEventListener('pageshow', onPageShow);
 		return () => {
 			window.removeEventListener('krona:reminders-updated', onRefresh);
 			window.removeEventListener('krona:tasks-updated', onRefresh);
 			window.removeEventListener('focus', onRefresh);
+			window.removeEventListener('pageshow', onPageShow);
 		};
 	}, [reloadReminders]);
 
@@ -482,56 +491,67 @@ export default function RemindersPage() {
 	// Handle delete
 	const handleDelete = (idx: number) => {
 		const toDelete = sortedReminders[idx];
+		if (!toDelete) return;
+
 		setDeleted({ ...toDelete, idx });
-		if (toDelete?.id && userId) {
-			void supabase
-				.from('reminders')
-				.delete()
-				.eq('id', toDelete.id)
-				.eq('user_id', userId);
-		}
-		notifyRemindersUpdated();
 		setRemindersList((list) =>
-			toDelete?.id
+			toDelete.id
 				? list.filter((r) => r.id !== toDelete.id)
 				: list.filter((_, i) => i !== idx),
 		);
 		setShowUndo(true);
+
+		if (toDelete.id && userId) {
+			void (async () => {
+				try {
+					await deleteUserReminder(userId, {
+						id: toDelete.id!,
+						taskId: toDelete.taskId,
+						projectId: toDelete.projectId,
+					});
+				} catch {
+					void reloadReminders();
+				}
+			})();
+		} else {
+			notifyRemindersUpdated();
+		}
 	};
 
 	// Undo delete
 	const handleUndo = () => {
-		if (deleted) {
-			void (async () => {
-				let restoredId = deleted.id;
-				if (userId) {
-					const { data } = await supabase
-						.from('reminders')
-						.insert([
-							{
-								user_id: userId,
-								name: deleted.name,
-								type: deleted.type,
-								date_created: deleted.created.slice(0, 10),
-								due_date: deleted.date,
-								occurrence: toDbOccurrence(deleted.occurrence),
-								task_id: deleted.taskId ?? null,
-								project_id: deleted.projectId ?? null,
-							},
-						])
-						.select('id')
-						.single();
-					restoredId = data?.id;
+		if (!deleted) return;
+
+		const snapshot = deleted;
+		setDeleted(null);
+		setShowUndo(false);
+
+		void (async () => {
+			let restoredId = snapshot.id;
+			if (userId) {
+				try {
+					restoredId = await restoreUserReminder(userId, {
+						name: snapshot.name,
+						type: snapshot.type,
+						dateCreated: snapshot.created.slice(0, 10),
+						dueDate: snapshot.date,
+						occurrence: toDbOccurrence(snapshot.occurrence),
+						taskId: snapshot.taskId,
+						projectId: snapshot.projectId,
+					});
+				} catch {
+					void reloadReminders();
+					return;
 				}
-				setRemindersList((list) => {
-					const newList = [...list];
-					newList.splice(deleted.idx, 0, { ...deleted, id: restoredId });
-					return newList;
-				});
-			})();
-			setDeleted(null);
-			setShowUndo(false);
-		}
+			} else {
+				notifyRemindersUpdated();
+			}
+			setRemindersList((list) => {
+				const newList = [...list];
+				newList.splice(snapshot.idx, 0, { ...snapshot, id: restoredId });
+				return newList;
+			});
+		})();
 	};
 
 	// Save edit or add
@@ -945,19 +965,14 @@ export default function RemindersPage() {
 										return (
 											<Box
 												key={rem.id ?? `${rem.name}-${idx}`}
-												component="button"
-												type="button"
 												onClick={() => openLinkedReminder(rem)}
 												sx={{
 													display: 'block',
 													width: '100%',
 													textAlign: 'left',
-													border: 'none',
 													cursor: 'pointer',
 													bgcolor: 'transparent',
 													color: 'inherit',
-													font: 'inherit',
-													p: 0,
 													mb: 0.5,
 												}}
 											>

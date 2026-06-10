@@ -25,7 +25,8 @@ function NotesPageContent() {
 		<Box
 			sx={{
 				display: 'flex',
-				minHeight: '100vh',
+				height: '100dvh',
+				maxHeight: '100dvh',
 				position: 'relative',
 				overflow: 'hidden',
 			}}
@@ -40,6 +41,8 @@ function NotesPageContent() {
 					position: 'relative',
 					zIndex: 1,
 					minWidth: 0,
+					minHeight: 0,
+					overflow: 'hidden',
 				}}
 			>
 				<Top title="Notes" />
@@ -51,6 +54,7 @@ function NotesPageContent() {
 						minHeight: 0,
 						minWidth: 0,
 						overflow: 'hidden',
+						pb: { xs: 2, md: 0 },
 					}}
 				>
 					<NotesApp />

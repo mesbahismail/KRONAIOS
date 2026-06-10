@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabaseClient';
-import { notifyRemindersUpdated } from '@/lib/kronaDataEvents';
+import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 
 function todayDateKey(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -140,6 +140,7 @@ export async function syncTaskDeadlineReminder(
 		name: string;
 		deadline: Date | string | null;
 		scheduleMode?: string | null;
+		reminderEnabled?: boolean;
 	},
 ): Promise<void> {
 	const hasDeadline =
@@ -147,7 +148,18 @@ export async function syncTaskDeadlineReminder(
 		input.deadline != null &&
 		!Number.isNaN(new Date(input.deadline).getTime());
 
-	if (hasDeadline) {
+	let reminderEnabled = input.reminderEnabled;
+	if (reminderEnabled === undefined) {
+		const { data } = await supabase
+			.from('tasks')
+			.select('reminder')
+			.eq('id', input.taskId)
+			.eq('user_id', userId)
+			.maybeSingle();
+		reminderEnabled = Boolean(data?.reminder);
+	}
+
+	if (hasDeadline && reminderEnabled) {
 		await upsertReminderForTask(userId, {
 			taskId: input.taskId,
 			projectId: input.projectId,
@@ -158,6 +170,96 @@ export async function syncTaskDeadlineReminder(
 		await deleteRemindersForTask(userId, input.taskId);
 	}
 	notifyRemindersUpdated();
+}
+
+/** Permanently delete a reminder and stop linked task/project from recreating it. */
+export async function deleteUserReminder(
+	userId: string,
+	input: {
+		id: string;
+		taskId?: string | null;
+		projectId?: string | null;
+	},
+): Promise<void> {
+	const { error } = await supabase
+		.from('reminders')
+		.delete()
+		.eq('id', input.id)
+		.eq('user_id', userId);
+	if (error) throw new Error(error.message);
+
+	if (input.taskId) {
+		const { error: taskError } = await supabase
+			.from('tasks')
+			.update({ reminder: false })
+			.eq('id', input.taskId)
+			.eq('user_id', userId);
+		if (taskError) throw new Error(taskError.message);
+	} else if (input.projectId) {
+		const { error: projectError } = await supabase
+			.from('projects')
+			.update({ reminder: false })
+			.eq('id', input.projectId)
+			.eq('user_id', userId);
+		if (projectError) throw new Error(projectError.message);
+	}
+
+	notifyRemindersUpdated();
+	if (input.taskId || input.projectId) {
+		notifyTasksUpdated();
+	}
+}
+
+/** Restore a reminder row after undo (re-enables linked task/project reminders). */
+export async function restoreUserReminder(
+	userId: string,
+	input: {
+		name: string;
+		type: string;
+		dateCreated: string;
+		dueDate: string;
+		occurrence: string;
+		taskId?: string | null;
+		projectId?: string | null;
+	},
+): Promise<string | undefined> {
+	const { data, error } = await supabase
+		.from('reminders')
+		.insert([
+			{
+				user_id: userId,
+				name: input.name,
+				type: input.type,
+				date_created: input.dateCreated,
+				due_date: input.dueDate,
+				occurrence: input.occurrence,
+				task_id: input.taskId ?? null,
+				project_id: input.projectId ?? null,
+			},
+		])
+		.select('id')
+		.single();
+	if (error) throw new Error(error.message);
+
+	if (input.taskId) {
+		await supabase
+			.from('tasks')
+			.update({ reminder: true })
+			.eq('id', input.taskId)
+			.eq('user_id', userId);
+	} else if (input.projectId) {
+		await supabase
+			.from('projects')
+			.update({ reminder: true })
+			.eq('id', input.projectId)
+			.eq('user_id', userId);
+	}
+
+	notifyRemindersUpdated();
+	if (input.taskId || input.projectId) {
+		notifyTasksUpdated();
+	}
+	return data?.id as string | undefined;
 }
 
 /** Sync project reminder when deadline/reminder flag changes. */

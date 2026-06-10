@@ -14,7 +14,9 @@ type KronaPageNavDropdownProps = {
 };
 
 /** Page title with line menu to jump to other app sections. */
-export default function KronaPageNavDropdown({ title }: KronaPageNavDropdownProps) {
+export default function KronaPageNavDropdown({
+	title,
+}: KronaPageNavDropdownProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const anchorRef = React.useRef<HTMLDivElement>(null);

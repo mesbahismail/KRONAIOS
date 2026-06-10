@@ -17,6 +17,10 @@ import {
 import dayjs from 'dayjs';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import {
+	backfillLocalSessionsToDb,
+	localSessionsInRange,
+} from '@/lib/sessionSync';
 import { formatDecimalHours } from '@/lib/taskTime';
 
 const theme = extendTheme({
@@ -202,6 +206,7 @@ export default function App() {
 		trendAvgDaily: 0,
 		trendBestFocus: 0,
 		chartDays: [] as Array<{ label: string; workHours: number }>,
+		taskBreakdown: [] as Array<{ taskId: string; name: string; hours: number }>,
 	});
 
 	const periods = [
@@ -219,33 +224,52 @@ export default function App() {
 			const { data: userRes } = await supabase.auth.getUser();
 			if (!userRes.user) return;
 
-				const now = dayjs();
-				let start = now.subtract(7, 'day');
-				if (selectedPeriod === 'month') start = now.subtract(1, 'month');
-				if (selectedPeriod === 'quarter') start = now.subtract(3, 'month');
-				if (selectedPeriod === 'year') start = now.subtract(1, 'year');
+			await backfillLocalSessionsToDb(userRes.user.id);
 
-				const startIso = start.toISOString();
-				const startDate = start.format('YYYY-MM-DD');
+			const now = dayjs();
+			let start = now.subtract(7, 'day');
+			if (selectedPeriod === 'month') start = now.subtract(1, 'month');
+			if (selectedPeriod === 'quarter') start = now.subtract(3, 'month');
+			if (selectedPeriod === 'year') start = now.subtract(1, 'year');
 
-				const { data: sessionRows } = await supabase
-					.from('sessions')
-					.select('duration_seconds,session_kind,started_at')
-					.eq('user_id', userRes.user.id)
-					.gte('started_at', startIso);
+			const startIso = start.toISOString();
+			const startDate = start.format('YYYY-MM-DD');
 
-				const { data: workRows } = await supabase
-					.from('work')
-					.select('work_date,hours_worked_daily,hours_rested_daily')
-					.eq('user_id', userRes.user.id)
-					.gte('work_date', startDate);
+			const { data: sessionRows, error: sessionsError } = await supabase
+				.from('sessions')
+				.select('duration_seconds,session_kind,started_at')
+				.eq('user_id', userRes.user.id)
+				.gte('started_at', startIso);
 
-				// Sync daily behavior to backend work table from sessions.
-				const byDate = new Map<
-					string,
-					{ workSeconds: number; restSeconds: number }
-				>();
-				(sessionRows || []).forEach((row) => {
+			if (sessionsError) {
+				console.warn('[performance] sessions query failed:', sessionsError.message);
+			}
+
+			const effectiveSessionRows =
+				sessionRows && sessionRows.length > 0
+					? sessionRows
+					: localSessionsInRange(startIso);
+
+			const { data: workRows } = await supabase
+				.from('work')
+				.select('work_date,hours_worked_daily,hours_rested_daily')
+				.eq('user_id', userRes.user.id)
+				.gte('work_date', startDate);
+
+			const { data: taskSessionRows } = await supabase
+				.from('sessions')
+				.select('task_id, duration_seconds, tasks(name)')
+				.eq('user_id', userRes.user.id)
+				.eq('session_kind', 'work')
+				.not('task_id', 'is', null)
+				.gte('started_at', startIso);
+
+			// Sync daily behavior to backend work table from sessions.
+			const byDate = new Map<
+				string,
+				{ workSeconds: number; restSeconds: number }
+			>();
+			effectiveSessionRows.forEach((row) => {
 					const key = dayjs(row.started_at).format('YYYY-MM-DD');
 					if (!byDate.has(key)) byDate.set(key, { workSeconds: 0, restSeconds: 0 });
 					const entry = byDate.get(key)!;
@@ -254,42 +278,42 @@ export default function App() {
 					} else {
 						entry.restSeconds += Number(row.duration_seconds || 0);
 					}
+			});
+			const dailyRows = [...byDate.entries()].map(([work_date, totals]) => ({
+				user_id: userRes.user.id,
+				work_date,
+				hours_worked_daily: Number(
+					formatDecimalHours(totals.workSeconds / 3600),
+				),
+				hours_rested_daily: Number(
+					formatDecimalHours(totals.restSeconds / 3600),
+				),
+			}));
+			if (dailyRows.length > 0) {
+				await supabase.from('work').upsert(dailyRows, {
+					onConflict: 'user_id,work_date',
 				});
-				const dailyRows = [...byDate.entries()].map(([work_date, totals]) => ({
-					user_id: userRes.user.id,
-					work_date,
-					hours_worked_daily: Number(
-						formatDecimalHours(totals.workSeconds / 3600),
-					),
-					hours_rested_daily: Number(
-						formatDecimalHours(totals.restSeconds / 3600),
-					),
-				}));
-				if (dailyRows.length > 0) {
-					await supabase.from('work').upsert(dailyRows, {
-						onConflict: 'user_id,work_date',
-					});
-				}
+			}
 
-				const effectiveWorkRows =
-					workRows && workRows.length > 0
-						? workRows
-						: dailyRows.map((r) => ({
-								work_date: r.work_date,
-								hours_worked_daily: r.hours_worked_daily,
-								hours_rested_daily: r.hours_rested_daily,
-						  }));
+			const effectiveWorkRows =
+				workRows && workRows.length > 0
+					? workRows
+					: dailyRows.map((r) => ({
+							work_date: r.work_date,
+							hours_worked_daily: r.hours_worked_daily,
+							hours_rested_daily: r.hours_rested_daily,
+						}));
 
-				const avgDailyWorkHours = avg(
-					effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
-				);
-				const avgDailyRestHours = avg(
-					effectiveWorkRows.map((r) => Number(r.hours_rested_daily || 0)),
-				);
+			const avgDailyWorkHours = avg(
+				effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
+			);
+			const avgDailyRestHours = avg(
+				effectiveWorkRows.map((r) => Number(r.hours_rested_daily || 0)),
+			);
 
-				// Best focus period from work sessions by hour bucket.
-				const focusBuckets = Array.from({ length: 24 }, () => 0);
-				(sessionRows || []).forEach((row) => {
+			// Best focus period from work sessions by hour bucket.
+			const focusBuckets = Array.from({ length: 24 }, () => 0);
+			effectiveSessionRows.forEach((row) => {
 					if (row.session_kind !== 'work') return;
 					const hour = dayjs(row.started_at).hour();
 					focusBuckets[hour] += Number(row.duration_seconds || 0);
@@ -305,12 +329,12 @@ export default function App() {
 					  ).padStart(2, '0')}:00`
 					: '--';
 
-				const workSessionRows = (sessionRows || []).filter(
-					(r) => r.session_kind === 'work',
-				);
-				const restSessionRows = (sessionRows || []).filter(
-					(r) => r.session_kind === 'rest',
-				);
+			const workSessionRows = effectiveSessionRows.filter(
+				(r) => r.session_kind === 'work',
+			);
+			const restSessionRows = effectiveSessionRows.filter(
+				(r) => r.session_kind === 'rest',
+			);
 				const totalWorkSeconds = workSessionRows.reduce(
 					(s, r) => s + Number(r.duration_seconds || 0),
 					0,
@@ -335,39 +359,62 @@ export default function App() {
 				let secondRest = 0;
 				const firstBuckets = Array.from({ length: 24 }, () => 0);
 				const secondBuckets = Array.from({ length: 24 }, () => 0);
-				(sessionRows || []).forEach((row) => {
-					const at = dayjs(row.started_at);
-					const dur = Number(row.duration_seconds || 0);
-					const inSecond = at.isAfter(mid) || at.isSame(mid);
-					if (row.session_kind === 'work') {
-						if (inSecond) secondWork += dur;
-						else firstWork += dur;
-						const hour = at.hour();
-						if (inSecond) secondBuckets[hour] += dur;
-						else firstBuckets[hour] += dur;
-					} else {
-						if (inSecond) secondRest += dur;
-						else firstRest += dur;
-					}
-				});
-				const pctDelta = (current: number, previous: number) =>
-					previous > 0 ? ((current - previous) / previous) * 100 : 0;
-				const firstAvgDaily = avg(
-					effectiveWorkRows
-						.filter((r) => dayjs(r.work_date).isBefore(mid, 'day'))
-						.map((r) => Number(r.hours_worked_daily || 0)),
-				);
-				const secondAvgDaily = avg(
-					effectiveWorkRows
-						.filter(
-							(r) =>
-								dayjs(r.work_date).isAfter(mid, 'day') ||
-								dayjs(r.work_date).isSame(mid, 'day'),
-						)
-						.map((r) => Number(r.hours_worked_daily || 0)),
-				);
-				const firstPeak = Math.max(...firstBuckets, 0);
-				const secondPeak = Math.max(...secondBuckets, 0);
+			effectiveSessionRows.forEach((row) => {
+				const at = dayjs(row.started_at);
+				const dur = Number(row.duration_seconds || 0);
+				const inSecond = at.isAfter(mid) || at.isSame(mid);
+				if (row.session_kind === 'work') {
+					if (inSecond) secondWork += dur;
+					else firstWork += dur;
+					const hour = at.hour();
+					if (inSecond) secondBuckets[hour] += dur;
+					else firstBuckets[hour] += dur;
+				} else {
+					if (inSecond) secondRest += dur;
+					else firstRest += dur;
+				}
+			});
+			const pctDelta = (current: number, previous: number) =>
+				previous > 0 ? ((current - previous) / previous) * 100 : 0;
+			const firstAvgDaily = avg(
+				effectiveWorkRows
+					.filter((r) => dayjs(r.work_date).isBefore(mid, 'day'))
+					.map((r) => Number(r.hours_worked_daily || 0)),
+			);
+			const secondAvgDaily = avg(
+				effectiveWorkRows
+					.filter(
+						(r) =>
+							dayjs(r.work_date).isAfter(mid, 'day') ||
+							dayjs(r.work_date).isSame(mid, 'day'),
+					)
+					.map((r) => Number(r.hours_worked_daily || 0)),
+			);
+			const firstPeak = Math.max(...firstBuckets, 0);
+			const secondPeak = Math.max(...secondBuckets, 0);
+
+			const byTask = new Map<string, { name: string; seconds: number }>();
+			(taskSessionRows || []).forEach((row) => {
+				const taskId = row.task_id as string;
+				if (!taskId) return;
+				const linked = row.tasks as { name?: string } | { name?: string }[] | null;
+				const taskName = Array.isArray(linked)
+					? linked[0]?.name
+					: linked?.name;
+				const existing = byTask.get(taskId) ?? {
+					name: taskName || 'Task',
+					seconds: 0,
+				};
+				existing.seconds += Number(row.duration_seconds || 0);
+				byTask.set(taskId, existing);
+			});
+			const taskBreakdown = [...byTask.entries()]
+				.map(([taskId, entry]) => ({
+					taskId,
+					name: entry.name,
+					hours: Number(formatDecimalHours(entry.seconds / 3600)),
+				}))
+				.sort((a, b) => b.hours - a.hours);
 
 			setMetrics({
 				totalWorkHours,
@@ -390,6 +437,7 @@ export default function App() {
 				trendAvgDaily: pctDelta(secondAvgDaily, firstAvgDaily),
 				trendBestFocus: pctDelta(secondPeak, firstPeak),
 				chartDays,
+				taskBreakdown,
 			});
 		} catch {
 			/* ignore */
@@ -399,13 +447,18 @@ export default function App() {
 	React.useEffect(() => {
 		void loadMetrics();
 		const refresh = () => void loadMetrics();
+		const onPageShow = (e: PageTransitionEvent) => {
+			if (e.persisted) void loadMetrics();
+		};
 		window.addEventListener('krona:sessions-updated', refresh);
 		window.addEventListener('krona:tasks-updated', refresh);
 		window.addEventListener('focus', refresh);
+		window.addEventListener('pageshow', onPageShow);
 		return () => {
 			window.removeEventListener('krona:sessions-updated', refresh);
 			window.removeEventListener('krona:tasks-updated', refresh);
 			window.removeEventListener('focus', refresh);
+			window.removeEventListener('pageshow', onPageShow);
 		};
 	}, [loadMetrics]);
 
@@ -565,6 +618,57 @@ export default function App() {
 									</Sheet>
 								))}
 							</Box>
+
+							{metrics.taskBreakdown.length > 0 ? (
+								<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, flexShrink: 0 }}>
+									<Typography
+										level="title-sm"
+										sx={{
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											mb: 1.5,
+										}}
+									>
+										Time by task
+									</Typography>
+									<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+										{metrics.taskBreakdown.map((task) => (
+											<Box
+												key={task.taskId}
+												sx={{
+													display: 'flex',
+													alignItems: 'center',
+													justifyContent: 'space-between',
+													gap: 2,
+												}}
+											>
+												<Typography
+													level="body-sm"
+													sx={{
+														color: 'var(--krona-text)',
+														fontWeight: 500,
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+														minWidth: 0,
+													}}
+												>
+													{task.name}
+												</Typography>
+												<Typography
+													level="body-sm"
+													sx={{
+														color: 'var(--krona-text-muted)',
+														flexShrink: 0,
+													}}
+												>
+													{formatDecimalHours(task.hours)}h
+												</Typography>
+											</Box>
+										))}
+									</Box>
+								</Sheet>
+							) : null}
 						</Box>
 					</Box>
 				</Box>

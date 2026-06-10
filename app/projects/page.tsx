@@ -50,7 +50,11 @@ import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
-import { notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	SELECTED_TASK_ID_KEY,
+	persistSelectedTimerTask,
+} from '@/lib/selectedTimerTask';
 import {
 	deleteRemindersForTask,
 	renameProjectReminder,
@@ -239,6 +243,9 @@ export default function App() {
 	const [projectFormErrors, setProjectFormErrors] = React.useState<{
 		name?: string;
 	}>({});
+	const [editProjectFormErrors, setEditProjectFormErrors] = React.useState<{
+		name?: string;
+	}>({});
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
@@ -370,10 +377,15 @@ export default function App() {
 		})();
 		};
 		reload();
+		const onPageShow = (e: PageTransitionEvent) => {
+			if (e.persisted) reload();
+		};
 		window.addEventListener('focus', reload);
+		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('krona:tasks-updated', reload);
 		return () => {
 			window.removeEventListener('focus', reload);
+			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('krona:tasks-updated', reload);
 		};
 	}, []);
@@ -522,11 +534,21 @@ export default function App() {
 		setSelectedProjectIdx(projects.length);
 		closeAddProjectModal();
 	};
+	const closeEditProjectModal = () => {
+		setEditProjectOpen(false);
+		setEditingProjectIdx(null);
+		setEditingProjectName('');
+		setEditingProjectDeadline(null);
+		setEditingProjectReminder(false);
+		setEditProjectFormErrors({});
+	};
+
 	const handleEditProject = (idx: number) => {
 		setEditingProjectIdx(idx);
 		setEditingProjectName(projects[idx].name);
 		setEditingProjectDeadline(projects[idx].deadline);
 		setEditingProjectReminder(projects[idx].reminder);
+		setEditProjectFormErrors({});
 		setEditProjectOpen(true);
 	};
 
@@ -549,6 +571,7 @@ export default function App() {
 				} catch {
 					/* ignore */
 				}
+				notifyTasksUpdated();
 			})();
 		}
 	};
@@ -579,6 +602,11 @@ export default function App() {
 
 	const handleSaveProjectEdit = () => {
 		if (editingProjectIdx === null) return;
+		if (!editingProjectName.trim()) {
+			setEditProjectFormErrors({ name: 'Project name is required.' });
+			return;
+		}
+		setEditProjectFormErrors({});
 		const prev = projects[editingProjectIdx];
 		setProjects((prev) =>
 			prev.map((proj, i) =>
@@ -605,11 +633,7 @@ export default function App() {
 				reminder: editingProjectReminder,
 			},
 		});
-		setEditProjectOpen(false);
-		setEditingProjectIdx(null);
-		setEditingProjectName('');
-		setEditingProjectDeadline(null);
-		setEditingProjectReminder(false);
+		closeEditProjectModal();
 		if (prev?.id && userId) {
 			void (async () => {
 				await supabase
@@ -633,6 +657,7 @@ export default function App() {
 				} catch {
 					/* ignore */
 				}
+				notifyTasksUpdated();
 			})();
 		}
 	};
@@ -665,6 +690,8 @@ export default function App() {
 						.delete()
 						.eq('id', projectToDelete.id)
 						.eq('user_id', userId);
+					notifyTasksUpdated();
+					notifyRemindersUpdated();
 				})();
 			}
 			setShowUndoToast(false);
@@ -776,6 +803,7 @@ export default function App() {
 								},
 					),
 				);
+				notifyTasksUpdated();
 			} catch {}
 		})();
 		setNewTask('');
@@ -841,6 +869,19 @@ export default function App() {
 		const project = projects[selectedProjectIdx];
 		if (task?.id && userId) {
 			void (async () => {
+				const wantsDeadlineReminder =
+					taskTimeMode === 'deadline' && taskTimeDeadline != null;
+				let taskReminder = false;
+				if (wantsDeadlineReminder) {
+					const { data: taskRow } = await supabase
+						.from('tasks')
+						.select('reminder')
+						.eq('id', task.id)
+						.eq('user_id', userId)
+						.maybeSingle();
+					taskReminder = taskRow?.reminder === false ? false : true;
+				}
+
 				await supabase
 					.from('tasks')
 					.update({
@@ -853,7 +894,7 @@ export default function App() {
 						schedule_mode: taskTimeMode,
 						daily_goal_minutes:
 							taskTimeMode === 'deadline' ? Math.round(taskTimeDailyGoal * 60) : 0,
-						reminder: taskTimeMode === 'deadline' && taskTimeDeadline != null,
+						reminder: taskReminder,
 					})
 					.eq('id', task.id)
 					.eq('user_id', userId);
@@ -867,10 +908,12 @@ export default function App() {
 								? taskTimeDeadline
 								: null,
 						scheduleMode: taskTimeMode,
+						reminderEnabled: taskReminder,
 					});
 				} catch {
 					/* ignore */
 				}
+				notifyTasksUpdated();
 			})();
 		}
 	};
@@ -930,6 +973,7 @@ export default function App() {
 				} catch {
 					/* ignore */
 				}
+				notifyTasksUpdated();
 			})();
 		}
 	};
@@ -946,6 +990,13 @@ export default function App() {
 			}),
 		);
 		if (task?.id && userId) {
+			try {
+				if (window.localStorage.getItem(SELECTED_TASK_ID_KEY) === task.id) {
+					persistSelectedTimerTask(null, null);
+				}
+			} catch {
+				/* ignore */
+			}
 			void (async () => {
 				try {
 					await deleteRemindersForTask(userId, task.id!);
@@ -953,6 +1004,8 @@ export default function App() {
 					/* ignore */
 				}
 				await supabase.from('tasks').delete().eq('id', task.id).eq('user_id', userId);
+				notifyTasksUpdated();
+				notifyRemindersUpdated();
 			})();
 		}
 	};
@@ -976,11 +1029,14 @@ export default function App() {
 			}),
 		);
 		if (task?.id && userId) {
-			void supabase
-				.from('tasks')
-				.update({ status: 'done' })
-				.eq('id', task.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('tasks')
+					.update({ status: 'done' })
+					.eq('id', task.id)
+					.eq('user_id', userId);
+				notifyTasksUpdated();
+			})();
 		}
 	};
 
@@ -1003,11 +1059,14 @@ export default function App() {
 			}),
 		);
 		if (task?.id && userId) {
-			void supabase
-				.from('tasks')
-				.update({ status: 'pending' })
-				.eq('id', task.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('tasks')
+					.update({ status: 'pending' })
+					.eq('id', task.id)
+					.eq('user_id', userId);
+				notifyTasksUpdated();
+			})();
 		}
 	};
 
@@ -1070,11 +1129,14 @@ export default function App() {
 		setProjectTimeModalOpen(false);
 		setEditingProjectTimeIdx(null);
 		if (project?.id && userId) {
-			void supabase
-				.from('projects')
-				.update({ time_assigned_minutes: Math.round(projectTimeTotalHours * 60) })
-				.eq('id', project.id)
-				.eq('user_id', userId);
+			void (async () => {
+				await supabase
+					.from('projects')
+					.update({ time_assigned_minutes: Math.round(projectTimeTotalHours * 60) })
+					.eq('id', project.id)
+					.eq('user_id', userId);
+				notifyTasksUpdated();
+			})();
 		}
 	};
 
@@ -1631,159 +1693,109 @@ export default function App() {
 								</Modal>
 
 							{/* Modal for editing project */}
-							<Modal
-								open={editProjectOpen}
-								onClose={() => setEditProjectOpen(false)}
-								sx={{
-									zIndex: 1400,
-									p: 0,
-									m: 0,
-									display: 'flex',
-									alignItems: 'flex-start',
-									justifyContent: 'flex-end',
-								}}
-								slotProps={{
-									backdrop: {
-										sx: {
-											background: 'rgba(0,0,0,0.12)',
-											backdropFilter: 'blur(2px)',
-										},
-									},
-								}}
-							>
-								<SlideSheet>
-									<Box sx={{ p: 4, flex: 1, overflowY: 'auto' }}>
-										<Typography level="h4" sx={{ mb: 3, color: '#fff' }}>
-											Edit Project
-										</Typography>
+							<Modal open={editProjectOpen} onClose={closeEditProjectModal}>
+								<ModalDialog
+									sx={{
+										...kronaModalDialogSx,
+										position: 'relative',
+										px: { xs: '20px', sm: '24px' },
+										py: '18px',
+									}}
+								>
+									<IconButton
+										size="sm"
+										aria-label="Close"
+										onClick={closeEditProjectModal}
+										sx={kronaModalCloseButtonSx}
+									>
+										<X size={18} />
+									</IconButton>
+									<Typography
+										level="h4"
+										sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
+									>
+										Edit project
+									</Typography>
+									<FormControl
+										sx={{ mb: 1.25 }}
+										error={Boolean(editProjectFormErrors.name)}
+									>
+										<FormLabel sx={{ color: 'var(--krona-text)' }}>
+											Project name
+										</FormLabel>
 										<Input
 											placeholder="Project name"
 											value={editingProjectName}
-											onChange={(e) => setEditingProjectName(e.target.value)}
-											sx={{
-												mb: 2,
-												bgcolor: 'transparent',
-												border: '1px solid var(--krona-input-border)',
-												borderRadius: '110px',
-												height: '48px',
-												color: '#fff',
-												'& input': { color: '#fff' },
-												'& input::placeholder': {
-													color: 'rgba(255,255,255,0.64)',
-												},
+											onChange={(e) => {
+												setEditingProjectName(e.target.value);
+												if (editProjectFormErrors.name) {
+													setEditProjectFormErrors({});
+												}
 											}}
-											autoFocus
 											onKeyDown={(e) => {
 												if (e.key === 'Enter') handleSaveProjectEdit();
 											}}
+											autoFocus
+											sx={kronaInputSx}
 										/>
-										<Box sx={{ mb: 2 }}>
-											<Input
-												type="date"
-												value={
-													editingProjectDeadline
-														? editingProjectDeadline.toISOString().slice(0, 10)
-														: ''
+										{editProjectFormErrors.name ? (
+											<FormHelperText>{editProjectFormErrors.name}</FormHelperText>
+										) : null}
+									</FormControl>
+									<FormControl sx={{ mb: 1.25 }}>
+										<FormLabel sx={{ color: 'var(--krona-text)' }}>
+											Deadline
+										</FormLabel>
+										<Input
+											type="date"
+											value={
+												editingProjectDeadline
+													? editingProjectDeadline.toISOString().slice(0, 10)
+													: ''
+											}
+											onChange={(e) => {
+												const value = e.target.value;
+												setEditingProjectDeadline(
+													value ? new Date(value) : null,
+												);
+												if (!value) {
+													setEditingProjectReminder(false);
 												}
-												onChange={(e) =>
-													setEditingProjectDeadline(
-														e.target.value ? new Date(e.target.value) : null,
-													)
-												}
-												startDecorator={<CalendarIcon size={18} color="#fff" />}
-												placeholder="Deadline"
-												sx={{
-													bgcolor: 'transparent',
-													border: '1px solid var(--krona-input-border)',
-													borderRadius: '110px',
-													height: '48px',
-													color: '#fff',
-													'& input': { color: '#fff' },
-													'& input::placeholder': {
-														color: 'rgba(255,255,255,0.64)',
-													},
-												}}
-											/>
-										</Box>
-										<Box
-											sx={{
-												mb: 3,
-												display: 'flex',
-												alignItems: 'center',
-												gap: 1,
 											}}
+											sx={kronaInputSx}
+										/>
+									</FormControl>
+									<Box
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											gap: 1,
+											mb: 1.25,
+										}}
+									>
+										<Checkbox
+											checked={editingProjectReminder}
+											disabled={!editingProjectDeadline}
+											onChange={(e) =>
+												setEditingProjectReminder(e.target.checked)
+											}
+											sx={{ color: 'var(--krona-text)' }}
+										/>
+										<Typography
+											level="body-sm"
+											sx={{ color: 'var(--krona-text)' }}
 										>
-											<Checkbox
-												checked={editingProjectReminder}
-												onChange={(e) =>
-													setEditingProjectReminder(e.target.checked)
-												}
-												size="sm"
-											/>
-											<Typography level="body-md" sx={{ color: '#fff' }}>
-												Add to Reminders
-											</Typography>
-										</Box>
-										<Box
-											sx={{
-												display: 'flex',
-												flexDirection: 'column',
-												gap: 1.5,
-												mt: 4,
-											}}
-										>
-											<Button
-												variant="solid"
-												onClick={handleSaveProjectEdit}
-												disabled={!editingProjectName.trim()}
-												fullWidth
-												sx={{
-													background: 'var(--krona-accent-gradient)',
-													color: '#fff',
-													borderRadius: '110px',
-													height: '48px',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-background: 'var(--krona-accent-gradient-hover)',
-},
-													'&:disabled': {
-														backgroundColor: 'rgba(96,97,243,0.5)',
-													},
-												}}
-											>
-												Save
-											</Button>
-											<Button
-												variant="plain"
-												color="neutral"
-												onClick={() => setEditProjectOpen(false)}
-												fullWidth
-												sx={{
-													color: '#fff !important',
-													borderRadius: '110px',
-													height: '48px',
-													fontSize: 16,
-													fontWeight: 500,
-													textTransform: 'none',
-													'&:hover': {
-														bgcolor: 'rgba(255,255,255,0.08)',
-														color: '#fff !important',
-													},
-													'&:active': {
-														color: '#fff !important',
-													},
-													'&:focus': {
-														color: '#fff !important',
-													},
-												}}
-											>
-												Cancel
-											</Button>
-										</Box>
+											Add to reminders
+										</Typography>
 									</Box>
-								</SlideSheet>
+									<Button
+										fullWidth
+										onClick={handleSaveProjectEdit}
+										sx={kronaPrimaryButtonSx}
+									>
+										Save changes
+									</Button>
+								</ModalDialog>
 							</Modal>
 
 							{/* Task Time Modal */}

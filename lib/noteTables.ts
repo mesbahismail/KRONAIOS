@@ -125,10 +125,7 @@ export function serializeNoteContentBlocks(blocks: NoteContentBlock[]): string {
 			parts.push(tableRowsToMarkdown(block.rows));
 		}
 	}
-	return parts
-		.join('\n\n')
-		.replace(/\n{3,}/g, '\n\n')
-		.replace(/\s+$/, '');
+	return parts.join('\n\n').replace(/\n{3,}/g, '\n\n');
 }
 
 export function insertTableBlock(
