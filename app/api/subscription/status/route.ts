@@ -4,6 +4,7 @@ import {
 	fetchUserAccessContextForUser,
 	userHasAppAccess,
 } from '@/lib/access';
+import { getAccessBlockReason } from '@/lib/subscription';
 import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -20,9 +21,12 @@ export async function GET() {
 
 	const access = await fetchUserAccessContextForUser(supabase, user);
 
+	const blockReason = getAccessBlockReason(access.subscription);
+
 	return NextResponse.json({
 		hasAccess: userHasAppAccess(access),
 		role: access.role,
 		admin: userIsAdmin({ email: access.email, role: access.role }),
+		blockReason: blockReason === 'none' ? null : blockReason,
 	});
 }

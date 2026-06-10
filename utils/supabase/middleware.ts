@@ -6,7 +6,7 @@ import {
 } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
 import { hasBirthday } from '@/lib/profileBirthday';
-import { isPostCheckoutReturn } from '@/lib/subscription';
+import { getAccessBlockReason, isPostCheckoutReturn } from '@/lib/subscription';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
@@ -115,6 +115,9 @@ export async function updateSession(request: NextRequest) {
 
 		let hasAccess = false;
 		let isAdmin = false;
+		let accessBlockReason = 'no_subscription' as ReturnType<
+			typeof getAccessBlockReason
+		>;
 
 		if (user) {
 			try {
@@ -126,6 +129,7 @@ export async function updateSession(request: NextRequest) {
 					email: accessContext.email,
 					role: accessContext.role,
 				});
+				accessBlockReason = getAccessBlockReason(accessContext.subscription);
 				hasAccess = userHasAppAccess(accessContext);
 			} catch (err) {
 				console.warn('[middleware] access lookup failed:', err);
@@ -133,6 +137,11 @@ export async function updateSession(request: NextRequest) {
 				hasAccess = isAdmin;
 			}
 		}
+
+		const settingsSubscriptionTab =
+			pathname.startsWith('/settings') &&
+			(request.nextUrl.searchParams.get('tab') === 'subscription' ||
+				request.nextUrl.searchParams.get('tab') === 'plans');
 
 		const postCheckoutReturn = isPostCheckoutReturn(
 			pathname,
@@ -206,11 +215,14 @@ export async function updateSession(request: NextRequest) {
 			user &&
 			!hasAccess &&
 			!pathStartsWith(pathname, SUBSCRIPTION_EXEMPT_PREFIXES) &&
+			!settingsSubscriptionTab &&
 			!postCheckoutReturn
 		) {
-			const redirect = NextResponse.redirect(
-				new URL('/subscribe', request.nextUrl.origin),
-			);
+			const subscribeUrl = new URL('/subscribe', request.nextUrl.origin);
+			if (accessBlockReason !== 'none') {
+				subscribeUrl.searchParams.set('reason', accessBlockReason);
+			}
+			const redirect = NextResponse.redirect(subscribeUrl);
 			copyCookies(supabaseResponse, redirect);
 			return redirect;
 		}

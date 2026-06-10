@@ -264,7 +264,7 @@ export const kronaModalCloseButtonSx: SxProps = {
 export const kronaSettingsNavListSx: SxProps = {
 	'--ListItem-paddingY': '6px',
 	gap: 1,
-	px: 0,
+	px: '24px',
 	bgcolor: 'transparent',
 	border: 'none',
 	boxShadow: 'none',
@@ -411,32 +411,36 @@ export const kronaNavTimerTaskBadgeSx: SxProps = {
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	...kronaControlTextSx,
+	width: '100%',
 	borderRadius: '999px',
 	fontWeight: 600,
 	py: 1.5,
 	px: 2,
 	boxShadow: 'none !important',
 	outline: 'none',
-	border: '1px solid transparent',
+	border: 'none',
 	boxSizing: 'border-box',
+	overflow: 'hidden',
 	color: selected ? '#fff' : 'var(--krona-text)',
 	background: selected ? 'var(--krona-accent-gradient)' : 'transparent',
+	backgroundClip: 'border-box',
+	'&::before': {
+		display: 'none',
+	},
 	'&:hover': {
 		background: selected
 			? 'var(--krona-accent-gradient-hover)'
 			: 'rgba(255, 255, 255, 0.08)',
-		border: selected
-			? '1px solid transparent'
-			: '1px solid rgba(255, 255, 255, 0.16)',
+		border: 'none',
 		boxShadow: 'none',
 	},
 	'&.Mui-selected': {
-		border: '1px solid transparent',
+		border: 'none',
 		boxShadow: 'none',
 		background: 'var(--krona-accent-gradient)',
 	},
 	'&.Mui-selected:hover': {
-		border: '1px solid transparent',
+		border: 'none',
 		boxShadow: 'none',
 		background: 'var(--krona-accent-gradient-hover)',
 	},
@@ -559,6 +563,7 @@ export const kronaTabBarSx: SxProps = {
 	p: 0.5,
 	boxSizing: 'border-box',
 	minHeight: 'calc(var(--krona-control-height) + 4px)',
+	overflow: 'hidden',
 };
 
 /** Pill tab inside `kronaTabBarSx` — white label on gradient when active. */
@@ -567,6 +572,7 @@ export const kronaTabButtonSx = (active: boolean): SxProps => ({
 	flex: 1,
 	minWidth: 0,
 	border: 'none',
+	outline: 'none',
 	cursor: 'pointer',
 	fontWeight: 600,
 	borderRadius: '999px',
@@ -574,11 +580,15 @@ export const kronaTabButtonSx = (active: boolean): SxProps => ({
 	fontFamily: 'Poppins, sans-serif',
 	color: active ? '#fff' : 'var(--krona-text)',
 	background: active ? 'var(--krona-accent-gradient)' : 'transparent',
+	backgroundClip: 'border-box',
+	boxShadow: 'none',
 	transition: 'background 0.2s, color 0.2s',
 	'&:hover': {
 		background: active
 			? 'var(--krona-accent-gradient-hover)'
 			: 'var(--krona-secondary-bg)',
+		border: 'none',
+		boxShadow: 'none',
 	},
 });
 

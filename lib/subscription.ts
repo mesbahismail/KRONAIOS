@@ -33,27 +33,78 @@ export type SubscriptionAccessFields = Pick<
 	'status' | 'trial_ends_at' | 'current_period_end' | 'ends_at'
 >;
 
-/** Whether the user may use the app (admin, trial, or paid period). */
+export type AccessBlockReason =
+	| 'none'
+	| 'no_subscription'
+	| 'trial_expired'
+	| 'payment_required'
+	| 'subscription_ended';
+
+/** Why a signed-in user cannot use the app (for subscribe page + middleware). */
+export function getAccessBlockReason(
+	sub: SubscriptionAccessFields | null | undefined,
+	nowMs = Date.now(),
+): AccessBlockReason {
+	if (!sub || sub.status === 'inactive') {
+		return 'no_subscription';
+	}
+
+	if (sub.status === 'past_due') {
+		return 'payment_required';
+	}
+
+	if (sub.status === 'expired' || sub.status === 'paused') {
+		return 'subscription_ended';
+	}
+
+	if (sub.status === 'trialing') {
+		if (!periodStillValid(sub.trial_ends_at, nowMs)) {
+			return 'trial_expired';
+		}
+		return 'none';
+	}
+
+	if (sub.status === 'active') {
+		const periodEnd = sub.current_period_end ?? sub.trial_ends_at;
+		if (!periodStillValid(periodEnd, nowMs)) {
+			return 'payment_required';
+		}
+		return 'none';
+	}
+
+	if (sub.status === 'cancelled') {
+		const periodEnd = sub.ends_at ?? sub.current_period_end;
+		if (!periodStillValid(periodEnd, nowMs)) {
+			return 'subscription_ended';
+		}
+		return 'none';
+	}
+
+	return 'no_subscription';
+}
+
+/** Whether the user may use the app (admin, active trial, or paid period). */
 export function hasAppAccess(
 	sub: SubscriptionAccessFields | null | undefined,
 	role?: UserRole | string | null,
 ): boolean {
 	if (isAdminRole(role)) return true;
-	if (!sub) return false;
+	return getAccessBlockReason(sub) === 'none';
+}
 
-	const nowMs = Date.now();
-	const periodEnd =
-		sub.trial_ends_at ?? sub.current_period_end ?? sub.ends_at;
-
-	if (sub.status === 'trialing' || sub.status === 'active') {
-		return periodStillValid(periodEnd, nowMs);
+export function accessBlockReasonLabel(reason: AccessBlockReason): string {
+	switch (reason) {
+		case 'trial_expired':
+			return 'Your free trial has ended';
+		case 'payment_required':
+			return 'Payment required';
+		case 'subscription_ended':
+			return 'Subscription ended';
+		case 'no_subscription':
+			return 'Subscription required';
+		default:
+			return '';
 	}
-
-	if (sub.status === 'cancelled' || sub.status === 'past_due') {
-		return periodStillValid(periodEnd, nowMs);
-	}
-
-	return false;
 }
 
 export function mapLemonSubscriptionStatus(

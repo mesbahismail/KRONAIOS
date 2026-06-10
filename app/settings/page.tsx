@@ -13,13 +13,10 @@ import ListItemButton from '@mui/joy/ListItemButton';
 import ListItemDecorator from '@mui/joy/ListItemDecorator';
 import ListItemContent from '@mui/joy/ListItemContent';
 import Avatar from '@mui/joy/Avatar';
-import Chip from '@mui/joy/Chip';
 import Sheet from '@mui/joy/Sheet';
 import IconButton from '@mui/joy/IconButton';
 import ToggleButtonGroup from '@mui/joy/ToggleButtonGroup';
 import Input from '@mui/joy/Input';
-import Card from '@mui/joy/Card';
-import CardContent from '@mui/joy/CardContent';
 import Switch from '@mui/joy/Switch';
 import Divider from '@mui/joy/Divider';
 
@@ -48,16 +45,14 @@ import {
 } from '@/lib/userAppSettings';
 import { hydratePomodoroPreferencesFromDb } from '@/lib/pomodoroPreferences';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import {
 	Sun,
 	MoonIcon,
 	Settings as SettingsIcon,
 	CreditCard,
 	User,
-	Check,
 	X,
-	Crown,
-	Zap,
 	Bell,
 	Clock3,
 	Palette,
@@ -131,48 +126,6 @@ function OpenSettingsTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
 	return null;
 }
 
-// Mock user data - Replace with actual user context/API
-const currentUser = {
-	plan: 'free', // "free" or "premium"
-	billingCycle: 'monthly', // "monthly" or "yearly"
-};
-
-const plans = {
-	free: {
-		name: 'Free',
-		price: { monthly: 0, yearly: 0 },
-		icon: <Zap size={24} />,
-		color: '#94a3b8',
-		features: [
-			{ name: 'Basic timer tracking', included: true },
-			{ name: 'Up to 3 projects', included: true },
-			{ name: 'Basic analytics', included: true },
-			{ name: 'Unlimited projects', included: false },
-			{ name: 'Advanced analytics', included: false },
-			{ name: 'Invoice generation', included: false },
-			{ name: 'Financial tracking', included: false },
-			{ name: 'Priority support', included: false },
-		],
-	},
-	premium: {
-		name: 'Premium',
-		price: { monthly: 6, yearly: 60 },
-		icon: <Crown size={24} />,
-		color: '#6366f1',
-		features: [
-			{ name: 'Basic timer tracking', included: true },
-			{ name: 'Unlimited projects', included: true },
-			{ name: 'Advanced analytics & insights', included: true },
-			{ name: 'Invoice generation & management', included: true },
-			{ name: 'Financial tracking & reports', included: true },
-			{ name: 'Custom routines & templates', included: true },
-			{ name: 'Priority customer support', included: true },
-			{ name: 'Custom branding options', included: true },
-			{ name: 'Export data (CSV, PDF)', included: true },
-		],
-	},
-};
-
 export default function App() {
 	const router = useRouter();
 	const [tab, setTab] = React.useState(0);
@@ -181,10 +134,6 @@ export default function App() {
 	const [password, setPassword] = React.useState('');
 	const [background, setBackground] = React.useState('default');
 	const [colorMode, setColorMode] = React.useState<'light' | 'dark'>('light'); // Rename from theme to colorMode
-	const [billingCycle, setBillingCycle] = React.useState<'monthly' | 'yearly'>(
-		currentUser.billingCycle as 'monthly' | 'yearly',
-	);
-	const [currentPlan, setCurrentPlan] = React.useState(currentUser.plan);
 	const { durations, setDurations } = usePomodoroTimer();
 
 	// Notification settings
@@ -340,10 +289,6 @@ export default function App() {
 		durations.longBreakMinutes,
 	]);
 
-	const handleUpgrade = (plan: string) => {
-		console.log(`Upgrading to ${plan} - ${billingCycle}`);
-	};
-
 	const handleSaveTimerSettings = () => {
 		setDurations({
 			workMinutes: Math.max(1, Number(workMinutes) || 1),
@@ -393,13 +338,6 @@ export default function App() {
 	const handleToggle = (
 		setter: React.Dispatch<React.SetStateAction<boolean>>,
 	) => setter((v) => !v);
-
-	const savings =
-		billingCycle === 'yearly'
-			? ((plans.premium.price.monthly * 12 - plans.premium.price.yearly) /
-					(plans.premium.price.monthly * 12)) *
-				100
-			: 0;
 
 	const backgrounds = [
 		{ id: 'default', name: 'Default', preview: '/backgrounds/default.jpg' },
@@ -480,7 +418,10 @@ export default function App() {
 						>
 							<List sx={kronaSettingsNavListSx}>
 								{SETTINGS_TABS.map((tabItem, idx) => (
-									<ListItem key={tabItem.label} sx={{ p: 0 }}>
+									<ListItem
+										key={tabItem.label}
+										sx={{ p: 0, borderRadius: '999px', overflow: 'hidden' }}
+									>
 										<ListItemButton
 											selected={tab === idx}
 											onClick={() => setTab(idx)}
@@ -488,6 +429,7 @@ export default function App() {
 												...kronaSettingsTabButtonSx(tab === idx),
 												py: 1.65,
 												fontSize: 'calc(var(--krona-control-font-size) * 1.1)',
+												'--ListItemButton-radius': '999px',
 											}}
 										>
 											<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
@@ -696,400 +638,8 @@ export default function App() {
 								</>
 							)}
 
-							{/* Plans Tab */}
-							{tab === 1 && (
-								<>
-									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
-										Plans & Subscription
-									</Typography>
-
-									<Box
-										sx={{
-											p: 2,
-											bgcolor: 'rgba(99, 102, 241, 0.15)',
-											borderRadius: '20px', // Fully round
-											border: '1px solid rgba(99, 102, 241, 0.3)',
-											mb: 2,
-										}}
-									>
-										<Typography level="body-md" sx={{ color: '#fff' }}>
-											Current Plan:{' '}
-											<b>
-												{currentPlan === 'free' ? 'Free' : 'Premium'} (
-												{billingCycle === 'monthly' ? 'Monthly' : 'Yearly'})
-											</b>
-										</Typography>
-									</Box>
-
-									<Box
-										sx={{
-											display: 'flex',
-											alignItems: 'center',
-											justifyContent: 'center',
-											gap: 2,
-											p: 1,
-											bgcolor: 'rgba(255,255,255,0.08)',
-											borderRadius: '50px', // Fully round pill shape
-											width: 'fit-content',
-											mx: 'auto',
-											mb: 3,
-										}}
-									>
-										<Typography
-											level="body-md"
-											sx={{
-												color:
-													billingCycle === 'monthly'
-														? '#fff'
-														: 'rgba(255,255,255,0.5)',
-												fontWeight: billingCycle === 'monthly' ? 600 : 400,
-												transition: 'all 0.2s',
-											}}
-										>
-											Monthly
-										</Typography>
-										<Switch
-											checked={billingCycle === 'yearly'}
-											onChange={(e) =>
-												setBillingCycle(e.target.checked ? 'yearly' : 'monthly')
-											}
-											sx={{
-												'--Switch-trackWidth': '48px',
-												'--Switch-trackHeight': '24px',
-												'--Switch-trackRadius': '24px', // Fully round
-											}}
-										/>
-										<Typography
-											component="div"
-											level="body-md"
-											sx={{
-												color:
-													billingCycle === 'yearly'
-														? '#fff'
-														: 'rgba(255,255,255,0.5)',
-												fontWeight: billingCycle === 'yearly' ? 600 : 400,
-												transition: 'all 0.2s',
-												display: 'flex',
-												alignItems: 'center',
-												gap: 1,
-											}}
-										>
-											Yearly
-											{billingCycle === 'yearly' && (
-												<Chip
-													size="sm"
-													sx={{
-														bgcolor: '#10b981',
-														color: '#fff',
-														fontWeight: 700,
-														fontSize: '0.75rem',
-														borderRadius: '50px', // Fully round
-													}}
-												>
-													Save {Math.round(savings)}%
-												</Chip>
-											)}
-										</Typography>
-									</Box>
-
-									<Box
-										sx={{
-											display: 'grid',
-											gridTemplateColumns: '1fr 1fr',
-											gap: 3,
-										}}
-									>
-										{/* Free Plan */}
-										<Card
-											variant="outlined"
-											sx={{
-												bgcolor: 'rgba(255,255,255,0.04)',
-												borderColor:
-													currentPlan === 'free'
-														? plans.free.color
-														: 'rgba(255,255,255,0.1)',
-												borderWidth: currentPlan === 'free' ? 2 : 1,
-												borderRadius: '24px', // Fully round
-												p: 2,
-												position: 'relative',
-												transition: 'all 0.3s',
-												'&:hover': {
-													borderColor: plans.free.color,
-													transform: 'translateY(-4px)',
-												},
-											}}
-										>
-											{currentPlan === 'free' && (
-												<Chip
-													size="sm"
-													sx={{
-														position: 'absolute',
-														top: -12,
-														right: 16,
-														bgcolor: plans.free.color,
-														color: '#fff',
-														fontWeight: 700,
-														borderRadius: '50px', // Fully round
-													}}
-												>
-													Current
-												</Chip>
-											)}
-											<CardContent>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 1.5,
-														mb: 2,
-													}}
-												>
-													<Box
-														sx={{
-															p: 1,
-															borderRadius: '50%', // Fully round icon
-															bgcolor: `${plans.free.color}30`,
-															color: plans.free.color,
-															display: 'flex',
-														}}
-													>
-														{plans.free.icon}
-													</Box>
-													<Typography
-														level="h3"
-														sx={{ fontWeight: 700, color: '#fff' }}
-													>
-														{plans.free.name}
-													</Typography>
-												</Box>
-
-												<Box sx={{ mb: 2 }}>
-													<Typography
-														level="h1"
-														sx={{
-															fontWeight: 800,
-															fontSize: '2.5rem',
-															display: 'flex',
-															alignItems: 'baseline',
-															gap: 0.5,
-															color: '#fff',
-														}}
-													>
-														$0
-														<Typography
-															level="body-md"
-															sx={{ color: 'rgba(255,255,255,0.5)' }}
-														>
-															/month
-														</Typography>
-													</Typography>
-												</Box>
-
-												<Button
-													fullWidth
-													disabled={currentPlan === 'free'}
-													sx={{
-														borderRadius: '50px', // Fully round button
-														height: 44,
-														fontWeight: 600,
-														mb: 2,
-														bgcolor:
-															currentPlan === 'free'
-																? 'rgba(255,255,255,0.1)'
-																: plans.free.color,
-														color: '#fff',
-														'&:hover': {
-															bgcolor:
-																currentPlan === 'free'
-																	? 'rgba(255,255,255,0.1)'
-																	: `${plans.free.color}dd`,
-														},
-													}}
-												>
-													{currentPlan === 'free'
-														? 'Current Plan'
-														: 'Downgrade'}
-												</Button>
-
-												<List sx={{ gap: 1, '--ListItem-paddingY': '4px' }}>
-													{plans.free.features.map((feature, idx) => (
-														<ListItem key={idx} sx={{ gap: 1, p: 0 }}>
-															<ListItemDecorator
-																sx={{
-																	minWidth: 20,
-																	color: feature.included
-																		? '#10b981'
-																		: 'rgba(255,255,255,0.3)',
-																}}
-															>
-																{feature.included ? (
-																	<Check size={16} />
-																) : (
-																	<X size={16} />
-																)}
-															</ListItemDecorator>
-															<Typography
-																level="body-sm"
-																sx={{
-																	color: feature.included
-																		? 'rgba(255,255,255,0.9)'
-																		: 'rgba(255,255,255,0.4)',
-																	textDecoration: feature.included
-																		? 'none'
-																		: 'line-through',
-																}}
-															>
-																{feature.name}
-															</Typography>
-														</ListItem>
-													))}
-												</List>
-											</CardContent>
-										</Card>
-
-										{/* Premium Plan */}
-										<Card
-											variant="outlined"
-											sx={{
-												bgcolor: 'rgba(99, 102, 241, 0.1)',
-												borderColor:
-													currentPlan === 'premium'
-														? plans.premium.color
-														: 'rgba(99, 102, 241, 0.3)',
-												borderWidth: 2,
-												borderRadius: '24px', // Fully round
-												p: 2,
-												position: 'relative',
-												transition: 'all 0.3s',
-												'&:hover': {
-													borderColor: plans.premium.color,
-													transform: 'translateY(-4px)',
-												},
-											}}
-										>
-											<Chip
-												size="sm"
-												sx={{
-													position: 'absolute',
-													top: -12,
-													right: 16,
-													bgcolor: plans.premium.color,
-													color: '#fff',
-													fontWeight: 700,
-													borderRadius: '50px', // Fully round
-												}}
-											>
-												{currentPlan === 'premium' ? 'Current' : 'Popular'}
-											</Chip>
-											<CardContent>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 1.5,
-														mb: 2,
-													}}
-												>
-													<Box
-														sx={{
-															p: 1,
-															borderRadius: '50%', // Fully round icon
-															bgcolor: plans.premium.color,
-															color: '#fff',
-															display: 'flex',
-														}}
-													>
-														{plans.premium.icon}
-													</Box>
-													<Typography
-														level="h3"
-														sx={{ fontWeight: 700, color: '#fff' }}
-													>
-														{plans.premium.name}
-													</Typography>
-												</Box>
-
-												<Box sx={{ mb: 2 }}>
-													<Typography
-														level="h1"
-														sx={{
-															fontWeight: 800,
-															fontSize: '2.5rem',
-															display: 'flex',
-															alignItems: 'baseline',
-															gap: 0.5,
-															color: '#fff',
-														}}
-													>
-														${billingCycle === 'yearly' ? '5' : '6'}
-														<Typography
-															level="body-md"
-															sx={{ color: 'rgba(255,255,255,0.5)' }}
-														>
-															/month
-														</Typography>
-													</Typography>
-													<Typography
-														level="body-sm"
-														sx={{ color: 'rgba(255,255,255,0.6)' }}
-													>
-														{billingCycle === 'yearly'
-															? 'Billed $60 annually'
-															: 'Billed monthly'}
-													</Typography>
-												</Box>
-
-												<Button
-													fullWidth
-													disabled={currentPlan === 'premium'}
-													onClick={() => handleUpgrade('premium')}
-													sx={{
-														borderRadius: '50px', // Fully round button
-														height: 44,
-														fontWeight: 600,
-														mb: 2,
-														bgcolor: plans.premium.color,
-														color: '#fff',
-														'&:hover': {
-															bgcolor: `${plans.premium.color}dd`,
-														},
-														'&:disabled': {
-															bgcolor: 'rgba(255,255,255,0.1)',
-															color: 'rgba(255,255,255,0.5)',
-														},
-													}}
-												>
-													{currentPlan === 'premium'
-														? 'Current Plan'
-														: 'Upgrade'}
-												</Button>
-
-												<List sx={{ gap: 1, '--ListItem-paddingY': '4px' }}>
-													{plans.premium.features.map((feature, idx) => (
-														<ListItem key={idx} sx={{ gap: 1, p: 0 }}>
-															<ListItemDecorator
-																sx={{
-																	minWidth: 20,
-																	color: '#10b981',
-																}}
-															>
-																<Check size={16} />
-															</ListItemDecorator>
-															<Typography
-																level="body-sm"
-																sx={{ color: 'rgba(255,255,255,0.9)' }}
-															>
-																{feature.name}
-															</Typography>
-														</ListItem>
-													))}
-												</List>
-											</CardContent>
-										</Card>
-									</Box>
-								</>
-							)}
-
+							{/* My Subscription Tab */}
+							{tab === 1 && <SubscriptionPanel />}
 							{/* Account Tab */}
 							{tab === 2 && (
 								<>

@@ -1,0 +1,315 @@
+'use client';
+
+import * as React from 'react';
+import Box from '@mui/joy/Box';
+import Button from '@mui/joy/Button';
+import Chip from '@mui/joy/Chip';
+import Divider from '@mui/joy/Divider';
+import Typography from '@mui/joy/Typography';
+import { CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import {
+	kronaPrimaryButtonSx,
+	kronaSecondaryButtonSx,
+} from '@/lib/kronaStyles';
+import type { SubscriptionStatus } from '@/lib/subscription';
+import { subscriptionStatusChipColor } from '@/lib/subscriptionDisplay';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+
+type SubscriptionDetails = {
+	isAdmin: boolean;
+	hasAccess: boolean;
+	planName: string;
+	status: SubscriptionStatus;
+	statusLabel: string;
+	nextPaymentLabel: string;
+	nextPaymentDateFormatted: string;
+	paymentMethod: string;
+	portalUrl: string | null;
+	updatePaymentUrl: string | null;
+	checkoutUrl: string | null;
+};
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+	return (
+		<Box
+			sx={{
+				display: 'flex',
+				alignItems: 'flex-start',
+				justifyContent: 'space-between',
+				gap: 2,
+				py: 1.25,
+			}}
+		>
+			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+				{label}
+			</Typography>
+			<Typography
+				level="body-sm"
+				sx={{
+					color: 'var(--krona-text)',
+					fontWeight: 600,
+					textAlign: 'right',
+				}}
+			>
+				{value}
+			</Typography>
+		</Box>
+	);
+}
+
+export default function SubscriptionPanel() {
+	const [loading, setLoading] = React.useState(true);
+	const [refreshing, setRefreshing] = React.useState(false);
+	const [details, setDetails] = React.useState<SubscriptionDetails | null>(null);
+
+	const loadDetails = React.useCallback(async () => {
+		const res = await fetch('/api/subscription/details', {
+			cache: 'no-store',
+			credentials: 'same-origin',
+		});
+		if (!res.ok) {
+			throw new Error('Could not load subscription details.');
+		}
+		return (await res.json()) as SubscriptionDetails;
+	}, []);
+
+	React.useEffect(() => {
+		void (async () => {
+			try {
+				setDetails(await loadDetails());
+			} catch {
+				showKronaError('Could not load your subscription.');
+			} finally {
+				setLoading(false);
+			}
+		})();
+	}, [loadDetails]);
+
+	const handleRefresh = async () => {
+		setRefreshing(true);
+		try {
+			const syncRes = await fetch('/api/subscription/sync', {
+				method: 'POST',
+				credentials: 'same-origin',
+			});
+			if (!syncRes.ok && syncRes.status !== 401) {
+				throw new Error('Sync failed');
+			}
+			setDetails(await loadDetails());
+			showKronaSuccess('Subscription refreshed.');
+		} catch {
+			showKronaError('Could not refresh subscription. Try again in a moment.');
+		} finally {
+			setRefreshing(false);
+		}
+	};
+
+	if (loading) {
+		return (
+			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+				Loading subscription…
+			</Typography>
+		);
+	}
+
+	if (!details) {
+		return (
+			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+				Subscription details are unavailable right now.
+			</Typography>
+		);
+	}
+
+	const hasPaidSubscription =
+		details.isAdmin ||
+		(details.status !== 'inactive' && details.status !== 'expired');
+	const manageUrl = details.portalUrl;
+	const paymentUrl = details.updatePaymentUrl ?? details.portalUrl;
+
+	return (
+		<>
+			<Box
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'space-between',
+					gap: 2,
+					mb: 2,
+					flexWrap: 'wrap',
+				}}
+			>
+				<Typography level="h4" sx={{ color: 'var(--krona-text)' }}>
+					My Subscription
+				</Typography>
+				<Button
+					size="sm"
+					variant="outlined"
+					startDecorator={<RefreshCw size={16} />}
+					loading={refreshing}
+					onClick={() => void handleRefresh()}
+					sx={kronaSecondaryButtonSx}
+				>
+					Refresh
+				</Button>
+			</Box>
+
+			<Box
+				sx={{
+					p: 2.5,
+					borderRadius: '20px',
+					border: '1px solid var(--krona-surface-border)',
+					bgcolor: 'var(--krona-widget-bg)',
+					mb: 2,
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'space-between',
+						gap: 2,
+						mb: 2,
+						flexWrap: 'wrap',
+					}}
+				>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								width: 40,
+								height: 40,
+								borderRadius: '12px',
+								bgcolor: 'rgba(99, 102, 241, 0.16)',
+								color: 'var(--krona-text)',
+							}}
+						>
+							<CreditCard size={20} aria-hidden />
+						</Box>
+						<Box>
+							<Typography
+								level="title-md"
+								sx={{ color: 'var(--krona-text)', fontWeight: 700 }}
+							>
+								{details.planName}
+							</Typography>
+							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+								7-day free trial · billed via Lemon Squeezy
+							</Typography>
+						</Box>
+					</Box>
+					<Chip
+						size="sm"
+						variant="soft"
+						color={subscriptionStatusChipColor(details.status)}
+						sx={{ fontWeight: 700 }}
+					>
+						{details.statusLabel}
+					</Chip>
+				</Box>
+
+				<Divider sx={{ borderColor: 'var(--krona-surface-border)', mb: 0.5 }} />
+
+				<DetailRow label="Status" value={details.statusLabel} />
+				<DetailRow
+					label={details.nextPaymentLabel}
+					value={details.nextPaymentDateFormatted}
+				/>
+				<DetailRow label="Payment method" value={details.paymentMethod} />
+
+				{hasPaidSubscription ? (
+					<Box
+						sx={{
+							display: 'flex',
+							flexDirection: { xs: 'column', sm: 'row' },
+							gap: 1,
+							mt: 2,
+						}}
+					>
+						{paymentUrl ? (
+							<Button
+								component="a"
+								href={paymentUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								endDecorator={<ExternalLink size={16} />}
+								sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
+							>
+								Update payment method
+							</Button>
+						) : null}
+						{manageUrl ? (
+							<Button
+								component="a"
+								href={manageUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								endDecorator={<ExternalLink size={16} />}
+								sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
+							>
+								Manage subscription
+							</Button>
+						) : null}
+					</Box>
+				) : details.checkoutUrl ? (
+					<Button
+						component="a"
+						href={details.checkoutUrl}
+						sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
+					>
+						Start 7-day free trial
+					</Button>
+				) : null}
+			</Box>
+
+			{hasPaidSubscription && manageUrl ? (
+				<Box
+					sx={{
+						p: 2,
+						borderRadius: '16px',
+						border: '1px solid rgba(248, 113, 113, 0.24)',
+						bgcolor: 'rgba(248, 113, 113, 0.08)',
+					}}
+				>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 1.25 }}
+					>
+						To cancel your subscription, open your Lemon Squeezy customer portal.
+						You will keep access until the end of the current billing period.
+					</Typography>
+					<Button
+						component="a"
+						href={manageUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						variant="soft"
+						color="danger"
+						endDecorator={<ExternalLink size={16} />}
+					>
+						Cancel subscription
+					</Button>
+				</Box>
+			) : null}
+
+			<Typography
+				level="body-xs"
+				sx={{ color: 'var(--krona-text-muted)', mt: 2, maxWidth: 520 }}
+			>
+				Payments and billing are securely handled by{' '}
+				<Box
+					component="a"
+					href="https://www.lemonsqueezy.com"
+					target="_blank"
+					rel="noopener noreferrer"
+					sx={{ color: 'inherit', textDecoration: 'underline' }}
+				>
+					Lemon Squeezy
+				</Box>
+				. Changes to your card or subscription may take a minute to appear here —
+				use Refresh if needed.
+			</Typography>
+		</>
+	);
+}
