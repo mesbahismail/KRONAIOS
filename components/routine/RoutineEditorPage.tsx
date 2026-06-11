@@ -38,6 +38,7 @@ import {
 import RoutineActivityEmojiPicker from '@/components/routine/RoutineActivityEmojiPicker';
 import RoutineRepeatDaysPicker from '@/components/routine/RoutineRepeatDaysPicker';
 import { notifyRoutinesUpdated } from '@/lib/kronaDataEvents';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
 	fetchUserRoutineRows,
@@ -80,7 +81,7 @@ const routineActivityInputSx = {
 		color: 'rgba(255,255,255,0.45)',
 		opacity: 1,
 	},
-	'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder': {
+	'& input:not(:placeholder-shown)::placeholder': {
 		opacity: 0,
 	},
 } as const;
@@ -122,7 +123,7 @@ function RoutineActivityNameInput({
 				onFocus={() => setFocused(true)}
 				onBlur={() => setFocused(false)}
 				variant="plain"
-				placeholder={showPlaceholder ? 'Activity' : undefined}
+				placeholder={showPlaceholder ? kronaPlaceholders.routine.activity : undefined}
 				sx={routineActivityInputSx}
 			/>
 			{!focused && repeatLabel ? (
@@ -572,6 +573,7 @@ export default function RoutineEditorPage() {
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
 						{titleEditOpen ? (
 							<Input
+								placeholder={kronaPlaceholders.routine.title}
 								value={routineTitle}
 								onChange={(e) => setRoutineTitle(e.target.value)}
 								onBlur={() => setTitleEditOpen(false)}

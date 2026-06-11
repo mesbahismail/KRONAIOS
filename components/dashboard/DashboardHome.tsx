@@ -38,6 +38,7 @@ import DashboardPerformanceWidget from '@/components/dashboard/DashboardPerforma
 import DashboardTodayProgressWidget from '@/components/dashboard/DashboardTodayProgressWidget';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaWidgetCardSx,
 	kronaDropdownControlSx,
@@ -429,7 +430,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					}
 				/>
 				<KronaSearchCreateToolbar
-					searchPlaceholder="Search for a task"
+					searchPlaceholder={kronaPlaceholders.search.tasks}
 					searchValue={taskSearch}
 					onSearchChange={setTaskSearch}
 					sx={{ mb: 3, gap: 2, flexShrink: 0 }}
@@ -518,6 +519,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.taskName)}>
 						<FormLabel sx={{ color: 'var(--krona-text)' }}>Task name</FormLabel>
 						<Input
+							placeholder={kronaPlaceholders.dashboard.taskName}
 							value={newTaskName}
 							onChange={(e) => {
 								setNewTaskName(e.target.value);
@@ -579,7 +581,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						{!editingTaskId && showNewProjectInput ? (
 							<FormControl error={Boolean(taskFormErrors.projectName)} sx={{ mt: 0.75 }}>
 								<Input
-									placeholder="Project name"
+									placeholder={kronaPlaceholders.dashboard.projectName}
 									value={newProjectName}
 									onChange={(e) => {
 										setNewProjectName(e.target.value);
@@ -634,7 +636,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 										}));
 									}
 								}}
-								placeholder="e.g. 1.5"
+								placeholder={kronaPlaceholders.dashboard.assignedHours}
 								sx={kronaInputSx}
 							/>
 							{taskFormErrors.assignedHours ? (
@@ -648,6 +650,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
 								<Input
 									type="date"
+									placeholder={kronaPlaceholders.dashboard.deadline}
 									value={newTaskDeadline}
 									onChange={(e) => {
 										const value = e.target.value;

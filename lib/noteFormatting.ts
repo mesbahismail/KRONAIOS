@@ -60,6 +60,9 @@ function applyBlockFormat(
 		selectionStart,
 		selectionEnd,
 	);
+	const collapsed = selectionStart === selectionEnd;
+	const cursorInSegment = selectionStart - lineStart;
+
 	const nextSegment = segment
 		.split('\n')
 		.map((line) => {
@@ -69,6 +72,21 @@ function applyBlockFormat(
 		})
 		.join('\n');
 	const next = text.slice(0, lineStart) + nextSegment + text.slice(lineEnd);
+
+	if (collapsed) {
+		const firstLine = nextSegment.split('\n')[0] ?? '';
+		const oldFirstLine = segment.split('\n')[0] ?? '';
+		const oldPrefixLen = oldFirstLine.length - stripBlockPrefix(oldFirstLine).length;
+		const newPrefixLen = firstLine.length - stripBlockPrefix(firstLine).length;
+		const contentOffset = Math.max(0, cursorInSegment - oldPrefixLen);
+		const cursor = lineStart + Math.min(newPrefixLen + contentOffset, firstLine.length);
+		return {
+			text: next,
+			selectionStart: cursor,
+			selectionEnd: cursor,
+		};
+	}
+
 	return {
 		text: next,
 		selectionStart: lineStart,

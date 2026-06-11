@@ -1,5 +1,6 @@
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 
 const faqs = [
 	{
@@ -52,12 +53,12 @@ export default function HelpPage() {
 						<form className="mt-4 space-y-3">
 							<input
 								type="text"
-								placeholder="Subject"
+								placeholder={kronaPlaceholders.help.subject}
 								className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
 							/>
 							<textarea
 								rows={4}
-								placeholder="What do you need help with?"
+								placeholder={kronaPlaceholders.help.message}
 								className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-white outline-none focus:border-white/40"
 							/>
 							<button

@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 
 type CompleteProfileFormProps = {
 	firstName: string;
@@ -39,7 +40,7 @@ export default function CompleteProfileForm({
 					id="first_name"
 					name="first_name"
 					defaultValue={firstName}
-					placeholder="Jon"
+					placeholder={kronaPlaceholders.auth.firstName}
 					type="text"
 					disabled={pending}
 				/>
@@ -51,7 +52,7 @@ export default function CompleteProfileForm({
 					id="last_name"
 					name="last_name"
 					defaultValue={lastName}
-					placeholder="Doe"
+					placeholder={kronaPlaceholders.auth.lastName}
 					type="text"
 					disabled={pending}
 				/>
@@ -64,6 +65,7 @@ export default function CompleteProfileForm({
 					name="birth_date"
 					required
 					type="date"
+					placeholder={kronaPlaceholders.auth.birthDate}
 					defaultValue={birthDefault}
 					disabled={pending}
 				/>

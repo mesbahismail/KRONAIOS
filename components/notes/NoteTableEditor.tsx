@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Box, IconButton, Input, Typography } from '@mui/joy';
 import { Plus, Trash2 } from 'lucide-react';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaControlTextSx,
 	kronaSecondaryIconButtonSx,
@@ -126,7 +127,11 @@ export default function NoteTableEditor({
 											onChange={(e) =>
 												updateCell(rowIndex, colIndex, e.target.value)
 											}
-											placeholder={rowIndex === 0 ? 'Header' : 'Cell'}
+											placeholder={
+												rowIndex === 0
+													? kronaPlaceholders.notes.tableHeader
+													: kronaPlaceholders.notes.tableCell
+											}
 											sx={{
 												width: '100%',
 												'--Input-radius': '0',

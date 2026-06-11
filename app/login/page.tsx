@@ -20,6 +20,7 @@ import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 import { getOAuthCallbackURL } from '@/utils/helpers';
 
@@ -235,6 +236,7 @@ export default function LoginPage() {
 										<FormLabel sx={{ color: 'var(--km-text-muted)' }}>Email</FormLabel>
 										<Input
 											type="email"
+											placeholder={kronaPlaceholders.auth.email}
 											value={email}
 											onChange={(e) => setEmail(e.target.value)}
 											required
@@ -244,6 +246,7 @@ export default function LoginPage() {
 										<FormLabel sx={{ color: 'var(--km-text-muted)' }}>Password</FormLabel>
 										<Input
 											type="password"
+											placeholder={kronaPlaceholders.auth.password}
 											value={password}
 											onChange={(e) => setPassword(e.target.value)}
 											required

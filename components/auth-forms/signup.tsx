@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
 
 interface SignUpProps {
@@ -79,7 +80,7 @@ export default function SignUp(props: SignUpProps) {
 								disabled={isCreating}
 								id="first_name"
 								name="first_name"
-								placeholder="Jon"
+								placeholder={kronaPlaceholders.auth.firstName}
 								required
 								type="text"
 								value={firstName}
@@ -94,7 +95,7 @@ export default function SignUp(props: SignUpProps) {
 								disabled={isCreating}
 								id="last_name"
 								name="last_name"
-								placeholder="Doe"
+								placeholder={kronaPlaceholders.auth.lastName}
 								required
 								type="text"
 								value={lastName}
@@ -109,7 +110,7 @@ export default function SignUp(props: SignUpProps) {
 								disabled={isCreating}
 								id="email"
 								name="email"
-								placeholder="name@example.com"
+								placeholder={kronaPlaceholders.auth.email}
 								required
 								type="email"
 								value={email}
@@ -124,6 +125,7 @@ export default function SignUp(props: SignUpProps) {
 								name="birth_date"
 								required
 								type="date"
+								placeholder={kronaPlaceholders.auth.birthDate}
 								value={birthDate}
 								onChange={(e) => setBirthDate(e.target.value)}
 							/>
@@ -134,7 +136,7 @@ export default function SignUp(props: SignUpProps) {
 								autoComplete="new-password"
 								id="password"
 								name="password"
-								placeholder="**************"
+								placeholder={kronaPlaceholders.auth.passwordMask}
 								required
 								type="password"
 								value={password}

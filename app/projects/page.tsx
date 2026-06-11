@@ -51,6 +51,7 @@ import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	SELECTED_TASK_ID_KEY,
 	persistSelectedTimerTask,
@@ -1313,7 +1314,7 @@ export default function App() {
 								) : (
 									<>
 								<KronaSearchCreateToolbar
-									searchPlaceholder="Search projects and tasks"
+									searchPlaceholder={kronaPlaceholders.search.projects}
 									searchValue={projectSearch}
 									onSearchChange={setProjectSearch}
 									createLabel="Create project"
@@ -1618,7 +1619,7 @@ export default function App() {
 												Project name
 											</FormLabel>
 											<Input
-												placeholder="Project name"
+												placeholder={kronaPlaceholders.projects.name}
 												value={newProjectName}
 												onChange={(e) => {
 													setNewProjectName(e.target.value);
@@ -1642,6 +1643,7 @@ export default function App() {
 											</FormLabel>
 											<Input
 												type="date"
+												placeholder={kronaPlaceholders.projects.deadline}
 												value={
 													newProjectDeadline
 														? newProjectDeadline.toISOString().slice(0, 10)
@@ -1724,7 +1726,7 @@ export default function App() {
 											Project name
 										</FormLabel>
 										<Input
-											placeholder="Project name"
+											placeholder={kronaPlaceholders.projects.name}
 											value={editingProjectName}
 											onChange={(e) => {
 												setEditingProjectName(e.target.value);
@@ -1748,6 +1750,7 @@ export default function App() {
 										</FormLabel>
 										<Input
 											type="date"
+											placeholder={kronaPlaceholders.projects.deadline}
 											value={
 												editingProjectDeadline
 													? editingProjectDeadline.toISOString().slice(0, 10)
@@ -1863,6 +1866,7 @@ export default function App() {
 												</FormLabel>
 												<Input
 													type="number"
+													placeholder={kronaPlaceholders.projects.totalHours}
 													value={taskTimeManualHours}
 													onChange={(e) =>
 														setTaskTimeManualHours(Number(e.target.value))
@@ -1886,6 +1890,7 @@ export default function App() {
 													<FormLabel sx={{ color: '#fff' }}>Deadline</FormLabel>
 													<Input
 														type="date"
+														placeholder={kronaPlaceholders.projects.deadline}
 														value={
 															taskTimeDeadline
 																? taskTimeDeadline.toISOString().slice(0, 10)
@@ -1917,6 +1922,7 @@ export default function App() {
 													</FormLabel>
 													<Input
 														type="number"
+														placeholder={kronaPlaceholders.projects.dailyGoal}
 														value={taskTimeDailyGoal}
 														onChange={(e) =>
 															setTaskTimeDailyGoal(Number(e.target.value))
@@ -2020,6 +2026,7 @@ background: 'var(--krona-accent-gradient-hover)',
 											</FormLabel>
 											<Input
 												type="number"
+												placeholder={kronaPlaceholders.projects.totalHours}
 												value={projectTimeTotalHours}
 												onChange={(e) =>
 													setProjectTimeTotalHours(Number(e.target.value))
@@ -2203,6 +2210,7 @@ background: 'var(--krona-accent-gradient-hover)',
 								</Box>
 								{editingHeaderTitle ? (
 									<Input
+										placeholder={kronaPlaceholders.projects.headerTitle}
 										slotProps={{ input: { ref: headerTitleInputRef } }}
 										value={headerTitleDraft}
 										onChange={(e) => setHeaderTitleDraft(e.target.value)}
@@ -2330,7 +2338,7 @@ background: 'var(--krona-accent-gradient-hover)',
 
 							<Box sx={{ ...kronaToolbarRowSx, mb: 1.5 }}>
 								<Input
-									placeholder="Task name"
+									placeholder={kronaPlaceholders.projects.taskName}
 									slotProps={{ input: { ref: addTaskInputRef } }}
 									value={newTask}
 									onChange={(e) => setNewTask(e.target.value)}
@@ -2347,7 +2355,7 @@ background: 'var(--krona-accent-gradient-hover)',
 									}}
 								/>
 								<Input
-									placeholder="Hours"
+									placeholder={kronaPlaceholders.projects.hours}
 									type="number"
 									startDecorator={
 										<Clock size={16} color="rgba(255,255,255,0.64)" />
@@ -2627,6 +2635,7 @@ function TaskItem({
 			<KronaTaskCheckbox checked={completed} onChange={onComplete} />
 			{editing ? (
 				<Input
+					placeholder={kronaPlaceholders.projects.editTask}
 					slotProps={{ input: { ref: editInputRef } }}
 					value={editingText}
 					onChange={(e) => setEditingText?.(e.target.value)}

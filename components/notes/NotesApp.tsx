@@ -27,7 +27,6 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import {
-	deriveNoteTitleFromBody,
 	getProseBody,
 	groupNotesByDate,
 	formatNoteEditorTimestamp,
@@ -41,6 +40,7 @@ import {
 import NoteChecklistPanel from '@/components/notes/NoteChecklistPanel';
 import NoteProjectTasksMenu from '@/components/notes/NoteProjectTasksMenu';
 import { notifyNotesUpdated } from '@/lib/kronaDataEvents';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	resolveProjectIdsInNoteBody,
 	syncAllProjectGroupsInNote,
@@ -247,10 +247,6 @@ export default function NotesApp() {
 	}, [activeId]);
 
 	const proseBody = React.useMemo(() => getProseBody(body), [body]);
-	const titlePlaceholder = React.useMemo(
-		() => deriveNoteTitleFromBody(body) || 'Untitled',
-		[body],
-	);
 
 	const onProseChange = (prose: string) => {
 		const next = mergeProseIntoBody(prose, body);
@@ -373,7 +369,13 @@ export default function NotesApp() {
 				>
 					<Input
 						startDecorator={<Search size={16} aria-hidden />}
-						placeholder="Search notes"
+						placeholder={kronaPlaceholders.search.notes}
+						slotProps={{
+							input: {
+								placeholder: kronaPlaceholders.search.notes,
+								'aria-label': kronaPlaceholders.search.notes,
+							},
+						}}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						sx={{
@@ -610,7 +612,13 @@ export default function NotesApp() {
 								<Box sx={{ flex: 1, minWidth: 0 }}>
 									<Input
 										className="krona-note-title"
-										placeholder={titlePlaceholder}
+										placeholder={kronaPlaceholders.notes.untitled}
+										slotProps={{
+											input: {
+												placeholder: kronaPlaceholders.notes.untitled,
+												'aria-label': 'Note title',
+											},
+										}}
 										value={title}
 										onChange={(e) => onTitleChange(e.target.value)}
 										onKeyDown={(e) => e.stopPropagation()}
@@ -631,12 +639,12 @@ export default function NotesApp() {
 												width: '100%',
 											},
 											'& input::placeholder': {
-												color: 'var(--krona-text-muted)',
+												color: 'var(--krona-note-title-placeholder-color)',
+												opacity: 1,
 											},
-											'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder':
-												{
-													opacity: 0,
-												},
+											'& input:not(:placeholder-shown)::placeholder': {
+												opacity: 0,
+											},
 										}}
 									/>
 									<Typography
@@ -666,6 +674,7 @@ export default function NotesApp() {
 								}}
 							>
 								<NoteTextFormatMenu
+									onPrepare={() => editorRef.current?.saveSelection()}
 									onFormat={(format) => editorRef.current?.applyFormat(format)}
 								/>
 								<Tooltip title="Add tasks folder or project">

@@ -53,7 +53,7 @@
 	--krona-control-height: 32px;
 	--krona-control-font-size: 14px;
 	--krona-page-nav-title-font-size: 20px;
-	--krona-note-editor-font-size: 1rem;
+	--krona-note-editor-font-size: 14px;
 	--krona-bg-gradient: linear-gradient(
 		135deg,
 		#faf8ff 0%,
@@ -64,6 +64,8 @@
 	);
 	--krona-text: #1a102e;
 	--krona-text-muted: rgba(26, 16, 46, 0.68);
+	--krona-placeholder-color: rgba(26, 16, 46, 0.48);
+	--krona-note-title-placeholder-color: rgba(26, 16, 46, 0.24);
 	--krona-surface-bg: rgba(255, 255, 255, 0.78);
 	--krona-surface-border: rgba(26, 16, 46, 0.12);
 	--krona-widget-border-hover: rgba(26, 16, 46, 0.24);
@@ -129,6 +131,8 @@
 	--krona-bg-gradient: linear-gradient(135deg, #0c0f19 0%, #171638 100%);
 	--krona-text: #ffffff;
 	--krona-text-muted: rgba(255, 255, 255, 0.55);
+	--krona-placeholder-color: rgba(255, 255, 255, 0.48);
+	--krona-note-title-placeholder-color: rgba(255, 255, 255, 0.24);
 	--krona-surface-bg: rgba(24, 24, 28, 0.55);
 	--krona-surface-border: rgba(255, 255, 255, 0.2);
 	--krona-widget-border-hover: rgba(255, 255, 255, 0.34);
@@ -280,6 +284,57 @@ body {
 		white-space: pre-wrap !important;
 		font-size: var(--krona-note-editor-font-size) !important;
 		line-height: 1.7 !important;
+		padding: 0 !important;
+		color: transparent !important;
+		-webkit-text-fill-color: transparent !important;
+		caret-color: var(--krona-text) !important;
+	}
+	.krona-note-prose[class*='MuiTextarea-root'] textarea::selection {
+		background: rgba(99, 102, 241, 0.35) !important;
+		color: transparent !important;
+		-webkit-text-fill-color: transparent !important;
+	}
+	.krona-note-prose-display {
+		padding: 0 !important;
+	}
+	.krona-note-prose-editable {
+		outline: none !important;
+	}
+	.krona-note-prose-editable .krona-note-block {
+		margin: 0;
+		padding: 0;
+		min-height: calc(var(--krona-note-editor-font-size) * 1.7);
+		line-height: 1.7;
+		color: var(--krona-text);
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+	.krona-note-prose-editable .krona-note-block[data-kind='header'] {
+		font-size: 22px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-block[data-kind='subheader1'] {
+		font-size: 18px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-block[data-kind='subheader2'] {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-block[data-kind='body'] {
+		font-size: var(--krona-note-editor-font-size);
+		font-weight: 400;
+	}
+	.krona-note-prose-editable .krona-note-block strong,
+	.krona-note-prose-editable .krona-note-block b {
+		font-weight: 700;
+	}
+	.krona-note-prose-editable .krona-note-block em,
+	.krona-note-prose-editable .krona-note-block i {
+		font-style: italic;
+	}
+	.krona-note-prose-editable .krona-note-block s {
+		text-decoration: line-through;
 	}
 	.krona-note-title[class*='MuiInput-root'] {
 		min-height: unset !important;
@@ -307,6 +362,11 @@ body {
 		font-size: var(--krona-page-nav-title-font-size) !important;
 		font-weight: 600 !important;
 		line-height: 1.15 !important;
+		color: var(--krona-note-title-placeholder-color) !important;
+		opacity: 1 !important;
+	}
+	.krona-note-title[class*='MuiInput-root'] input:not(:placeholder-shown)::placeholder {
+		opacity: 0 !important;
 	}
 	.krona-note-inline[class*='MuiInput-root'] {
 		min-height: unset !important;
@@ -534,23 +594,22 @@ body {
 @media (min-width: 600px) {
 	:root {
 		--krona-page-nav-title-font-size: 30px;
-		--krona-note-editor-font-size: 1.0625rem;
 	}
 }
 
-/* Placeholder: visible when empty and unfocused; hidden on focus or when typing. */
+/* Placeholder: visible while empty (including on focus); hidden once the user types. */
 input::placeholder,
-textarea::placeholder {
+textarea::placeholder,
+[class*='MuiInput-root'] input::placeholder,
+[class*='MuiTextarea-root'] textarea::placeholder {
+	color: var(--krona-placeholder-color, var(--krona-text-muted));
+	opacity: 1 !important;
 	transition: opacity 0.15s ease;
 }
 
-input:focus::placeholder,
-textarea:focus::placeholder,
 input:not(:placeholder-shown)::placeholder,
 textarea:not(:placeholder-shown)::placeholder,
-[class*='MuiInput-root'] input:focus::placeholder,
 [class*='MuiInput-root'] input:not(:placeholder-shown)::placeholder,
-[class*='MuiTextarea-root'] textarea:focus::placeholder,
 [class*='MuiTextarea-root'] textarea:not(:placeholder-shown)::placeholder {
 	opacity: 0 !important;
 }

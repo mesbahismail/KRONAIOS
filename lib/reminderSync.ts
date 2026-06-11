@@ -316,3 +316,57 @@ export async function renameProjectReminder(
 		.is('task_id', null);
 	notifyRemindersUpdated();
 }
+
+/** Apply reminder edits from the reminders page back to linked project/task rows. */
+export async function updateLinkedReminderFromRemindersPage(
+	userId: string,
+	input: {
+		id: string;
+		name: string;
+		dueDate: string;
+		taskId?: string | null;
+		projectId?: string | null;
+	},
+): Promise<void> {
+	const trimmedName = input.name.trim();
+	const dueDate = deadlineIso(input.dueDate);
+
+	const { error: reminderError } = await supabase
+		.from('reminders')
+		.update({
+			name: trimmedName,
+			due_date: dueDate,
+		})
+		.eq('id', input.id)
+		.eq('user_id', userId);
+	if (reminderError) throw new Error(reminderError.message);
+
+	if (input.taskId) {
+		const { error: taskError } = await supabase
+			.from('tasks')
+			.update({
+				name: trimmedName,
+				deadline: dueDate,
+				reminder: true,
+			})
+			.eq('id', input.taskId)
+			.eq('user_id', userId);
+		if (taskError) throw new Error(taskError.message);
+	} else if (input.projectId) {
+		const { error: projectError } = await supabase
+			.from('projects')
+			.update({
+				name: trimmedName,
+				deadline: dueDate,
+				reminder: true,
+			})
+			.eq('id', input.projectId)
+			.eq('user_id', userId);
+		if (projectError) throw new Error(projectError.message);
+	}
+
+	notifyRemindersUpdated();
+	if (input.taskId || input.projectId) {
+		notifyTasksUpdated();
+	}
+}

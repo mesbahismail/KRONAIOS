@@ -1,0 +1,75 @@
+/** Contextual placeholder copy for empty text fields and search bars. */
+export const kronaPlaceholders = {
+	search: {
+		notes: 'Search notes',
+		reminders: 'Search reminders',
+		projects: 'Search projects and tasks',
+		tasks: 'Search for a task',
+	},
+	auth: {
+		email: 'name@example.com',
+		password: 'Password',
+		passwordMask: '••••••••',
+		firstName: 'Jon',
+		lastName: 'Doe',
+		birthDate: 'Select birth date',
+	},
+	account: {
+		fullName: 'Your full name',
+		newPassword: 'New password',
+		confirmPassword: 'Confirm new password',
+	},
+	settings: {
+		name: 'Your name',
+		email: 'name@example.com',
+		password: 'New password',
+		workMinutes: 'e.g. 25',
+		shortBreakMinutes: 'e.g. 5',
+		longBreakMinutes: 'e.g. 15',
+	},
+	notes: {
+		untitled: 'Untitled',
+		prose: 'Start writing…',
+		proseContinue: 'Continue writing…',
+		task: 'Task',
+		folderName: 'Folder name',
+		projectName: 'Project name',
+		tableHeader: 'Header',
+		tableCell: 'Cell',
+	},
+	reminders: {
+		name: 'Reminder name',
+		date: 'Select date',
+	},
+	projects: {
+		name: 'Project name',
+		taskName: 'Task name',
+		hours: 'Hours',
+		headerTitle: 'Project name',
+		editTask: 'Task name',
+		deadline: 'Select deadline',
+		totalHours: 'e.g. 8',
+		dailyGoal: 'e.g. 2',
+	},
+	dashboard: {
+		taskName: 'Task name',
+		projectName: 'Project name',
+		assignedHours: 'e.g. 1.5',
+		deadline: 'Select deadline',
+	},
+	challenges: {
+		taskCount: 'e.g. 3',
+		focusHours: 'e.g. 2',
+	},
+	routine: {
+		activity: 'Activity',
+		title: 'My routine',
+	},
+	help: {
+		subject: 'Subject',
+		message: 'What do you need help with?',
+	},
+	feedback: {
+		message: "What's on your mind?",
+	},
+} as const;

@@ -42,6 +42,7 @@ import {
 } from '@/lib/challenges';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
 import { supabase } from '@/lib/supabaseClient';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaDropdownControlSx,
 	kronaDropdownSurfaceSx,
@@ -687,6 +688,11 @@ export default function ChallengesApp() {
 						</FormLabel>
 						<Input
 							type="number"
+							placeholder={
+								form.challenge_type === 'tasks'
+									? kronaPlaceholders.challenges.taskCount
+									: kronaPlaceholders.challenges.focusHours
+							}
 							value={
 								form.challenge_type === 'tasks'
 									? String(form.target_value)

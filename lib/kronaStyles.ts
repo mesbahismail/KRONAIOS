@@ -297,14 +297,14 @@ export const kronaToolbarRowSx: SxProps = {
 	width: '100%',
 };
 
-/** Hide native placeholder on focus or once the user has typed. */
+/** Placeholder visible when empty; hidden only after the user types. */
 export const kronaPlaceholderSx: SxProps = {
 	'& input::placeholder, & textarea::placeholder': {
-		color: 'var(--krona-text-muted)',
+		color: 'var(--krona-placeholder-color, var(--krona-text-muted))',
 		opacity: 1,
 		transition: 'opacity 0.15s ease',
 	},
-	'& input:focus::placeholder, & textarea:focus::placeholder, & input:not(:placeholder-shown)::placeholder, & textarea:not(:placeholder-shown)::placeholder':
+	'& input:not(:placeholder-shown)::placeholder, & textarea:not(:placeholder-shown)::placeholder':
 		{
 			opacity: 0,
 		},
@@ -335,6 +335,10 @@ export const kronaInputSx: SxProps = {
 export const kronaSearchInputSx: SxProps = {
 	...kronaInputSx,
 	boxShadow: 'none',
+	'& input::placeholder': {
+		color: 'var(--krona-placeholder-color, rgba(255, 255, 255, 0.48))',
+		opacity: 1,
+	},
 };
 
 /** Search field in `KronaSearchCreateToolbar`. */

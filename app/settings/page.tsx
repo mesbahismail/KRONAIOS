@@ -27,6 +27,7 @@ import {
 	persistPomodoroPreferences,
 	readPomodoroPreferences,
 } from '@/lib/pomodoroPreferences';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import {
 	kronaModalCloseButtonSx,
@@ -794,6 +795,7 @@ export default function App() {
 									>
 										<SettingsField label="Name">
 											<Input
+												placeholder={kronaPlaceholders.settings.name}
 												value={name}
 												onChange={(e) => setName(e.target.value)}
 												sx={{
@@ -805,6 +807,7 @@ export default function App() {
 										</SettingsField>
 										<SettingsField label="Email">
 											<Input
+												placeholder={kronaPlaceholders.settings.email}
 												value={email}
 												onChange={(e) => setEmail(e.target.value)}
 												sx={{
@@ -817,6 +820,7 @@ export default function App() {
 										<SettingsField label="Password">
 											<Input
 												type="password"
+												placeholder={kronaPlaceholders.settings.password}
 												value={password}
 												onChange={(e) => setPassword(e.target.value)}
 												sx={{
@@ -871,6 +875,7 @@ export default function App() {
 										<SettingsField label="Work (minutes)">
 											<Input
 												type="number"
+												placeholder={kronaPlaceholders.settings.workMinutes}
 												value={workMinutes}
 												onChange={(e) => setWorkMinutes(Number(e.target.value))}
 												slotProps={{ input: { min: 1 } }}
@@ -884,6 +889,7 @@ export default function App() {
 										<SettingsField label="Short break (minutes)">
 											<Input
 												type="number"
+												placeholder={kronaPlaceholders.settings.shortBreakMinutes}
 												value={shortBreakMinutes}
 												onChange={(e) =>
 													setShortBreakMinutes(Number(e.target.value))
@@ -899,6 +905,7 @@ export default function App() {
 										<SettingsField label="Long break (minutes)">
 											<Input
 												type="number"
+												placeholder={kronaPlaceholders.settings.longBreakMinutes}
 												value={longBreakMinutes}
 												onChange={(e) => setLongBreakMinutes(Number(e.target.value))}
 												slotProps={{ input: { min: 1 } }}

@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Dropdown, IconButton, ListDivider, Menu, MenuButton, MenuItem, Typography } from '@mui/joy';
+import * as React from 'react';
 import { Type } from 'lucide-react';
 import {
 	NOTE_TEXT_FORMAT_OPTIONS,
@@ -9,12 +10,17 @@ import {
 import { kronaMenuSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 
 type NoteTextFormatMenuProps = {
+	onPrepare?: () => void;
 	onFormat: (format: NoteTextFormat) => void;
 	disabled?: boolean;
 };
 
 /** Text style picker for note prose (headers, body, bold, italic, etc.). */
-export default function NoteTextFormatMenu({ onFormat, disabled }: NoteTextFormatMenuProps) {
+export default function NoteTextFormatMenu({
+	onPrepare,
+	onFormat,
+	disabled,
+}: NoteTextFormatMenuProps) {
 	return (
 		<Dropdown>
 			<MenuButton
@@ -25,6 +31,10 @@ export default function NoteTextFormatMenu({ onFormat, disabled }: NoteTextForma
 						disabled,
 						'aria-label': 'Text style',
 						sx: kronaSecondaryIconButtonSx,
+						onMouseDown: (event: React.MouseEvent) => {
+							event.preventDefault();
+							onPrepare?.();
+						},
 					},
 				}}
 			>
@@ -41,6 +51,7 @@ export default function NoteTextFormatMenu({ onFormat, disabled }: NoteTextForma
 						onMouseDown={(e) => {
 							e.preventDefault();
 							e.stopPropagation();
+							onPrepare?.();
 							onFormat(option.id);
 						}}
 						sx={{

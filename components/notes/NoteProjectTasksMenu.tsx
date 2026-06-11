@@ -23,6 +23,7 @@ import {
 	insertTaskFolder,
 	parseChecklistGroups,
 } from '@/lib/notes';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { useNoteProjects, type NoteProject } from '@/lib/useNoteProjects';
 import {
 	kronaMenuSx,
@@ -233,7 +234,7 @@ export default function NoteProjectTasksMenu({
 					</Typography>
 					<Input
 						autoFocus
-						placeholder="Folder name"
+						placeholder={kronaPlaceholders.notes.folderName}
 						value={folderName}
 						onChange={(e) => {
 							setFolderName(e.target.value);
@@ -279,7 +280,7 @@ export default function NoteProjectTasksMenu({
 					</Typography>
 					<Input
 						autoFocus
-						placeholder="Project name"
+						placeholder={kronaPlaceholders.notes.projectName}
 						value={newProjectName}
 						onChange={(e) => {
 							setNewProjectName(e.target.value);

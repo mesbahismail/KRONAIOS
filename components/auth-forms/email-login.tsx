@@ -8,6 +8,7 @@ import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { signInWithEmail } from '@/utils/auth-helpers/server';
 
 // Define prop type with allowPassword boolean
@@ -53,7 +54,7 @@ export default function EmailSignIn({
 							disabled={isPending}
 							id="email"
 							name="email"
-							placeholder="name@example.com"
+							placeholder={kronaPlaceholders.auth.email}
 							required
 							type="email"
 						/>

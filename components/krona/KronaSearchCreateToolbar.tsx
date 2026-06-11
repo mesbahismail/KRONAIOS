@@ -46,6 +46,12 @@ export default function KronaSearchCreateToolbar({
 			<Input
 				startDecorator={<Search size={16} aria-hidden />}
 				placeholder={searchPlaceholder}
+				slotProps={{
+					input: {
+						placeholder: searchPlaceholder,
+						'aria-label': searchPlaceholder,
+					},
+				}}
 				value={searchValue}
 				onChange={(e) => onSearchChange(e.target.value)}
 				sx={kronaSearchToolbarInputSx}

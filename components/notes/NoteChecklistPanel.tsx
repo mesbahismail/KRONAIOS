@@ -15,6 +15,7 @@ import {
 	type ChecklistGroup,
 	type ChecklistLine,
 } from '@/lib/notes';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaControlTextSx,
 	kronaSecondaryIconButtonSx,
@@ -66,7 +67,7 @@ function TaskRow({
 					update(setChecklistItemText(body, item.id, e.target.value))
 				}
 				onKeyDown={(e) => e.stopPropagation()}
-				placeholder="Task"
+				placeholder={kronaPlaceholders.notes.task}
 				sx={{
 					flex: 1,
 					minWidth: 0,
@@ -162,7 +163,11 @@ function TaskGroupCard({
 									)
 								}
 								onKeyDown={(e) => e.stopPropagation()}
-								placeholder={group.isTaskFolder ? 'Folder name' : 'Project name'}
+								placeholder={
+									group.isTaskFolder
+										? kronaPlaceholders.notes.folderName
+										: kronaPlaceholders.notes.projectName
+								}
 								sx={{
 									width: '100%',
 									'--Input-radius': '0',
@@ -180,7 +185,7 @@ function TaskGroupCard({
 									'& input::placeholder': {
 										color: 'var(--krona-text-muted)',
 									},
-									'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder':
+									'& input:not(:placeholder-shown)::placeholder':
 										{
 											opacity: 0,
 										},

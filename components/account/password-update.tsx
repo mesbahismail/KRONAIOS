@@ -14,6 +14,7 @@ import {
 import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { updatePassword } from '@/utils/auth-helpers/server';
 
 export default function PasswordUpdate() {
@@ -72,7 +73,7 @@ export default function PasswordUpdate() {
 										autoCorrect="off"
 										id="password"
 										name="password"
-										placeholder={'∗∗∗∗∗∗∗∗∗'}
+										placeholder={kronaPlaceholders.account.newPassword}
 										required
 										type="password"
 									/>
@@ -87,7 +88,7 @@ export default function PasswordUpdate() {
 										autoCorrect="off"
 										id="passwordConfirm"
 										name="passwordConfirm"
-										placeholder={'∗∗∗∗∗∗∗∗∗'}
+										placeholder={kronaPlaceholders.account.confirmPassword}
 										required
 										type="password"
 									/>

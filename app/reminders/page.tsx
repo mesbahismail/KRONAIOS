@@ -32,7 +32,7 @@ import {
 	Undo2,
 	X,
 	Bell,
-	GripVertical,
+	ExternalLink,
 } from 'lucide-react';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
@@ -45,14 +45,15 @@ import {
 	deleteUserReminder,
 	projectsDeepLink,
 	restoreUserReminder,
+	updateLinkedReminderFromRemindersPage,
 } from '@/lib/reminderSync';
 import {
 	formatReminderDateTime,
 	persistReminderOrder,
 	recalculateReminderTimes,
-	reorderReminderList,
 	sortRemindersForDisplay,
 } from '@/lib/reminderOrder';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaDropdownControlSx,
 	kronaInputSx,
@@ -109,6 +110,17 @@ type Reminder = {
 };
 
 type DeletedReminder = Reminder & { idx: number };
+
+function isLinkedReminder(reminder?: Reminder | null): boolean {
+	return Boolean(reminder?.taskId || reminder?.projectId);
+}
+
+function linkedReminderLabel(reminder?: Reminder | null): string | null {
+	if (!reminder) return null;
+	if (reminder.taskId) return 'Linked to task';
+	if (reminder.projectId) return 'Linked to project';
+	return null;
+}
 
 function mapReminderRow(row: {
 	id: string;
@@ -223,6 +235,9 @@ function AddEditReminderModal({
 		'Yearly',
 	];
 
+	const linked = isLinkedReminder(initial);
+	const linkedLabel = linkedReminderLabel(initial);
+
 	const handleSave = () => {
 		const errors: { name?: string; date?: string } = {};
 		if (!name.trim()) {
@@ -236,11 +251,11 @@ function AddEditReminderModal({
 
 		onSave({
 			...initial,
-			name,
-			type,
+			name: name.trim(),
+			type: linked ? initial?.type || 'Personal' : type,
 			date: new Date(date).toISOString(),
 			created: initial?.created || new Date().toISOString(),
-			occurrence,
+			occurrence: linked ? initial?.occurrence || 'One time' : occurrence,
 		});
 		onClose();
 	};
@@ -269,9 +284,18 @@ function AddEditReminderModal({
 				>
 					{initial ? 'Edit reminder' : 'New reminder'}
 				</Typography>
+				{linked && linkedLabel ? (
+					<Typography
+						level="body-sm"
+						sx={{ mb: 1.5, color: 'var(--krona-text-muted)' }}
+					>
+						{linkedLabel}. Name and date changes sync with the project.
+					</Typography>
+				) : null}
 				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.name)}>
 					<FormLabel sx={{ color: 'var(--krona-text)' }}>Name</FormLabel>
 					<Input
+						placeholder={kronaPlaceholders.reminders.name}
 						value={name}
 						onChange={(e) => {
 							setName(e.target.value);
@@ -285,41 +309,46 @@ function AddEditReminderModal({
 						<FormHelperText>{formErrors.name}</FormHelperText>
 					) : null}
 				</FormControl>
-				<FormControl sx={{ mb: 1.25 }}>
-					<FormLabel sx={{ color: 'var(--krona-text)' }}>Type</FormLabel>
-					<Select
-						value={type}
-						onChange={(_, v) => setType(v || 'Personal')}
-						sx={kronaDropdownControlSx}
-					>
-						{typeOptions.map((opt) => (
-							<Option key={opt} value={opt}>
-								<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-									<ReminderTypeIcon type={opt} size={16} />
-									{opt}
-								</Box>
-							</Option>
-						))}
-					</Select>
-				</FormControl>
-				<FormControl sx={{ mb: 1.25 }}>
-					<FormLabel sx={{ color: 'var(--krona-text)' }}>Occurrence</FormLabel>
-					<Select
-						value={occurrence}
-						onChange={(_, v) => setOccurrence(v || 'One time')}
-						sx={kronaDropdownControlSx}
-					>
-						{occurrenceOptions.map((opt) => (
-							<Option key={opt} value={opt}>
-								{opt}
-							</Option>
-						))}
-					</Select>
-				</FormControl>
+				{!linked ? (
+					<>
+						<FormControl sx={{ mb: 1.25 }}>
+							<FormLabel sx={{ color: 'var(--krona-text)' }}>Type</FormLabel>
+							<Select
+								value={type}
+								onChange={(_, v) => setType(v || 'Personal')}
+								sx={kronaDropdownControlSx}
+							>
+								{typeOptions.map((opt) => (
+									<Option key={opt} value={opt}>
+										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+											<ReminderTypeIcon type={opt} size={16} />
+											{opt}
+										</Box>
+									</Option>
+								))}
+							</Select>
+						</FormControl>
+						<FormControl sx={{ mb: 1.25 }}>
+							<FormLabel sx={{ color: 'var(--krona-text)' }}>Occurrence</FormLabel>
+							<Select
+								value={occurrence}
+								onChange={(_, v) => setOccurrence(v || 'One time')}
+								sx={kronaDropdownControlSx}
+							>
+								{occurrenceOptions.map((opt) => (
+									<Option key={opt} value={opt}>
+										{opt}
+									</Option>
+								))}
+							</Select>
+						</FormControl>
+					</>
+				) : null}
 				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.date)}>
 					<FormLabel sx={{ color: 'var(--krona-text)' }}>Date</FormLabel>
 					<Input
 						type="date"
+						placeholder={kronaPlaceholders.reminders.date}
 						value={date}
 						onChange={(e) => {
 							setDate(e.target.value);
@@ -349,8 +378,6 @@ export default function RemindersPage() {
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
 	const [search, setSearch] = React.useState('');
-	const [draggingId, setDraggingId] = React.useState<string | null>(null);
-	const [dragOverId, setDragOverId] = React.useState<string | null>(null);
 	const [selectedId, setSelectedId] = React.useState<string | null>(null);
 	const [calendarFocus, setCalendarFocus] = React.useState<dayjs.Dayjs | null>(null);
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
@@ -447,42 +474,6 @@ export default function RemindersPage() {
 		return sortRemindersForDisplay(filtered);
 	}, [remindersList, search]);
 
-	const canReorder = !search.trim();
-
-	const mergeReminderUpdates = React.useCallback(
-		(updated: Reminder[]) => {
-			const byId = new Map(updated.filter((r) => r.id).map((r) => [r.id!, r]));
-			setRemindersList((list) =>
-				sortRemindersForDisplay(
-					list.map((item) => (item.id && byId.has(item.id) ? byId.get(item.id)! : item)),
-				),
-			);
-		},
-		[],
-	);
-
-	const handleReorder = React.useCallback(
-		(targetId: string) => {
-			if (!draggingId || draggingId === targetId || !canReorder) return;
-			const fromIndex = displayReminders.findIndex((r) => r.id === draggingId);
-			const toIndex = displayReminders.findIndex((r) => r.id === targetId);
-			if (fromIndex < 0 || toIndex < 0) return;
-
-			const reordered = reorderReminderList(displayReminders, fromIndex, toIndex).map(
-				(rem, index) => ({ ...rem, sortOrder: index }),
-			);
-			mergeReminderUpdates(reordered);
-			if (userId) {
-				void persistReminderOrder(userId, reordered);
-			} else {
-				notifyRemindersUpdated();
-			}
-			setDraggingId(null);
-			setDragOverId(null);
-		},
-		[canReorder, displayReminders, draggingId, mergeReminderUpdates, userId],
-	);
-
 	// Handle edit
 	const handleEdit = (idx: number) => {
 		setEditIdx(idx);
@@ -559,17 +550,33 @@ export default function RemindersPage() {
 		if (editIdx !== null) {
 			const existing = displayReminders[editIdx];
 			if (existing?.id && userId) {
-				void supabase
-					.from('reminders')
-					.update({
-						name: reminder.name,
-						type: reminder.type,
-						date_created: reminder.created.slice(0, 10),
-						due_date: reminder.date,
-						occurrence: toDbOccurrence(reminder.occurrence),
-					})
-					.eq('id', existing.id)
-					.eq('user_id', userId);
+				if (isLinkedReminder(existing)) {
+					void (async () => {
+						try {
+							await updateLinkedReminderFromRemindersPage(userId, {
+								id: existing.id!,
+								name: reminder.name,
+								dueDate: reminder.date,
+								taskId: existing.taskId,
+								projectId: existing.projectId,
+							});
+						} catch {
+							void reloadReminders();
+						}
+					})();
+				} else {
+					void supabase
+						.from('reminders')
+						.update({
+							name: reminder.name,
+							type: reminder.type,
+							date_created: reminder.created.slice(0, 10),
+							due_date: reminder.date,
+							occurrence: toDbOccurrence(reminder.occurrence),
+						})
+						.eq('id', existing.id)
+						.eq('user_id', userId);
+				}
 			}
 			setRemindersList((list) => {
 				const newList = [...list];
@@ -582,6 +589,12 @@ export default function RemindersPage() {
 						id: existing?.id,
 						taskId: existing?.taskId,
 						projectId: existing?.projectId,
+						type: isLinkedReminder(existing)
+							? existing.type
+							: reminder.type,
+						occurrence: isLinkedReminder(existing)
+							? existing.occurrence
+							: reminder.occurrence,
 					};
 				}
 				return newList;
@@ -700,15 +713,24 @@ export default function RemindersPage() {
 		}, [reminders, current]);
 
 		return (
-			<Box sx={{ width: '100%' }}>
-								<Box
-									sx={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'space-between',
-							mb: 3,
-						}}
-					>
+			<Box
+				sx={{
+					width: '100%',
+					height: '100%',
+					minHeight: 0,
+					display: 'flex',
+					flexDirection: 'column',
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'space-between',
+						mb: 1.5,
+						flexShrink: 0,
+					}}
+				>
 					<Button
 						variant="soft"
 						size="sm"
@@ -717,9 +739,9 @@ export default function RemindersPage() {
 							color: '#fff',
 							background: 'rgba(255,255,255,0.08)',
 							borderRadius: '100px',
-							minWidth: '48px',
-							height: '48px',
-							px: 3,
+							minWidth: 40,
+							height: 36,
+							px: 2,
 							'&:hover': {
 								background: 'rgba(255,255,255,0.12)',
 							},
@@ -727,7 +749,7 @@ export default function RemindersPage() {
 					>
 						Prev
 					</Button>
-					<Typography level="h3" sx={{ color: '#fff', fontWeight: 600 }}>
+					<Typography level="title-lg" sx={{ color: '#fff', fontWeight: 600 }}>
 						{current.format('MMMM YYYY')}
 					</Typography>
 					<Button
@@ -738,9 +760,9 @@ export default function RemindersPage() {
 							color: '#fff',
 							background: 'rgba(255,255,255,0.08)',
 							borderRadius: '100px',
-							minWidth: '48px',
-							height: '48px',
-							px: 3,
+							minWidth: 40,
+							height: 36,
+							px: 2,
 							'&:hover': {
 								background: 'rgba(255,255,255,0.12)',
 							},
@@ -751,91 +773,126 @@ export default function RemindersPage() {
 				</Box>
 				<Box
 					sx={{
-						display: 'grid',
-						gridTemplateColumns: 'repeat(7, 1fr)',
-						gap: 1,
-						background: 'transparent',
-						borderRadius: 2,
+						flex: 1,
+						minHeight: 0,
+						display: 'flex',
+						flexDirection: 'column',
+						borderRadius: '12px',
 						border: '1px solid rgba(255,255,255,0.24)',
+						overflow: 'hidden',
 					}}
 				>
-					{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-						<Typography
-							key={d}
-							level="body-sm"
-							sx={{
-								textAlign: 'center',
-								fontWeight: 600,
-								color: '#fff',
-								pb: 1,
-								pt: 2,
-							}}
-						>
-							{d}
-						</Typography>
-					))}
-					{matrix.flat().map((day, idx) => {
-						const isCurrentMonth = day.month() === current.month();
-						const key = day.format('YYYY-MM-DD');
-						const dayReminders = remindersByDate[key] || [];
-						const isToday =
-							day.format('YYYY-MM-DD') === dayjs().format('YYYY-MM-DD');
-						return (
-							<Box
-								key={key + idx}
+					<Box
+						sx={{
+							display: 'grid',
+							gridTemplateColumns: 'repeat(7, 1fr)',
+							flexShrink: 0,
+							borderBottom: '1px solid rgba(255,255,255,0.12)',
+						}}
+					>
+						{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+							<Typography
+								key={d}
+								level="body-xs"
 								sx={{
-									minHeight: 100,
-									borderRadius: 2,
-									bgcolor: 'transparent',
-									border: isToday
-										? '2px solid #6061F3'
-										: '1px solid rgba(255,255,255,0.24)',
-									p: 1,
-									opacity: isCurrentMonth ? 1 : 0.4,
-									position: 'relative',
-									overflow: 'hidden',
+									textAlign: 'center',
+									fontWeight: 600,
+									color: '#fff',
+									py: 0.75,
 								}}
 							>
-								<Typography
-									level="body-sm"
+								{d}
+							</Typography>
+						))}
+					</Box>
+					<Box
+						sx={{
+							flex: 1,
+							minHeight: 0,
+							display: 'grid',
+							gridTemplateColumns: 'repeat(7, 1fr)',
+							gridTemplateRows: 'repeat(6, minmax(0, 1fr))',
+						}}
+					>
+						{matrix.flat().map((day, idx) => {
+							const isCurrentMonth = day.month() === current.month();
+							const key = day.format('YYYY-MM-DD');
+							const dayReminders = remindersByDate[key] || [];
+							const isToday =
+								day.format('YYYY-MM-DD') === dayjs().format('YYYY-MM-DD');
+							return (
+								<Box
+									key={key + idx}
 									sx={{
-										fontWeight: 600,
-										mb: 0.5,
-										color: '#fff',
-										fontSize: 14,
+										minHeight: 0,
+										borderRight:
+											idx % 7 < 6 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+										borderBottom:
+											idx < 35 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+										bgcolor: 'transparent',
+										p: 0.75,
+										opacity: isCurrentMonth ? 1 : 0.4,
+										position: 'relative',
+										overflow: 'hidden',
+										display: 'flex',
+										flexDirection: 'column',
+										outline: isToday ? '2px solid #6061F3' : 'none',
+										outlineOffset: -2,
 									}}
 								>
-									{day.date()}
-								</Typography>
-								{dayReminders.map((rem, i) => (
-									<Box
-										key={rem.name + i}
+									<Typography
+										level="body-xs"
 										sx={{
-											mt: 0.5,
-											px: 1,
-											py: 0.5,
-											borderRadius: 1,
-											bgcolor: 'rgba(96, 97, 243, 0.2)',
-											border: '1px solid rgba(96, 97, 243, 0.4)',
+											fontWeight: 600,
+											mb: 0.25,
 											color: '#fff',
-											fontSize: 12,
-											whiteSpace: 'nowrap',
-											overflow: 'hidden',
-											textOverflow: 'ellipsis',
+											flexShrink: 0,
+											lineHeight: 1.2,
 										}}
-										title={rem.name}
 									>
-										<ReminderTypeIcon
-											type={rem.type}
-											size={14}
-											className="shrink-0"
-										/>
-										{rem.name}
+										{day.date()}
+									</Typography>
+									<Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+										{dayReminders.slice(0, 3).map((rem, i) => (
+											<Box
+												key={rem.name + i}
+												sx={{
+													mt: 0.25,
+													px: 0.5,
+													py: 0.25,
+													borderRadius: 1,
+													bgcolor: 'rgba(96, 97, 243, 0.2)',
+													border: '1px solid rgba(96, 97, 243, 0.4)',
+													color: '#fff',
+													fontSize: 10,
+													lineHeight: 1.2,
+													whiteSpace: 'nowrap',
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+												}}
+												title={rem.name}
+											>
+												<ReminderTypeIcon
+													type={rem.type}
+													size={12}
+													className="shrink-0"
+												/>
+												{rem.name}
+											</Box>
+										))}
+										{dayReminders.length > 3 ? (
+											<Typography
+												level="body-xs"
+												sx={{ color: 'rgba(255,255,255,0.55)', mt: 0.25, fontSize: 10 }}
+											>
+												+{dayReminders.length - 3} more
+											</Typography>
+										) : null}
 									</Box>
-								))}
-							</Box>
-						);
-					})}
+								</Box>
+							);
+						})}
+					</Box>
 				</Box>
 			</Box>
 		);
@@ -847,7 +904,8 @@ export default function RemindersPage() {
 			<Box
 				sx={{
 					display: 'flex',
-					minHeight: '100vh',
+					height: '100dvh',
+					maxHeight: '100dvh',
 					bgcolor: 'background.body',
 					position: 'relative',
 					overflow: 'hidden',
@@ -909,7 +967,13 @@ export default function RemindersPage() {
 							>
 								<Input
 									startDecorator={<Search size={16} aria-hidden />}
-									placeholder="Search reminders"
+									placeholder={kronaPlaceholders.search.reminders}
+									slotProps={{
+										input: {
+											placeholder: kronaPlaceholders.search.reminders,
+											'aria-label': kronaPlaceholders.search.reminders,
+										},
+									}}
 									value={search}
 									onChange={(e) => setSearch(e.target.value)}
 									sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
@@ -973,25 +1037,13 @@ export default function RemindersPage() {
 								) : (
 									displayReminders.map((rem, idx) => {
 										const selected = rem.id === selectedId;
-										const isDragging = draggingId === rem.id;
-										const isDragOver =
-											canReorder && dragOverId === rem.id && draggingId !== rem.id;
+										const linked = isLinkedReminder(rem);
 										return (
 											<Box
 												key={rem.id ?? `${rem.name}-${idx}`}
-												onClick={() => openLinkedReminder(rem)}
-												onDragOver={(e) => {
-													if (!canReorder || !draggingId || !rem.id) return;
-													e.preventDefault();
-													setDragOverId(rem.id);
-												}}
-												onDragLeave={() => {
-													if (dragOverId === rem.id) setDragOverId(null);
-												}}
-												onDrop={(e) => {
-													e.preventDefault();
-													e.stopPropagation();
-													if (rem.id) handleReorder(rem.id);
+												onClick={() => {
+													setSelectedId(rem.id ?? null);
+													setCalendarFocus(dayjs(rem.date));
 												}}
 												sx={{
 													display: 'block',
@@ -1012,52 +1064,11 @@ export default function RemindersPage() {
 														gap: 1.25,
 														p: 2,
 														pt: 2.25,
-														pr: canReorder ? 6.5 : 2,
 														bgcolor: selected
 															? 'var(--krona-secondary-bg)'
 															: 'var(--krona-widget-bg)',
-														opacity: isDragging ? 0.55 : 1,
-														borderColor: isDragOver
-															? 'rgba(83, 79, 255, 0.65)'
-															: undefined,
-														boxShadow: isDragOver
-															? '0 0 0 1px rgba(83, 79, 255, 0.35)'
-															: undefined,
 													}}
 												>
-													{canReorder && rem.id ? (
-														<IconButton
-															size="sm"
-															aria-label={`Reorder ${rem.name}`}
-															draggable
-															onDragStart={(e) => {
-																e.stopPropagation();
-																setDraggingId(rem.id!);
-																e.dataTransfer.effectAllowed = 'move';
-																e.dataTransfer.setData('text/plain', rem.id!);
-															}}
-															onDragEnd={() => {
-																setDraggingId(null);
-																setDragOverId(null);
-															}}
-															onClick={(e) => e.stopPropagation()}
-															sx={{
-																position: 'absolute',
-																top: 10,
-																right: 10,
-																color: 'var(--krona-text-muted)',
-																borderRadius: '8px',
-																cursor: 'grab',
-																'&:hover': {
-																	bgcolor: 'var(--krona-secondary-bg)',
-																	color: 'var(--krona-text)',
-																},
-																'&:active': { cursor: 'grabbing' },
-															}}
-														>
-															<GripVertical size={16} />
-														</IconButton>
-													) : null}
 													<ReminderTypeIcon type={rem.type} size={18} />
 													<Box sx={{ flex: 1, minWidth: 0 }}>
 														<Typography
@@ -1068,7 +1079,6 @@ export default function RemindersPage() {
 																overflow: 'hidden',
 																textOverflow: 'ellipsis',
 																whiteSpace: 'nowrap',
-																pr: canReorder ? 2 : 0,
 															}}
 														>
 															{rem.name}
@@ -1084,7 +1094,9 @@ export default function RemindersPage() {
 															level="body-xs"
 															sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
 														>
-															{rem.occurrence}
+															{linked
+																? linkedReminderLabel(rem)
+																: rem.occurrence}
 														</Typography>
 													</Box>
 													<Dropdown>
@@ -1110,6 +1122,20 @@ export default function RemindersPage() {
 																<Edit size={16} style={{ marginRight: 8 }} />
 																Edit
 															</MenuItem>
+															{linked ? (
+																<MenuItem
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		openLinkedReminder(rem);
+																	}}
+																>
+																	<ExternalLink
+																		size={16}
+																		style={{ marginRight: 8 }}
+																	/>
+																	Open in Projects
+																</MenuItem>
+															) : null}
 															<MenuItem
 																onClick={(e) => {
 																	e.stopPropagation();
@@ -1137,9 +1163,13 @@ export default function RemindersPage() {
 								minHeight: 0,
 								display: 'flex',
 								flexDirection: 'column',
-								overflow: 'auto',
+								overflow: 'hidden',
 								pl: { xs: 0, md: '36px' },
 								pt: { xs: 2, md: 1.5 },
+								pb: { xs: 0, md: 1.5 },
+								'@media (max-height: 399px)': {
+									overflow: 'auto',
+								},
 							}}
 						>
 							<CalendarView

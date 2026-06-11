@@ -306,11 +306,11 @@ const theme = extendTheme({
 			styleOverrides: {
 				input: {
 					'&::placeholder': {
-						color: 'var(--krona-text-muted, #aaa)',
+						color: 'var(--krona-placeholder-color, var(--krona-text-muted, #aaa))',
 						opacity: 1,
 						transition: 'opacity 0.15s ease',
 					},
-					'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+					'&:not(:placeholder-shown)::placeholder': {
 						opacity: 0,
 					},
 				},
@@ -351,11 +351,11 @@ const theme = extendTheme({
 				textarea: {
 					fontFamily: poppins.style.fontFamily,
 					'&::placeholder': {
-						color: '#aaa',
+						color: 'var(--krona-placeholder-color, var(--krona-text-muted, #aaa))',
 						opacity: 1,
 						transition: 'opacity 0.15s ease',
 					},
-					'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+					'&:not(:placeholder-shown)::placeholder': {
 						opacity: 0,
 					},
 				},

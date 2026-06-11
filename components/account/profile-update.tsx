@@ -15,6 +15,7 @@ import {
 import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { updateName } from '@/utils/auth-helpers/server';
 
 export default function ProfileUpdate({ user }: { user: User }) {
@@ -65,7 +66,7 @@ export default function ProfileUpdate({ user }: { user: User }) {
 										defaultValue={user.user_metadata.full_name}
 										id="name"
 										name="name"
-										placeholder="Full name"
+										placeholder={kronaPlaceholders.account.fullName}
 										required
 										type="text"
 									/>

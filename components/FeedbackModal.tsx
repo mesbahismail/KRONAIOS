@@ -15,6 +15,7 @@ import {
 	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
 } from '@/lib/kronaStyles';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 
 type FeedbackModalProps = {
@@ -124,7 +125,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 				<Box
 					component="textarea"
 					ref={textareaRef}
-					placeholder="What's on your mind?"
+					placeholder={kronaPlaceholders.feedback.message}
 					value={message}
 					rows={1}
 					onChange={(e) => setMessage(e.target.value)}
@@ -153,7 +154,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 							opacity: 1,
 							transition: 'opacity 0.15s ease',
 						},
-						'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+						'&:not(:placeholder-shown)::placeholder': {
 							opacity: 0,
 						},
 						'&:focus-visible': {
