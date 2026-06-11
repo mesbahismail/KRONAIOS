@@ -7,7 +7,6 @@ import {
 	CssBaseline,
 	CssVarsProvider,
 	Input,
-	Sheet,
 	Typography,
 	FormHelperText,
 	Dropdown,
@@ -1193,34 +1192,58 @@ export default function RemindersPage() {
 						autoHideDuration={4000}
 						onClose={() => setShowUndo(false)}
 						anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+						sx={{
+							bottom: '24px !important',
+						}}
+						slotProps={{
+							root: {
+								sx: {
+									backgroundColor: 'transparent',
+									border: 'none',
+									boxShadow: 'none',
+									p: 0,
+								},
+							},
+						}}
 					>
-						<Sheet
-							variant="soft"
-							color="danger"
+						<Box
 							sx={{
-								borderRadius: 10,
-								fontWeight: 500,
-								fontSize: 16,
 								display: 'flex',
 								alignItems: 'center',
-								justifyContent: 'space-between',
 								gap: 2,
-								px: 2,
-								py: 1,
+								px: 3,
+								py: 1.5,
+								background: 'rgba(255, 255, 255, 0.24)',
+								backdropFilter: 'blur(16px)',
+								WebkitBackdropFilter: 'blur(16px)',
+								borderRadius: '100px',
+								border: '1px solid rgba(255, 255, 255, 0.48)',
+								color: '#fff',
 							}}
 						>
-							<span>Reminder deleted</span>
+							<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
+								Reminder deleted
+							</Typography>
 							<Button
+								variant="plain"
 								size="sm"
-								variant="soft"
-								color="primary"
 								startDecorator={<Undo2 size={16} />}
 								onClick={handleUndo}
-								sx={{ color: '#fff' }}
+								sx={{
+									color: '#fff',
+									minHeight: '32px',
+									px: 2,
+									borderRadius: '100px',
+									fontWeight: 500,
+									textTransform: 'none',
+									'&:hover': {
+										bgcolor: 'rgba(255, 255, 255, 0.12)',
+									},
+								}}
 							>
 								Revert
 							</Button>
-						</Sheet>
+						</Box>
 					</Snackbar>
 				</Box>
 			</Box>

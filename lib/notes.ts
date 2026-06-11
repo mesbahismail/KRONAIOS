@@ -342,11 +342,11 @@ export function parseNoteBodyBlocks(body: string): NoteBodyBlock[] {
 
 	const flushProse = () => {
 		if (proseBuffer.length === 0) return;
-		blocks.push({
-			type: 'prose',
-			text: proseBuffer.join('\n').replace(/\n{3,}/g, '\n\n'),
-		});
+		const text = proseBuffer.join('\n').replace(/\n{3,}/g, '\n\n');
 		proseBuffer.length = 0;
+		// Trailing newlines after a task card must not become a second prose editor.
+		if (text.trim().length === 0) return;
+		blocks.push({ type: 'prose', text });
 	};
 
 	const flushGroup = () => {
@@ -407,6 +407,14 @@ export function parseNoteBodyBlocks(body: string): NoteBodyBlock[] {
 		return [{ type: 'prose', text: '' }];
 	}
 	return blocks;
+}
+
+/** Note body blocks for rendering — hides empty prose slots that trail a task card. */
+export function getNoteBodyBlocksForEditor(body: string): NoteBodyBlock[] {
+	return parseNoteBodyBlocks(body).filter((block, index, all) => {
+		if (block.type !== 'prose' || block.text.trim().length > 0) return true;
+		return all[index - 1]?.type !== 'checklist';
+	});
 }
 
 function pruneEmptyProseBlocks(blocks: NoteBodyBlock[]): NoteBodyBlock[] {

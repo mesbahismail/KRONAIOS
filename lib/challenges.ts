@@ -172,7 +172,15 @@ async function computeTaskProgress(
 		.select('id, status, updated_at')
 		.eq('user_id', userId);
 
-	const doneToday = (tasks ?? []).filter((task) => {
+	return computeTaskProgressFromTasks(tasks ?? [], taskIds, dateKey);
+}
+
+function computeTaskProgressFromTasks(
+	tasks: Array<{ id: string; status: string | null; updated_at: string | null }>,
+	taskIds: string[],
+	dateKey: string,
+): number {
+	const doneToday = tasks.filter((task) => {
 		if (task.status !== 'done') return false;
 		if (!task.updated_at || !isSameLocalDay(task.updated_at, dateKey)) return false;
 		if (taskIds.length === 0) return true;
@@ -204,16 +212,20 @@ async function computeFocusProgress(userId: string, dateKey: string): Promise<nu
 export async function fetchDailyChallenges(options?: {
 	dateKey?: string;
 	includeArchived?: boolean;
+	userId?: string;
 }): Promise<DailyChallenge[]> {
 	const dateKey = options?.dateKey ?? todayDateKey();
-	const { data: userRes } = await supabase.auth.getUser();
-	const user = userRes.user;
-	if (!user) return [];
+	let userId = options?.userId;
+	if (!userId) {
+		const { data: userRes } = await supabase.auth.getUser();
+		if (!userRes.user) return [];
+		userId = userRes.user.id;
+	}
 
 	let query = supabase
 		.from('daily_challenges')
 		.select('*')
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.eq('challenge_date', dateKey)
 		.order('created_at', { ascending: true });
 
@@ -249,16 +261,21 @@ export async function fetchAllChallenges(): Promise<DailyChallenge[]> {
 	return (data ?? []).map((row) => mapRow(row as Record<string, unknown>));
 }
 
-export async function ensureRepeatDailyFocusChallenge(): Promise<void> {
-	const { data: userRes } = await supabase.auth.getUser();
-	const user = userRes.user;
-	if (!user) return;
+export async function ensureRepeatDailyFocusChallenge(options?: {
+	userId?: string;
+}): Promise<void> {
+	let userId = options?.userId;
+	if (!userId) {
+		const { data: userRes } = await supabase.auth.getUser();
+		if (!userRes.user) return;
+		userId = userRes.user.id;
+	}
 
 	const dateKey = todayDateKey();
 	const { data: existingToday } = await supabase
 		.from('daily_challenges')
 		.select('id')
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.eq('challenge_date', dateKey)
 		.limit(1);
 
@@ -267,7 +284,7 @@ export async function ensureRepeatDailyFocusChallenge(): Promise<void> {
 	const { data: template } = await supabase
 		.from('daily_challenges')
 		.select('*')
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.eq('repeat_daily', true)
 		.eq('challenge_type', 'focus_minutes')
 		.order('challenge_date', { ascending: false })
@@ -399,52 +416,72 @@ export async function deleteDailyChallenge(id: string): Promise<boolean> {
 /** Recompute progress from tasks/sessions and mark completed when target is met. */
 export async function syncDailyChallengeProgress(
 	dateKey: string = todayDateKey(),
+	options?: { userId?: string },
 ): Promise<DailyChallenge[]> {
-	const { data: userRes } = await supabase.auth.getUser();
-	const user = userRes.user;
-	if (!user) return [];
+	let userId = options?.userId;
+	if (!userId) {
+		const { data: userRes } = await supabase.auth.getUser();
+		if (!userRes.user) return [];
+		userId = userRes.user.id;
+	}
 
 	const { data: rows, error } = await supabase
 		.from('daily_challenges')
 		.select('*')
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.eq('challenge_date', dateKey)
 		.eq('status', 'active');
 
 	if (error || !rows?.length) return [];
 
-	const updated: DailyChallenge[] = [];
+	const challenges = rows.map((row) => mapRow(row as Record<string, unknown>));
+	const needsTasks = challenges.some((c) => c.challenge_type === 'tasks');
+	const needsFocus = challenges.some((c) => c.challenge_type === 'focus_minutes');
 
-	for (const row of rows) {
-		const challenge = mapRow(row as Record<string, unknown>);
-		let progress = challenge.progress_value;
+	const [tasksResult, focusMinutes] = await Promise.all([
+		needsTasks
+			? supabase
+					.from('tasks')
+					.select('id, status, updated_at')
+					.eq('user_id', userId)
+			: Promise.resolve({ data: [] as Array<{ id: string; status: string | null; updated_at: string | null }> }),
+		needsFocus ? computeFocusProgress(userId, dateKey) : Promise.resolve(0),
+	]);
 
-		if (challenge.challenge_type === 'tasks') {
-			progress = await computeTaskProgress(user.id, challenge.task_ids, dateKey);
-		} else {
-			progress = await computeFocusProgress(user.id, dateKey);
-		}
+	const allTasks = tasksResult.data ?? [];
 
-		const completed = progress >= challenge.target_value;
-		const patch: Record<string, unknown> = {
-			progress_value: progress,
-		};
-		if (completed) {
-			patch.status = 'completed';
-			patch.completed_at = new Date().toISOString();
-		}
+	const updated = (
+		await Promise.all(
+			challenges.map(async (challenge) => {
+				const progress =
+					challenge.challenge_type === 'tasks'
+						? computeTaskProgressFromTasks(allTasks, challenge.task_ids, dateKey)
+						: focusMinutes;
 
-		const { data: saved, error: saveError } = await supabase
-			.from('daily_challenges')
-			.update(patch)
-			.eq('id', challenge.id)
-			.select('*')
-			.single();
+				const completed = progress >= challenge.target_value;
+				if (progress === challenge.progress_value && !completed) {
+					return challenge;
+				}
 
-		if (!saveError && saved) {
-			updated.push(mapRow(saved as Record<string, unknown>));
-		}
-	}
+				const patch: Record<string, unknown> = { progress_value: progress };
+				if (completed) {
+					patch.status = 'completed';
+					patch.completed_at = new Date().toISOString();
+				}
+
+				const { data: saved, error: saveError } = await supabase
+					.from('daily_challenges')
+					.update(patch)
+					.eq('id', challenge.id)
+					.select('*')
+					.single();
+
+				if (saveError || !saved) return challenge;
+				return mapRow(saved as Record<string, unknown>);
+			}),
+		)
+	).filter((challenge) => challenge.progress_value !== rows.find((r) => r.id === challenge.id)?.progress_value ||
+		challenge.status !== rows.find((r) => r.id === challenge.id)?.status);
 
 	if (updated.length > 0 && typeof window !== 'undefined') {
 		notifyChallengesUpdated();

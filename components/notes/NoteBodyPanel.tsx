@@ -11,7 +11,7 @@ import NoteContentEditor, {
 import {
 	addChecklistItemAtGroup,
 	convertProseSelectionToChecklist,
-	parseNoteBodyBlocks,
+	getNoteBodyBlocksForEditor,
 	reorderNoteBodyBlocks,
 	removeChecklistLine,
 	removeProjectTaskGroupAt,
@@ -438,7 +438,7 @@ function blockMarginBottom(blocks: NoteBodyBlock[], blockIndex: number): number 
 const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 	function NoteBodyPanel({ body, onBodyChange }, ref) {
 	const router = useRouter();
-	const blocks = React.useMemo(() => parseNoteBodyBlocks(body), [body]);
+	const blocks = React.useMemo(() => getNoteBodyBlocksForEditor(body), [body]);
 	const [projectDeadlines, setProjectDeadlines] = React.useState<
 		Record<string, string | null>
 	>({});
@@ -630,17 +630,20 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								}}
 								prose={block.text}
 								onProseChange={(text) => {
-									if (
-										text.length === 0 &&
-										blockIndex === 0 &&
-										blocks[blockIndex + 1]?.type === 'checklist'
-									) {
-										onBodyChange(
-											updateNoteBodyBlocks(body, (nextBlocks) =>
-												nextBlocks.filter((_, index) => index !== blockIndex),
-											),
-										);
-										return;
+									if (text.length === 0) {
+										const prev = blocks[blockIndex - 1];
+										const next = blocks[blockIndex + 1];
+										if (
+											(blockIndex === 0 && next?.type === 'checklist') ||
+											prev?.type === 'checklist'
+										) {
+											onBodyChange(
+												updateNoteBodyBlocks(body, (nextBlocks) =>
+													nextBlocks.filter((_, index) => index !== blockIndex),
+												),
+											);
+											return;
+										}
 									}
 									onBodyChange(updateProseBlockAt(body, blockIndex, text));
 								}}

@@ -1,6 +1,9 @@
+import dayjs from 'dayjs';
 import { notifySessionsUpdated } from '@/lib/kronaDataEvents';
+import { localDateKey } from '@/lib/localDate';
 import { SELECTED_TASK_ID_KEY } from '@/lib/selectedTimerTask';
 import { recordDailyWorkRest } from '@/lib/taskTimeSync';
+import { formatDecimalHours } from '@/lib/taskTime';
 import { supabase } from '@/lib/supabaseClient';
 
 export type LocalSessionEntry = { timestamp: number; duration: number };
@@ -164,6 +167,128 @@ export async function backfillLocalSessionsToDb(userId: string): Promise<void> {
 	if (inserted) {
 		notifySessionsUpdated();
 	}
+}
+
+export type SessionDayTotals = {
+	workSeconds: number;
+	restSeconds: number;
+};
+
+/** Merge local + DB session rows; later sources win on duplicate keys (DB keeps task_id). */
+export function mergeSessionRows(...sources: SessionRow[][]): SessionRow[] {
+	const map = new Map<string, SessionRow>();
+	for (const rows of sources) {
+		for (const row of rows) {
+			const duration = Number(row.duration_seconds || 0);
+			if (duration <= 0) continue;
+			const kind = row.session_kind;
+			const key = sessionDedupeKey(kind, row.started_at, duration);
+			map.set(key, {
+				duration_seconds: duration,
+				session_kind: kind,
+				started_at: row.started_at,
+				task_id: row.task_id ?? null,
+			});
+		}
+	}
+	return [...map.values()];
+}
+
+/** Work seconds currently on the clock (matches homepage in-progress timer). */
+export function readInProgressWorkSeconds(): number {
+	if (typeof window === 'undefined') return 0;
+	try {
+		const stateRaw = window.localStorage.getItem('pomodoro_state');
+		if (!stateRaw) return 0;
+		const state = JSON.parse(stateRaw) as {
+			running?: boolean;
+			mode?: string;
+			remaining?: number;
+			periodEndAt?: number | null;
+		};
+		if (!state.running || state.mode !== 'work') return 0;
+
+		const configRaw = window.localStorage.getItem('krona:pomodoro-config');
+		const config = configRaw
+			? (JSON.parse(configRaw) as { work?: number })
+			: null;
+		const workPeriodSeconds = Number(config?.work) || 25 * 60;
+
+		if (typeof state.periodEndAt === 'number' && Number.isFinite(state.periodEndAt)) {
+			const remaining = Math.max(
+				0,
+				Math.ceil((state.periodEndAt - Date.now()) / 1000),
+			);
+			return Math.max(0, workPeriodSeconds - remaining);
+		}
+		if (typeof state.remaining === 'number' && Number.isFinite(state.remaining)) {
+			return Math.max(0, workPeriodSeconds - state.remaining);
+		}
+	} catch {
+		/* ignore */
+	}
+	return 0;
+}
+
+export function buildSessionDayTotals(
+	sessionRows: SessionRow[],
+): Map<string, SessionDayTotals> {
+	const byDate = new Map<string, SessionDayTotals>();
+	for (const row of sessionRows) {
+		const key = dayjs(row.started_at).format('YYYY-MM-DD');
+		if (!byDate.has(key)) {
+			byDate.set(key, { workSeconds: 0, restSeconds: 0 });
+		}
+		const entry = byDate.get(key)!;
+		const duration = Number(row.duration_seconds || 0);
+		if (row.session_kind === 'work') entry.workSeconds += duration;
+		else entry.restSeconds += duration;
+	}
+	return byDate;
+}
+
+export function applyInProgressWorkToDayTotals(
+	byDate: Map<string, SessionDayTotals>,
+): void {
+	const inProgress = readInProgressWorkSeconds();
+	if (inProgress <= 0) return;
+	const today = localDateKey();
+	if (!byDate.has(today)) {
+		byDate.set(today, { workSeconds: 0, restSeconds: 0 });
+	}
+	byDate.get(today)!.workSeconds += inProgress;
+}
+
+export function dailyWorkRowsFromSessionTotals(
+	userId: string,
+	byDate: Map<string, SessionDayTotals>,
+) {
+	return [...byDate.entries()].map(([work_date, totals]) => ({
+		user_id: userId,
+		work_date,
+		hours_worked_daily: Number(formatDecimalHours(totals.workSeconds / 3600)),
+		hours_rested_daily: Number(formatDecimalHours(totals.restSeconds / 3600)),
+	}));
+}
+
+/** Local timer history + Supabase sessions for analytics (same source as homepage widgets). */
+export async function fetchMergedSessionsInRange(
+	userId: string,
+	startIso: string,
+): Promise<SessionRow[]> {
+	await backfillLocalSessionsToDb(userId);
+
+	const { data: sessionRows, error } = await supabase
+		.from('sessions')
+		.select('duration_seconds,session_kind,started_at,task_id')
+		.eq('user_id', userId)
+		.gte('started_at', startIso);
+
+	if (error) {
+		console.warn('[sessionSync] sessions query failed:', error.message);
+	}
+
+	return mergeSessionRows(localSessionsInRange(startIso), sessionRows ?? []);
 }
 
 /** Local-only sessions for performance fallback when DB is empty. */

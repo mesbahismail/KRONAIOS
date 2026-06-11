@@ -305,9 +305,11 @@ export const PomodoroProvider = ({
 			const work: SessionEntry[] = [];
 			const rest: SessionEntry[] = [];
 			for (const row of rows || []) {
+				const duration = Number(row.duration_seconds || 0);
 				const entry: SessionEntry = {
-					timestamp: new Date(row.started_at).getTime(),
-					duration: Number(row.duration_seconds || 0),
+					// Local sessions store completion time; align DB hydration with that shape.
+					timestamp: new Date(row.started_at).getTime() + duration * 1000,
+					duration,
 				};
 				if (row.session_kind === 'work') work.push(entry);
 				else rest.push(entry);

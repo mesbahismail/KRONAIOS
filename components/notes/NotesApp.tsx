@@ -50,6 +50,7 @@ import {
 } from '@/lib/noteProjectSync';
 import { insertTableBlock } from '@/lib/noteTables';
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
+import NoteExportMenu from '@/components/notes/NoteExportMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import {
 	kronaControlTextSx,
@@ -773,6 +774,11 @@ export default function NotesApp() {
 										<Copy size={16} />
 									</IconButton>
 								</Tooltip>
+								<NoteExportMenu
+									title={title}
+									body={body}
+									updatedAt={activeNote.updated_at}
+								/>
 								<Divider
 									orientation="vertical"
 									sx={{

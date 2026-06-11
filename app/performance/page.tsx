@@ -18,8 +18,11 @@ import dayjs from 'dayjs';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import {
-	backfillLocalSessionsToDb,
-	localSessionsInRange,
+	applyInProgressWorkToDayTotals,
+	buildSessionDayTotals,
+	dailyWorkRowsFromSessionTotals,
+	fetchMergedSessionsInRange,
+	readInProgressWorkSeconds,
 } from '@/lib/sessionSync';
 import { formatDecimalHours } from '@/lib/taskTime';
 
@@ -224,8 +227,6 @@ export default function App() {
 			const { data: userRes } = await supabase.auth.getUser();
 			if (!userRes.user) return;
 
-			await backfillLocalSessionsToDb(userRes.user.id);
-
 			const now = dayjs();
 			let start = now.subtract(7, 'day');
 			if (selectedPeriod === 'month') start = now.subtract(1, 'month');
@@ -233,28 +234,11 @@ export default function App() {
 			if (selectedPeriod === 'year') start = now.subtract(1, 'year');
 
 			const startIso = start.toISOString();
-			const startDate = start.format('YYYY-MM-DD');
 
-			const { data: sessionRows, error: sessionsError } = await supabase
-				.from('sessions')
-				.select('duration_seconds,session_kind,started_at')
-				.eq('user_id', userRes.user.id)
-				.gte('started_at', startIso);
-
-			if (sessionsError) {
-				console.warn('[performance] sessions query failed:', sessionsError.message);
-			}
-
-			const effectiveSessionRows =
-				sessionRows && sessionRows.length > 0
-					? sessionRows
-					: localSessionsInRange(startIso);
-
-			const { data: workRows } = await supabase
-				.from('work')
-				.select('work_date,hours_worked_daily,hours_rested_daily')
-				.eq('user_id', userRes.user.id)
-				.gte('work_date', startDate);
+			const effectiveSessionRows = await fetchMergedSessionsInRange(
+				userRes.user.id,
+				startIso,
+			);
 
 			const { data: taskSessionRows } = await supabase
 				.from('sessions')
@@ -264,60 +248,37 @@ export default function App() {
 				.not('task_id', 'is', null)
 				.gte('started_at', startIso);
 
-			// Sync daily behavior to backend work table from sessions.
-			const byDate = new Map<
-				string,
-				{ workSeconds: number; restSeconds: number }
-			>();
-			effectiveSessionRows.forEach((row) => {
-					const key = dayjs(row.started_at).format('YYYY-MM-DD');
-					if (!byDate.has(key)) byDate.set(key, { workSeconds: 0, restSeconds: 0 });
-					const entry = byDate.get(key)!;
-					if (row.session_kind === 'work') {
-						entry.workSeconds += Number(row.duration_seconds || 0);
-					} else {
-						entry.restSeconds += Number(row.duration_seconds || 0);
-					}
-			});
-			const dailyRows = [...byDate.entries()].map(([work_date, totals]) => ({
-				user_id: userRes.user.id,
-				work_date,
-				hours_worked_daily: Number(
-					formatDecimalHours(totals.workSeconds / 3600),
-				),
-				hours_rested_daily: Number(
-					formatDecimalHours(totals.restSeconds / 3600),
-				),
-			}));
+			const byDate = buildSessionDayTotals(effectiveSessionRows);
+			applyInProgressWorkToDayTotals(byDate);
+
+			const dailyRows = dailyWorkRowsFromSessionTotals(userRes.user.id, byDate);
 			if (dailyRows.length > 0) {
 				await supabase.from('work').upsert(dailyRows, {
 					onConflict: 'user_id,work_date',
 				});
 			}
 
-			const effectiveWorkRows =
-				workRows && workRows.length > 0
-					? workRows
-					: dailyRows.map((r) => ({
-							work_date: r.work_date,
-							hours_worked_daily: r.hours_worked_daily,
-							hours_rested_daily: r.hours_rested_daily,
-						}));
+			const effectiveWorkRows = dailyRows.map((r) => ({
+				work_date: r.work_date,
+				hours_worked_daily: r.hours_worked_daily,
+				hours_rested_daily: r.hours_rested_daily,
+			}));
 
 			const avgDailyWorkHours = avg(
 				effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
-			);
-			const avgDailyRestHours = avg(
-				effectiveWorkRows.map((r) => Number(r.hours_rested_daily || 0)),
 			);
 
 			// Best focus period from work sessions by hour bucket.
 			const focusBuckets = Array.from({ length: 24 }, () => 0);
 			effectiveSessionRows.forEach((row) => {
-					if (row.session_kind !== 'work') return;
-					const hour = dayjs(row.started_at).hour();
-					focusBuckets[hour] += Number(row.duration_seconds || 0);
-				});
+				if (row.session_kind !== 'work') return;
+				const hour = dayjs(row.started_at).hour();
+				focusBuckets[hour] += Number(row.duration_seconds || 0);
+			});
+			const inProgressWork = readInProgressWorkSeconds();
+			if (inProgressWork > 0) {
+				focusBuckets[dayjs().hour()] += inProgressWork;
+			}
 				const bestHour = focusBuckets.reduce(
 					(bestIdx, val, idx, arr) => (val > arr[bestIdx] ? idx : bestIdx),
 					0,
@@ -332,24 +293,21 @@ export default function App() {
 			const workSessionRows = effectiveSessionRows.filter(
 				(r) => r.session_kind === 'work',
 			);
-			const restSessionRows = effectiveSessionRows.filter(
-				(r) => r.session_kind === 'rest',
+			const totalWorkSeconds = [...byDate.values()].reduce(
+				(sum, day) => sum + day.workSeconds,
+				0,
 			);
-				const totalWorkSeconds = workSessionRows.reduce(
-					(s, r) => s + Number(r.duration_seconds || 0),
-					0,
-				);
-				const totalRestSeconds = restSessionRows.reduce(
-					(s, r) => s + Number(r.duration_seconds || 0),
-					0,
-				);
-				const totalWorkHours = Number(
-					formatDecimalHours(totalWorkSeconds / 3600),
-				);
-				const totalRestHours = Number(
-					formatDecimalHours(totalRestSeconds / 3600),
-				);
-				const chartDays = buildChartDays(selectedPeriod, byDate, now);
+			const totalRestSeconds = [...byDate.values()].reduce(
+				(sum, day) => sum + day.restSeconds,
+				0,
+			);
+			const totalWorkHours = Number(
+				formatDecimalHours(totalWorkSeconds / 3600),
+			);
+			const totalRestHours = Number(
+				formatDecimalHours(totalRestSeconds / 3600),
+			);
+			const chartDays = buildChartDays(selectedPeriod, byDate, now);
 
 				const periodMs = now.diff(start);
 				const mid = start.add(periodMs / 2, 'millisecond');
@@ -425,11 +383,7 @@ export default function App() {
 						: totalWorkHours /
 								Math.max(
 									1,
-									new Set(
-										workSessionRows.map((r) =>
-											dayjs(r.started_at).format('YYYY-MM-DD'),
-										),
-									).size,
+									[...byDate.values()].filter((d) => d.workSeconds > 0).length,
 								),
 				bestFocusPeriod,
 				trendWork: pctDelta(secondWork, firstWork),
