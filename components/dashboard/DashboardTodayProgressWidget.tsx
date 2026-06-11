@@ -173,7 +173,7 @@ export default function DashboardTodayProgressWidget() {
 					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', fontWeight: 600 }}>
 						{DAILY_CHALLENGE_TITLE}
 					</Typography>
-					<Typography level="body-xs" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
+					<Typography level="body-xs" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
 						{challengeProgress}%
 					</Typography>
 				</Box>

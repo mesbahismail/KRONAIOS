@@ -9,7 +9,6 @@ import Button from '@mui/joy/Button';
 import Link from 'next/link';
 import Background from '@/components/Background';
 import { Clock, MoonIcon, Pencil } from 'lucide-react';
-import { Divider } from '@mui/joy';
 import Top from '@/components/Top';
 import { supabase } from '@/lib/supabaseClient';
 import { localDateKey } from '@/lib/localDate';
@@ -207,7 +206,7 @@ export default function RoutinePage() {
 		now,
 	);
 
-	const { safeRoutine, lineTopPercent, currentTimeStr } = getRoutineTimeState(
+	const { safeRoutine, currentItemIndex } = getRoutineTimeState(
 		routine.length ? routine : defaultRoutine,
 		now,
 	);
@@ -217,14 +216,27 @@ export default function RoutinePage() {
 
 	const weekStart = React.useMemo(() => startOfWeekSunday(now), [now]);
 	const weekDays = React.useMemo(() => {
-		return Array.from({ length: 7 }, (_, i) => {
-			const d = new Date(weekStart);
-			d.setDate(weekStart.getDate() + i);
+		const start = new Date(weekStart);
+		start.setDate(weekStart.getDate() - 7);
+		return Array.from({ length: 21 }, (_, i) => {
+			const d = new Date(start);
+			d.setDate(start.getDate() + i);
 			return d;
 		});
 	}, [weekStart]);
 
-	const listMinHeightPx = Math.max(240, safeRoutine.length * 64 + Math.max(0, safeRoutine.length - 1));
+	const dateStripRef = React.useRef<HTMLDivElement>(null);
+
+	React.useEffect(() => {
+		const strip = dateStripRef.current;
+		if (!strip) return;
+		const key = localDateKey(viewDate);
+		const scrollSelected = () => {
+			const selected = strip.querySelector<HTMLElement>(`[data-routine-date="${key}"]`);
+			selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+		};
+		requestAnimationFrame(scrollSelected);
+	}, [viewDate, weekDays]);
 
 	return (
 		<CssVarsProvider theme={theme}>
@@ -248,6 +260,7 @@ export default function RoutinePage() {
 						flexDirection: 'column',
 						position: 'relative',
 						zIndex: 1,
+						minWidth: 0,
 					}}
 				>
 					<Top title="Routine" />
@@ -264,30 +277,36 @@ export default function RoutinePage() {
 							maxWidth: ROUTINE_VIEW_PAGE_MAX_WIDTH,
 							mx: 'auto',
 							width: '100%',
+							minWidth: 0,
 							gap: 2.5,
 						}}
 					>
 						{/* Week date strip */}
 						<KronaHorizontalScrollStrip
+							ref={dateStripRef}
 							sx={{
 								gap: 1,
 								pb: 0.5,
-								mx: { xs: -0.5, sm: 0 },
+								scrollPaddingInline: 4,
 							}}
 						>
 							{weekDays.map((d) => {
 								const selected = sameLocalDay(d, viewDate);
 								const isTodayChip = sameLocalDay(d, now);
+								const dateKey = localDateKey(d);
 								return (
 									<Button
-										key={localDateKey(d)}
+										key={dateKey}
+										data-routine-date={dateKey}
+										className="krona-routine-date-chip"
 										variant="plain"
 										onClick={() => setViewDate(startOfLocalDay(d))}
 										sx={{
-											flex: '1 0 auto',
-											minWidth: 88,
-											py: 1.25,
-											px: 1.5,
+											flex: '0 0 auto',
+											width: 96,
+											minWidth: 96,
+											scrollSnapAlign: 'center',
+											touchAction: 'pan-x',
 											borderRadius: '14px',
 											display: 'flex',
 											flexDirection: 'column',
@@ -313,6 +332,8 @@ export default function RoutinePage() {
 										<Typography
 											level="body-xs"
 											sx={{
+												m: 0,
+												lineHeight: 1.2,
 												fontWeight: 700,
 												fontFamily: 'Poppins, sans-serif',
 												letterSpacing: '0.02em',
@@ -324,6 +345,8 @@ export default function RoutinePage() {
 										<Typography
 											level="body-sm"
 											sx={{
+												m: 0,
+												lineHeight: 1.2,
 												fontWeight: isTodayChip ? 700 : 600,
 												fontFamily: 'Poppins, sans-serif',
 												color: 'inherit',
@@ -350,7 +373,7 @@ export default function RoutinePage() {
 								level="h2"
 								sx={{
 									fontFamily: 'Poppins, sans-serif',
-									fontWeight: 800,
+									fontWeight: 600,
 									color: '#fff',
 									fontSize: { xs: '1.5rem', sm: '1.75rem' },
 									lineHeight: 1.2,
@@ -395,7 +418,6 @@ export default function RoutinePage() {
 									level="title-lg"
 									sx={{
 										color: '#fff',
-										fontWeight: 700,
 										textAlign: 'center',
 										fontFamily: 'Poppins, sans-serif',
 									}}
@@ -419,156 +441,87 @@ export default function RoutinePage() {
 								</Button>
 							</Box>
 						) : (
-							<Box
-								sx={{
-									position: 'relative',
-									borderRadius: '20px',
-									border: '1px solid rgba(255,255,255,0.14)',
-									bgcolor: 'rgba(255,255,255,0.04)',
-									backdropFilter: 'blur(12px)',
-									px: { xs: 2.5, sm: 3 },
-									py: { xs: 1.75, sm: 2.25 },
-									overflow: 'hidden',
-								}}
-							>
-								<Box
-									sx={{
-										position: 'relative',
-										minHeight: listMinHeightPx,
-									}}
-								>
-									{safeRoutine.map((item, idx) => (
-										<Box key={`${item.time}-${idx}-${item.activity}`}>
+							<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+								{safeRoutine.map((item, idx) => {
+									const isActive = viewingToday && idx === currentItemIndex;
+									return (
+										<Box
+											key={`${item.time}-${idx}-${item.activity}`}
+											aria-current={isActive ? 'true' : undefined}
+											sx={{
+												py: '8px',
+												px: '12px',
+												borderRadius: '16px',
+												display: 'flex',
+												alignItems: 'center',
+												justifyContent: 'space-between',
+												gap: 2,
+												border: isActive
+													? '2px solid rgba(99, 102, 241, 0.95)'
+													: '1px solid rgba(255,255,255,0.14)',
+												bgcolor: isActive
+													? 'rgba(255,255,255,0.1)'
+													: 'rgba(255,255,255,0.04)',
+												boxShadow: isActive
+													? '0 0 0 1px rgba(83, 79, 255, 0.5), 0 0 22px rgba(83, 79, 255, 0.28)'
+													: 'none',
+												transition:
+													'border-color 0.2s, background 0.2s, box-shadow 0.2s',
+											}}
+										>
+											<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+												<Box
+													component="span"
+													sx={{
+														fontSize: 28,
+														lineHeight: 1,
+														flexShrink: 0,
+													}}
+													aria-hidden
+												>
+													{routineActivityEmoji(item.activity)}
+												</Box>
+												<Typography
+													level="title-md"
+													sx={{
+														fontWeight: 600,
+														fontFamily: 'Poppins, sans-serif',
+														color: '#fff',
+														overflow: 'hidden',
+														textOverflow: 'ellipsis',
+														whiteSpace: 'nowrap',
+													}}
+												>
+													{routineActivityLabel(item.activity)}
+												</Typography>
+											</Box>
 											<Box
 												sx={{
 													display: 'flex',
 													alignItems: 'center',
-													justifyContent: 'space-between',
-													gap: 2,
-													py: 1.75,
-													minHeight: 56,
-												}}
-											>
-												<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-													<Box
-														component="span"
-														sx={{
-															fontSize: 28,
-															lineHeight: 1,
-															flexShrink: 0,
-														}}
-														aria-hidden
-													>
-														{routineActivityEmoji(item.activity)}
-													</Box>
-													<Typography
-														level="title-md"
-														sx={{
-															fontWeight: 600,
-															fontFamily: 'Poppins, sans-serif',
-															color: '#fff',
-															overflow: 'hidden',
-															textOverflow: 'ellipsis',
-															whiteSpace: 'nowrap',
-														}}
-													>
-														{routineActivityLabel(item.activity)}
-													</Typography>
-												</Box>
-												<Box
-													sx={{
-														display: 'flex',
-														alignItems: 'center',
-														gap: 0.75,
-														flexShrink: 0,
-														color: 'rgba(255,255,255,0.92)',
-													}}
-												>
-													<Clock size={17} strokeWidth={2} aria-hidden />
-													<Typography
-														level="body-sm"
-														sx={{
-															fontWeight: 600,
-															fontFamily: 'Poppins, sans-serif',
-															color: 'inherit',
-															whiteSpace: 'nowrap',
-														}}
-													>
-														{formatSlotRange(item, idx, safeRoutine)}
-													</Typography>
-												</Box>
-											</Box>
-											{idx < safeRoutine.length - 1 && (
-												<Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-											)}
-										</Box>
-									))}
-
-									{viewingToday && !showSleepOverlay && safeRoutine.length > 0 && (
-										<Box
-											sx={{
-												position: 'absolute',
-												left: 0,
-												right: 0,
-												top: `${lineTopPercent}%`,
-												transform: 'translateY(-50%)',
-												display: 'flex',
-												alignItems: 'center',
-												justifyContent: 'center',
-												pointerEvents: 'none',
-												zIndex: 2,
-											}}
-										>
-											<Box
-												sx={{
-													position: 'absolute',
-													left: 12,
-													right: 12,
-													height: '2px',
-													background:
-														'linear-gradient(90deg, rgba(255,255,255,0.15) 0%, #fff 18%, #534fff 50%, #15a1f1 82%, rgba(255,255,255,0.12) 100%)',
-													borderRadius: 1,
-													boxShadow: '0 0 12px rgba(83, 79, 255, 0.45)',
-												}}
-											/>
-											<Box
-												sx={{
-													position: 'relative',
-													display: 'inline-flex',
-													alignItems: 'center',
 													gap: 0.75,
-													px: 1.5,
-													py: 0.5,
-													borderRadius: '999px',
-													background: 'var(--krona-accent-gradient)',
-													boxShadow: '0 4px 20px rgba(21, 161, 241, 0.35)',
-													border: '1px solid rgba(255,255,255,0.2)',
+													flexShrink: 0,
+													color: isActive ? '#fff' : 'rgba(255,255,255,0.92)',
 												}}
 											>
-												<Clock size={14} color="#fff" strokeWidth={2.5} aria-hidden />
+												<Clock size={17} strokeWidth={2} aria-hidden />
 												<Typography
 													level="body-sm"
 													sx={{
-														color: '#fff',
-														fontWeight: 700,
+														fontWeight: 600,
 														fontFamily: 'Poppins, sans-serif',
-														fontVariantNumeric: 'tabular-nums',
+														color: 'inherit',
+														whiteSpace: 'nowrap',
 													}}
 												>
-													{currentTimeStr}
+													{formatSlotRange(item, idx, safeRoutine)}
 												</Typography>
 											</Box>
 										</Box>
-									)}
-								</Box>
+									);
+								})}
 							</Box>
 						)}
-
-						<Typography level="body-xs" sx={{ color: 'rgba(255,255,255,0.45)', textAlign: 'center' }}>
-							{viewingToday
-								? `Today · ${currentTimeStr}`
-								: `Viewing ${formatChipDate(viewDate)} · weekday schedule`}
-						</Typography>
 					</Box>
 				</Box>
 			</Box>

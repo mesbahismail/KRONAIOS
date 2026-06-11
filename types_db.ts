@@ -359,6 +359,7 @@ export type Database = {
           name: string
           occurrence: Database["public"]["Enums"]["krona_occurrence"]
           project_id: string | null
+          sort_order: number | null
           task_id: string | null
           type: string
           updated_at: string
@@ -372,6 +373,7 @@ export type Database = {
           name: string
           occurrence?: Database["public"]["Enums"]["krona_occurrence"]
           project_id?: string | null
+          sort_order?: number | null
           task_id?: string | null
           type: string
           updated_at?: string
@@ -385,6 +387,7 @@ export type Database = {
           name?: string
           occurrence?: Database["public"]["Enums"]["krona_occurrence"]
           project_id?: string | null
+          sort_order?: number | null
           task_id?: string | null
           type?: string
           updated_at?: string

@@ -39,6 +39,8 @@ type TopProps = {
 	/** Home dashboard greeting, e.g. "Morning, Alex!" */
 	greetingLabel?: string;
 	showLogo?: boolean;
+	/** Override default back navigation (dashboard). */
+	onBack?: () => void;
 };
 
 const navSideSx = {
@@ -48,7 +50,7 @@ const navSideSx = {
 	alignItems: 'center',
 } as const;
 
-export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
+export default function Top({ title = '', greetingLabel, showLogo, onBack }: TopProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 					<IconButton
 						size="sm"
 						aria-label="Back to dashboard"
-						onClick={() => router.push('/')}
+						onClick={() => (onBack ? onBack() : router.push('/'))}
 						sx={{
 							borderRadius: '999px',
 							color: 'var(--krona-text)',
@@ -139,7 +141,7 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 						sx={{
 							color: 'var(--krona-text)',
 							fontSize: { xs: '0.95rem', sm: '1.1rem', md: '1.25rem' },
-							fontWeight: 700,
+							fontWeight: 600,
 							fontFamily: 'Poppins, sans-serif',
 							overflow: 'hidden',
 							textOverflow: 'ellipsis',
@@ -295,7 +297,7 @@ export default function Top({ title = '', greetingLabel, showLogo }: TopProps) {
 						...kronaActionDrawerSx,
 					}}
 				>
-					<Typography level="title-md" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
+					<Typography level="title-md" sx={{ color: 'var(--krona-text)' }}>
 						Menu
 					</Typography>
 					<IconButton

@@ -148,7 +148,14 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 						py: 1.5,
 						fontFamily: 'inherit',
 						fontSize: 'var(--joy-fontSize-md, 0.875rem)',
-						'&::placeholder': { color: 'var(--krona-text-muted)' },
+						'&::placeholder': {
+							color: 'var(--krona-text-muted)',
+							opacity: 1,
+							transition: 'opacity 0.15s ease',
+						},
+						'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+							opacity: 0,
+						},
 						'&:focus-visible': {
 							outline: 'none',
 							borderColor: 'rgba(255, 255, 255, 0.28)',

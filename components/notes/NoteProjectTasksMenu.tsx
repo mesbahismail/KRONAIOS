@@ -224,7 +224,7 @@ export default function NoteProjectTasksMenu({
 					>
 						<X size={18} />
 					</IconButton>
-					<Typography level="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
+					<Typography level="h4" sx={{ mb: 0.5 }}>
 						New tasks folder
 					</Typography>
 					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
@@ -270,7 +270,7 @@ export default function NoteProjectTasksMenu({
 					>
 						<X size={18} />
 					</IconButton>
-					<Typography level="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
+					<Typography level="h4" sx={{ mb: 0.5 }}>
 						New project
 					</Typography>
 					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>

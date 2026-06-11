@@ -4,10 +4,12 @@ import type { ChallengeGift } from '@/lib/challengeGifts';
 import { getChallengeGift } from '@/lib/challengeGifts';
 import { supabase } from '@/lib/supabaseClient';
 
-export const DAILY_CHALLENGE_TITLE = 'Daily challenge';
+export const DAILY_CHALLENGE_TITLE = 'My daily challenge';
 
 export const DAILY_CHALLENGE_DESCRIPTION =
-	'Pick tasks to finish or focus time to work toward — then gift yourself when you complete it.';
+	'Complete your daily quests and earn the rewards you\u2019ve worked for. Small wins today create bigger achievements tomorrow.';
+
+export const MAX_DAILY_CHALLENGES = 3;
 
 export type ChallengeType = 'tasks' | 'focus_minutes';
 export type ChallengeStatus = 'active' | 'completed' | 'archived';
@@ -72,6 +74,40 @@ export function challengeProgressLabel(challenge: DailyChallenge): string {
 	return `${Math.min(challenge.progress_value, challenge.target_value)}/${challenge.target_value} min`;
 }
 
+export function challengeGoalTitle(challenge: DailyChallenge): string {
+	if (challenge.challenge_type === 'tasks') {
+		return `Finish ${challenge.target_value} task${challenge.target_value === 1 ? '' : 's'}`;
+	}
+	if (challenge.target_value % 60 === 0 && challenge.target_value >= 60) {
+		const hours = challenge.target_value / 60;
+		return `Work ${hours} hour${hours === 1 ? '' : 's'}`;
+	}
+	return `Focus ${challenge.target_value} minutes`;
+}
+
+export function challengeGoalStatusLabel(challenge: DailyChallenge): string {
+	if (challenge.status === 'completed') return 'Finished!';
+	if (challenge.challenge_type === 'tasks') {
+		const done = Math.min(challenge.progress_value, challenge.target_value);
+		return `${done}/${challenge.target_value} Finished`;
+	}
+	const remaining = Math.max(0, challenge.target_value - challenge.progress_value);
+	if (remaining >= 60) {
+		const hours = Math.ceil(remaining / 60);
+		return `${hours} Hour${hours === 1 ? '' : 's'} left`;
+	}
+	return `${remaining} min left`;
+}
+
+export function getTodayChallenges(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): DailyChallenge[] {
+	return challenges
+		.filter((c) => c.challenge_date === dateKey)
+		.sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
 export function challengeTypeLabel(type: ChallengeType, repeatDaily = false): string {
 	if (type === 'tasks') return 'Complete tasks';
 	return repeatDaily ? 'Daily focus time' : 'Focus time';
@@ -81,14 +117,37 @@ export function getTodayChallenge(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): DailyChallenge | null {
-	return challenges.find((c) => c.challenge_date === dateKey) ?? null;
+	return getTodayChallenges(challenges, dateKey)[0] ?? null;
 }
 
+export function canAddChallengeToday(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): boolean {
+	return getTodayChallenges(challenges, dateKey).length < MAX_DAILY_CHALLENGES;
+}
+
+/** @deprecated Use canAddChallengeToday */
 export function canCreateChallengeToday(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): boolean {
-	return !challenges.some((c) => c.challenge_date === dateKey);
+	return canAddChallengeToday(challenges, dateKey);
+}
+
+export function todayRewardGiftKey(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): string | null {
+	return getTodayChallenges(challenges, dateKey)[0]?.gift_key ?? null;
+}
+
+export function allTodayGoalsCompleted(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): boolean {
+	const today = getTodayChallenges(challenges, dateKey);
+	return today.length > 0 && today.every((c) => c.status === 'completed');
 }
 
 export function challengeGift(challenge: DailyChallenge): ChallengeGift | undefined {
@@ -203,7 +262,7 @@ export async function ensureRepeatDailyFocusChallenge(): Promise<void> {
 		.eq('challenge_date', dateKey)
 		.limit(1);
 
-	if (existingToday?.length) return;
+	if ((existingToday?.length ?? 0) >= MAX_DAILY_CHALLENGES) return;
 
 	const { data: template } = await supabase
 		.from('daily_challenges')
@@ -235,15 +294,18 @@ export async function createDailyChallenge(input: ChallengeInput): Promise<Daily
 	const challengeDate = input.challenge_date ?? todayDateKey();
 	const { data: existing } = await supabase
 		.from('daily_challenges')
-		.select('id')
+		.select('id, gift_key')
 		.eq('user_id', user.id)
 		.eq('challenge_date', challengeDate)
-		.limit(1);
+		.order('created_at', { ascending: true });
 
-	if (existing?.length) {
-		console.warn('[challenges] one daily challenge per day');
+	if ((existing?.length ?? 0) >= MAX_DAILY_CHALLENGES) {
+		console.warn('[challenges] max daily goals reached');
 		return null;
 	}
+
+	const inheritedGift = existing?.[0]?.gift_key;
+	const giftKey = input.gift_key || inheritedGift || 'coffee';
 
 	const payload = {
 		user_id: user.id,
@@ -251,7 +313,7 @@ export async function createDailyChallenge(input: ChallengeInput): Promise<Daily
 		challenge_type: input.challenge_type,
 		target_value: Math.max(1, Math.round(input.target_value)),
 		task_ids: input.task_ids ?? [],
-		gift_key: input.gift_key,
+		gift_key: giftKey,
 		challenge_date: challengeDate,
 		status: 'active' as const,
 		progress_value: 0,
@@ -302,6 +364,27 @@ export async function updateDailyChallenge(
 		return null;
 	}
 	return mapRow(data as Record<string, unknown>);
+}
+
+export async function updateTodayRewardGift(
+	giftKey: string,
+	dateKey: string = todayDateKey(),
+): Promise<boolean> {
+	const { data: userRes } = await supabase.auth.getUser();
+	const user = userRes.user;
+	if (!user) return false;
+
+	const { error } = await supabase
+		.from('daily_challenges')
+		.update({ gift_key: giftKey })
+		.eq('user_id', user.id)
+		.eq('challenge_date', dateKey);
+
+	if (error) {
+		console.warn('[challenges] update reward failed', error.message);
+		return false;
+	}
+	return true;
 }
 
 export async function deleteDailyChallenge(id: string): Promise<boolean> {

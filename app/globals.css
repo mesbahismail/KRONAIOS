@@ -219,10 +219,17 @@ body {
 	}
 	[class*='MuiButton-root']:not(.krona-timer-control):not(
 			.krona-timer-control--primary
-		) {
+		):not(.krona-routine-date-chip) {
 		min-height: var(--krona-control-height) !important;
 		height: var(--krona-control-height) !important;
 		max-height: var(--krona-control-height) !important;
+	}
+	.krona-routine-date-chip {
+		box-sizing: border-box !important;
+		min-height: unset !important;
+		height: auto !important;
+		max-height: none !important;
+		padding: 12px !important;
 	}
 	[class*='MuiIconButton-root']:not(.krona-timer-control):not(
 			.krona-timer-control--primary
@@ -290,7 +297,7 @@ body {
 		min-height: unset !important;
 		height: auto !important;
 		font-size: var(--krona-page-nav-title-font-size) !important;
-		font-weight: 700 !important;
+		font-weight: 600 !important;
 		line-height: 1.15 !important;
 		padding: 0 !important;
 		background: transparent !important;
@@ -298,7 +305,7 @@ body {
 	}
 	.krona-note-title[class*='MuiInput-root'] input::placeholder {
 		font-size: var(--krona-page-nav-title-font-size) !important;
-		font-weight: 700 !important;
+		font-weight: 600 !important;
 		line-height: 1.15 !important;
 	}
 	.krona-note-inline[class*='MuiInput-root'] {
@@ -531,13 +538,19 @@ body {
 	}
 }
 
-/* Hide placeholder as soon as the user types (global). */
-input:not(:placeholder-shown)::placeholder,
-textarea:not(:placeholder-shown)::placeholder {
-	opacity: 0;
+/* Placeholder: visible when empty and unfocused; hidden on focus or when typing. */
+input::placeholder,
+textarea::placeholder {
+	transition: opacity 0.15s ease;
 }
 
 input:focus::placeholder,
-textarea:focus::placeholder {
-	opacity: 0.45;
+textarea:focus::placeholder,
+input:not(:placeholder-shown)::placeholder,
+textarea:not(:placeholder-shown)::placeholder,
+[class*='MuiInput-root'] input:focus::placeholder,
+[class*='MuiInput-root'] input:not(:placeholder-shown)::placeholder,
+[class*='MuiTextarea-root'] textarea:focus::placeholder,
+[class*='MuiTextarea-root'] textarea:not(:placeholder-shown)::placeholder {
+	opacity: 0 !important;
 }

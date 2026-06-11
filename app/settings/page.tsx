@@ -12,13 +12,13 @@ import ListItem from '@mui/joy/ListItem';
 import ListItemButton from '@mui/joy/ListItemButton';
 import ListItemDecorator from '@mui/joy/ListItemDecorator';
 import ListItemContent from '@mui/joy/ListItemContent';
-import Avatar from '@mui/joy/Avatar';
 import Sheet from '@mui/joy/Sheet';
 import IconButton from '@mui/joy/IconButton';
-import ToggleButtonGroup from '@mui/joy/ToggleButtonGroup';
 import Input from '@mui/joy/Input';
 import Switch from '@mui/joy/Switch';
 import Divider from '@mui/joy/Divider';
+import Modal from '@mui/joy/Modal';
+import ModalDialog from '@mui/joy/ModalDialog';
 
 import Top from '@/components/Top';
 import Background from '@/components/Background';
@@ -29,11 +29,15 @@ import {
 } from '@/lib/pomodoroPreferences';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import {
+	kronaModalCloseButtonSx,
+	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
+	kronaSecondaryButtonSx,
 	kronaSettingsInputSx,
 	kronaSettingsNavListSx,
 	kronaSettingsPanelSx,
 	kronaSettingsTabButtonSx,
+	SETTINGS_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -44,19 +48,9 @@ import {
 	saveUserAppSettings,
 } from '@/lib/userAppSettings';
 import { hydratePomodoroPreferencesFromDb } from '@/lib/pomodoroPreferences';
-import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import { showKronaError, showKronaSuccess, showKronaToast } from '@/lib/kronaToast';
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
-import {
-	Sun,
-	MoonIcon,
-	Settings as SettingsIcon,
-	CreditCard,
-	User,
-	X,
-	Bell,
-	Clock3,
-	Palette,
-} from 'lucide-react';
+import { CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
 
 // Rename the MUI theme constant to avoid conflict
 const joyTheme = extendTheme({
@@ -94,6 +88,9 @@ const SETTINGS_TABS = [
 const SETTINGS_TIMER_TAB_INDEX = 3;
 const SETTINGS_ACCOUNT_TAB_INDEX = 2;
 
+type AccountBaseline = { name: string; email: string };
+type AccountUnsavedAction = 'tab' | 'leave' | 'signout';
+
 function SettingsField({
 	label,
 	children,
@@ -111,18 +108,22 @@ function SettingsField({
 	);
 }
 
-function OpenSettingsTabFromQuery({ setTab }: { setTab: (n: number) => void }) {
+function OpenSettingsTabFromQuery({
+	onSelectTab,
+}: {
+	onSelectTab: (n: number) => void;
+}) {
 	const searchParams = useSearchParams();
 	useEffect(() => {
 		const tabParam = searchParams.get('tab');
 		if (tabParam === 'timer') {
-			setTab(SETTINGS_TIMER_TAB_INDEX);
+			onSelectTab(SETTINGS_TIMER_TAB_INDEX);
 		} else if (tabParam === 'account' || tabParam === 'profile') {
-			setTab(SETTINGS_ACCOUNT_TAB_INDEX);
+			onSelectTab(SETTINGS_ACCOUNT_TAB_INDEX);
 		} else if (tabParam === 'subscription' || tabParam === 'plans') {
-			setTab(1);
+			onSelectTab(1);
 		}
-	}, [searchParams, setTab]);
+	}, [searchParams, onSelectTab]);
 	return null;
 }
 
@@ -156,6 +157,15 @@ export default function App() {
 	const [autoAdvance, setAutoAdvance] = React.useState(true);
 	const [accountSaving, setAccountSaving] = React.useState(false);
 	const [accountLoaded, setAccountLoaded] = React.useState(false);
+	const [accountBaseline, setAccountBaseline] = React.useState<AccountBaseline>({
+		name: '',
+		email: '',
+	});
+	const [unsavedModalOpen, setUnsavedModalOpen] = React.useState(false);
+	const [unsavedAction, setUnsavedAction] =
+		React.useState<AccountUnsavedAction>('tab');
+	const [pendingTab, setPendingTab] = React.useState<number | null>(null);
+	const accountDirtyToastShownRef = React.useRef(false);
 
 	React.useEffect(() => {
 		void (async () => {
@@ -173,19 +183,23 @@ export default function App() {
 				setAutoAdvance(prefs.autoAdvance);
 
 				const profile = await loadPersonalProfile(user.id);
+				let loadedName = '';
+				let loadedEmail = user.email || '';
 				if (profile) {
 					const full = `${profile.first_name} ${profile.last_name}`.trim();
-					setName(full || user.email?.split('@')[0] || '');
-					setEmail(profile.email_address || user.email || '');
+					loadedName = full || user.email?.split('@')[0] || '';
+					loadedEmail = profile.email_address || user.email || '';
 				} else {
-					setName(
+					loadedName =
 						(typeof user.user_metadata?.full_name === 'string' &&
 							user.user_metadata.full_name) ||
-							user.email?.split('@')[0] ||
-							'',
-					);
-					setEmail(user.email || '');
+						user.email?.split('@')[0] ||
+						'';
 				}
+				setName(loadedName);
+				setEmail(loadedEmail);
+				setAccountBaseline({ name: loadedName, email: loadedEmail });
+				accountDirtyToastShownRef.current = false;
 
 				const settings = await loadUserAppSettings(user.id);
 				if (settings.notifications) {
@@ -273,9 +287,123 @@ export default function App() {
 				}
 			}
 
+			const savedName = name.trim();
+			const savedEmail = email.trim();
+			setAccountBaseline({ name: savedName, email: savedEmail });
+			setPassword('');
+			accountDirtyToastShownRef.current = false;
 			showKronaSuccess('Account settings saved.');
 		} finally {
 			setAccountSaving(false);
+		}
+	};
+
+	const accountDirty = React.useMemo(() => {
+		if (!accountLoaded) return false;
+		return (
+			name.trim() !== accountBaseline.name.trim() ||
+			email.trim() !== accountBaseline.email.trim() ||
+			password.trim() !== ''
+		);
+	}, [accountLoaded, name, email, password, accountBaseline]);
+
+	const resetAccountForm = React.useCallback(() => {
+		setName(accountBaseline.name);
+		setEmail(accountBaseline.email);
+		setPassword('');
+		accountDirtyToastShownRef.current = false;
+	}, [accountBaseline]);
+
+	React.useEffect(() => {
+		if (!accountDirty) {
+			accountDirtyToastShownRef.current = false;
+			return;
+		}
+		if (accountDirtyToastShownRef.current) return;
+		accountDirtyToastShownRef.current = true;
+		showKronaToast('You have unsaved account changes.');
+	}, [accountDirty]);
+
+	React.useEffect(() => {
+		const onBeforeUnload = (event: BeforeUnloadEvent) => {
+			if (!accountDirty) return;
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	}, [accountDirty]);
+
+	const requestTabChange = React.useCallback(
+		(nextTab: number) => {
+			if (
+				tab === SETTINGS_ACCOUNT_TAB_INDEX &&
+				accountDirty &&
+				nextTab !== SETTINGS_ACCOUNT_TAB_INDEX
+			) {
+				setUnsavedAction('tab');
+				setPendingTab(nextTab);
+				setUnsavedModalOpen(true);
+				return;
+			}
+			setTab(nextTab);
+		},
+		[tab, accountDirty],
+	);
+
+	const requestLeaveSettings = React.useCallback(() => {
+		if (tab === SETTINGS_ACCOUNT_TAB_INDEX && accountDirty) {
+			setUnsavedAction('leave');
+			setPendingTab(null);
+			setUnsavedModalOpen(true);
+			return;
+		}
+		router.push('/');
+	}, [tab, accountDirty, router]);
+
+	const requestSignOut = () => {
+		if (accountDirty) {
+			setUnsavedAction('signout');
+			setPendingTab(null);
+			setUnsavedModalOpen(true);
+			return;
+		}
+		void (async () => {
+			try {
+				const supabase = createClient();
+				await supabase.auth.signOut();
+				router.push('/login');
+			} catch {
+				/* ignore */
+			}
+		})();
+	};
+
+	const confirmDiscardAccountChanges = () => {
+		setUnsavedModalOpen(false);
+		resetAccountForm();
+
+		if (unsavedAction === 'tab' && pendingTab != null) {
+			setTab(pendingTab);
+			setPendingTab(null);
+			return;
+		}
+
+		if (unsavedAction === 'leave') {
+			router.push('/');
+			return;
+		}
+
+		if (unsavedAction === 'signout') {
+			void (async () => {
+				try {
+					const supabase = createClient();
+					await supabase.auth.signOut();
+					router.push('/login');
+				} catch {
+					/* ignore */
+				}
+			})();
 		}
 	};
 
@@ -361,7 +489,7 @@ export default function App() {
 		<CssVarsProvider theme={joyTheme} defaultMode={colorMode}>
 			<CssBaseline />
 			<Suspense fallback={null}>
-				<OpenSettingsTabFromQuery setTab={setTab} />
+				<OpenSettingsTabFromQuery onSelectTab={requestTabChange} />
 			</Suspense>
 			<Box
 				sx={{
@@ -387,33 +515,43 @@ export default function App() {
 					}}
 				>
 					{/* Top Bar */}
-					<Top title="Settings" />
+					<Top title="Settings" onBack={requestLeaveSettings} />
 
 					{/* Settings Section */}
 					<Box
 						sx={{
 							flex: 1,
 							display: 'flex',
-							flexDirection: { xs: 'column', md: 'row' },
-							width: '100%',
-							alignItems: { xs: 'stretch', md: 'flex-start' },
 							justifyContent: 'center',
+							width: '100%',
 							px: { xs: 2, md: 3 },
 							py: { xs: 2, md: 3 },
-							gap: { xs: 2, md: 3 },
 						}}
 					>
+						<Box
+							sx={{
+								display: 'flex',
+								flexDirection: { xs: 'column', md: 'row' },
+								width: '100%',
+								maxWidth: SETTINGS_PAGE_MAX_WIDTH,
+								alignItems: { xs: 'stretch', md: 'stretch' },
+								gap: { xs: 2, md: 3 },
+							}}
+						>
 						{/* Menu */}
 						<Sheet
 							sx={{
-								minWidth: { xs: '100%', md: '25%' },
+								width: { xs: '100%', md: 240 },
+								minWidth: { md: 220 },
+								maxWidth: { md: 280 },
+								flexShrink: 0,
+								alignSelf: 'stretch',
 								p: 0,
 								bgcolor: 'transparent',
 								border: 'none',
 								boxShadow: 'none',
 								display: 'flex',
 								flexDirection: 'column',
-								gap: 1,
 							}}
 						>
 							<List sx={kronaSettingsNavListSx}>
@@ -424,7 +562,7 @@ export default function App() {
 									>
 										<ListItemButton
 											selected={tab === idx}
-											onClick={() => setTab(idx)}
+											onClick={() => requestTabChange(idx)}
 											sx={{
 												...kronaSettingsTabButtonSx(tab === idx),
 												py: 1.65,
@@ -445,13 +583,13 @@ export default function App() {
 							sx={{
 								...kronaSettingsPanelSx,
 								flex: 1,
-								minWidth: 320,
-								maxWidth: '100%',
+								minWidth: 0,
 								width: '100%',
 								p: { xs: 2, md: 4 },
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 3,
+								alignSelf: 'stretch',
 							}}
 						>
 							{/* Notifications Settings (first tab) */}
@@ -701,13 +839,7 @@ export default function App() {
 										<Button
 											variant="plain"
 											color="neutral"
-											onClick={async () => {
-												try {
-													const supabase = createClient();
-													await supabase.auth.signOut();
-													router.push('/login');
-												} catch {}
-											}}
+											onClick={requestSignOut}
 											sx={{
 												mt: 0.5,
 												borderRadius: '999px',
@@ -854,7 +986,49 @@ export default function App() {
 								</>
 							)}
 						</Sheet>
+						</Box>
 					</Box>
+
+					<Modal open={unsavedModalOpen} onClose={() => setUnsavedModalOpen(false)}>
+						<ModalDialog
+							sx={{
+								...kronaModalDialogSx,
+								position: 'relative',
+								px: { xs: '20px', sm: '24px' },
+								py: '18px',
+							}}
+						>
+							<IconButton
+								size="sm"
+								aria-label="Close"
+								onClick={() => setUnsavedModalOpen(false)}
+								sx={kronaModalCloseButtonSx}
+							>
+								<X size={18} />
+							</IconButton>
+							<Typography level="h4" sx={{ mb: 0.5, pr: 4, color: 'var(--krona-text)' }}>
+								Unsaved changes
+							</Typography>
+							<Typography level="body-sm" sx={{ mb: 2, color: 'var(--krona-text-muted)' }}>
+								Leaving without saving will discard your account changes.
+							</Typography>
+							<Box sx={{ display: 'flex', gap: 1 }}>
+								<Button
+									variant="outlined"
+									onClick={() => setUnsavedModalOpen(false)}
+									sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
+								>
+									Keep editing
+								</Button>
+								<Button
+									onClick={confirmDiscardAccountChanges}
+									sx={{ ...kronaPrimaryButtonSx, flex: 1 }}
+								>
+									Leave without saving
+								</Button>
+							</Box>
+						</ModalDialog>
+					</Modal>
 				</Box>
 			</Box>
 		</CssVarsProvider>

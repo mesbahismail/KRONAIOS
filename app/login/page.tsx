@@ -181,7 +181,7 @@ export default function LoginPage() {
 							<Stack direction="column" spacing={1.5}>
 								<Typography
 									level="h2"
-									fontWeight={700}
+									fontWeight={600}
 									sx={{
 										background: 'var(--km-gradient)',
 										WebkitBackgroundClip: 'text',
@@ -216,7 +216,7 @@ export default function LoginPage() {
 						<>
 							<Typography
 								level="h2"
-								fontWeight={700}
+								fontWeight={600}
 								sx={{ color: 'var(--km-text)', mb: 2, textAlign: 'center' }}
 							>
 								Login to your account

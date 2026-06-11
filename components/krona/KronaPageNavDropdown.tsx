@@ -54,7 +54,7 @@ export default function KronaPageNavDropdown({
 					sx={{
 						color: 'var(--krona-text)',
 						fontSize: { xs: 17, sm: 22 },
-						fontWeight: 700,
+						fontWeight: 600,
 						overflow: 'hidden',
 						textOverflow: 'ellipsis',
 						whiteSpace: 'nowrap',

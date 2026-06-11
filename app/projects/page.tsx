@@ -1281,7 +1281,7 @@ export default function App() {
 										<Box sx={{ maxWidth: 440 }}>
 											<Typography
 												level="h2"
-												sx={{ color: '#fff', fontWeight: 700, mb: 1 }}
+												sx={{ color: '#fff', mb: 1 }}
 											>
 												No Projects Yet
 											</Typography>

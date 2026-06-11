@@ -225,7 +225,7 @@ export default function DashboardOnboardingTour() {
 				>
 					Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
 				</Typography>
-				<Typography level="title-lg" sx={{ color: 'var(--krona-text)', fontWeight: 700, mb: 1 }}>
+				<Typography level="title-lg" sx={{ color: 'var(--krona-text)', mb: 1 }}>
 					{step.title}
 				</Typography>
 				<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', lineHeight: 1.55 }}>

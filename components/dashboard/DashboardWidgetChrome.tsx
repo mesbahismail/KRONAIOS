@@ -8,6 +8,7 @@ import { ArrowUpRight, GripVertical } from 'lucide-react';
 import {
 	kronaMenuSx,
 	kronaSecondaryIconButtonSx,
+	kronaTitleSx,
 	kronaWidgetCardSx,
 	kronaWidgetNavHintRevealSx,
 	kronaWidgetNavHintSx,
@@ -192,8 +193,8 @@ function DashboardWidgetTitle({
 			level="title-lg"
 			component={href ? 'span' : 'div'}
 			sx={{
+				...kronaTitleSx,
 				color: 'var(--krona-text)',
-				fontWeight: 700,
 				fontFamily: 'Poppins, sans-serif',
 				lineHeight: 1.2,
 				minWidth: 0,

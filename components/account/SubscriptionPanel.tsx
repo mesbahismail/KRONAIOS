@@ -190,7 +190,7 @@ export default function SubscriptionPanel() {
 						<Box>
 							<Typography
 								level="title-md"
-								sx={{ color: 'var(--krona-text)', fontWeight: 700 }}
+								sx={{ color: 'var(--krona-text)' }}
 							>
 								{details.planName}
 							</Typography>

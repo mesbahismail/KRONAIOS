@@ -76,6 +76,11 @@ const proseTextareaSx = {
 	},
 	'& textarea::placeholder': {
 		color: 'var(--krona-text-muted)',
+		opacity: 1,
+		transition: 'opacity 0.15s ease',
+	},
+	'& textarea:focus::placeholder, & textarea:not(:placeholder-shown)::placeholder': {
+		opacity: 0,
 	},
 } as const;
 

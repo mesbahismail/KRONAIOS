@@ -39,13 +39,23 @@ const sourceCodePro = Source_Code_Pro({
 	display: 'swap',
 });
 
+const KRONA_TITLE_FONT_WEIGHT = 600;
+
 const theme = extendTheme({
 	fontFamily: {
 		body: poppins.style.fontFamily,
 		display: poppins.style.fontFamily,
 		code: sourceCodePro.style.fontFamily,
 	},
-	// Removed invalid 'fontFamily' property from typography
+	typography: {
+		h1: { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		h2: { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		h3: { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		h4: { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		'title-lg': { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		'title-md': { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+		'title-sm': { fontWeight: KRONA_TITLE_FONT_WEIGHT },
+	},
 	components: {
 		JoyButton: {
 			defaultProps: {
@@ -292,6 +302,21 @@ const theme = extendTheme({
 			},
 		},
 
+		JoyInput: {
+			styleOverrides: {
+				input: {
+					'&::placeholder': {
+						color: 'var(--krona-text-muted, #aaa)',
+						opacity: 1,
+						transition: 'opacity 0.15s ease',
+					},
+					'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+						opacity: 0,
+					},
+				},
+			},
+		},
+
 		JoyTextarea: {
 			defaultProps: {
 				color: 'primary',
@@ -328,6 +353,10 @@ const theme = extendTheme({
 					'&::placeholder': {
 						color: '#aaa',
 						opacity: 1,
+						transition: 'opacity 0.15s ease',
+					},
+					'&:focus::placeholder, &:not(:placeholder-shown)::placeholder': {
+						opacity: 0,
 					},
 				},
 			},

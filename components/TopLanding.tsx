@@ -46,7 +46,7 @@ export default function TopLanding() {
 					level="h3"
 					sx={{
 						fontFamily: "'Poppins', Poppins, sans-serif",
-						fontWeight: 700,
+						fontWeight: 600,
 						letterSpacing: '0.5px',
 						color: '#fff',
 					}}

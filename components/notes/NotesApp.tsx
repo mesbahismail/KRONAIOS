@@ -624,7 +624,7 @@ export default function NotesApp() {
 											'&::before': { display: 'none' },
 											'& input': {
 												color: 'var(--krona-text)',
-												fontWeight: 700,
+												fontWeight: 600,
 												fontSize: 'var(--krona-page-nav-title-font-size)',
 												lineHeight: 1.15,
 												padding: 0,
@@ -632,8 +632,11 @@ export default function NotesApp() {
 											},
 											'& input::placeholder': {
 												color: 'var(--krona-text-muted)',
-												opacity: 0.7,
 											},
+											'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder':
+												{
+													opacity: 0,
+												},
 										}}
 									/>
 									<Typography

@@ -1,9 +1,44 @@
+export const ROUTINE_WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
 export type RoutineItem = {
 	time: string;
 	activity: string;
 	/** End time HH:mm; from DB or inferred from next activity. */
 	endTime?: string;
+	/** Weekdays 0=Sun … 6=Sat when this block repeats. */
+	repeatDays?: number[];
+	/** Stable id for editor list rows (not persisted). */
+	editorKey?: string;
 };
+
+export function formatRoutineRepeatDays(days: number[]): string {
+	if (!days.length) return '';
+	return [...days]
+		.sort((a, b) => a - b)
+		.map((d) => ROUTINE_WEEKDAY_LABELS[d] ?? '')
+		.filter(Boolean)
+		.join(', ');
+}
+
+export function normalizeRoutineRepeatDays(
+	days: number[] | undefined,
+	fallbackDay: number,
+): number[] {
+	return [...new Set(days?.length ? days : [fallbackDay])].sort((a, b) => a - b);
+}
+
+export function toggleRoutineRepeatDay(
+	current: number[] | undefined,
+	day: number,
+	fallbackDay: number,
+): number[] {
+	const normalized = normalizeRoutineRepeatDays(current, fallbackDay);
+	if (normalized.includes(day)) {
+		if (normalized.length === 1) return normalized;
+		return normalized.filter((d) => d !== day);
+	}
+	return [...normalized, day].sort((a, b) => a - b);
+}
 
 export const DEFAULT_ROUTINE: RoutineItem[] = [
 	{ time: '07:00', activity: 'Wake up' },
@@ -94,15 +129,54 @@ export function midpointTime(timeA: string, timeB: string): string {
 	return minutesToTime(Math.floor((timeToMinutes(timeA) + timeToMinutes(timeB)) / 2));
 }
 
+export const ROUTINE_ACTIVITY_EMOJI_OPTIONS = [
+	'✨',
+	'☀️',
+	'🌙',
+	'🚿',
+	'🍳',
+	'🍽️',
+	'🥗',
+	'🍕',
+	'☕',
+	'💪',
+	'🏃',
+	'🚶',
+	'🧘',
+	'💼',
+	'📚',
+	'📖',
+	'✏️',
+	'🎮',
+	'🎧',
+	'🎬',
+	'🛏️',
+	'🧹',
+	'🚗',
+	'🎯',
+	'💊',
+	'📞',
+] as const;
+
+export function suggestRoutineActivityEmoji(label: string): string {
+	const normalized = label.trim().toLowerCase();
+	if (!normalized) return '✨';
+	for (const [key, emoji] of ROUTINE_LABEL_EMOJI) {
+		if (normalized.includes(key)) return emoji;
+	}
+	return '✨';
+}
+
+export function formatRoutineActivity(emoji: string, label: string): string {
+	const trimmed = label.trim();
+	if (!trimmed) return emoji;
+	return `${emoji} ${trimmed}`;
+}
+
 export function routineActivityEmoji(activity: string): string {
 	const match = activity.match(EMOJI_LEADING);
 	if (match) return match[0];
-
-	const label = routineActivityLabel(activity).toLowerCase();
-	for (const [key, emoji] of ROUTINE_LABEL_EMOJI) {
-		if (label.includes(key)) return emoji;
-	}
-	return '✨';
+	return suggestRoutineActivityEmoji(routineActivityLabel(activity));
 }
 
 export function routineActivityLabel(activity: string): string {

@@ -5,13 +5,11 @@ import {
 	Box,
 	Button,
 	Checkbox,
-	Chip,
 	FormControl,
 	FormHelperText,
 	FormLabel,
 	IconButton,
 	Input,
-	LinearProgress,
 	Modal,
 	ModalDialog,
 	Option,
@@ -19,23 +17,26 @@ import {
 	Sheet,
 	Typography,
 } from '@mui/joy';
-import { Check, Edit, Plus, Trophy, X } from 'lucide-react';
+import { Check, Clock, Edit, ListChecks, Plus, Trash2, Trophy, X } from 'lucide-react';
 import dayjs from 'dayjs';
-import { CHALLENGE_GIFTS } from '@/lib/challengeGifts';
+import { CHALLENGE_GIFTS, challengeGiftRewardTitle } from '@/lib/challengeGifts';
 import {
-	canCreateChallengeToday,
-	challengeGift,
-	challengeProgressLabel,
-	challengeProgressPercent,
-	challengeTypeLabel,
+	allTodayGoalsCompleted,
+	canAddChallengeToday,
+	challengeGoalStatusLabel,
+	challengeGoalTitle,
 	createDailyChallenge,
 	DAILY_CHALLENGE_DESCRIPTION,
 	DAILY_CHALLENGE_TITLE,
+	deleteDailyChallenge,
 	ensureRepeatDailyFocusChallenge,
 	fetchAllChallenges,
-	getTodayChallenge,
+	getTodayChallenges,
+	MAX_DAILY_CHALLENGES,
 	syncDailyChallengeProgress,
+	todayRewardGiftKey,
 	updateDailyChallenge,
+	updateTodayRewardGift,
 	type ChallengeType,
 	type DailyChallenge,
 } from '@/lib/challenges';
@@ -75,7 +76,7 @@ const challengeSelectSlotProps = {
 
 const goalTypeOptions: { value: ChallengeType; label: string }[] = [
 	{ value: 'tasks', label: 'Complete tasks' },
-	{ value: 'focus_minutes', label: 'Focus time (minutes)' },
+	{ value: 'focus_minutes', label: 'Focus time (hours)' },
 ];
 
 function taskOptionLabel(task: TaskOption): string {
@@ -91,6 +92,8 @@ const emptyForm = {
 	task_ids: [] as string[],
 	repeat_daily: false,
 };
+
+const emptyFocusHours = 4;
 
 type ChallengeForm = typeof emptyForm;
 
@@ -120,15 +123,20 @@ export default function ChallengesApp() {
 	const [tasks, setTasks] = React.useState<TaskOption[]>([]);
 	const [loading, setLoading] = React.useState(true);
 	const [modalOpen, setModalOpen] = React.useState(false);
+	const [rewardModalOpen, setRewardModalOpen] = React.useState(false);
+	const [rewardGiftKey, setRewardGiftKey] = React.useState(CHALLENGE_GIFTS[0]?.key ?? 'coffee');
 	const [editingChallenge, setEditingChallenge] = React.useState<DailyChallenge | null>(null);
 	const [editBaseline, setEditBaseline] = React.useState<ChallengeForm | null>(null);
 	const [editAcknowledged, setEditAcknowledged] = React.useState(false);
 	const [form, setForm] = React.useState(emptyForm);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
+	const hasLoadedOnceRef = React.useRef(false);
 
 	const reload = React.useCallback(async () => {
-		setLoading(true);
+		if (!hasLoadedOnceRef.current) {
+			setLoading(true);
+		}
 		const { data: userRes } = await supabase.auth.getUser();
 		const user = userRes.user;
 		await syncDailyChallengeProgress();
@@ -156,6 +164,7 @@ export default function ChallengesApp() {
 						: null,
 			})),
 		);
+		hasLoadedOnceRef.current = true;
 		setLoading(false);
 	}, []);
 
@@ -176,12 +185,14 @@ export default function ChallengesApp() {
 	}, [reload]);
 
 	const todayKey = dayjs().format('YYYY-MM-DD');
-	const todayChallenge = getTodayChallenge(challenges, todayKey);
-	const todayChallenges = todayChallenge ? [todayChallenge] : [];
-	const pastChallenges = challenges.filter((c) => c.challenge_date !== todayKey);
-	const canCreateToday = canCreateChallengeToday(challenges, todayKey);
-	const isEmptyToday = !loading && !todayChallenge;
+	const todayChallenges = getTodayChallenges(challenges, todayKey);
+	const canAddGoal = canAddChallengeToday(challenges, todayKey);
+	const hasTodayGoals = todayChallenges.length > 0;
+	const isEmptyToday = !loading && !hasTodayGoals;
 	const isEditing = editingChallenge !== null;
+	const rewardKey = todayRewardGiftKey(challenges, todayKey) ?? rewardGiftKey;
+	const rewardGift = CHALLENGE_GIFTS.find((g) => g.key === rewardKey) ?? CHALLENGE_GIFTS[0];
+	const goalsWon = allTodayGoalsCompleted(challenges, todayKey);
 	const formHasMaterialChanges =
 		isEditing && editBaseline != null && formChangedFrom(form, editBaseline);
 	const goalTypeLabel =
@@ -222,10 +233,10 @@ export default function ChallengesApp() {
 		if (!saved) {
 			setFormError(
 				isEditing
-					? 'Could not update your daily challenge.'
-					: canCreateToday
-						? 'Could not create challenge. Run the latest database migration.'
-						: 'You already have a daily challenge for today.',
+					? 'Could not update your goal.'
+					: canAddGoal
+						? 'Could not create goal. Run the latest database migration.'
+						: `You can add up to ${MAX_DAILY_CHALLENGES} goals per day.`,
 			);
 			return;
 		}
@@ -241,12 +252,41 @@ export default function ChallengesApp() {
 	};
 
 	const selectedGift = CHALLENGE_GIFTS.find((g) => g.key === form.gift_key);
-	const todayCompleted = todayChallenge?.status === 'completed';
+	const showGiftPickerInGoalModal = isEmptyToday && !isEditing;
 
-	const renderChallengeCard = (challenge: DailyChallenge) => {
-		const pct = challengeProgressPercent(challenge);
-		const gift = challengeGift(challenge);
+	const handleSaveReward = async () => {
+		setSaving(true);
+		const ok = isEmptyToday
+			? true
+			: await updateTodayRewardGift(rewardGiftKey, todayKey);
+		setSaving(false);
+		if (!ok) {
+			setFormError('Could not update your reward.');
+			return;
+		}
+		notifyChallengesUpdated();
+		setRewardModalOpen(false);
+		setFormError(null);
+		void reload();
+	};
+
+	const handleDeleteGoal = async (challenge: DailyChallenge) => {
+		setSaving(true);
+		const ok = await deleteDailyChallenge(challenge.id);
+		setSaving(false);
+		if (!ok) {
+			setFormError('Could not delete this goal.');
+			return;
+		}
+		notifyChallengesUpdated();
+		setModalOpen(false);
+		resetForm();
+		void reload();
+	};
+
+	const renderGoalCard = (challenge: DailyChallenge) => {
 		const completed = challenge.status === 'completed';
+		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
 
 		return (
 			<Sheet
@@ -256,89 +296,71 @@ export default function ChallengesApp() {
 					p: 2,
 					height: 'auto',
 					display: 'flex',
-					flexDirection: 'column',
-					gap: 1.25,
+					alignItems: 'flex-start',
+					gap: 1.5,
 				}}
 			>
-				<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-					<Trophy size={22} color="var(--krona-text)" style={{ flexShrink: 0, marginTop: 2 }} />
-					<Box sx={{ flex: 1, minWidth: 0 }}>
-						<Typography level="title-sm" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
-							{DAILY_CHALLENGE_TITLE}
-						</Typography>
-						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}>
-							{challengeTypeLabel(challenge.challenge_type, challenge.repeat_daily)} ·{' '}
-							{challengeProgressLabel(challenge)}
-						</Typography>
-						{challenge.repeat_daily && challenge.challenge_type === 'focus_minutes' ? (
-							<Chip size="sm" variant="soft" sx={{ mt: 0.75, alignSelf: 'flex-start' }}>
-								Repeats daily
-							</Chip>
-						) : null}
-						{gift ? (
-							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}>
-								{gift.label} — {gift.description}
-							</Typography>
-						) : null}
-					</Box>
-					<Chip
-						size="sm"
-						variant="soft"
-						color={completed ? 'success' : 'neutral'}
-						sx={{ flexShrink: 0 }}
-					>
-						{completed ? 'Won!' : `${pct}%`}
-					</Chip>
-					<IconButton
-						size="sm"
-						aria-label={completed ? 'Daily challenge completed' : 'Edit daily challenge'}
-						onClick={() => {
-							if (!completed) openEdit(challenge);
-						}}
-						disabled={completed}
-						sx={{ flexShrink: 0 }}
-					>
-						{completed ? (
-							<Trophy size={16} />
-						) : (
-							<Edit size={16} />
-						)}
-					</IconButton>
-				</Box>
-				<LinearProgress
-					determinate
-					value={pct}
+				<Box
 					sx={{
-						'--LinearProgress-radius': '999px',
-						'--LinearProgress-thickness': '8px',
+						width: 40,
+						height: 40,
+						borderRadius: '12px',
 						bgcolor: 'rgba(255,255,255,0.08)',
-						'& .MuiLinearProgress-bar': {
-							background: completed
-								? 'linear-gradient(45deg, #4ade80, #22c55e)'
-								: 'var(--krona-accent-gradient)',
-						},
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						flexShrink: 0,
 					}}
-				/>
-				{completed ? (
-					<Typography level="body-sm" sx={{ color: '#4ade80', fontWeight: 600 }}>
-						Complete — enjoy your {gift?.label.toLowerCase() ?? 'reward'}! Come back tomorrow for a
-						new daily challenge.
+				>
+					<GoalIcon size={20} color="var(--krona-text)" aria-hidden />
+				</Box>
+				<Box sx={{ flex: 1, minWidth: 0 }}>
+					<Typography level="title-sm" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
+						{challengeGoalTitle(challenge)}
 					</Typography>
-				) : null}
-				{completed && challenge.repeat_daily && challenge.challenge_type === 'focus_minutes' ? (
-					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-						This focus goal repeats daily — tomorrow&apos;s challenge will be ready for you
-						automatically.
+					<Typography
+						level="body-sm"
+						sx={{
+							color: completed ? '#4ade80' : '#5eb3ff',
+							mt: 0.35,
+							fontWeight: 600,
+						}}
+					>
+						{challengeGoalStatusLabel(challenge)}
 					</Typography>
-				) : null}
+				</Box>
+				<IconButton
+					size="sm"
+					aria-label={completed ? 'Goal completed' : 'Edit goal'}
+					onClick={() => {
+						if (!completed) openEdit(challenge);
+					}}
+					disabled={completed}
+					sx={{ flexShrink: 0, color: 'var(--krona-text-muted)' }}
+				>
+					{completed ? <Trophy size={16} /> : <Edit size={16} />}
+				</IconButton>
 			</Sheet>
 		);
 	};
 
 	const openCreate = () => {
-		if (!canCreateToday) return;
+		if (!canAddGoal) return;
 		resetForm();
+		if (rewardKey) setForm((prev) => ({ ...prev, gift_key: rewardKey }));
 		setModalOpen(true);
+	};
+
+	const openRewardEdit = () => {
+		setRewardGiftKey(rewardKey ?? CHALLENGE_GIFTS[0]?.key ?? 'coffee');
+		setFormError(null);
+		setRewardModalOpen(true);
+	};
+
+	const openHeaderEdit = () => {
+		const target =
+			todayChallenges.find((c) => c.status !== 'completed') ?? todayChallenges[0];
+		if (target) openEdit(target);
 	};
 
 	const openEdit = (challenge: DailyChallenge) => {
@@ -363,19 +385,25 @@ export default function ChallengesApp() {
 				display: 'flex',
 				flexDirection: 'column',
 				minHeight: 0,
-				px: { xs: 2, md: 0 },
+				px: { xs: 2, md: 3 },
+				py: { xs: 2, md: 3 },
 				pb: 4,
 			}}
 		>
-			{isEmptyToday ? (
+			{loading ? (
+				<Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+						Loading…
+					</Typography>
+				</Box>
+			) : isEmptyToday ? (
 				<Box
 					sx={{
 						flex: 1,
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'center',
-						minHeight: pastChallenges.length > 0 ? 'auto' : 0,
-						py: pastChallenges.length > 0 ? { xs: 4, md: 6 } : 0,
+						px: 2,
 					}}
 				>
 					<Box
@@ -385,111 +413,184 @@ export default function ChallengesApp() {
 							alignItems: 'center',
 							textAlign: 'center',
 							maxWidth: 420,
-							width: '100%',
-							color: 'var(--krona-text)',
 						}}
 					>
-					<Trophy
-						size={56}
-						strokeWidth={1.25}
-						color="var(--krona-text)"
-						style={{ opacity: 0.48, marginBottom: 24 }}
-						aria-hidden
-					/>
-					<Typography
-						level="title-lg"
-						sx={{ color: 'var(--krona-text)', fontWeight: 700, mb: 1.5 }}
-					>
-						{DAILY_CHALLENGE_TITLE}
-					</Typography>
-					<Typography
-						level="body-sm"
-						sx={{ color: 'var(--krona-text-muted)', mb: 3, lineHeight: 1.6, maxWidth: 360 }}
-					>
-						{DAILY_CHALLENGE_DESCRIPTION}
-					</Typography>
-					<Button startDecorator={<Plus size={16} />} onClick={openCreate} sx={kronaPrimaryButtonSx}>
-						Create daily challenge
-					</Button>
+						<Box
+							sx={{
+								width: 72,
+								height: 72,
+								borderRadius: '20px',
+								bgcolor: 'rgba(255,255,255,0.08)',
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								mb: 2.5,
+							}}
+						>
+							<Trophy size={36} color="var(--krona-text)" aria-hidden />
+						</Box>
+						<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
+							{DAILY_CHALLENGE_TITLE}
+						</Typography>
+						<Typography
+							level="body-sm"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								mt: 1,
+								mb: 3,
+								lineHeight: 1.65,
+							}}
+						>
+							{DAILY_CHALLENGE_DESCRIPTION}
+						</Typography>
+						<Button
+							startDecorator={<Plus size={16} />}
+							onClick={openCreate}
+							sx={kronaPrimaryButtonSx}
+						>
+							Create challenge
+						</Button>
 					</Box>
 				</Box>
 			) : (
-				<>
+			<Box
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: { xs: '1fr', lg: '1.05fr 0.95fr' },
+					gap: { xs: 3, lg: 4 },
+					alignItems: 'start',
+					flex: 1,
+				}}
+			>
+				<Box sx={{ minWidth: 0 }}>
 					<Box
 						sx={{
 							display: 'flex',
 							alignItems: 'flex-start',
 							justifyContent: 'space-between',
 							gap: 2,
-							mb: 3,
-							flexWrap: 'wrap',
+							mb: 2,
 						}}
 					>
-						<Box sx={{ maxWidth: 520 }}>
-							<Typography
-								level="title-lg"
-								sx={{ color: 'var(--krona-text)', fontWeight: 700 }}
-							>
+						<Box sx={{ minWidth: 0 }}>
+							<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
 								{DAILY_CHALLENGE_TITLE}
 							</Typography>
 							<Typography
 								level="body-sm"
-								sx={{ color: 'var(--krona-text-muted)', mt: 0.5, lineHeight: 1.6 }}
+								sx={{
+									color: 'var(--krona-text-muted)',
+									mt: 1,
+									lineHeight: 1.65,
+									maxWidth: 480,
+								}}
 							>
 								{DAILY_CHALLENGE_DESCRIPTION}
 							</Typography>
 						</Box>
-						{todayCompleted ? (
-							<Typography
-								level="body-sm"
+						<Button
+							size="sm"
+							startDecorator={<Edit size={16} />}
+							onClick={openHeaderEdit}
+							sx={{ ...kronaSecondaryButtonSx, flexShrink: 0, borderRadius: '999px' }}
+						>
+							Edit
+						</Button>
+					</Box>
+
+					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+						{todayChallenges.map(renderGoalCard)}
+						{canAddGoal ? (
+							<Button
+								variant="outlined"
+								startDecorator={<Plus size={16} />}
+								onClick={openCreate}
 								sx={{
-									color: 'var(--krona-text-muted)',
-									alignSelf: 'center',
-									maxWidth: 220,
-									textAlign: { xs: 'left', sm: 'right' },
+									...kronaSecondaryButtonSx,
+									mt: 0.5,
+									borderRadius: '16px',
+									height: 52,
+									borderStyle: 'dashed',
 								}}
 							>
-								Completed for today — you can start a new daily challenge tomorrow.
-							</Typography>
-						) : (
-							<Button
-								startDecorator={<Edit size={16} />}
-								onClick={() => todayChallenge && openEdit(todayChallenge)}
-								sx={kronaPrimaryButtonSx}
-							>
-								Edit daily challenge
+								Add goal ({todayChallenges.length}/{MAX_DAILY_CHALLENGES})
 							</Button>
-						)}
-					</Box>
-
-					{loading ? (
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-							Loading…
-						</Typography>
-					) : (
-						<Box
-							sx={{
-								display: 'grid',
-								gap: 2,
-								gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-							}}
-						>
-							{todayChallenges.map(renderChallengeCard)}
-						</Box>
-					)}
-				</>
-			)}
-
-			{pastChallenges.length > 0 ? (
-				<Box sx={{ mt: isEmptyToday ? 6 : 4 }}>
-					<Typography level="title-md" sx={{ color: 'var(--krona-text)', mb: 2, fontWeight: 700 }}>
-						Recent history
-					</Typography>
-					<Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-						{pastChallenges.slice(0, 8).map(renderChallengeCard)}
+						) : null}
 					</Box>
 				</Box>
-			) : null}
+
+				<Sheet
+					sx={{
+						...kronaWidgetCardSx,
+						p: { xs: 2, md: 2.5 },
+						minHeight: { lg: 420 },
+						display: 'flex',
+						flexDirection: 'column',
+					}}
+				>
+					<Typography level="title-sm" sx={{ color: 'var(--krona-text)', mb: 2 }}>
+						{goalsWon ? 'You earned your reward!' : 'Your reward awaits!'}
+					</Typography>
+					<Box
+						sx={{
+							flex: 1,
+							display: 'flex',
+							flexDirection: 'column',
+							alignItems: 'center',
+							justifyContent: 'center',
+							gap: 2,
+						}}
+					>
+						<Box
+							sx={{
+								width: '100%',
+								maxWidth: 360,
+								aspectRatio: '4 / 3',
+								borderRadius: '20px',
+								overflow: 'hidden',
+								border: '1px solid rgba(255,255,255,0.12)',
+								bgcolor: 'rgba(255,255,255,0.04)',
+								backgroundImage: rewardGift?.imageSrc
+									? `url(${rewardGift.imageSrc})`
+									: undefined,
+								backgroundSize: 'cover',
+								backgroundPosition: 'center',
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+							}}
+						>
+							{!rewardGift?.imageSrc ? (
+								<Typography
+									level="body-sm"
+									sx={{ color: 'var(--krona-text-muted)', px: 2, textAlign: 'center' }}
+								>
+									{rewardGift?.emoji ?? '🎁'} Reward image coming soon
+								</Typography>
+							) : null}
+						</Box>
+						<Typography
+							level="h3"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 600,
+								textAlign: 'center',
+							}}
+						>
+							{rewardGift ? challengeGiftRewardTitle(rewardGift) : 'Pick a reward'}
+						</Typography>
+						<Button
+							size="sm"
+							variant="plain"
+							onClick={openRewardEdit}
+							sx={{ color: 'var(--krona-text-muted)' }}
+						>
+							Change reward
+						</Button>
+					</Box>
+				</Sheet>
+			</Box>
+			)}
 
 			<Modal open={modalOpen} onClose={closeModal} sx={{ zIndex: CHALLENGE_MODAL_Z_INDEX }}>
 				<ModalDialog
@@ -506,13 +607,13 @@ export default function ChallengesApp() {
 					>
 						<X size={18} />
 					</IconButton>
-					<Typography level="h4" sx={{ color: 'var(--krona-text)', fontWeight: 700, mb: 0.5 }}>
-						{isEditing ? 'Edit daily challenge' : DAILY_CHALLENGE_TITLE}
+					<Typography level="h4" sx={{ color: 'var(--krona-text)', mb: 0.5 }}>
+						{isEditing ? 'Edit goal' : 'Add goal'}
 					</Typography>
 					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2.5 }}>
 						{isEditing
-							? 'One daily challenge per day. Changing your goal may affect progress already tracked today.'
-							: DAILY_CHALLENGE_DESCRIPTION}
+							? 'Changing your goal may affect progress already tracked today.'
+							: `Add up to ${MAX_DAILY_CHALLENGES} goals per day — task goals or focus time.`}
 					</Typography>
 
 					{isEditing && formHasMaterialChanges ? (
@@ -544,14 +645,21 @@ export default function ChallengesApp() {
 						<FormLabel>Goal type</FormLabel>
 						<Select
 							value={form.challenge_type}
-							onChange={(_, value) =>
+							onChange={(_, value) => {
+								const nextType = (value ?? 'tasks') as ChallengeType;
 								setForm((prev) => ({
 									...prev,
-									challenge_type: (value ?? 'tasks') as ChallengeType,
+									challenge_type: nextType,
+									target_value:
+										nextType === 'focus_minutes'
+											? emptyFocusHours * 60
+											: prev.challenge_type === 'focus_minutes'
+												? 3
+												: prev.target_value,
 									repeat_daily:
-										(value ?? 'tasks') === 'focus_minutes' ? prev.repeat_daily : false,
-								}))
-							}
+										nextType === 'focus_minutes' ? prev.repeat_daily : false,
+								}));
+							}}
 							sx={kronaDropdownControlSx}
 							renderValue={() => (
 								<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
@@ -575,18 +683,29 @@ export default function ChallengesApp() {
 
 					<FormControl sx={{ mb: 2 }}>
 						<FormLabel>
-							{form.challenge_type === 'tasks' ? 'Number of tasks' : 'Minutes to focus'}
+							{form.challenge_type === 'tasks' ? 'Number of tasks' : 'Hours to work'}
 						</FormLabel>
 						<Input
 							type="number"
-							value={String(form.target_value)}
-							slotProps={{ input: { min: 1 } }}
-							onChange={(e) =>
+							value={
+								form.challenge_type === 'tasks'
+									? String(form.target_value)
+									: String(Math.max(1, Math.round(form.target_value / 60)))
+							}
+							slotProps={{
+								input: {
+									min: 1,
+									step: form.challenge_type === 'tasks' ? 1 : 0.5,
+								},
+							}}
+							onChange={(e) => {
+								const raw = Math.max(1, Number(e.target.value) || 1);
 								setForm((prev) => ({
 									...prev,
-									target_value: Math.max(1, Number(e.target.value) || 1),
-								}))
-							}
+									target_value:
+										prev.challenge_type === 'tasks' ? raw : Math.round(raw * 60),
+								}));
+							}}
 							sx={kronaInputSx}
 						/>
 					</FormControl>
@@ -700,13 +819,100 @@ export default function ChallengesApp() {
 						</FormControl>
 					)}
 
-					<FormControl sx={{ mb: 2, position: 'relative', zIndex: 1 }}>
-						<FormLabel>Gift yourself when you win</FormLabel>
+					{showGiftPickerInGoalModal ? (
+						<FormControl sx={{ mb: 2, position: 'relative', zIndex: 1 }}>
+							<FormLabel>Reward when you complete all goals</FormLabel>
+							<Select
+								value={form.gift_key}
+								onChange={(_, value) =>
+									setForm((prev) => ({ ...prev, gift_key: String(value ?? '') }))
+								}
+								sx={kronaDropdownControlSx}
+								slotProps={challengeSelectSlotProps}
+							>
+								{CHALLENGE_GIFTS.map((gift) => (
+									<Option
+										key={gift.key}
+										value={gift.key}
+										label={gift.label}
+										sx={{ ...kronaMenuItemSx, py: 1 }}
+									>
+										{gift.emoji} {gift.label}
+									</Option>
+								))}
+							</Select>
+							{selectedGift ? (
+								<FormHelperText>{selectedGift.description}</FormHelperText>
+							) : null}
+						</FormControl>
+					) : null}
+
+					{formError ? (
+						<Typography level="body-sm" sx={{ color: '#f87171', mb: 1.5 }}>
+							{formError}
+						</Typography>
+					) : null}
+
+					<Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+						{isEditing ? (
+							<Button
+								variant="plain"
+								color="danger"
+								startDecorator={<Trash2 size={16} />}
+								onClick={() => editingChallenge && void handleDeleteGoal(editingChallenge)}
+								sx={{ color: '#f87171' }}
+							>
+								Delete
+							</Button>
+						) : (
+							<Box />
+						)}
+						<Box sx={{ display: 'flex', gap: 1 }}>
+							<Button variant="plain" onClick={closeModal} sx={kronaSecondaryButtonSx}>
+								Cancel
+							</Button>
+							<Button
+								loading={saving}
+								onClick={() => void handleSave()}
+								disabled={isEditing && formHasMaterialChanges && !editAcknowledged}
+								sx={kronaPrimaryButtonSx}
+							>
+								{isEditing ? 'Save goal' : 'Add goal'}
+							</Button>
+						</Box>
+					</Box>
+				</ModalDialog>
+			</Modal>
+
+			<Modal
+				open={rewardModalOpen}
+				onClose={() => setRewardModalOpen(false)}
+				sx={{ zIndex: CHALLENGE_MODAL_Z_INDEX }}
+			>
+				<ModalDialog
+					sx={{
+						...kronaModalDialogSx,
+						width: { xs: '94vw', sm: 400 },
+					}}
+				>
+					<IconButton
+						onClick={() => setRewardModalOpen(false)}
+						sx={{ ...kronaModalCloseButtonSx, position: 'absolute', top: 12, right: 12 }}
+						aria-label="Close"
+					>
+						<X size={18} />
+					</IconButton>
+					<Typography level="h4" sx={{ color: 'var(--krona-text)', mb: 0.5 }}>
+						Choose your reward
+					</Typography>
+					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
+						Complete all of today&apos;s goals to unlock this reward.
+					</Typography>
+					<FormControl sx={{ mb: 2 }}>
+						<FormLabel>Reward</FormLabel>
 						<Select
-							value={form.gift_key}
-							onChange={(_, value) =>
-								setForm((prev) => ({ ...prev, gift_key: String(value ?? '') }))
-							}
+							value={rewardGiftKey}
+							onChange={(_, value) => setRewardGiftKey(String(value ?? ''))}
 							sx={kronaDropdownControlSx}
 							slotProps={challengeSelectSlotProps}
 						>
@@ -717,32 +923,26 @@ export default function ChallengesApp() {
 									label={gift.label}
 									sx={{ ...kronaMenuItemSx, py: 1 }}
 								>
-									{gift.label}
+									{gift.emoji} {challengeGiftRewardTitle(gift)}
 								</Option>
 							))}
 						</Select>
-						{selectedGift ? (
-							<FormHelperText>{selectedGift.description}</FormHelperText>
-						) : null}
 					</FormControl>
-
 					{formError ? (
 						<Typography level="body-sm" sx={{ color: '#f87171', mb: 1.5 }}>
 							{formError}
 						</Typography>
 					) : null}
-
 					<Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-						<Button variant="plain" onClick={closeModal} sx={kronaSecondaryButtonSx}>
+						<Button
+							variant="plain"
+							onClick={() => setRewardModalOpen(false)}
+							sx={kronaSecondaryButtonSx}
+						>
 							Cancel
 						</Button>
-						<Button
-							loading={saving}
-							onClick={() => void handleSave()}
-							disabled={isEditing && formHasMaterialChanges && !editAcknowledged}
-							sx={kronaPrimaryButtonSx}
-						>
-							{isEditing ? 'Save changes' : 'Create daily challenge'}
+						<Button loading={saving} onClick={() => void handleSaveReward()} sx={kronaPrimaryButtonSx}>
+							Save reward
 						</Button>
 					</Box>
 				</ModalDialog>

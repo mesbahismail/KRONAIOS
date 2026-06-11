@@ -133,7 +133,7 @@ export default function UserAccountControls({
 							level="title-md"
 							sx={{
 								color: 'var(--krona-text)',
-								fontWeight: 700,
+								fontWeight: 600,
 								fontSize: '1.125rem',
 								lineHeight: 1.3,
 							}}

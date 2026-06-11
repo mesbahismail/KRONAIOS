@@ -32,6 +32,7 @@ import {
 	Undo2,
 	X,
 	Bell,
+	GripVertical,
 } from 'lucide-react';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
@@ -45,6 +46,13 @@ import {
 	projectsDeepLink,
 	restoreUserReminder,
 } from '@/lib/reminderSync';
+import {
+	formatReminderDateTime,
+	persistReminderOrder,
+	recalculateReminderTimes,
+	reorderReminderList,
+	sortRemindersForDisplay,
+} from '@/lib/reminderOrder';
 import {
 	kronaDropdownControlSx,
 	kronaInputSx,
@@ -97,6 +105,7 @@ type Reminder = {
 	occurrence: string;
 	taskId?: string | null;
 	projectId?: string | null;
+	sortOrder?: number | null;
 };
 
 type DeletedReminder = Reminder & { idx: number };
@@ -110,6 +119,7 @@ function mapReminderRow(row: {
 	occurrence: string | null;
 	task_id?: string | null;
 	project_id?: string | null;
+	sort_order?: number | null;
 	tasks?: { project_id: string | null } | { project_id: string | null }[] | null;
 }): Reminder {
 	const taskProjectId = Array.isArray(row.tasks)
@@ -124,6 +134,7 @@ function mapReminderRow(row: {
 		occurrence: fromDbOccurrence(row.occurrence),
 		taskId: row.task_id ?? null,
 		projectId: row.project_id ?? taskProjectId ?? null,
+		sortOrder: row.sort_order ?? null,
 	};
 }
 
@@ -330,9 +341,6 @@ function AddEditReminderModal({
 	);
 }
 
-type SortKey = 'name' | 'type' | 'date' | 'duration' | 'occurrence';
-type SortOrder = 'asc' | 'desc';
-
 const REMINDERS_SIDEBAR_WIDTH = 320;
 
 export default function RemindersPage() {
@@ -340,9 +348,9 @@ export default function RemindersPage() {
 	const [openAddModal, setOpenAddModal] = React.useState(false);
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
-	const [sortKey, setSortKey] = React.useState<SortKey>('date');
-	const [sortOrder, setSortOrder] = React.useState<SortOrder>('asc');
 	const [search, setSearch] = React.useState('');
+	const [draggingId, setDraggingId] = React.useState<string | null>(null);
+	const [dragOverId, setDragOverId] = React.useState<string | null>(null);
 	const [selectedId, setSelectedId] = React.useState<string | null>(null);
 	const [calendarFocus, setCalendarFocus] = React.useState<dayjs.Dayjs | null>(null);
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
@@ -361,10 +369,11 @@ export default function RemindersPage() {
 		const { data } = await supabase
 			.from('reminders')
 			.select(
-				'id, name, type, date_created, due_date, occurrence, task_id, project_id, tasks(project_id)',
+				'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, tasks(project_id)',
 			)
 			.eq('user_id', user.id)
-			.order('created_at', { ascending: true });
+			.order('sort_order', { ascending: true, nullsFirst: false })
+			.order('due_date', { ascending: true });
 		if (!data) return;
 		setRemindersList(data.map((row) => mapReminderRow(row)));
 	}, []);
@@ -431,57 +440,48 @@ export default function RemindersPage() {
 		[router],
 	);
 
-	// Sorting logic
-	const sortedReminders = React.useMemo(() => {
-		const arr = remindersList.filter((rem) =>
+	const displayReminders = React.useMemo(() => {
+		const filtered = remindersList.filter((rem) =>
 			rem.name.toLowerCase().includes(search.toLowerCase()),
 		);
-		arr.sort((a, b) => {
-			let aVal: string | number;
-			let bVal: string | number;
-			switch (sortKey) {
-				case 'name':
-					aVal = a.name.toLowerCase();
-					bVal = b.name.toLowerCase();
-					break;
-				case 'type':
-					aVal = a.type.toLowerCase();
-					bVal = b.type.toLowerCase();
-					break;
-				case 'date':
-					aVal = new Date(a.date).getTime();
-					bVal = new Date(b.date).getTime();
-					break;
-				case 'duration':
-					const aDur =
-						getDurationLeft(a.date) === 'Overdue'
-							? sortOrder === 'asc'
-								? Infinity
-								: -Infinity
-							: parseInt(getDurationLeft(a.date));
-					const bDur =
-						getDurationLeft(b.date) === 'Overdue'
-							? sortOrder === 'asc'
-								? Infinity
-								: -Infinity
-							: parseInt(getDurationLeft(b.date));
-					aVal = aDur;
-					bVal = bDur;
-					break;
-				case 'occurrence':
-					aVal = a.occurrence || '';
-					bVal = b.occurrence || '';
-					break;
-				default:
-					aVal = a.name;
-					bVal = b.name;
+		return sortRemindersForDisplay(filtered);
+	}, [remindersList, search]);
+
+	const canReorder = !search.trim();
+
+	const mergeReminderUpdates = React.useCallback(
+		(updated: Reminder[]) => {
+			const byId = new Map(updated.filter((r) => r.id).map((r) => [r.id!, r]));
+			setRemindersList((list) =>
+				sortRemindersForDisplay(
+					list.map((item) => (item.id && byId.has(item.id) ? byId.get(item.id)! : item)),
+				),
+			);
+		},
+		[],
+	);
+
+	const handleReorder = React.useCallback(
+		(targetId: string) => {
+			if (!draggingId || draggingId === targetId || !canReorder) return;
+			const fromIndex = displayReminders.findIndex((r) => r.id === draggingId);
+			const toIndex = displayReminders.findIndex((r) => r.id === targetId);
+			if (fromIndex < 0 || toIndex < 0) return;
+
+			const reordered = reorderReminderList(displayReminders, fromIndex, toIndex).map(
+				(rem, index) => ({ ...rem, sortOrder: index }),
+			);
+			mergeReminderUpdates(reordered);
+			if (userId) {
+				void persistReminderOrder(userId, reordered);
+			} else {
+				notifyRemindersUpdated();
 			}
-			if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
-			if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
-			return 0;
-		});
-		return arr;
-	}, [remindersList, sortKey, sortOrder, search]);
+			setDraggingId(null);
+			setDragOverId(null);
+		},
+		[canReorder, displayReminders, draggingId, mergeReminderUpdates, userId],
+	);
 
 	// Handle edit
 	const handleEdit = (idx: number) => {
@@ -490,7 +490,7 @@ export default function RemindersPage() {
 
 	// Handle delete
 	const handleDelete = (idx: number) => {
-		const toDelete = sortedReminders[idx];
+		const toDelete = displayReminders[idx];
 		if (!toDelete) return;
 
 		setDeleted({ ...toDelete, idx });
@@ -557,7 +557,7 @@ export default function RemindersPage() {
 	// Save edit or add
 	const handleSaveReminder = (reminder: Reminder) => {
 		if (editIdx !== null) {
-			const existing = sortedReminders[editIdx];
+			const existing = displayReminders[editIdx];
 			if (existing?.id && userId) {
 				void supabase
 					.from('reminders')
@@ -589,6 +589,13 @@ export default function RemindersPage() {
 			setEditIdx(null);
 			notifyRemindersUpdated();
 		} else {
+			const withTimes = recalculateReminderTimes(
+				sortRemindersForDisplay([
+					...remindersList,
+					{ ...reminder, sortOrder: remindersList.length },
+				]),
+			).map((item, index) => ({ ...item, sortOrder: index }));
+			const created = withTimes[withTimes.length - 1];
 			if (userId) {
 				void (async () => {
 					const { data } = await supabase
@@ -596,21 +603,25 @@ export default function RemindersPage() {
 						.insert([
 							{
 								user_id: userId,
-								name: reminder.name,
-								type: reminder.type,
-								date_created: reminder.created.slice(0, 10),
-								due_date: reminder.date,
-								occurrence: toDbOccurrence(reminder.occurrence),
+								name: created.name,
+								type: created.type,
+								date_created: created.created.slice(0, 10),
+								due_date: created.date,
+								occurrence: toDbOccurrence(created.occurrence),
+								sort_order: created.sortOrder ?? withTimes.length - 1,
 							},
 						])
 						.select('id')
 						.single();
-					setRemindersList((prev) => [...prev, { ...reminder, id: data?.id }]);
-					notifyRemindersUpdated();
+					const finalList = withTimes.map((item) =>
+						item === created ? { ...created, id: data?.id } : item,
+					);
+					setRemindersList(finalList);
+					await persistReminderOrder(userId, finalList);
 				})();
 				return;
 			}
-			setRemindersList((prev) => [...prev, reminder]);
+			setRemindersList(withTimes);
 		}
 	};
 
@@ -754,7 +765,7 @@ export default function RemindersPage() {
 							level="body-sm"
 							sx={{
 								textAlign: 'center',
-								fontWeight: 700,
+								fontWeight: 600,
 								color: '#fff',
 								pb: 1,
 								pt: 2,
@@ -925,7 +936,7 @@ export default function RemindersPage() {
 									minHeight: 0,
 								}}
 							>
-								{sortedReminders.length === 0 ? (
+								{displayReminders.length === 0 ? (
 									<Box
 										sx={{
 											display: 'flex',
@@ -960,12 +971,28 @@ export default function RemindersPage() {
 										</Typography>
 									</Box>
 								) : (
-									sortedReminders.map((rem, idx) => {
+									displayReminders.map((rem, idx) => {
 										const selected = rem.id === selectedId;
+										const isDragging = draggingId === rem.id;
+										const isDragOver =
+											canReorder && dragOverId === rem.id && draggingId !== rem.id;
 										return (
 											<Box
 												key={rem.id ?? `${rem.name}-${idx}`}
 												onClick={() => openLinkedReminder(rem)}
+												onDragOver={(e) => {
+													if (!canReorder || !draggingId || !rem.id) return;
+													e.preventDefault();
+													setDragOverId(rem.id);
+												}}
+												onDragLeave={() => {
+													if (dragOverId === rem.id) setDragOverId(null);
+												}}
+												onDrop={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													if (rem.id) handleReorder(rem.id);
+												}}
 												sx={{
 													display: 'block',
 													width: '100%',
@@ -973,21 +1000,64 @@ export default function RemindersPage() {
 													cursor: 'pointer',
 													bgcolor: 'transparent',
 													color: 'inherit',
-													mb: 0.5,
+													mb: 0.75,
 												}}
 											>
 												<Box
 													sx={{
 														...kronaWidgetListItemSx,
+														position: 'relative',
 														display: 'flex',
 														alignItems: 'flex-start',
-														gap: 1,
-														p: 1.25,
+														gap: 1.25,
+														p: 2,
+														pt: 2.25,
+														pr: canReorder ? 6.5 : 2,
 														bgcolor: selected
 															? 'var(--krona-secondary-bg)'
 															: 'var(--krona-widget-bg)',
+														opacity: isDragging ? 0.55 : 1,
+														borderColor: isDragOver
+															? 'rgba(83, 79, 255, 0.65)'
+															: undefined,
+														boxShadow: isDragOver
+															? '0 0 0 1px rgba(83, 79, 255, 0.35)'
+															: undefined,
 													}}
 												>
+													{canReorder && rem.id ? (
+														<IconButton
+															size="sm"
+															aria-label={`Reorder ${rem.name}`}
+															draggable
+															onDragStart={(e) => {
+																e.stopPropagation();
+																setDraggingId(rem.id!);
+																e.dataTransfer.effectAllowed = 'move';
+																e.dataTransfer.setData('text/plain', rem.id!);
+															}}
+															onDragEnd={() => {
+																setDraggingId(null);
+																setDragOverId(null);
+															}}
+															onClick={(e) => e.stopPropagation()}
+															sx={{
+																position: 'absolute',
+																top: 10,
+																right: 10,
+																color: 'var(--krona-text-muted)',
+																borderRadius: '8px',
+																cursor: 'grab',
+																'&:hover': {
+																	bgcolor: 'var(--krona-secondary-bg)',
+																	color: 'var(--krona-text)',
+																},
+																'&:active': { cursor: 'grabbing' },
+															}}
+														>
+															<GripVertical size={16} />
+														</IconButton>
+													) : null}
 													<ReminderTypeIcon type={rem.type} size={18} />
 													<Box sx={{ flex: 1, minWidth: 0 }}>
 														<Typography
@@ -998,20 +1068,21 @@ export default function RemindersPage() {
 																overflow: 'hidden',
 																textOverflow: 'ellipsis',
 																whiteSpace: 'nowrap',
+																pr: canReorder ? 2 : 0,
 															}}
 														>
 															{rem.name}
 														</Typography>
 														<Typography
 															level="body-xs"
-															sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+															sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
 														>
-															{dayjs(rem.date).format('MMM D, YYYY')} ·{' '}
+															{formatReminderDateTime(rem.date)} ·{' '}
 															{getDurationLeft(rem.date)}
 														</Typography>
 														<Typography
 															level="body-xs"
-															sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+															sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
 														>
 															{rem.occurrence}
 														</Typography>
@@ -1085,7 +1156,7 @@ export default function RemindersPage() {
 							setEditIdx(null);
 						}}
 						onSave={handleSaveReminder}
-						initial={editIdx !== null ? sortedReminders[editIdx] : undefined}
+						initial={editIdx !== null ? displayReminders[editIdx] : undefined}
 					/>
 					<Snackbar
 						open={showUndo}

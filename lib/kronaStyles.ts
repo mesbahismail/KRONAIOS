@@ -1,5 +1,12 @@
 import type { SxProps } from '@mui/joy/styles/types';
 
+/** Semibold — unified weight for page, section, and widget titles. */
+export const KRONA_TITLE_FONT_WEIGHT = 600;
+
+export const kronaTitleSx: SxProps = {
+	fontWeight: KRONA_TITLE_FONT_WEIGHT,
+};
+
 /** Light downward shadow beneath in-widget card rows (8% opacity). */
 export const kronaWidgetItemShadow = 'var(--krona-widget-item-shadow)';
 
@@ -260,14 +267,19 @@ export const kronaModalCloseButtonSx: SxProps = {
 	},
 };
 
+/** Settings page content row — matches main app column width. */
+export const SETTINGS_PAGE_MAX_WIDTH = 960;
+
 /** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
 export const kronaSettingsNavListSx: SxProps = {
 	'--ListItem-paddingY': '6px',
 	gap: 1,
-	px: '24px',
+	pl: { xs: 2, md: 2.5 },
+	pr: 1,
 	bgcolor: 'transparent',
 	border: 'none',
 	boxShadow: 'none',
+	height: '100%',
 };
 
 /** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
@@ -285,8 +297,22 @@ export const kronaToolbarRowSx: SxProps = {
 	width: '100%',
 };
 
+/** Hide native placeholder on focus or once the user has typed. */
+export const kronaPlaceholderSx: SxProps = {
+	'& input::placeholder, & textarea::placeholder': {
+		color: 'var(--krona-text-muted)',
+		opacity: 1,
+		transition: 'opacity 0.15s ease',
+	},
+	'& input:focus::placeholder, & textarea:focus::placeholder, & input:not(:placeholder-shown)::placeholder, & textarea:not(:placeholder-shown)::placeholder':
+		{
+			opacity: 0,
+		},
+};
+
 export const kronaInputSx: SxProps = {
 	...kronaControlTextSx,
+	...kronaPlaceholderSx,
 	'--Input-radius': '999px',
 	'--Input-minHeight': 'var(--krona-control-height)',
 	minHeight: 'var(--krona-control-height)',
@@ -303,7 +329,6 @@ export const kronaInputSx: SxProps = {
 		color: 'var(--krona-text)',
 		bgcolor: 'transparent',
 	},
-	'& input::placeholder': { color: 'var(--krona-text-muted)' },
 };
 
 /** Search fields — same 48% control border as inputs. */
@@ -415,7 +440,12 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	borderRadius: '999px',
 	fontWeight: 600,
 	py: 1.5,
-	px: 2,
+	pl: 2.5,
+	pr: 2,
+	'& .MuiListItemDecorator-root': {
+		minWidth: 28,
+		marginInlineEnd: 0.75,
+	},
 	boxShadow: 'none !important',
 	outline: 'none',
 	border: 'none',
@@ -447,7 +477,7 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 });
 
 /** Routine page content column max widths (view is narrower than editor) */
-export const ROUTINE_VIEW_PAGE_MAX_WIDTH = 560;
+export const ROUTINE_VIEW_PAGE_MAX_WIDTH = 700;
 export const ROUTINE_EDITOR_PAGE_MAX_WIDTH = 720;
 
 export const kronaPrimaryButtonSx: SxProps = {

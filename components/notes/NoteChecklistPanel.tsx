@@ -173,18 +173,21 @@ function TaskGroupCard({
 									'&::before': { display: 'none' },
 									'& input': {
 										color: 'var(--krona-text)',
-										fontWeight: 700,
+										fontWeight: 600,
 										fontSize: '1rem',
 										padding: 0,
 									},
 									'& input::placeholder': {
 										color: 'var(--krona-text-muted)',
-										opacity: 0.7,
 									},
+									'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder':
+										{
+											opacity: 0,
+										},
 								}}
 							/>
 						) : (
-							<Typography level="title-sm" sx={{ fontWeight: 700 }}>
+							<Typography level="title-sm">
 								Tasks
 							</Typography>
 						)}

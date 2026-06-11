@@ -19,7 +19,7 @@ import {
 } from '@/lib/challenges';
 import { kronaMenuSx, kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 
-const MENU_OFFSET_PX = 12;
+const MENU_OFFSET_PX = 28;
 const NAV_CHALLENGE_WIDTH_PX = 120;
 
 export default function KronaChallengeNavProgress() {
@@ -165,20 +165,21 @@ export default function KronaChallengeNavProgress() {
 				open={open}
 				onClose={() => setOpen(false)}
 				placement="bottom-end"
+				modifiers={[
+					{
+						name: 'offset',
+						options: { offset: [0, MENU_OFFSET_PX] },
+					},
+				]}
 				sx={{
 					...kronaMenuSx,
 					minWidth: 300,
 					maxWidth: 360,
 					p: 1,
 				}}
-				slotProps={{
-					root: {
-						modifiers: [{ name: 'offset', options: { offset: [0, MENU_OFFSET_PX] } }],
-					},
-				}}
 			>
 				<Box sx={{ px: 1.25, pt: 0.75, pb: 1 }}>
-					<Typography level="title-sm" sx={{ color: 'var(--krona-text)', fontWeight: 700 }}>
+					<Typography level="title-sm" sx={{ color: 'var(--krona-text)' }}>
 						{DAILY_CHALLENGE_TITLE}
 					</Typography>
 					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}>

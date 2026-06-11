@@ -4,11 +4,19 @@ import * as React from 'react';
 import { Box } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
 
-function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
+function useHorizontalScrollFades(
+	ref: React.RefObject<HTMLElement | null>,
+	enabled: boolean,
+) {
 	const [fadeStart, setFadeStart] = React.useState(false);
 	const [fadeEnd, setFadeEnd] = React.useState(false);
 
 	const update = React.useCallback(() => {
+		if (!enabled) {
+			setFadeStart(false);
+			setFadeEnd(false);
+			return;
+		}
 		const el = ref.current;
 		if (!el) return;
 
@@ -16,7 +24,7 @@ function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
 		const hasOverflow = scrollWidth > clientWidth + 1;
 		setFadeStart(hasOverflow && scrollLeft > 2);
 		setFadeEnd(hasOverflow && scrollLeft + clientWidth < scrollWidth - 2);
-	}, [ref]);
+	}, [enabled, ref]);
 
 	React.useEffect(() => {
 		const el = ref.current;
@@ -39,34 +47,55 @@ function useHorizontalScrollFades(ref: React.RefObject<HTMLElement | null>) {
 	return { fadeStart, fadeEnd };
 }
 
-export default function KronaHorizontalScrollStrip({
-	children,
-	sx,
-	...boxProps
-}: {
+type KronaHorizontalScrollStripProps = {
 	children: React.ReactNode;
 	sx?: SxProps;
-} & Omit<React.ComponentProps<typeof Box>, 'children' | 'sx' | 'ref'>) {
-	const scrollRef = React.useRef<HTMLDivElement>(null);
-	const { fadeStart, fadeEnd } = useHorizontalScrollFades(scrollRef);
+	/** Edge gradient masks — off for date strips where chips should stay fully visible. */
+	showEdgeFade?: boolean;
+} & Omit<React.ComponentProps<typeof Box>, 'children' | 'sx' | 'ref'>;
 
-	const fadeClass = fadeStart && fadeEnd
-		? 'krona-widget-scroll-fade-x-both'
-		: fadeStart
-			? 'krona-widget-scroll-fade-start-x'
-			: fadeEnd
-				? 'krona-widget-scroll-fade-end-x'
-				: '';
+const KronaHorizontalScrollStrip = React.forwardRef<
+	HTMLDivElement,
+	KronaHorizontalScrollStripProps
+>(function KronaHorizontalScrollStrip(
+	{ children, sx, showEdgeFade = true, ...boxProps },
+	forwardedRef,
+) {
+	const scrollRef = React.useRef<HTMLDivElement>(null);
+	const { fadeStart, fadeEnd } = useHorizontalScrollFades(scrollRef, showEdgeFade);
+
+	const setRef = React.useCallback(
+		(node: HTMLDivElement | null) => {
+			scrollRef.current = node;
+			if (typeof forwardedRef === 'function') forwardedRef(node);
+			else if (forwardedRef) forwardedRef.current = node;
+		},
+		[forwardedRef],
+	);
+
+	const fadeClass =
+		showEdgeFade && fadeStart && fadeEnd
+			? 'krona-widget-scroll-fade-x-both'
+			: showEdgeFade && fadeStart
+				? 'krona-widget-scroll-fade-start-x'
+				: showEdgeFade && fadeEnd
+					? 'krona-widget-scroll-fade-end-x'
+					: '';
 
 	return (
 		<Box
-			ref={scrollRef}
+			ref={setRef}
 			className={`krona-widget-scroll ${fadeClass}`.trim()}
 			sx={{
 				display: 'flex',
+				width: '100%',
+				minWidth: 0,
 				overflowX: 'auto',
 				overflowY: 'hidden',
 				WebkitOverflowScrolling: 'touch',
+				touchAction: 'pan-x',
+				overscrollBehaviorX: 'contain',
+				scrollSnapType: 'x proximity',
 				...sx,
 			}}
 			{...boxProps}
@@ -74,4 +103,6 @@ export default function KronaHorizontalScrollStrip({
 			{children}
 		</Box>
 	);
-}
+});
+
+export default KronaHorizontalScrollStrip;
