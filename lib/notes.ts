@@ -108,6 +108,7 @@ export function formatNoteEditorTimestamp(updatedAt: string): string {
 
 const CHECKLIST_STRICT_RE = /^- \[([ xX])\] (.*)$/;
 const CHECKLIST_LOOSE_RE = /^- \[([ xX]?)\]\s*(.*)$/;
+const CHECKLIST_TIME_SUFFIX_RE = / · (\d+(?:\.\d+)?)h$/;
 export const PROJECT_TASKS_HEADER_PREFIX = '### Tasks · ';
 export const PROJECT_TASKS_NOTE_ONLY_SUFFIX = 'note-only';
 export const PROJECT_TASKS_FOLDER_SUFFIX = 'folder';
@@ -119,6 +120,7 @@ export type ChecklistLine = {
 	id: number;
 	checked: boolean;
 	text: string;
+	assignedHours?: number | null;
 };
 
 export type ChecklistGroup = {
@@ -130,6 +132,18 @@ export type ChecklistGroup = {
 	isTaskFolder: boolean;
 	items: ChecklistLine[];
 };
+
+export type NoteProseBodyBlock = {
+	type: 'prose';
+	text: string;
+};
+
+export type NoteChecklistBodyBlock = {
+	type: 'checklist';
+	group: ChecklistGroup;
+};
+
+export type NoteBodyBlock = NoteProseBodyBlock | NoteChecklistBodyBlock;
 
 export function isProjectTasksHeader(line: string): boolean {
 	return line.trim().startsWith(PROJECT_TASKS_HEADER_PREFIX);
@@ -205,8 +219,30 @@ export function isChecklistLine(line: string): boolean {
 	return CHECKLIST_LOOSE_RE.test(line.trim());
 }
 
-function formatChecklistLine(checked: boolean, text: string) {
-	return `- [${checked ? 'x' : ' '}] ${text}`;
+function parseChecklistItemPayload(raw: string): {
+	text: string;
+	assignedHours: number | null;
+} {
+	const trimmed = raw.trimEnd();
+	const match = trimmed.match(CHECKLIST_TIME_SUFFIX_RE);
+	if (match) {
+		const hours = Number(match[1]);
+		return {
+			text: trimmed.slice(0, match.index).trimEnd(),
+			assignedHours: hours > 0 ? hours : null,
+		};
+	}
+	return { text: trimmed, assignedHours: null };
+}
+
+function formatChecklistLine(
+	checked: boolean,
+	text: string,
+	assignedHours?: number | null,
+) {
+	const suffix =
+		assignedHours != null && assignedHours > 0 ? ` · ${assignedHours}h` : '';
+	return `- [${checked ? 'x' : ' '}] ${text}${suffix}`;
 }
 
 /** Fix malformed lines like `- []` so the checklist parser can read them. */
@@ -216,9 +252,11 @@ export function normalizeNoteBody(body: string): string {
 		.map((line) => {
 			const match = line.match(CHECKLIST_LOOSE_RE);
 			if (!match) return line;
+			const payload = parseChecklistItemPayload(match[2] ?? '');
 			return formatChecklistLine(
 				match[1].toLowerCase() === 'x',
-				match[2] ?? '',
+				payload.text,
+				payload.assignedHours,
 			);
 		})
 		.join('\n');
@@ -264,10 +302,12 @@ export function parseChecklistGroups(body: string): ChecklistGroup[] {
 		}
 		const match = line.match(CHECKLIST_STRICT_RE);
 		if (!match) continue;
+		const payload = parseChecklistItemPayload(match[2]);
 		current.items.push({
 			id: itemId++,
 			checked: match[1].toLowerCase() === 'x',
-			text: match[2],
+			text: payload.text,
+			assignedHours: payload.assignedHours,
 		});
 	}
 	flush();
@@ -285,37 +325,120 @@ function nextChecklistItemId(body: string): number {
 
 /** Note prose only — checklist and project header lines are edited in the task panel. */
 export function getProseBody(body: string): string {
+	const texts = parseNoteBodyBlocks(body)
+		.filter((block): block is NoteProseBodyBlock => block.type === 'prose')
+		.map((block) => block.text.trim())
+		.filter(Boolean);
+	return texts.join('\n\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/** Split note body into interleaved prose and checklist/project blocks. */
+export function parseNoteBodyBlocks(body: string): NoteBodyBlock[] {
 	const lines = normalizeNoteBody(body).split('\n');
-	const prose: string[] = [];
-	let hasChecklistBelow = false;
-	for (const line of lines) {
-		if (isChecklistLine(line) || isProjectTasksHeader(line)) {
-			hasChecklistBelow = true;
-			break;
+	const blocks: NoteBodyBlock[] = [];
+	const proseBuffer: string[] = [];
+	let currentGroup: ChecklistGroup | null = null;
+	let itemId = 0;
+
+	const flushProse = () => {
+		if (proseBuffer.length === 0) return;
+		blocks.push({
+			type: 'prose',
+			text: proseBuffer.join('\n').replace(/\n{3,}/g, '\n\n'),
+		});
+		proseBuffer.length = 0;
+	};
+
+	const flushGroup = () => {
+		if (!currentGroup) return;
+		if (currentGroup.projectName !== null || currentGroup.items.length > 0) {
+			blocks.push({ type: 'checklist', group: currentGroup });
 		}
-		prose.push(line);
+		currentGroup = null;
+	};
+
+	for (const line of lines) {
+		if (isProjectTasksHeader(line)) {
+			flushProse();
+			flushGroup();
+			const parsed = parseProjectTasksHeader(line);
+			currentGroup = {
+				projectName: parsed.projectName,
+				projectId: parsed.projectId,
+				noteOnly: parsed.noteOnly,
+				isTaskFolder: parsed.isTaskFolder,
+				items: [],
+			};
+			continue;
+		}
+
+		const match = line.match(CHECKLIST_STRICT_RE);
+		if (match) {
+			if (!currentGroup) {
+				flushProse();
+				currentGroup = {
+					projectName: null,
+					projectId: null,
+					noteOnly: false,
+					isTaskFolder: false,
+					items: [],
+				};
+			}
+			const payload = parseChecklistItemPayload(match[2]);
+			currentGroup.items.push({
+				id: itemId++,
+				checked: match[1].toLowerCase() === 'x',
+				text: payload.text,
+				assignedHours: payload.assignedHours,
+			});
+			continue;
+		}
+
+		if (currentGroup) {
+			flushGroup();
+		}
+		proseBuffer.push(line);
 	}
-	// Drop the blank line inserted between prose and checklist sections.
-	if (hasChecklistBelow && prose.length >= 3 && prose[prose.length - 1] === '') {
-		prose.pop();
+
+	flushGroup();
+	flushProse();
+
+	if (blocks.length === 0) {
+		return [{ type: 'prose', text: '' }];
 	}
-	return prose.join('\n').replace(/\n{3,}/g, '\n\n');
+	return blocks;
 }
 
-function checklistLinesFromItems(
-	items: Pick<ChecklistLine, 'checked' | 'text'>[],
-): string[] {
-	return items.map((item) => formatChecklistLine(item.checked, item.text));
+function pruneEmptyProseBlocks(blocks: NoteBodyBlock[]): NoteBodyBlock[] {
+	const hasChecklists = blocks.some((block) => block.type === 'checklist');
+	if (!hasChecklists) return blocks;
+	return blocks.filter(
+		(block) => block.type !== 'prose' || block.text.length > 0,
+	);
 }
 
-export function composeNoteBodyFromGroups(
-	prose: string,
-	groups: ChecklistGroup[],
-): string {
-	const checklistParts: string[] = [];
-	for (const group of groups) {
+function isChecklistBlockVisible(block: NoteBodyBlock): boolean {
+	return (
+		block.type !== 'checklist' ||
+		block.group.projectName !== null ||
+		block.group.items.length > 0
+	);
+}
+
+export function composeNoteBodyFromBlocks(blocks: NoteBodyBlock[]): string {
+	const parts: string[] = [];
+
+	for (const block of blocks) {
+		if (block.type === 'prose') {
+			if (block.text.length === 0) continue;
+			parts.push(block.text);
+			continue;
+		}
+
+		const group = block.group;
+		const groupLines: string[] = [];
 		if (group.projectName !== null) {
-			checklistParts.push(
+			groupLines.push(
 				formatProjectTasksHeader(group.projectName, {
 					projectId: group.projectId,
 					noteOnly: group.noteOnly,
@@ -323,14 +446,97 @@ export function composeNoteBodyFromGroups(
 				}),
 			);
 		}
-		checklistParts.push(...checklistLinesFromItems(group.items));
+		groupLines.push(...checklistLinesFromItems(group.items));
+		const joined = groupLines.join('\n').trimEnd();
+		if (joined) parts.push(joined);
 	}
-	const checklistBlock = checklistParts.join('\n').trimEnd();
-	if (!checklistBlock) return prose;
 
-	const proseForJoin = prose.trimEnd();
-	if (!proseForJoin) return `${checklistBlock}\n`;
-	return `${proseForJoin}\n\n${checklistBlock}\n`;
+	if (parts.length === 0) return '';
+	return `${parts.join('\n\n')}\n`;
+}
+
+export function updateNoteBodyBlocks(
+	body: string,
+	mapper: (blocks: NoteBodyBlock[]) => NoteBodyBlock[],
+): string {
+	return composeNoteBodyFromBlocks(
+		pruneEmptyProseBlocks(mapper(parseNoteBodyBlocks(body))),
+	);
+}
+
+/** Insert a prose block at a body block index (e.g. 0 for space above project cards). */
+export function insertProseBlockAt(
+	body: string,
+	blockIndex: number,
+	text = '',
+): string {
+	const blocks = parseNoteBodyBlocks(body);
+	const insertAt = Math.max(0, Math.min(blockIndex, blocks.length));
+	const next = [...blocks];
+	next.splice(insertAt, 0, { type: 'prose', text });
+	return composeNoteBodyFromBlocks(next);
+}
+
+export function reorderNoteBodyBlocks(
+	body: string,
+	fromIndex: number,
+	toIndex: number,
+): string {
+	return updateNoteBodyBlocks(body, (blocks) => {
+		if (
+			fromIndex < 0 ||
+			fromIndex >= blocks.length ||
+			toIndex < 0 ||
+			toIndex >= blocks.length ||
+			fromIndex === toIndex
+		) {
+			return blocks;
+		}
+		const next = [...blocks];
+		const [moved] = next.splice(fromIndex, 1);
+		next.splice(toIndex, 0, moved);
+		return next;
+	});
+}
+
+export function updateProseBlockAt(
+	body: string,
+	blockIndex: number,
+	text: string,
+): string {
+	const blocks = parseNoteBodyBlocks(body);
+	if (blockIndex < 0 || blockIndex >= blocks.length) return body;
+	return composeNoteBodyFromBlocks(
+		blocks.map((block, index) =>
+			index === blockIndex && block.type === 'prose'
+				? { type: 'prose', text }
+				: block,
+		),
+	);
+}
+
+function checklistLinesFromItems(items: ChecklistLine[]): string[] {
+	return items.map((item) =>
+		formatChecklistLine(item.checked, item.text, item.assignedHours),
+	);
+}
+
+export function composeNoteBodyFromGroups(
+	prose: string,
+	groups: ChecklistGroup[],
+): string {
+	const blocks: NoteBodyBlock[] = [];
+	const proseText = prose.trimEnd();
+	if (proseText) {
+		blocks.push({ type: 'prose', text: proseText });
+	}
+	for (const group of groups) {
+		if (group.projectName !== null || group.items.length > 0) {
+			blocks.push({ type: 'checklist', group });
+		}
+	}
+	if (blocks.length === 0) return proseText;
+	return composeNoteBodyFromBlocks(blocks);
 }
 
 /** Rebuild stored note body from prose + checklist items. */
@@ -353,7 +559,17 @@ export function composeNoteBody(
 
 /** Merge prose edits with checklist lines already in `body`. */
 export function mergeProseIntoBody(prose: string, body: string): string {
-	return composeNoteBodyFromGroups(prose, parseChecklistGroups(body));
+	const blocks = parseNoteBodyBlocks(body);
+	const proseBlockIndices = blocks
+		.map((block, index) => (block.type === 'prose' ? index : -1))
+		.filter((index) => index >= 0);
+	if (proseBlockIndices.length === 0) {
+		return composeNoteBodyFromBlocks([
+			{ type: 'prose', text: prose },
+			...blocks.filter((block): block is NoteChecklistBodyBlock => block.type === 'checklist'),
+		]);
+	}
+	return updateProseBlockAt(body, proseBlockIndices[0]!, prose);
 }
 
 function upsertProjectTaskGroup(
@@ -412,51 +628,112 @@ export function insertProjectTaskGroup(
 ): string {
 	const name = projectName.trim();
 	if (!name) return body;
-	const prose = getProseBody(body);
-	const groups = parseChecklistGroups(body);
-	if (
-		groups.some(
-			(group) =>
-				(projectId && group.projectId === projectId) ||
-				group.projectName === name,
-		)
-	) {
-		return body;
-	}
-	groups.push({
-		projectName: name,
-		projectId: noteOnly ? null : projectId,
-		noteOnly,
-		isTaskFolder: false,
-		items: [],
+	return updateNoteBodyBlocks(body, (blocks) => {
+		if (
+			blocks.some(
+				(block) =>
+					block.type === 'checklist' &&
+					((projectId && block.group.projectId === projectId) ||
+						block.group.projectName === name),
+			)
+		) {
+			return blocks;
+		}
+		return [
+			...blocks,
+			{
+				type: 'checklist' as const,
+				group: {
+					projectName: name,
+					projectId: noteOnly ? null : projectId,
+					noteOnly,
+					isTaskFolder: false,
+					items: [],
+				},
+			},
+		];
 	});
-	return composeNoteBodyFromGroups(prose, groups);
 }
 
 /** Insert a note-only tasks folder (not linked to Projects). */
 export function insertTaskFolder(body: string, folderName: string): string {
 	const name = folderName.trim();
 	if (!name) return body;
-	const prose = getProseBody(body);
-	const groups = parseChecklistGroups(body);
-	if (groups.some((group) => group.projectName === name)) {
-		return body;
-	}
-	groups.push({
-		projectName: name,
-		projectId: null,
-		noteOnly: true,
-		isTaskFolder: true,
-		items: [],
+	return updateNoteBodyBlocks(body, (blocks) => {
+		if (
+			blocks.some(
+				(block) =>
+					block.type === 'checklist' && block.group.projectName === name,
+			)
+		) {
+			return blocks;
+		}
+		return [
+			...blocks,
+			{
+				type: 'checklist' as const,
+				group: {
+					projectName: name,
+					projectId: null,
+					noteOnly: true,
+					isTaskFolder: true,
+					items: [],
+				},
+			},
+		];
 	});
-	return composeNoteBodyFromGroups(prose, groups);
 }
 
 function mapChecklistGroups(
 	body: string,
 	mapper: (groups: ChecklistGroup[]) => ChecklistGroup[],
 ): string {
-	return composeNoteBodyFromGroups(getProseBody(body), mapper(parseChecklistGroups(body)));
+	const blocks = parseNoteBodyBlocks(body);
+	const checklistIndices: number[] = [];
+	const groups: ChecklistGroup[] = [];
+
+	for (let index = 0; index < blocks.length; index += 1) {
+		const block = blocks[index]!;
+		if (block.type === 'checklist') {
+			checklistIndices.push(index);
+			groups.push(block.group);
+		}
+	}
+
+	const updated = mapper(groups);
+
+	if (updated.length === groups.length) {
+		const nextBlocks = blocks.map((block, index) => {
+			const checklistPos = checklistIndices.indexOf(index);
+			if (checklistPos < 0) return block;
+			return { type: 'checklist' as const, group: updated[checklistPos]! };
+		});
+		return composeNoteBodyFromBlocks(nextBlocks.filter(isChecklistBlockVisible));
+	}
+
+	let nextGroupIdx = 0;
+	const remapped = blocks
+		.map((block) => {
+			if (block.type !== 'checklist') return block;
+			if (nextGroupIdx >= updated.length) return null;
+			const next = { type: 'checklist' as const, group: updated[nextGroupIdx]! };
+			nextGroupIdx += 1;
+			return next;
+		})
+		.filter(
+			(block): block is NoteBodyBlock =>
+				block != null && isChecklistBlockVisible(block),
+		);
+
+	if (updated.length > groups.length) {
+		const extraGroups = updated.slice(groups.length);
+		return composeNoteBodyFromBlocks([
+			...remapped,
+			...extraGroups.map((group) => ({ type: 'checklist' as const, group })),
+		]);
+	}
+
+	return composeNoteBodyFromBlocks(remapped);
 }
 
 export function attachProjectIdsToGroups(
@@ -527,9 +804,15 @@ export function renameProjectTaskGroupAt(
 }
 
 export function removeProjectTaskGroupAt(body: string, groupIndex: number): string {
-	return mapChecklistGroups(body, (groups) => {
-		if (groupIndex < 0 || groupIndex >= groups.length) return groups;
-		return groups.filter((_, index) => index !== groupIndex);
+	if (groupIndex < 0) return body;
+	return updateNoteBodyBlocks(body, (blocks) => {
+		let checklistIdx = 0;
+		return blocks.filter((block) => {
+			if (block.type !== 'checklist') return true;
+			const keep = checklistIdx !== groupIndex;
+			checklistIdx += 1;
+			return keep;
+		});
 	});
 }
 
@@ -537,17 +820,26 @@ export function addChecklistItemAtGroup(
 	body: string,
 	groupIndex: number,
 	text = '',
+	assignedHours: number | null = null,
 ): string {
-	const prose = getProseBody(body);
-	const groups = parseChecklistGroups(body);
-	if (groupIndex < 0 || groupIndex >= groups.length) return body;
+	if (groupIndex < 0) return body;
 	const nextId = nextChecklistItemId(body);
-	const group = groups[groupIndex];
-	groups[groupIndex] = {
-		...group,
-		items: [...group.items, { id: nextId, checked: false, text }],
-	};
-	return composeNoteBodyFromGroups(prose, groups);
+	const hours = assignedHours != null && assignedHours > 0 ? assignedHours : null;
+	return mapChecklistGroups(body, (groups) => {
+		if (groupIndex >= groups.length) return groups;
+		const group = groups[groupIndex]!;
+		return groups.map((entry, index) =>
+			index === groupIndex
+				? {
+						...entry,
+						items: [
+							...group.items,
+							{ id: nextId, checked: false, text, assignedHours: hours },
+						],
+					}
+				: entry,
+		);
+	});
 }
 
 export function addChecklistItem(
@@ -555,22 +847,29 @@ export function addChecklistItem(
 	text = '',
 	projectName: string | null = null,
 ): string {
-	const prose = getProseBody(body);
-	const groups = parseChecklistGroups(body);
 	const nextId = nextChecklistItemId(body);
-	let groupIndex = groups.findIndex((group) => group.projectName === projectName);
-	if (groupIndex < 0) {
-		groups.push({
-			projectName,
-			projectId: null,
-			noteOnly: false,
-			isTaskFolder: false,
-			items: [],
-		});
-		groupIndex = groups.length - 1;
-	}
-	groups[groupIndex].items.push({ id: nextId, checked: false, text });
-	return composeNoteBodyFromGroups(prose, groups);
+	return mapChecklistGroups(body, (groups) => {
+		let groupIndex = groups.findIndex((group) => group.projectName === projectName);
+		const nextGroups = [...groups];
+		if (groupIndex < 0) {
+			nextGroups.push({
+				projectName,
+				projectId: null,
+				noteOnly: false,
+				isTaskFolder: false,
+				items: [],
+			});
+			groupIndex = nextGroups.length - 1;
+		}
+		return nextGroups.map((group, index) =>
+			index === groupIndex
+				? {
+						...group,
+						items: [...group.items, { id: nextId, checked: false, text }],
+					}
+				: group,
+		);
+	});
 }
 
 export function insertChecklistAtCursor(
@@ -589,4 +888,101 @@ export function insertChecklistAtCursor(
 /** Sidebar preview from prose only (skips checklist lines). */
 export function noteListPreview(body: string, maxLen = 72): string {
 	return notePreview(getProseBody(body), maxLen);
+}
+
+function stripNoteListPrefix(line: string): string {
+	return line.replace(/^-\s*(\[[ xX]\]\s*)?/, '').trim();
+}
+
+function resolveProseSelectionLines(
+	text: string,
+	selectionStart: number,
+	selectionEnd: number,
+): { start: number; end: number; lines: string[] } {
+	if (selectionStart !== selectionEnd) {
+		const lineStart = text.lastIndexOf('\n', Math.max(0, selectionStart - 1)) + 1;
+		const lineEndRaw = text.indexOf('\n', selectionEnd);
+		const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+		const region = text.slice(lineStart, lineEnd);
+		const lines = region
+			.split('\n')
+			.map(stripNoteListPrefix)
+			.filter((line) => line.length > 0);
+		return { start: lineStart, end: lineEnd, lines };
+	}
+
+	const lineStart = text.lastIndexOf('\n', Math.max(0, selectionStart - 1)) + 1;
+	const lineEndRaw = text.indexOf('\n', selectionStart);
+	const lineEnd = lineEndRaw === -1 ? text.length : lineEndRaw;
+	const line = stripNoteListPrefix(text.slice(lineStart, lineEnd));
+	return {
+		start: lineStart,
+		end: lineEnd,
+		lines: line ? [line] : [''],
+	};
+}
+
+/** Turn selected prose lines into checklist tasks below the prose block. */
+export function convertProseSelectionToChecklist(
+	body: string,
+	proseBlockIndex: number,
+	selectionStart: number,
+	selectionEnd: number,
+): string {
+	return updateNoteBodyBlocks(body, (blocks) => {
+		const block = blocks[proseBlockIndex];
+		if (block?.type !== 'prose') return blocks;
+
+		const { start, end, lines } = resolveProseSelectionLines(
+			block.text,
+			selectionStart,
+			selectionEnd,
+		);
+		if (lines.length === 0) return blocks;
+
+		const before = block.text.slice(0, start);
+		const after = block.text.slice(end);
+		let newProse = `${before}${after}`.replace(/\n{3,}/g, '\n\n').trimEnd();
+
+		const updated = [...blocks];
+		updated[proseBlockIndex] = { type: 'prose', text: newProse };
+
+		let nextId = nextChecklistItemId(body);
+		const newItems = lines.map((text) => ({
+			id: nextId++,
+			checked: false,
+			text,
+		}));
+
+		const nextIdx = proseBlockIndex + 1;
+		const nextBlock = updated[nextIdx];
+		if (
+			nextBlock?.type === 'checklist' &&
+			nextBlock.group.projectName === null &&
+			!nextBlock.group.isTaskFolder
+		) {
+			updated[nextIdx] = {
+				type: 'checklist',
+				group: {
+					...nextBlock.group,
+					items: [...nextBlock.group.items, ...newItems],
+				},
+			};
+		} else {
+			updated.splice(nextIdx, 0, {
+				type: 'checklist',
+				group: {
+					projectName: null,
+					projectId: null,
+					noteOnly: false,
+					isTaskFolder: false,
+					items: newItems,
+				},
+			});
+		}
+
+		return updated.filter(
+			(entry) => entry.type !== 'prose' || entry.text.trim().length > 0,
+		);
+	});
 }

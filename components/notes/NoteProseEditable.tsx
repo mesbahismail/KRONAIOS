@@ -7,17 +7,26 @@ import type { NoteTextFormat } from '@/lib/noteFormatting';
 import {
 	applyFormatToNoteEditor,
 	captureNoteEditorSelection,
-	insertNoteBlockAfter,
+	continueBulletListOnEnter,
+	convertProseSelectionToBulletList,
+	deleteNoteMarkdownRange,
+	handleBulletListOnBackspace,
+	insertNoteSoftBreakAtCursor,
+	mergeNoteMarkdownAfterCursor,
+	mergeNoteMarkdownBeforeCursor,
 	normalizeNoteEditorDom,
 	noteHtmlToMarkdown,
 	noteMarkdownToHtml,
 	restoreNoteEditorSelection,
+	splitNoteMarkdownAtCursor,
 } from '@/lib/noteProseRichText';
 
 export type NoteProseEditableHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
 	insertAtCursor: (prefix: string) => void;
 	saveSelection: () => void;
+	getSelection: () => { start: number; end: number };
+	convertSelectionToBulletList: () => void;
 	focus: () => void;
 };
 
@@ -29,16 +38,6 @@ type NoteProseEditableProps = {
 	onFocusCapture?: () => void;
 };
 
-function getActiveBlock(root: HTMLElement | null): HTMLElement | null {
-	const sel = window.getSelection();
-	if (!sel || sel.rangeCount === 0 || !root) return null;
-	const node = sel.anchorNode;
-	if (!node || !root.contains(node)) return null;
-	return (node instanceof HTMLElement ? node : node.parentElement)?.closest(
-		'.krona-note-block',
-	) as HTMLElement | null;
-}
-
 const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEditableProps>(
 	function NoteProseEditable(
 		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, onFocusCapture },
@@ -49,6 +48,20 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 		const selectionRef = React.useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 		const pendingSelectionRef = React.useRef<{ start: number; end: number } | null>(null);
 		const isComposingRef = React.useRef(false);
+		const isFocusedRef = React.useRef(false);
+
+		const readMarkdownFromDom = React.useCallback(() => {
+			const root = rootRef.current;
+			if (!root) return lastEmittedRef.current;
+			return noteHtmlToMarkdown(root);
+		}, []);
+
+		const readSelection = React.useCallback(() => {
+			const root = rootRef.current;
+			if (!root) return { start: 0, end: 0 };
+			const markdown = readMarkdownFromDom();
+			return captureNoteEditorSelection(root, markdown);
+		}, [readMarkdownFromDom]);
 
 		const syncDomFromMarkdown = React.useCallback((markdown: string) => {
 			const root = rootRef.current;
@@ -59,6 +72,14 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 
 		React.useEffect(() => {
 			if (value === lastEmittedRef.current) return;
+			const root = rootRef.current;
+			if (root && isFocusedRef.current) {
+				const domMarkdown = noteHtmlToMarkdown(root);
+				if (domMarkdown === value) {
+					lastEmittedRef.current = value;
+					return;
+				}
+			}
 			lastEmittedRef.current = value;
 			syncDomFromMarkdown(value);
 			const pending = pendingSelectionRef.current;
@@ -80,11 +101,8 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 		}, [syncDomFromMarkdown, value]);
 
 		const trackSelection = React.useCallback(() => {
-			const root = rootRef.current;
-			if (!root) return;
-			const markdown = noteHtmlToMarkdown(root) || lastEmittedRef.current;
-			selectionRef.current = captureNoteEditorSelection(root, markdown);
-		}, []);
+			selectionRef.current = readSelection();
+		}, [readSelection]);
 
 		const emitMarkdown = React.useCallback(() => {
 			const root = rootRef.current;
@@ -144,6 +162,18 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					commitMarkdown(next, { start: cursor, end: cursor });
 				},
 				saveSelection: trackSelection,
+				getSelection: () => selectionRef.current,
+				convertSelectionToBulletList: () => {
+					const root = rootRef.current;
+					if (!root) return;
+					const current = noteHtmlToMarkdown(root) || lastEmittedRef.current;
+					const { start, end } = selectionRef.current;
+					const result = convertProseSelectionToBulletList(current, start, end);
+					commitMarkdown(result.markdown, {
+						start: result.selectionStart,
+						end: result.selectionEnd,
+					});
+				},
 				focus: () => {
 					rootRef.current?.focus({ preventScroll: true });
 				},
@@ -157,46 +187,77 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 			trackSelection();
 		};
 
+		const applyMarkdownEdit = React.useCallback(
+			(
+				result: { markdown: string; selectionStart: number; selectionEnd: number },
+			) => {
+				commitMarkdown(result.markdown, {
+					start: result.selectionStart,
+					end: result.selectionEnd,
+				});
+			},
+			[commitMarkdown],
+		);
+
 		const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 			event.stopPropagation();
 			const root = rootRef.current;
 			if (!root) return;
 
-			if (event.key === 'Enter' && !event.shiftKey) {
+			if (isComposingRef.current || event.nativeEvent.isComposing) return;
+
+			if (event.key === 'Enter') {
 				event.preventDefault();
-				const block = getActiveBlock(root);
-				if (block) {
-					insertNoteBlockAfter(root, block);
+				const current = readMarkdownFromDom();
+				const { start, end } = readSelection();
+
+				if (event.shiftKey) {
+					applyMarkdownEdit(insertNoteSoftBreakAtCursor(current, start, end));
+					return;
 				}
-				emitMarkdown();
-				trackSelection();
+
+				const listResult = continueBulletListOnEnter(current, start);
+				if (listResult) {
+					applyMarkdownEdit(listResult);
+					return;
+				}
+
+				applyMarkdownEdit(splitNoteMarkdownAtCursor(current, start, end));
 				return;
 			}
 
-			if (event.key === 'Backspace') {
-				const block = getActiveBlock(root);
-				if (!block) return;
-				const text = block.textContent ?? '';
-				const sel = window.getSelection();
-				if (!sel || sel.rangeCount === 0) return;
-				const atStart =
-					sel.anchorOffset === 0 &&
-					sel.focusOffset === 0 &&
-					sel.anchorNode &&
-					block.contains(sel.anchorNode);
-				if (atStart && text.length === 0) {
-					const prev = block.previousElementSibling as HTMLElement | null;
-					if (prev?.classList.contains('krona-note-block')) {
+			if (event.key === 'Backspace' || event.key === 'Delete') {
+				const current = readMarkdownFromDom();
+				const { start, end } = readSelection();
+
+				if (start !== end) {
+					event.preventDefault();
+					applyMarkdownEdit(deleteNoteMarkdownRange(current, start, end));
+					return;
+				}
+
+				if (event.key === 'Backspace') {
+					const bulletResult = handleBulletListOnBackspace(current, start);
+					if (bulletResult) {
 						event.preventDefault();
-						prev.append(document.createElement('br'));
-						block.remove();
-						emitMarkdown();
-						const range = document.createRange();
-						range.selectNodeContents(prev);
-						range.collapse(false);
-						sel.removeAllRanges();
-						sel.addRange(range);
-						trackSelection();
+						applyMarkdownEdit(bulletResult);
+						return;
+					}
+
+					const merged = mergeNoteMarkdownBeforeCursor(current, start);
+					if (merged) {
+						event.preventDefault();
+						applyMarkdownEdit(merged);
+						return;
+					}
+				}
+
+				if (event.key === 'Delete') {
+					const merged = mergeNoteMarkdownAfterCursor(current, start);
+					if (merged) {
+						event.preventDefault();
+						applyMarkdownEdit(merged);
+						return;
 					}
 				}
 			}
@@ -217,8 +278,14 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				onKeyUp={trackSelection}
 				onMouseUp={trackSelection}
 				onSelect={trackSelection}
-				onBlur={trackSelection}
-				onFocusCapture={onFocusCapture}
+				onBlur={(e) => {
+					isFocusedRef.current = false;
+					trackSelection();
+				}}
+				onFocusCapture={(e) => {
+					isFocusedRef.current = true;
+					onFocusCapture?.();
+				}}
 				onCompositionStart={() => {
 					isComposingRef.current = true;
 				}}

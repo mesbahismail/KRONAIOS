@@ -6,6 +6,9 @@ import {
 
 export type NoteBlockKind = 'header' | 'subheader1' | 'subheader2' | 'body';
 
+/** In-paragraph line break (Shift+Enter), stored inline within a markdown line. */
+export const NOTE_SOFT_BREAK = '\u2028';
+
 const BLOCK_PREFIX: Record<Exclude<NoteBlockKind, 'body'>, string> = {
 	header: '# ',
 	subheader1: '## ',
@@ -96,7 +99,7 @@ function serializeInlineNode(node: Node): string {
 	if (tag === 'strong' || tag === 'b') return `**${inner}**`;
 	if (tag === 'em' || tag === 'i') return `*${inner}*`;
 	if (tag === 's' || tag === 'strike' || tag === 'del') return `~~${inner}~~`;
-	if (tag === 'br') return '';
+	if (tag === 'br') return NOTE_SOFT_BREAK;
 	return inner;
 }
 
@@ -105,9 +108,16 @@ function blockPrefixForKind(kind: NoteBlockKind): string {
 	return BLOCK_PREFIX[kind];
 }
 
+function renderInlineContent(content: string): string {
+	return content
+		.split(NOTE_SOFT_BREAK)
+		.map((segment) => inlineTokensToHtml(tokenizeInline(segment)))
+		.join('<br>');
+}
+
 function lineToBlockHtml(line: string): string {
 	const { kind, content } = parseNoteProseBlock(line);
-	const html = inlineTokensToHtml(tokenizeInline(content));
+	const html = renderInlineContent(content);
 	return `<div data-kind="${kind}" class="krona-note-block">${html || '<br>'}</div>`;
 }
 
@@ -228,29 +238,115 @@ function markdownOffsetToPlainOffset(markdown: string, mdOffset: number): number
 	return plain;
 }
 
+function measureBlockPlainLength(block: HTMLElement): number {
+	let len = 0;
+	for (const child of Array.from(block.childNodes)) {
+		if (child.nodeType === Node.TEXT_NODE) {
+			len += child.textContent?.length ?? 0;
+		} else if (child instanceof HTMLElement && child.tagName === 'BR') {
+			len += 1;
+		} else if (child instanceof HTMLElement) {
+			len += child.textContent?.length ?? 0;
+		}
+	}
+	return len;
+}
+
+function getTextPositionWithinBlock(
+	block: HTMLElement,
+	targetNode: Node,
+	targetOffset: number,
+	blockStartPlain: number,
+): number {
+	if (block !== targetNode && !block.contains(targetNode)) return -1;
+
+	let pos = blockStartPlain;
+	for (const child of Array.from(block.childNodes)) {
+		if (child === targetNode) {
+			return pos + targetOffset;
+		}
+		if (child.nodeType === Node.TEXT_NODE) {
+			if (child === targetNode) {
+				return pos + targetOffset;
+			}
+			pos += child.textContent?.length ?? 0;
+			continue;
+		}
+		if (child instanceof HTMLElement && child.tagName === 'BR') {
+			if (child === targetNode) {
+				return pos + Math.min(targetOffset, 1);
+			}
+			pos += 1;
+			continue;
+		}
+		if (child instanceof HTMLElement) {
+			if (child.contains(targetNode)) {
+				const walker = document.createTreeWalker(child, NodeFilter.SHOW_TEXT);
+				while (walker.nextNode()) {
+					const node = walker.currentNode;
+					if (node === targetNode) {
+						return pos + targetOffset;
+					}
+					pos += node.textContent?.length ?? 0;
+				}
+				return pos;
+			}
+			pos += child.textContent?.length ?? 0;
+		}
+	}
+
+	return block === targetNode ? blockStartPlain + targetOffset : -1;
+}
+
+function resolvePlainPositionInBlock(
+	block: HTMLElement,
+	remaining: number,
+): { node: Node; offset: number } | null {
+	let pos = 0;
+	for (const child of Array.from(block.childNodes)) {
+		if (child.nodeType === Node.TEXT_NODE) {
+			const len = child.textContent?.length ?? 0;
+			if (remaining <= pos + len) {
+				return { node: child, offset: remaining - pos };
+			}
+			pos += len;
+			continue;
+		}
+		if (child instanceof HTMLElement && child.tagName === 'BR') {
+			if (remaining <= pos) {
+				return { node: block, offset: Array.from(block.childNodes).indexOf(child) };
+			}
+			if (remaining === pos + 1) {
+				return { node: block, offset: Array.from(block.childNodes).indexOf(child) + 1 };
+			}
+			pos += 1;
+			continue;
+		}
+		if (child instanceof HTMLElement) {
+			const walker = document.createTreeWalker(child, NodeFilter.SHOW_TEXT);
+			while (walker.nextNode()) {
+				const node = walker.currentNode;
+				const len = node.textContent?.length ?? 0;
+				if (remaining <= pos + len) {
+					return { node, offset: remaining - pos };
+				}
+				pos += len;
+			}
+		}
+	}
+	return { node: block, offset: block.childNodes.length };
+}
+
 function getTextPosition(root: HTMLElement, targetNode: Node, targetOffset: number): number {
 	const blocks = Array.from(root.querySelectorAll(':scope > .krona-note-block')) as HTMLElement[];
 	let pos = 0;
 
 	for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
 		const block = blocks[blockIndex]!;
-		if (block === targetNode || block.contains(targetNode)) {
-			if (targetNode === block) {
-				return pos + Math.min(targetOffset, block.textContent?.length ?? 0);
-			}
+		const blockPos = getTextPositionWithinBlock(block, targetNode, targetOffset, pos);
+		if (blockPos >= 0) return blockPos;
 
-			const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-			while (walker.nextNode()) {
-				const node = walker.currentNode;
-				if (node === targetNode) {
-					return pos + targetOffset;
-				}
-				pos += node.textContent?.length ?? 0;
-			}
-			return pos;
-		}
-
-		pos += block.textContent?.length ?? 0;
+		pos += measureBlockPlainLength(block);
 		if (blockIndex < blocks.length - 1) {
 			pos += 1;
 		}
@@ -268,20 +364,10 @@ function resolvePlainPosition(
 
 	for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
 		const block = blocks[blockIndex]!;
-		const blockTextLen = block.textContent?.length ?? 0;
+		const blockTextLen = measureBlockPlainLength(block);
 
 		if (remaining <= blockTextLen) {
-			const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-			let pos = 0;
-			while (walker.nextNode()) {
-				const node = walker.currentNode;
-				const len = node.textContent?.length ?? 0;
-				if (pos + len >= remaining) {
-					return { node, offset: remaining - pos };
-				}
-				pos += len;
-			}
-			return { node: block, offset: block.childNodes.length };
+			return resolvePlainPositionInBlock(block, remaining);
 		}
 
 		remaining -= blockTextLen;
@@ -369,22 +455,62 @@ export function normalizeNoteEditorDom(root: HTMLElement) {
 		block.classList.add('krona-note-block');
 	}
 
-	blocks = Array.from(root.querySelectorAll(':scope > .krona-note-block'));
+	const needsMerge = Array.from(root.childNodes).some(
+		(node) =>
+			(node.nodeType === Node.TEXT_NODE && (node.textContent?.length ?? 0) > 0) ||
+			(node instanceof HTMLElement && !node.classList.contains('krona-note-block')),
+	);
+	if (!needsMerge) return;
+
 	for (const node of Array.from(root.childNodes)) {
-		if (node instanceof HTMLElement && !node.classList.contains('krona-note-block')) {
+		if (node instanceof HTMLElement && node.classList.contains('krona-note-block')) {
+			continue;
+		}
+
+		if (node instanceof HTMLElement) {
 			const body = document.createElement('div');
 			body.setAttribute('data-kind', 'body');
 			body.className = 'krona-note-block';
 			body.innerHTML = node.innerHTML;
 			root.replaceChild(body, node);
-		} else if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
-			const body = document.createElement('div');
-			body.setAttribute('data-kind', 'body');
-			body.className = 'krona-note-block';
-			body.textContent = node.textContent;
-			root.insertBefore(body, node);
-			root.removeChild(node);
+			continue;
 		}
+
+		if (node.nodeType !== Node.TEXT_NODE) {
+			root.removeChild(node);
+			continue;
+		}
+
+		const text = node.textContent ?? '';
+		if (!text) {
+			root.removeChild(node);
+			continue;
+		}
+
+		const prev = node.previousSibling;
+		const next = node.nextSibling;
+		const target =
+			prev instanceof HTMLElement && prev.classList.contains('krona-note-block')
+				? prev
+				: next instanceof HTMLElement && next.classList.contains('krona-note-block')
+					? next
+					: null;
+
+		if (target) {
+			if (target === next) {
+				target.insertBefore(document.createTextNode(text), target.firstChild);
+			} else {
+				target.append(document.createTextNode(text));
+			}
+			root.removeChild(node);
+			continue;
+		}
+
+		const body = document.createElement('div');
+		body.setAttribute('data-kind', 'body');
+		body.className = 'krona-note-block';
+		body.textContent = text;
+		root.replaceChild(body, node);
 	}
 }
 
@@ -403,6 +529,207 @@ export function insertNoteBlockAfter(root: HTMLElement, block: HTMLElement) {
 	sel?.addRange(range);
 }
 
+/** Split markdown at the cursor into two lines (Enter). */
+export function splitNoteMarkdownAtCursor(
+	markdown: string,
+	cursor: number,
+	selectionEnd = cursor,
+): { markdown: string; selectionStart: number; selectionEnd: number } {
+	const start = Math.min(cursor, selectionEnd);
+	const end = Math.max(cursor, selectionEnd);
+	const base = markdown.slice(0, start) + markdown.slice(end);
+	const next = `${base.slice(0, start)}\n${base.slice(start)}`;
+	const newCursor = start + 1;
+	return { markdown: next, selectionStart: newCursor, selectionEnd: newCursor };
+}
+
+/** Insert an in-paragraph line break at the cursor (Shift+Enter). */
+export function insertNoteSoftBreakAtCursor(
+	markdown: string,
+	cursor: number,
+	selectionEnd = cursor,
+): { markdown: string; selectionStart: number; selectionEnd: number } {
+	const start = Math.min(cursor, selectionEnd);
+	const end = Math.max(cursor, selectionEnd);
+	const base = markdown.slice(0, start) + markdown.slice(end);
+	const next = `${base.slice(0, start)}${NOTE_SOFT_BREAK}${base.slice(start)}`;
+	const newCursor = start + NOTE_SOFT_BREAK.length;
+	return { markdown: next, selectionStart: newCursor, selectionEnd: newCursor };
+}
+
+/** Merge with the previous line or soft break (Backspace at line start). */
+export function mergeNoteMarkdownBeforeCursor(
+	markdown: string,
+	cursor: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } | null {
+	if (cursor <= 0) return null;
+	const removed = markdown[cursor - 1];
+	if (removed !== '\n' && removed !== NOTE_SOFT_BREAK) return null;
+	const next = markdown.slice(0, cursor - 1) + markdown.slice(cursor);
+	const newCursor = cursor - 1;
+	return { markdown: next, selectionStart: newCursor, selectionEnd: newCursor };
+}
+
+/** Merge with the next line or soft break (Delete at line end). */
+export function mergeNoteMarkdownAfterCursor(
+	markdown: string,
+	cursor: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } | null {
+	if (cursor >= markdown.length) return null;
+	const removed = markdown[cursor];
+	if (removed !== '\n' && removed !== NOTE_SOFT_BREAK) return null;
+	const next = markdown.slice(0, cursor) + markdown.slice(cursor + 1);
+	return { markdown: next, selectionStart: cursor, selectionEnd: cursor };
+}
+
+/** Delete the selected markdown range (Backspace/Delete with selection). */
+export function deleteNoteMarkdownRange(
+	markdown: string,
+	start: number,
+	end: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } {
+	const rangeStart = Math.min(start, end);
+	const rangeEnd = Math.max(start, end);
+	const next = markdown.slice(0, rangeStart) + markdown.slice(rangeEnd);
+	return { markdown: next, selectionStart: rangeStart, selectionEnd: rangeStart };
+}
+
+function getLineBounds(markdown: string, cursor: number) {
+	const lineStart = markdown.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
+	let lineEnd = markdown.indexOf('\n', cursor);
+	if (lineEnd === -1) lineEnd = markdown.length;
+	return { lineStart, lineEnd };
+}
+
+/** Backspace on a bullet line removes the prefix or the empty bullet row. */
+export function handleBulletListOnBackspace(
+	markdown: string,
+	cursor: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } | null {
+	const { lineStart, lineEnd } = getLineBounds(markdown, cursor);
+	const fullLine = markdown.slice(lineStart, lineEnd);
+	const { isBullet, content } = parseBulletLine(fullLine);
+	if (!isBullet) return null;
+
+	const prefixLength = fullLine.length - content.length;
+	const contentStart = lineStart + prefixLength;
+
+	if (content.trim().length === 0) {
+		if (cursor < lineStart || cursor > lineEnd) return null;
+		const next = markdown.slice(0, lineStart) + markdown.slice(lineEnd);
+		return { markdown: next, selectionStart: lineStart, selectionEnd: lineStart };
+	}
+
+	if (cursor === contentStart) {
+		const next = markdown.slice(0, lineStart) + content + markdown.slice(lineEnd);
+		return { markdown: next, selectionStart: lineStart, selectionEnd: lineStart };
+	}
+
+	return null;
+}
+
 export function getNoteEditorPlainLength(markdown: string): number {
 	return getPlainTextLength(markdown);
+}
+
+function stripBulletPrefix(line: string): string {
+	return line.replace(/^-\s*(\[[ xX]\]\s*)?/, '').trimEnd();
+}
+
+function parseBulletLine(line: string): { isBullet: boolean; content: string } {
+	if (/^-\s*\[[ xX]\]/.test(line)) {
+		return { isBullet: false, content: '' };
+	}
+	const match = line.match(/^-\s+(.*)$/);
+	if (!match) return { isBullet: false, content: '' };
+	return { isBullet: true, content: match[1] ?? '' };
+}
+
+/** Continue a markdown bullet list when the user presses Enter. */
+export function continueBulletListOnEnter(
+	markdown: string,
+	cursor: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } | null {
+	const lineStart = markdown.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
+	let lineEnd = markdown.indexOf('\n', cursor);
+	if (lineEnd === -1) lineEnd = markdown.length;
+
+	const fullLine = markdown.slice(lineStart, lineEnd);
+	const { isBullet, content } = parseBulletLine(fullLine);
+	if (!isBullet) return null;
+
+	const prefixLength = fullLine.length - content.length;
+	const cursorInContent = Math.min(
+		Math.max(cursor - lineStart - prefixLength, 0),
+		content.length,
+	);
+	const beforeCursor = content.slice(0, cursorInContent);
+	const afterCursor = content.slice(cursorInContent);
+
+	if (beforeCursor.trim().length === 0 && afterCursor.trim().length === 0) {
+		const next = markdown.slice(0, lineStart) + markdown.slice(lineEnd);
+		return {
+			markdown: next,
+			selectionStart: lineStart,
+			selectionEnd: lineStart,
+		};
+	}
+
+	const currentLine = `- ${beforeCursor}`;
+	const nextLine = `- ${afterCursor}`;
+	const next =
+		markdown.slice(0, lineStart) +
+		currentLine +
+		'\n' +
+		nextLine +
+		markdown.slice(lineEnd);
+	const newCursor = lineStart + currentLine.length + 1 + 2;
+
+	return {
+		markdown: next,
+		selectionStart: newCursor,
+		selectionEnd: newCursor,
+	};
+}
+
+/** Turn selected prose lines into a markdown bullet list. */
+export function convertProseSelectionToBulletList(
+	markdown: string,
+	selectionStart: number,
+	selectionEnd: number,
+): { markdown: string; selectionStart: number; selectionEnd: number } {
+	if (selectionStart !== selectionEnd) {
+		const lineStart = markdown.lastIndexOf('\n', Math.max(0, selectionStart - 1)) + 1;
+		const lineEndRaw = markdown.indexOf('\n', selectionEnd);
+		const lineEnd = lineEndRaw === -1 ? markdown.length : lineEndRaw;
+		const region = markdown.slice(lineStart, lineEnd);
+		const converted = region
+			.split('\n')
+			.map((line) => {
+				const content = stripBulletPrefix(line).trim();
+				if (!content) return line;
+				return `- ${content}`;
+			})
+			.join('\n');
+		const next = markdown.slice(0, lineStart) + converted + markdown.slice(lineEnd);
+		return {
+			markdown: next,
+			selectionStart: lineStart,
+			selectionEnd: lineStart + converted.length,
+		};
+	}
+
+	const lineStart = markdown.lastIndexOf('\n', Math.max(0, selectionStart - 1)) + 1;
+	const lineEndRaw = markdown.indexOf('\n', selectionStart);
+	const lineEnd = lineEndRaw === -1 ? markdown.length : lineEndRaw;
+	const line = markdown.slice(lineStart, lineEnd);
+	if (line.startsWith('- ')) {
+		return { markdown, selectionStart, selectionEnd };
+	}
+	const next = `${markdown.slice(0, lineStart)}- ${markdown.slice(lineStart)}`;
+	return {
+		markdown: next,
+		selectionStart: selectionStart + 2,
+		selectionEnd: selectionStart + 2,
+	};
 }

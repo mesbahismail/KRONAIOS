@@ -17,17 +17,21 @@ import {
 type NoteContentEditorProps = {
 	prose: string;
 	onProseChange: (prose: string) => void;
+	onFocusCapture?: () => void;
+	minHeight?: number | { xs?: number; md?: number };
 };
 
 export type NoteContentEditorHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
 	insertAtCursor: (prefix: string) => void;
 	saveSelection: () => void;
+	getSelection: () => { start: number; end: number };
+	convertSelectionToBulletList: () => void;
 	focus: () => void;
 };
 
 const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentEditorProps>(
-	function NoteContentEditor({ prose, onProseChange }, ref) {
+	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight }, ref) {
 		const lastEmittedRef = React.useRef(prose);
 		const [localProse, setLocalProse] = React.useState(prose);
 		const proseEditorRef = React.useRef<NoteProseEditableHandle | null>(null);
@@ -101,6 +105,10 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 				applyFormat: (format) => getActiveEditor()?.applyFormat(format),
 				insertAtCursor: (prefix) => getActiveEditor()?.insertAtCursor(prefix),
 				saveSelection: () => getActiveEditor()?.saveSelection(),
+				getSelection: () =>
+					getActiveEditor()?.getSelection() ?? { start: 0, end: 0 },
+				convertSelectionToBulletList: () =>
+					getActiveEditor()?.convertSelectionToBulletList(),
 				focus: () => getActiveEditor()?.focus(),
 			}),
 			[getActiveEditor],
@@ -113,7 +121,8 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 						ref={proseEditorRef}
 						value={localProse}
 						onChange={commitProse}
-						minHeight={{ xs: 240, md: 320 }}
+						minHeight={minHeight ?? { xs: 240, md: 320 }}
+						onFocusCapture={onFocusCapture}
 					/>
 				</Box>
 			);
@@ -155,6 +164,7 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 								minHeight={72}
 								onFocusCapture={() => {
 									activeBlockRef.current = index;
+									onFocusCapture?.();
 								}}
 							/>
 						</Box>

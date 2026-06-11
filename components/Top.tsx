@@ -176,11 +176,19 @@ export default function Top({ title = '', greetingLabel, showLogo, onBack }: Top
 					sx={{
 						...kronaDateChipSx,
 						background: 'none',
-						fontSize: '16px',
 						boxShadow: 'none',
 						color: 'var(--krona-text)',
 						display: { xs: 'none', md: 'inline-flex' },
+						fontFamily: 'Poppins, sans-serif',
+						fontSize: { xs: 14, sm: 16 },
+						fontWeight: 600,
 						'&:hover': { background: 'none' },
+						'& .MuiChip-label': {
+							pl: 0,
+							fontFamily: 'Poppins, sans-serif',
+							fontSize: { xs: 14, sm: 16 },
+							fontWeight: 600,
+						},
 					}}
 				>
 					{dateLabel || '—'}

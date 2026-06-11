@@ -88,7 +88,10 @@ export async function syncProjectGroupToDb(
 					name: taskName,
 					status,
 					schedule_mode: 'manual',
-					time_assigned_minutes: 0,
+				time_assigned_minutes:
+					item.assignedHours != null && item.assignedHours > 0
+						? Math.round(item.assignedHours * 60)
+						: 0,
 					daily_goal_minutes: 0,
 				})
 				.select('id, name, status')

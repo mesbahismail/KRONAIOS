@@ -23,6 +23,7 @@ import {
 	List,
 	Copy,
 	Table2,
+	ListChecks,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -37,7 +38,9 @@ import {
 	noteTitle,
 	type NoteRow,
 } from '@/lib/notes';
-import NoteChecklistPanel from '@/components/notes/NoteChecklistPanel';
+import NoteBodyPanel, {
+	type NoteBodyPanelHandle,
+} from '@/components/notes/NoteBodyPanel';
 import NoteProjectTasksMenu from '@/components/notes/NoteProjectTasksMenu';
 import { notifyNotesUpdated } from '@/lib/kronaDataEvents';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
@@ -46,9 +49,6 @@ import {
 	syncAllProjectGroupsInNote,
 } from '@/lib/noteProjectSync';
 import { insertTableBlock } from '@/lib/noteTables';
-import NoteContentEditor, {
-	type NoteContentEditorHandle,
-} from '@/components/notes/NoteContentEditor';
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import {
@@ -65,7 +65,7 @@ const SIDEBAR_WIDTH = 320;
 export default function NotesApp() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const editorRef = React.useRef<NoteContentEditorHandle>(null);
+	const editorRef = React.useRef<NoteBodyPanelHandle>(null);
 
 	const [notes, setNotes] = React.useState<NoteRow[]>([]);
 	const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -254,7 +254,18 @@ export default function NotesApp() {
 	};
 
 	const insertBodyPrefix = (prefix: string) => {
+		editorRef.current?.saveSelection();
 		editorRef.current?.insertAtCursor(prefix);
+	};
+
+	const convertSelectionToChecklist = () => {
+		editorRef.current?.saveSelection();
+		editorRef.current?.convertSelectionToChecklist();
+	};
+
+	const convertSelectionToBulletList = () => {
+		editorRef.current?.saveSelection();
+		editorRef.current?.convertSelectionToBulletList();
 	};
 
 	const insertTable = (columns: number, dataRows: number) => {
@@ -574,11 +585,11 @@ export default function NotesApp() {
 						<Box
 							sx={{
 								display: 'flex',
-								alignItems: 'flex-start',
+								alignItems: 'center',
 								justifyContent: 'space-between',
 								gap: 1,
 								px: { xs: 1, md: 2 },
-								py: 1.5,
+								py: 1,
 								borderBottom: '1px solid var(--krona-surface-border)',
 								flexShrink: 0,
 								minWidth: 0,
@@ -591,7 +602,7 @@ export default function NotesApp() {
 									flex: 1,
 									minWidth: 0,
 									display: 'flex',
-									alignItems: 'flex-start',
+									alignItems: 'center',
 									gap: 0.75,
 								}}
 							>
@@ -603,76 +614,83 @@ export default function NotesApp() {
 										...kronaSecondaryIconButtonSx,
 										display: { xs: 'inline-flex', md: 'none' },
 										flexShrink: 0,
-										mt: 0.25,
 									}}
 								>
 									<ChevronLeft size={18} />
 								</IconButton>
 
-								<Box sx={{ flex: 1, minWidth: 0 }}>
-									<Input
-										className="krona-note-title"
-										placeholder={kronaPlaceholders.notes.untitled}
-										slotProps={{
-											input: {
-												placeholder: kronaPlaceholders.notes.untitled,
-												'aria-label': 'Note title',
-											},
-										}}
-										value={title}
-										onChange={(e) => onTitleChange(e.target.value)}
-										onKeyDown={(e) => e.stopPropagation()}
-										sx={{
+								<Input
+									className="krona-note-title"
+									placeholder={kronaPlaceholders.notes.untitled}
+									slotProps={{
+										input: {
+											placeholder: kronaPlaceholders.notes.untitled,
+											'aria-label': 'Note title',
+										},
+									}}
+									value={title}
+									onChange={(e) => onTitleChange(e.target.value)}
+									onKeyDown={(e) => e.stopPropagation()}
+									sx={{
+										flex: 1,
+										minWidth: 0,
+										'--Input-radius': '0',
+										'--Input-minHeight': 'auto',
+										minHeight: 'auto',
+										border: 'none',
+										bgcolor: 'transparent',
+										boxShadow: 'none',
+										px: 0,
+										py: 0,
+										'&::before': { display: 'none' },
+										'& input': {
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											fontSize: 'var(--krona-page-nav-title-font-size)',
+											lineHeight: 1.15,
+											padding: 0,
 											width: '100%',
-											'--Input-radius': '0',
-											border: 'none',
-											bgcolor: 'transparent',
-											boxShadow: 'none',
-											px: 0,
-											'&::before': { display: 'none' },
-											'& input': {
-												color: 'var(--krona-text)',
-												fontWeight: 600,
-												fontSize: 'var(--krona-page-nav-title-font-size)',
-												lineHeight: 1.15,
-												padding: 0,
-												width: '100%',
-											},
-											'& input::placeholder': {
-												color: 'var(--krona-note-title-placeholder-color)',
-												opacity: 1,
-											},
-											'& input:not(:placeholder-shown)::placeholder': {
-												opacity: 0,
-											},
-										}}
-									/>
-									<Typography
-										level="body-xs"
-										sx={{
-											color: 'var(--krona-text-muted)',
-											...kronaControlTextSx,
-											mt: 0.5,
-											fontSize: 12,
-										}}
-									>
-										Last edited{' '}
-										{formatNoteEditorTimestamp(activeNote.updated_at)}
-										{saving ? ' · Saving…' : ''}
-									</Typography>
-								</Box>
+										},
+										'& input::placeholder': {
+											color: 'var(--krona-note-title-placeholder-color)',
+											opacity: 1,
+										},
+										'& input:not(:placeholder-shown)::placeholder': {
+											opacity: 0,
+										},
+									}}
+								/>
 							</Box>
 
 							<Box
 								sx={{
 									display: 'flex',
 									alignItems: 'center',
-									alignSelf: 'center',
 									gap: 1.25,
 									flexShrink: 0,
-									py: 0.25,
+									minWidth: 0,
 								}}
 							>
+								<Typography
+									level="body-xs"
+									sx={{
+										color: 'var(--krona-text-muted)',
+										...kronaControlTextSx,
+										fontSize: 12,
+										lineHeight: 1.15,
+										whiteSpace: 'nowrap',
+										flexShrink: 1,
+										minWidth: 0,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										display: { xs: 'none', sm: 'block' },
+										maxWidth: { sm: 200, md: 280, lg: 'none' },
+									}}
+								>
+									Last edited{' '}
+									{formatNoteEditorTimestamp(activeNote.updated_at)}
+									{saving ? ' · Saving…' : ''}
+								</Typography>
 								<NoteTextFormatMenu
 									onPrepare={() => editorRef.current?.saveSelection()}
 									onFormat={(format) => editorRef.current?.applyFormat(format)}
@@ -685,11 +703,23 @@ export default function NotesApp() {
 										/>
 									</Box>
 								</Tooltip>
-								<Tooltip title="Bullet list">
+								<Tooltip title="Turn selection into tasks">
 									<IconButton
 										size="sm"
-										aria-label="Insert bullet"
-										onClick={() => insertBodyPrefix('- ')}
+										aria-label="Turn selection into tasks"
+										onMouseDown={(e) => e.preventDefault()}
+										onClick={convertSelectionToChecklist}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<ListChecks size={16} />
+									</IconButton>
+								</Tooltip>
+								<Tooltip title="Turn selection into bullet list">
+									<IconButton
+										size="sm"
+										aria-label="Turn selection into bullet list"
+										onMouseDown={(e) => e.preventDefault()}
+										onClick={convertSelectionToBulletList}
 										sx={kronaSecondaryIconButtonSx}
 									>
 										<List size={16} />
@@ -783,13 +813,11 @@ export default function NotesApp() {
 								boxSizing: 'border-box',
 							}}
 						>
-							<NoteChecklistPanel body={body} onBodyChange={onBodyChange} />
-
-							<NoteContentEditor
+							<NoteBodyPanel
 								key={activeId}
 								ref={editorRef}
-								prose={proseBody}
-								onProseChange={onProseChange}
+								body={body}
+								onBodyChange={onBodyChange}
 							/>
 						</Box>
 					</Box>
