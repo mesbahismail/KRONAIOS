@@ -81,7 +81,7 @@ export default function PasswordSignIn({
 							/>
 						</Field>
 					</FieldSet>
-					<Button disabled={isPending} type="submit">
+					<Button disabled={isPending} type="submit" variant="krona">
 						{'Login'}
 					</Button>
 				</FieldGroup>

@@ -24,3 +24,8 @@ export function notifyChallengesUpdated() {
 	if (typeof window === 'undefined') return;
 	window.dispatchEvent(new Event('krona:challenges-updated'));
 }
+
+export function notifyRoutinesUpdated() {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(new Event('krona:routines-updated'));
+}

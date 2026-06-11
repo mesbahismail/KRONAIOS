@@ -20,6 +20,7 @@ import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
+import { kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 import { getOAuthCallbackURL } from '@/utils/helpers';
 
 export default function LoginPage() {
@@ -251,13 +252,11 @@ export default function LoginPage() {
 									<Button
 										type="submit"
 										disabled={loading}
+										fullWidth
 										sx={{
+											...kronaPrimaryButtonSx,
 											mt: 1,
-											background: 'var(--km-gradient)',
-											color: '#fff',
-											fontWeight: 600,
-											border: 'none',
-											'&:hover': { background: 'var(--km-gradient-hover)' },
+											width: '100%',
 										}}
 									>
 										{loading ? <CircularProgress size="sm" /> : 'Login'}

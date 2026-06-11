@@ -90,6 +90,127 @@ export function minutesToTime(totalMinutes: number): string {
 	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+const ROUTINE_DEFAULT_DURATION_MINUTES = 60;
+const ROUTINE_MIN_BLOCK_MINUTES = 15;
+const MINUTES_PER_DAY = 24 * 60;
+
+export function sortRoutineItemsByTime(items: RoutineItem[]): RoutineItem[] {
+	return [...items].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
+}
+
+function routineItemDurationMinutes(item: RoutineItem): number {
+	if (item.endTime) {
+		const start = timeToMinutes(item.time);
+		const end = timeToMinutes(item.endTime);
+		if (end > start) return end - start;
+		if (end < start) return end + MINUTES_PER_DAY - start;
+	}
+	return ROUTINE_DEFAULT_DURATION_MINUTES;
+}
+
+function routineItemEndMinutes(item: RoutineItem, nextItem?: RoutineItem): number {
+	if (item.endTime) {
+		const start = timeToMinutes(item.time);
+		const end = timeToMinutes(item.endTime);
+		if (end > start) return end;
+		if (end < start) return end + MINUTES_PER_DAY;
+		return start + ROUTINE_DEFAULT_DURATION_MINUTES;
+	}
+	if (nextItem) return timeToMinutes(nextItem.time);
+	return timeToMinutes(item.time) + ROUTINE_DEFAULT_DURATION_MINUTES;
+}
+
+function placeRoutineItemInGap(
+	item: RoutineItem,
+	prev: RoutineItem | null,
+	next: RoutineItem | null,
+): RoutineItem {
+	const duration = Math.max(
+		ROUTINE_MIN_BLOCK_MINUTES,
+		Math.min(routineItemDurationMinutes(item), MINUTES_PER_DAY),
+	);
+
+	if (!prev && !next) {
+		return item;
+	}
+
+	if (!prev && next) {
+		const nextStart = timeToMinutes(next.time);
+		const end = nextStart;
+		const start = Math.max(0, end - duration);
+		return {
+			...item,
+			time: minutesToTime(start),
+			endTime: minutesToTime(end),
+		};
+	}
+
+	if (prev && !next) {
+		const start = routineItemEndMinutes(prev) % MINUTES_PER_DAY;
+		const end = (start + duration) % MINUTES_PER_DAY;
+		return {
+			...item,
+			time: minutesToTime(start),
+			endTime: minutesToTime(end),
+		};
+	}
+
+	if (prev && next) {
+		const gapStart = routineItemEndMinutes(prev, next) % MINUTES_PER_DAY;
+		const gapEnd = timeToMinutes(next.time);
+		if (gapEnd > gapStart) {
+			const dur = Math.min(duration, gapEnd - gapStart);
+			const start = gapStart;
+			const end = gapStart + dur;
+			return {
+				...item,
+				time: minutesToTime(start),
+				endTime: minutesToTime(end),
+			};
+		}
+	}
+
+	if (prev) {
+		const start = routineItemEndMinutes(prev) % MINUTES_PER_DAY;
+		const end = Math.min(start + duration, MINUTES_PER_DAY - 1);
+		return {
+			...item,
+			time: minutesToTime(start),
+			endTime: minutesToTime(Math.max(end, start + ROUTINE_MIN_BLOCK_MINUTES)),
+		};
+	}
+
+	return item;
+}
+
+/** Reorder by drag: only the moved block may get new times; other blocks keep theirs. */
+export function reorderRoutineItemsByDrag(
+	items: RoutineItem[],
+	fromIndex: number,
+	toIndex: number,
+): RoutineItem[] {
+	const sorted = sortRoutineItemsByTime(items);
+	if (
+		fromIndex < 0 ||
+		toIndex < 0 ||
+		fromIndex >= sorted.length ||
+		toIndex >= sorted.length ||
+		fromIndex === toIndex
+	) {
+		return items;
+	}
+
+	const moved = sorted[fromIndex]!;
+	const without = sorted.filter((_, i) => i !== fromIndex);
+	const insertAt = toIndex > fromIndex ? toIndex - 1 : toIndex;
+	const prev = insertAt > 0 ? without[insertAt - 1]! : null;
+	const next = insertAt < without.length ? without[insertAt]! : null;
+
+	const placed = placeRoutineItemInGap(moved, prev, next);
+	without.splice(insertAt, 0, placed);
+	return sortRoutineItemsByTime(without);
+}
+
 export function formatTime12h(time24: string): string {
 	const [h, m] = time24.split(':').map(Number);
 	const period = h >= 12 ? 'PM' : 'AM';
@@ -285,7 +406,25 @@ export function formatRoutineItemTimeRange(
 }
 
 export function getRoutineTimeState(routine: RoutineItem[], now: Date) {
-	const safeRoutine = routine.length > 0 ? routine : DEFAULT_ROUTINE;
+	if (routine.length === 0) {
+		const currentTimeStr = now.toLocaleTimeString([], {
+			hour: '2-digit',
+			minute: '2-digit',
+		});
+		return {
+			safeRoutine: [],
+			isSleepMode: false,
+			lineTopPercent: 0,
+			currentTimeStr,
+			currentItem: null,
+			currentItemIndex: -1,
+			nextItem: null,
+			minutesLeft: 0,
+			timeLeftLabel: formatRoutineTimeLeft(0),
+		};
+	}
+
+	const safeRoutine = routine;
 	const segments = buildRoutineSegments(safeRoutine);
 	const nowMinutes = now.getHours() * 60 + now.getMinutes();
 	const isSleepMode = !isWithinRoutineWindow(nowMinutes, segments);

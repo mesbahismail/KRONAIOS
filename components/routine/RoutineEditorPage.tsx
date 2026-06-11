@@ -27,25 +27,27 @@ import {
 	formatRoutineRepeatDays,
 	minutesToTime,
 	normalizeRoutineRepeatDays,
+	reorderRoutineItemsByDrag,
 	routineActivityEmoji,
 	routineActivityLabel,
+	sortRoutineItemsByTime,
 	suggestRoutineActivityEmoji,
 	timeToMinutes,
 	type RoutineItem,
 } from '@/lib/routine';
 import RoutineActivityEmojiPicker from '@/components/routine/RoutineActivityEmojiPicker';
 import RoutineRepeatDaysPicker from '@/components/routine/RoutineRepeatDaysPicker';
-import { showKronaSuccess } from '@/lib/kronaToast';
+import { notifyRoutinesUpdated } from '@/lib/kronaDataEvents';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
+	fetchUserRoutineRows,
+	getRoutineRowsForDay,
 	mapDbRowsToRoutineItems,
 	resolveActivityEndSql,
-	routineItemsToInsertRows,
+	saveUserRoutine,
+	type RoutineDbRow,
 } from '@/lib/routineDb';
-import {
-	attachRoutineRepeatDays,
-	collectAffectedRoutineDays,
-	itemsForRoutineDay,
-} from '@/lib/routineRepeat';
+import { attachRoutineRepeatDays } from '@/lib/routineRepeat';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	kronaModalCloseButtonSx,
@@ -56,17 +58,6 @@ import {
 } from '@/lib/kronaStyles';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-type RoutineRow = {
-	activity_name: string;
-	activity_start_time: string;
-	activity_end_time: string | null;
-	day_of_week: number | null;
-};
-
-function sortItemsByTime(items: RoutineItem[]): RoutineItem[] {
-	return [...items].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
-}
 
 const routineActivityInputSx = {
 	width: '100%',
@@ -85,7 +76,71 @@ const routineActivityInputSx = {
 		m: 0,
 		textAlign: 'left',
 	},
+	'& input::placeholder': {
+		color: 'rgba(255,255,255,0.45)',
+		opacity: 1,
+	},
+	'& input:focus::placeholder, & input:not(:placeholder-shown)::placeholder': {
+		opacity: 0,
+	},
 } as const;
+
+function RoutineActivityNameInput({
+	activity,
+	repeatDays,
+	anchorDay,
+	onLabelChange,
+}: {
+	activity: string;
+	repeatDays: number[] | undefined;
+	anchorDay: number;
+	onLabelChange: (label: string) => void;
+}) {
+	const [draft, setDraft] = React.useState(() => routineActivityLabel(activity));
+	const [focused, setFocused] = React.useState(false);
+
+	React.useEffect(() => {
+		if (!focused) {
+			setDraft(routineActivityLabel(activity));
+		}
+	}, [activity, focused]);
+
+	const repeatLabel = formatRoutineRepeatDays(
+		normalizeRoutineRepeatDays(repeatDays, anchorDay),
+	);
+	const showPlaceholder = !focused && draft.length === 0;
+
+	return (
+		<Box sx={{ flex: 1, minWidth: 0, alignSelf: 'center' }}>
+			<Input
+				value={draft}
+				onChange={(e) => {
+					const next = e.target.value;
+					setDraft(next);
+					onLabelChange(next);
+				}}
+				onFocus={() => setFocused(true)}
+				onBlur={() => setFocused(false)}
+				variant="plain"
+				placeholder={showPlaceholder ? 'Activity' : undefined}
+				sx={routineActivityInputSx}
+			/>
+			{!focused && repeatLabel ? (
+				<Typography
+					level="body-xs"
+					sx={{
+						color: 'rgba(255,255,255,0.45)',
+						mt: 0.25,
+						lineHeight: 1.3,
+						textAlign: 'left',
+					}}
+				>
+					{repeatLabel}
+				</Typography>
+			) : null}
+		</Box>
+	);
+}
 
 const routineTimeInputSx = {
 	width: 92,
@@ -100,57 +155,22 @@ const routineTimeInputSx = {
 	},
 } as const;
 
-function reorderRoutineItemsByDrag(
-	items: RoutineItem[],
-	fromIndex: number,
-	toIndex: number,
-): RoutineItem[] {
-	const ordered = sortItemsByTime(items);
-	if (
-		fromIndex < 0 ||
-		toIndex < 0 ||
-		fromIndex >= ordered.length ||
-		toIndex >= ordered.length ||
-		fromIndex === toIndex
-	) {
-		return items;
-	}
-	const timeSlots = ordered.map((item) => ({
-		time: item.time,
-		endTime: item.endTime,
-	}));
-	const next = [...ordered];
-	const [moved] = next.splice(fromIndex, 1);
-	next.splice(toIndex, 0, moved);
-	return next.map((item, index) => ({
-		...item,
-		time: timeSlots[index]!.time,
-		endTime: timeSlots[index]!.endTime,
-	}));
-}
-
-function getRowsForDay(rows: RoutineRow[], day: number): RoutineRow[] {
-	const specific = rows.filter((r) => r.day_of_week === day);
-	if (specific.length) return specific;
-	return rows.filter((r) => r.day_of_week === null);
-}
-
 function pickForEditor(
 	days: number[],
-	rows: RoutineRow[],
+	rows: RoutineDbRow[],
 ): { items: RoutineItem[]; conflict: boolean } {
 	const sorted = [...days].sort((a, b) => a - b);
 	if (sorted.length === 0) return { items: [], conflict: false };
 	if (sorted.length === 1) {
 		const day = sorted[0]!;
-		const raw = mapDbRowsToRoutineItems(getRowsForDay(rows, day));
+		const raw = mapDbRowsToRoutineItems(getRoutineRowsForDay(rows, day));
 		return {
 			items: attachRoutineRepeatDays(raw, day, rows),
 			conflict: false,
 		};
 	}
 	const snapshots = sorted.map((d) => {
-		const dayItems = mapDbRowsToRoutineItems(getRowsForDay(rows, d));
+		const dayItems = mapDbRowsToRoutineItems(getRoutineRowsForDay(rows, d));
 		return JSON.stringify(dayItems);
 	});
 	const allSame = snapshots.every((s) => s === snapshots[0]);
@@ -174,7 +194,7 @@ function normalizeSnapshot(
 	return {
 		days: [...days].sort((a, b) => a - b),
 		title: title.trim() || 'My routine',
-		items: sortItemsByTime(items).map(({ time, activity, endTime, repeatDays }) => ({
+		items: sortRoutineItemsByTime(items).map(({ time, activity, endTime, repeatDays }) => ({
 			time,
 			activity,
 			endTime,
@@ -193,7 +213,7 @@ function defaultNewBlock(items: RoutineItem[], anchorDay: number): RoutineItem {
 			editorKey: `rb-${crypto.randomUUID()}`,
 		};
 	}
-	const sorted = sortItemsByTime(items);
+	const sorted = sortRoutineItemsByTime(items);
 	const last = sorted[sorted.length - 1];
 	const start = last.endTime ?? resolveActivityEndSql(last, undefined).slice(0, 5);
 	const startMinutes = timeToMinutes(start);
@@ -211,7 +231,7 @@ export default function RoutineEditorPage() {
 	const router = useRouter();
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [loaded, setLoaded] = React.useState(false);
-	const [allRows, setAllRows] = React.useState<RoutineRow[]>([]);
+	const [allRows, setAllRows] = React.useState<RoutineDbRow[]>([]);
 	const [scheduleTitles, setScheduleTitles] = React.useState<Map<number, string>>(new Map());
 	const [selectedDays, setSelectedDays] = React.useState<number[]>(() => [
 		new Date().getDay(),
@@ -229,12 +249,12 @@ export default function RoutineEditorPage() {
 	const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
 
 	const reload = React.useCallback(async (uid: string) => {
-		const { data: rData } = await supabase
-			.from('routine')
-			.select('activity_name, activity_start_time, activity_end_time, day_of_week')
-			.eq('user_id', uid)
-			.order('activity_start_time', { ascending: true });
-		setAllRows((rData as RoutineRow[]) ?? []);
+		try {
+			setAllRows(await fetchUserRoutineRows(uid));
+		} catch (error) {
+			console.warn('[routine] fetch failed', error);
+			setAllRows([]);
+		}
 
 		const { data: sData, error: scheduleErr } = await supabase
 			.from('routine_schedule')
@@ -329,93 +349,135 @@ export default function RoutineEditorPage() {
 		}
 	};
 
-	const handleSave = async () => {
-		if (!userId || saving) return;
-		setSaving(true);
-		try {
-			await supabase.from('routine').delete().eq('user_id', userId).is('day_of_week', null);
-			const anchorDay = selectedDays[0] ?? new Date().getDay();
-			const sorted = sortItemsByTime(items);
-			const affectedDays = collectAffectedRoutineDays(sorted, baseline?.items ?? [], anchorDay);
-			for (const d of affectedDays) {
-				await supabase.from('routine').delete().eq('user_id', userId).eq('day_of_week', d);
+	const persistRoutine = React.useCallback(
+		async (options?: { navigateAfter?: boolean; quiet?: boolean }) => {
+			if (!userId || saving) return false;
+			if (scheduleConflict) {
+				if (!options?.quiet) {
+					showKronaError('Resolve the day conflict before saving.');
+				}
+				return false;
 			}
-			const inserts = affectedDays.flatMap((d) =>
-				routineItemsToInsertRows(itemsForRoutineDay(sorted, d, anchorDay), userId, d),
-			);
-			if (inserts.length > 0) {
-				await supabase.from('routine').insert(inserts);
+
+			setSaving(true);
+			try {
+				const sorted = sortRoutineItemsByTime(items);
+				const anchorDay = selectedDays[0] ?? new Date().getDay();
+				const result = await saveUserRoutine({
+					userId,
+					items: sorted,
+					baselineItems: baseline?.items ?? [],
+					selectedDays,
+					anchorDay,
+					title: routineTitle,
+				});
+
+				if (!result.ok) {
+					showKronaError(result.message || 'Could not save your routine.');
+					return false;
+				}
+
+				await reload(userId);
+				const title = routineTitle.trim() || 'My routine';
+				setRoutineTitle(title);
+				setBaseline(normalizeSnapshot(selectedDays, title, sorted));
+				notifyRoutinesUpdated();
+
+				if (options?.navigateAfter) {
+					showKronaSuccess('Routine saved.');
+					router.push('/routine');
+				} else if (!options?.quiet) {
+					showKronaSuccess('Routine saved.');
+				}
+				return true;
+			} finally {
+				setSaving(false);
 			}
-			const title = routineTitle.trim() || 'My routine';
-			const scheduleDays = [...selectedDays].sort((a, b) => a - b);
-			for (const d of scheduleDays) {
-				await supabase.from('routine_schedule').upsert(
-					{
-						user_id: userId,
-						day_of_week: d,
-						title,
-					},
-					{ onConflict: 'user_id,day_of_week' },
-				);
-			}
-			await reload(userId);
-			setScheduleTitles((prev) => {
-				const next = new Map(prev);
-				for (const d of scheduleDays) next.set(d, title);
-				return next;
-			});
-			setRoutineTitle(title);
-			setBaseline(normalizeSnapshot(selectedDays, title, sorted));
-			showKronaSuccess('Routine saved.');
-			router.push('/routine');
-		} finally {
-			setSaving(false);
-		}
+		},
+		[
+			userId,
+			saving,
+			scheduleConflict,
+			items,
+			baseline,
+			selectedDays,
+			routineTitle,
+			reload,
+			router,
+		],
+	);
+
+	const handleSave = () => {
+		void persistRoutine({ navigateAfter: true });
 	};
 
-	const updateItem = (idx: number, patch: Partial<RoutineItem>) => {
+	React.useEffect(() => {
+		if (
+			!loaded ||
+			!userId ||
+			!isDirty ||
+			saving ||
+			scheduleConflict ||
+			draggingIndex != null
+		) {
+			return;
+		}
+		const timer = window.setTimeout(() => {
+			void persistRoutine({ quiet: true });
+		}, 2000);
+		return () => window.clearTimeout(timer);
+	}, [loaded, userId, isDirty, saving, scheduleConflict, draggingIndex, persistRoutine]);
+
+	const updateItemByKey = (editorKey: string | undefined, patch: Partial<RoutineItem>) => {
+		if (!editorKey) return;
 		setItems((prev) => {
-			const next = [...prev];
-			next[idx] = { ...next[idx], ...patch };
-			if ('time' in patch) return sortItemsByTime(next);
+			const next = prev.map((item) =>
+				item.editorKey === editorKey ? { ...item, ...patch } : item,
+			);
+			if ('time' in patch) return sortRoutineItemsByTime(next);
 			return next;
 		});
 	};
 
-	const removeItem = (idx: number) => {
-		setItems((prev) => prev.filter((_, i) => i !== idx));
+	const removeItemByKey = (editorKey: string | undefined) => {
+		if (!editorKey) return;
+		setItems((prev) => prev.filter((item) => item.editorKey !== editorKey));
 	};
 
-	const displayEnd = (item: RoutineItem, idx: number) => {
+	const displayEnd = (item: RoutineItem, idx: number, ordered: RoutineItem[]) => {
 		if (item.endTime) return item.endTime;
-		const next = items[idx + 1];
+		const next = ordered[idx + 1];
 		if (next) return next.time;
 		return resolveActivityEndSql(item, next).slice(0, 5);
 	};
 
-	const updateActivityLabel = (idx: number, label: string) => {
-		const emoji = suggestRoutineActivityEmoji(label);
-		updateItem(idx, { activity: formatRoutineActivity(emoji, label || 'Block') });
+	const updateActivityLabel = (item: RoutineItem, label: string) => {
+		const current = item.activity ?? '';
+		const emoji = label.trim()
+			? suggestRoutineActivityEmoji(label)
+			: routineActivityEmoji(current);
+		updateItemByKey(item.editorKey, { activity: formatRoutineActivity(emoji, label) });
 	};
 
-	const updateActivityEmoji = (idx: number, emoji: string) => {
-		const label = routineActivityLabel(items[idx]?.activity ?? '');
-		updateItem(idx, { activity: formatRoutineActivity(emoji, label || 'Block') });
+	const updateActivityEmoji = (item: RoutineItem, emoji: string) => {
+		const label = routineActivityLabel(item.activity ?? '');
+		updateItemByKey(item.editorKey, { activity: formatRoutineActivity(emoji, label) });
 	};
 
 	const anchorDay = selectedDays[0] ?? new Date().getDay();
+	const sortedItems = React.useMemo(() => sortRoutineItemsByTime(items), [items]);
 
 	const addNewBlock = () => {
-		setItems((prev) => sortItemsByTime([...prev, defaultNewBlock(prev, anchorDay)]));
+		setItems((prev) => sortRoutineItemsByTime([...prev, defaultNewBlock(prev, anchorDay)]));
 	};
 
-	const updateRepeatDays = (idx: number, repeatDays: number[]) => {
-		updateItem(idx, { repeatDays });
+	const updateRepeatDays = (editorKey: string | undefined, repeatDays: number[]) => {
+		updateItemByKey(editorKey, { repeatDays });
 	};
 
-	const handleReorder = (toIndex: number) => {
-		if (draggingIndex == null || draggingIndex === toIndex) return;
-		setItems((prev) => reorderRoutineItemsByDrag(prev, draggingIndex, toIndex));
+	const handleReorder = (fromIndex: number, toIndex: number) => {
+		if (fromIndex < 0 || fromIndex === toIndex) return;
+		setItems((prev) => reorderRoutineItemsByDrag(prev, fromIndex, toIndex));
 		setDraggingIndex(null);
 		setDragOverIndex(null);
 	};
@@ -615,12 +677,13 @@ export default function RoutineEditorPage() {
 					)}
 
 					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-						{items.map((item, idx) => {
+						{sortedItems.map((item, idx) => {
 							const isDragging = draggingIndex === idx;
 							const isDragOver = dragOverIndex === idx && draggingIndex !== idx;
 							return (
 							<Box
 								key={item.editorKey ?? `routine-block-${idx}`}
+								data-routine-block
 								onDragOver={(e) => {
 									if (draggingIndex == null) return;
 									e.preventDefault();
@@ -631,7 +694,11 @@ export default function RoutineEditorPage() {
 								}}
 								onDrop={(e) => {
 									e.preventDefault();
-									handleReorder(idx);
+									const raw = e.dataTransfer.getData('text/plain');
+									const fromIndex =
+										raw !== '' ? Number(raw) : draggingIndex ?? Number.NaN;
+									if (Number.isNaN(fromIndex)) return;
+									handleReorder(fromIndex, idx);
 								}}
 								sx={{
 									display: 'flex',
@@ -653,30 +720,14 @@ export default function RoutineEditorPage() {
 							>
 								<RoutineActivityEmojiPicker
 									emoji={routineActivityEmoji(item.activity)}
-									onEmojiChange={(emoji) => updateActivityEmoji(idx, emoji)}
+									onEmojiChange={(emoji) => updateActivityEmoji(item, emoji)}
 								/>
-								<Box sx={{ flex: 1, minWidth: 0, alignSelf: 'center' }}>
-									<Input
-										value={routineActivityLabel(item.activity)}
-										onChange={(e) => updateActivityLabel(idx, e.target.value)}
-										variant="plain"
-										placeholder="Activity"
-										sx={routineActivityInputSx}
-									/>
-									<Typography
-										level="body-xs"
-										sx={{
-											color: 'rgba(255,255,255,0.45)',
-											mt: 0.25,
-											lineHeight: 1.3,
-											textAlign: 'left',
-										}}
-									>
-										{formatRoutineRepeatDays(
-											normalizeRoutineRepeatDays(item.repeatDays, anchorDay),
-										)}
-									</Typography>
-								</Box>
+								<RoutineActivityNameInput
+									activity={item.activity}
+									repeatDays={item.repeatDays}
+									anchorDay={anchorDay}
+									onLabelChange={(label) => updateActivityLabel(item, label)}
+								/>
 								<Box
 									sx={{
 										display: 'flex',
@@ -697,7 +748,9 @@ export default function RoutineEditorPage() {
 										<Input
 											type="time"
 											value={item.time}
-											onChange={(e) => updateItem(idx, { time: e.target.value })}
+											onChange={(e) =>
+												updateItemByKey(item.editorKey, { time: e.target.value })
+											}
 											variant="plain"
 											size="sm"
 											sx={routineTimeInputSx}
@@ -708,8 +761,10 @@ export default function RoutineEditorPage() {
 									</Typography>
 									<Input
 										type="time"
-										value={displayEnd(item, idx)}
-										onChange={(e) => updateItem(idx, { endTime: e.target.value })}
+										value={displayEnd(item, idx, sortedItems)}
+										onChange={(e) =>
+											updateItemByKey(item.editorKey, { endTime: e.target.value })
+										}
 										variant="plain"
 										size="sm"
 										sx={routineTimeInputSx}
@@ -727,7 +782,7 @@ export default function RoutineEditorPage() {
 									<RoutineRepeatDaysPicker
 										repeatDays={item.repeatDays}
 										anchorDay={anchorDay}
-										onRepeatDaysChange={(days) => updateRepeatDays(idx, days)}
+										onRepeatDaysChange={(days) => updateRepeatDays(item.editorKey, days)}
 									/>
 									<IconButton
 										size="sm"
@@ -737,6 +792,12 @@ export default function RoutineEditorPage() {
 											setDraggingIndex(idx);
 											e.dataTransfer.effectAllowed = 'move';
 											e.dataTransfer.setData('text/plain', String(idx));
+											if (e.dataTransfer.setDragImage && e.currentTarget) {
+												const row = e.currentTarget.closest('[data-routine-block]');
+												if (row instanceof HTMLElement) {
+													e.dataTransfer.setDragImage(row, 24, 24);
+												}
+											}
 										}}
 										onDragEnd={() => {
 											setDraggingIndex(null);
@@ -758,7 +819,7 @@ export default function RoutineEditorPage() {
 									<IconButton
 										size="sm"
 										aria-label={`Delete ${routineActivityLabel(item.activity)}`}
-										onClick={() => removeItem(idx)}
+										onClick={() => removeItemByKey(item.editorKey)}
 										sx={{
 											color: '#f87171',
 											borderRadius: '8px',

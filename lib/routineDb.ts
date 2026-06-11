@@ -1,4 +1,13 @@
-import { timeToMinutes, type RoutineItem } from '@/lib/routine';
+import {
+	sortRoutineItemsByTime,
+	timeToMinutes,
+	type RoutineItem,
+} from '@/lib/routine';
+import {
+	collectAffectedRoutineDays,
+	itemsForRoutineDay,
+} from '@/lib/routineRepeat';
+import { supabase } from '@/lib/supabaseClient';
 
 const HHMM_RE = /^(\d{1,2}):(\d{2})$/;
 
@@ -32,10 +41,24 @@ const MINUTES_PER_DAY = 24 * 60;
 
 export function toActivityEndSql(startTime: string, nextStartTime?: string): string {
 	if (nextStartTime) return `${nextStartTime}:00`;
-	const endMinutes =
-		(timeToMinutes(startTime) + DEFAULT_ACTIVITY_DURATION_MINUTES) % MINUTES_PER_DAY;
+	const endMinutes = timeToMinutes(startTime) + DEFAULT_ACTIVITY_DURATION_MINUTES;
 	const h = Math.floor(endMinutes / 60);
 	const m = endMinutes % 60;
+	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+}
+
+/** DB requires activity_end_time > activity_start_time (same calendar day). */
+export function coerceActivityEndSqlForDb(startHhmm: string, endHhmmSs: string): string {
+	const start = timeToMinutes(startHhmm);
+	let end = timeToMinutes(endHhmmSs.slice(0, 5));
+	if (end <= start) {
+		end = Math.min(start + DEFAULT_ACTIVITY_DURATION_MINUTES, 23 * 60 + 59);
+		if (end <= start) {
+			end = Math.min(start + 1, 23 * 60 + 59);
+		}
+	}
+	const h = Math.floor(end / 60);
+	const m = end % 60;
 	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
 }
 
@@ -76,7 +99,103 @@ export function routineItemsToInsertRows(
 		version: 1,
 		activity_name: item.activity,
 		activity_start_time: `${item.time}:00`,
-		activity_end_time: resolveActivityEndSql(item, items[idx + 1]),
+		activity_end_time: coerceActivityEndSqlForDb(
+			item.time,
+			resolveActivityEndSql(item, items[idx + 1]),
+		),
 		day_of_week: dayOfWeek,
 	}));
+}
+
+export type RoutineDbRow = {
+	activity_name: string;
+	activity_start_time: string;
+	activity_end_time: string | null;
+	day_of_week: number | null;
+};
+
+export function getRoutineRowsForDay(rows: RoutineDbRow[], day: number): RoutineDbRow[] {
+	const specific = rows.filter((r) => r.day_of_week === day);
+	if (specific.length) return specific;
+	return rows.filter((r) => r.day_of_week === null);
+}
+
+export async function fetchUserRoutineRows(userId: string): Promise<RoutineDbRow[]> {
+	const { data, error } = await supabase
+		.from('routine')
+		.select('activity_name, activity_start_time, activity_end_time, day_of_week')
+		.eq('user_id', userId)
+		.order('activity_start_time', { ascending: true });
+
+	if (error) {
+		throw new Error(error.message);
+	}
+	return (data ?? []) as RoutineDbRow[];
+}
+
+export type SaveUserRoutineInput = {
+	userId: string;
+	items: RoutineItem[];
+	baselineItems: RoutineItem[];
+	selectedDays: number[];
+	anchorDay: number;
+	title: string;
+};
+
+export async function saveUserRoutine(
+	input: SaveUserRoutineInput,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+	const { userId, items, baselineItems, selectedDays, anchorDay, title } = input;
+	const sorted = sortRoutineItemsByTime(items);
+	const affectedDays = collectAffectedRoutineDays(sorted, baselineItems, anchorDay);
+
+	const { error: legacyDeleteError } = await supabase
+		.from('routine')
+		.delete()
+		.eq('user_id', userId)
+		.is('day_of_week', null);
+
+	if (legacyDeleteError) {
+		return { ok: false, message: legacyDeleteError.message };
+	}
+
+	for (const day of affectedDays) {
+		const { error } = await supabase
+			.from('routine')
+			.delete()
+			.eq('user_id', userId)
+			.eq('day_of_week', day);
+		if (error) {
+			return { ok: false, message: error.message };
+		}
+	}
+
+	const inserts = affectedDays.flatMap((day) =>
+		routineItemsToInsertRows(itemsForRoutineDay(sorted, day, anchorDay), userId, day),
+	);
+
+	if (inserts.length > 0) {
+		const { error } = await supabase.from('routine').insert(inserts);
+		if (error) {
+			return { ok: false, message: error.message };
+		}
+	}
+
+	const scheduleTitle = title.trim() || 'My routine';
+	const scheduleDays = [...selectedDays].sort((a, b) => a - b);
+	for (const day of scheduleDays) {
+		const { error } = await supabase.from('routine_schedule').upsert(
+			{
+				user_id: userId,
+				day_of_week: day,
+				title: scheduleTitle,
+			},
+			{ onConflict: 'user_id,day_of_week' },
+		);
+		if (error) {
+			return { ok: false, message: error.message };
+		}
+	}
+
+	return { ok: true };
 }

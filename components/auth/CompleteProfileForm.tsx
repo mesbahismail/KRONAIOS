@@ -69,7 +69,7 @@ export default function CompleteProfileForm({
 				/>
 			</div>
 
-			<Button className="w-full" type="submit" disabled={pending}>
+			<Button type="submit" variant="krona" disabled={pending}>
 				{pending ? 'Saving…' : 'Save and continue'}
 			</Button>
 		</form>

@@ -18,7 +18,13 @@ import {
 	routineActivityLabel,
 	type RoutineItem,
 } from '@/lib/routine';
-import { resolveActivityEndSql } from '@/lib/routineDb';
+import {
+	fetchUserRoutineRows,
+	getRoutineRowsForDay,
+	mapDbRowsToRoutineItems,
+	resolveActivityEndSql,
+	type RoutineDbRow,
+} from '@/lib/routineDb';
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 import {
 	kronaPrimaryButtonSx,
@@ -55,21 +61,6 @@ const theme = extendTheme({
 	},
 });
 
-const defaultRoutine: RoutineItem[] = [
-	{ time: '07:00', activity: 'Wake up' },
-	{ time: '07:30', activity: 'Shower' },
-	{ time: '08:00', activity: 'Breakfast' },
-	{ time: '09:00', activity: 'Work/Study' },
-	{ time: '10:30', activity: 'Workout' },
-	{ time: '12:00', activity: 'Lunch' },
-	{ time: '13:00', activity: 'Work/Study' },
-	{ time: '16:00', activity: 'Break' },
-	{ time: '18:00', activity: 'Walk' },
-	{ time: '19:00', activity: 'Dinner' },
-	{ time: '20:00', activity: 'Reading' },
-	{ time: '22:00', activity: 'Sleep' },
-];
-
 const WEEKDAY_LABEL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 function startOfLocalDay(d: Date): Date {
@@ -102,38 +93,34 @@ function formatTimeLabel(t: string): string {
 	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function mapRows(
-	rows: Array<{
-		activity_name: string;
-		activity_start_time: string;
-		activity_end_time: string | null;
-		day_of_week: number | null;
-	}>,
-	dow: number,
-): RoutineItem[] {
-	const forDay = rows.filter((r) => r.day_of_week === dow);
-	const legacy = rows.filter((r) => r.day_of_week === null);
-	const use = forDay.length ? forDay : legacy;
-	return use.map((row) => ({
-		time: row.activity_start_time.slice(0, 5),
-		endTime: row.activity_end_time?.slice(0, 5),
-		activity: row.activity_name,
-	}));
-}
-
 export default function RoutinePage() {
 	const [now, setNow] = React.useState(() => new Date());
 	const [viewDate, setViewDate] = React.useState(() => startOfLocalDay(new Date()));
 	const [routineTitle, setRoutineTitle] = React.useState('My routine');
-	const [routine, setRoutine] = React.useState<RoutineItem[]>(defaultRoutine);
-	const [allRows, setAllRows] = React.useState<
-		Array<{
-			activity_name: string;
-			activity_start_time: string;
-			activity_end_time: string | null;
-			day_of_week: number | null;
-		}>
-	>([]);
+	const [routine, setRoutine] = React.useState<RoutineItem[]>([]);
+	const [allRows, setAllRows] = React.useState<RoutineDbRow[]>([]);
+	const [loading, setLoading] = React.useState(true);
+	const [isLoggedIn, setIsLoggedIn] = React.useState(false);
+
+	const loadRoutine = React.useCallback(async () => {
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			setIsLoggedIn(false);
+			setAllRows([]);
+			setLoading(false);
+			return;
+		}
+
+		setIsLoggedIn(true);
+		try {
+			setAllRows(await fetchUserRoutineRows(user.id));
+		} catch {
+			setAllRows([]);
+		} finally {
+			setLoading(false);
+		}
+	}, []);
 
 	React.useEffect(() => {
 		const interval = setInterval(() => setNow(new Date()), 30_000);
@@ -141,32 +128,16 @@ export default function RoutinePage() {
 	}, []);
 
 	React.useEffect(() => {
-		let cancelled = false;
-		(async () => {
-			const { data: userRes } = await supabase.auth.getUser();
-			const user = userRes.user;
-			if (!user) {
-				setRoutine([]);
-				setAllRows([]);
-				return;
-			}
-			const { data } = await supabase
-				.from('routine')
-				.select('activity_name, activity_start_time, activity_end_time, day_of_week')
-				.eq('user_id', user.id)
-				.order('activity_start_time', { ascending: true });
-			if (cancelled) return;
-			if (!data?.length) {
-				setRoutine(defaultRoutine);
-				setAllRows([]);
-				return;
-			}
-			setAllRows(data);
-		})();
-		return () => {
-			cancelled = true;
+		void loadRoutine();
+	}, [loadRoutine]);
+
+	React.useEffect(() => {
+		const onRefresh = () => {
+			void loadRoutine();
 		};
-	}, []);
+		window.addEventListener('krona:routines-updated', onRefresh);
+		return () => window.removeEventListener('krona:routines-updated', onRefresh);
+	}, [loadRoutine]);
 
 	const viewDow = viewDate.getDay();
 
@@ -174,10 +145,24 @@ export default function RoutinePage() {
 		let cancelled = false;
 		(async () => {
 			if (!allRows.length) {
-				setRoutine(defaultRoutine);
+				setRoutine([]);
+				if (!isLoggedIn) return;
+				const { data: userRes } = await supabase.auth.getUser();
+				const user = userRes.user;
+				if (!user || cancelled) return;
+				const { data: schedule } = await supabase
+					.from('routine_schedule')
+					.select('title')
+					.eq('user_id', user.id)
+					.eq('day_of_week', viewDow)
+					.maybeSingle();
+				if (!cancelled) {
+					setRoutineTitle(schedule?.title?.trim() || 'My routine');
+				}
 				return;
 			}
-			setRoutine(mapRows(allRows, viewDow));
+
+			setRoutine(mapDbRowsToRoutineItems(getRoutineRowsForDay(allRows, viewDow)));
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user || cancelled) return;
@@ -194,25 +179,22 @@ export default function RoutinePage() {
 		return () => {
 			cancelled = true;
 		};
-	}, [allRows, viewDow]);
+	}, [allRows, viewDow, isLoggedIn]);
 
 	const todayDow = now.getDay();
 	const todayRoutine = React.useMemo(
-		() => (allRows.length ? mapRows(allRows, todayDow) : defaultRoutine),
+		() =>
+			allRows.length
+				? mapDbRowsToRoutineItems(getRoutineRowsForDay(allRows, todayDow))
+				: [],
 		[allRows, todayDow],
 	);
-	const { isSleepMode: isSleepForToday } = getRoutineTimeState(
-		todayRoutine.length ? todayRoutine : defaultRoutine,
-		now,
-	);
+	const { isSleepMode: isSleepForToday } = getRoutineTimeState(todayRoutine, now);
 
-	const { safeRoutine, currentItemIndex } = getRoutineTimeState(
-		routine.length ? routine : defaultRoutine,
-		now,
-	);
+	const { safeRoutine, currentItemIndex } = getRoutineTimeState(routine, now);
 
 	const viewingToday = sameLocalDay(viewDate, now);
-	const showSleepOverlay = viewingToday && isSleepForToday;
+	const showSleepOverlay = viewingToday && isSleepForToday && routine.length > 0;
 
 	const weekStart = React.useMemo(() => startOfWeekSunday(now), [now]);
 	const weekDays = React.useMemo(() => {
@@ -438,6 +420,46 @@ export default function RoutinePage() {
 									sx={{ ...kronaPrimaryButtonSx, mt: 3, height: 48, px: 3 }}
 								>
 									Edit routine
+								</Button>
+							</Box>
+						) : !loading && routine.length === 0 ? (
+							<Box
+								sx={{
+									display: 'flex',
+									flexDirection: 'column',
+									alignItems: 'center',
+									justifyContent: 'center',
+									py: 6,
+									px: 2,
+									borderRadius: '20px',
+									border: '1px solid rgba(255,255,255,0.12)',
+									bgcolor: 'rgba(255,255,255,0.04)',
+								}}
+							>
+								<Typography
+									level="title-lg"
+									sx={{
+										color: '#fff',
+										textAlign: 'center',
+										fontFamily: 'Poppins, sans-serif',
+									}}
+								>
+									No routine yet
+								</Typography>
+								<Typography
+									level="body-sm"
+									sx={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', mt: 1, maxWidth: 320 }}
+								>
+									Create your daily schedule — activities and times are saved automatically as you
+									edit.
+								</Typography>
+								<Button
+									component={Link}
+									href="/routine/edit"
+									startDecorator={<Pencil size={18} />}
+									sx={{ ...kronaPrimaryButtonSx, mt: 3, height: 48, px: 3 }}
+								>
+									Create routine
 								</Button>
 							</Box>
 						) : (

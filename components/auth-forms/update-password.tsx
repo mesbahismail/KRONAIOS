@@ -71,7 +71,7 @@ export default function UpdatePassword({
 						/>
 					</Field>
 				</FieldSet>
-				<Button disabled={isPending} type="submit">
+				<Button disabled={isPending} type="submit" variant="krona">
 					{'Update Password'}
 				</Button>
 			</FieldGroup>

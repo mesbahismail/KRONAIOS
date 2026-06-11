@@ -226,6 +226,8 @@ export default function DashboardRoutineWidget() {
 			>
 				{loading || !timeState ? (
 					<RoutineCurrentSkeleton />
+				) : routine.length === 0 ? (
+					<DashboardWidgetEmpty icon={Moon}>No routine yet</DashboardWidgetEmpty>
 				) : timeState.isSleepMode || !currentItem ? (
 					<DashboardWidgetEmpty icon={Moon}>Sleep mode</DashboardWidgetEmpty>
 				) : (

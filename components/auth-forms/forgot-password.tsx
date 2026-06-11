@@ -60,7 +60,7 @@ export default function ForgotPassword({
 							/>
 						</Field>
 					</FieldSet>
-					<Button disabled={disablebutton} type="submit">
+					<Button disabled={disablebutton} type="submit" variant="krona">
 						{'Reset Password'}
 					</Button>
 				</FieldGroup>

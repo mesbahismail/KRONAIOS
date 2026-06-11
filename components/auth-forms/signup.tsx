@@ -142,21 +142,20 @@ export default function SignUp(props: SignUpProps) {
 							/>
 						</Field>
 					</FieldSet>
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="submit"
-							disabled={
-								isCreating ||
-								!firstName.trim() ||
-								!lastName.trim() ||
-								!email.trim() ||
-								!birthDate ||
-								!password.trim()
-							}
-						>
-							{isCreating ? 'Creating account…' : 'Create account'}
-						</Button>
-					</div>
+					<Button
+						type="submit"
+						variant="krona"
+						disabled={
+							isCreating ||
+							!firstName.trim() ||
+							!lastName.trim() ||
+							!email.trim() ||
+							!birthDate ||
+							!password.trim()
+						}
+					>
+						{isCreating ? 'Creating account…' : 'Create account'}
+					</Button>
 				</FieldGroup>
 			</form>
 		</div>

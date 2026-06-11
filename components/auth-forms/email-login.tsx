@@ -59,7 +59,7 @@ export default function EmailSignIn({
 						/>
 					</Field>
 				</FieldSet>
-				<Button disabled={isPending} type="submit">
+				<Button disabled={isPending} type="submit" variant="krona">
 					{'Send me the magic link'}
 				</Button>
 			</FieldGroup>
