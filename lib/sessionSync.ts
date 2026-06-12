@@ -1,5 +1,5 @@
-import dayjs from 'dayjs';
 import { notifySessionsUpdated } from '@/lib/kronaDataEvents';
+import { isVacationModeActive } from '@/lib/vacationMode';
 import { localDateKey } from '@/lib/localDate';
 import { SELECTED_TASK_ID_KEY } from '@/lib/selectedTimerTask';
 import { recordDailyWorkRest } from '@/lib/taskTimeSync';
@@ -30,6 +30,15 @@ export function readLocalSessions(key: string): LocalSessionEntry[] {
 
 function sessionStartedAt(entry: LocalSessionEntry): string {
 	return new Date(entry.timestamp - entry.duration * 1000).toISOString();
+}
+
+/** Local entries store completion time (see PomodoroContext). */
+function localSessionCompletedAtMs(entry: LocalSessionEntry): number {
+	return entry.timestamp;
+}
+
+function sessionCompletedAfterMs(completedMs: number, startMs: number): boolean {
+	return completedMs >= startMs;
 }
 
 function sessionDedupeKey(
@@ -64,6 +73,7 @@ export async function persistSessionToDb(
 		taskId?: string | null;
 	},
 ): Promise<boolean> {
+	if (isVacationModeActive()) return false;
 	if (input.duration <= 0) return false;
 
 	let taskId: string | null = null;
@@ -230,12 +240,25 @@ export function readInProgressWorkSeconds(): number {
 	return 0;
 }
 
+/** Calendar day when a session finished (matches homepage widget bucketing). */
+export function sessionCompletionDateKey(row: SessionRow): string {
+	const startedMs = new Date(row.started_at).getTime();
+	const durationMs = Number(row.duration_seconds || 0) * 1000;
+	return localDateKey(new Date(startedMs + durationMs));
+}
+
+export function sessionCompletedAt(row: SessionRow): Date {
+	const startedMs = new Date(row.started_at).getTime();
+	const durationMs = Number(row.duration_seconds || 0) * 1000;
+	return new Date(startedMs + durationMs);
+}
+
 export function buildSessionDayTotals(
 	sessionRows: SessionRow[],
 ): Map<string, SessionDayTotals> {
 	const byDate = new Map<string, SessionDayTotals>();
 	for (const row of sessionRows) {
-		const key = dayjs(row.started_at).format('YYYY-MM-DD');
+		const key = sessionCompletionDateKey(row);
 		if (!byDate.has(key)) {
 			byDate.set(key, { workSeconds: 0, restSeconds: 0 });
 		}
@@ -278,17 +301,25 @@ export async function fetchMergedSessionsInRange(
 ): Promise<SessionRow[]> {
 	await backfillLocalSessionsToDb(userId);
 
+	const startMs = new Date(startIso).getTime();
+	// Include sessions that may have started before the range but finished within it.
+	const prefetchStartIso = new Date(startMs - 24 * 60 * 60 * 1000).toISOString();
+
 	const { data: sessionRows, error } = await supabase
 		.from('sessions')
 		.select('duration_seconds,session_kind,started_at,task_id')
 		.eq('user_id', userId)
-		.gte('started_at', startIso);
+		.gte('started_at', prefetchStartIso);
 
 	if (error) {
 		console.warn('[sessionSync] sessions query failed:', error.message);
 	}
 
-	return mergeSessionRows(localSessionsInRange(startIso), sessionRows ?? []);
+	const dbRows = (sessionRows ?? []).filter((row) =>
+		sessionCompletedAfterMs(sessionCompletedAt(row).getTime(), startMs),
+	);
+
+	return mergeSessionRows(localSessionsInRange(startIso), dbRows);
 }
 
 /** Local-only sessions for performance fallback when DB is empty. */
@@ -298,23 +329,30 @@ export function localSessionsInRange(startIso: string): SessionRow[] {
 
 	for (const entry of readLocalSessions(POMODORO_SESSIONS_KEY)) {
 		if (entry.duration <= 0) continue;
-		const startedAt = sessionStartedAt(entry);
-		if (new Date(startedAt).getTime() < startMs) continue;
+		// Match widget bucketing: include when completion time is on/after range start.
+		if (
+			!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs)
+		) {
+			continue;
+		}
 		rows.push({
 			duration_seconds: entry.duration,
 			session_kind: 'work',
-			started_at: startedAt,
+			started_at: sessionStartedAt(entry),
 		});
 	}
 
 	for (const entry of readLocalSessions(POMODORO_REST_SESSIONS_KEY)) {
 		if (entry.duration <= 0) continue;
-		const startedAt = sessionStartedAt(entry);
-		if (new Date(startedAt).getTime() < startMs) continue;
+		if (
+			!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs)
+		) {
+			continue;
+		}
 		rows.push({
 			duration_seconds: entry.duration,
 			session_kind: 'rest',
-			started_at: startedAt,
+			started_at: sessionStartedAt(entry),
 		});
 	}
 

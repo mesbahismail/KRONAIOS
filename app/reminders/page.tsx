@@ -63,9 +63,12 @@ import {
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
+	kronaSecondaryButtonSx,
 	kronaWidgetListItemSx,
 } from '@/lib/kronaStyles';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
+import VacationModeBanner from '@/components/VacationModeBanner';
+import { useVacationMode } from '@/components/VacationModeContext';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -373,6 +376,7 @@ const REMINDERS_SIDEBAR_WIDTH = 320;
 
 export default function RemindersPage() {
 	const router = useRouter();
+	const { days: vacationDays } = useVacationMode();
 	const [openAddModal, setOpenAddModal] = React.useState(false);
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
@@ -659,9 +663,11 @@ export default function RemindersPage() {
 	function CalendarView({
 		reminders,
 		focusDate,
+		vacationDays,
 	}: {
 		reminders: Reminder[];
 		focusDate?: dayjs.Dayjs | null;
+		vacationDays: string[];
 	}) {
 		const [current, setCurrent] = React.useState(dayjs());
 
@@ -731,20 +737,10 @@ export default function RemindersPage() {
 					}}
 				>
 					<Button
-						variant="soft"
+						variant="plain"
 						size="sm"
 						onClick={() => setCurrent(current.subtract(1, 'month'))}
-						sx={{
-							color: '#fff',
-							background: 'rgba(255,255,255,0.08)',
-							borderRadius: '100px',
-							minWidth: 40,
-							height: 36,
-							px: 2,
-							'&:hover': {
-								background: 'rgba(255,255,255,0.12)',
-							},
-						}}
+						sx={kronaSecondaryButtonSx}
 					>
 						Prev
 					</Button>
@@ -752,20 +748,10 @@ export default function RemindersPage() {
 						{current.format('MMMM YYYY')}
 					</Typography>
 					<Button
-						variant="soft"
+						variant="plain"
 						size="sm"
 						onClick={() => setCurrent(current.add(1, 'month'))}
-						sx={{
-							color: '#fff',
-							background: 'rgba(255,255,255,0.08)',
-							borderRadius: '100px',
-							minWidth: 40,
-							height: 36,
-							px: 2,
-							'&:hover': {
-								background: 'rgba(255,255,255,0.12)',
-							},
-						}}
+						sx={kronaSecondaryButtonSx}
 					>
 						Next
 					</Button>
@@ -817,6 +803,7 @@ export default function RemindersPage() {
 							const isCurrentMonth = day.month() === current.month();
 							const key = day.format('YYYY-MM-DD');
 							const dayReminders = remindersByDate[key] || [];
+							const isVacationDay = vacationDays.includes(key);
 							const isToday =
 								day.format('YYYY-MM-DD') === dayjs().format('YYYY-MM-DD');
 							return (
@@ -828,7 +815,9 @@ export default function RemindersPage() {
 											idx % 7 < 6 ? '1px solid rgba(255,255,255,0.08)' : 'none',
 										borderBottom:
 											idx < 35 ? '1px solid rgba(255,255,255,0.08)' : 'none',
-										bgcolor: 'transparent',
+										bgcolor: isVacationDay
+											? 'rgba(251, 191, 36, 0.1)'
+											: 'transparent',
 										p: 0.75,
 										opacity: isCurrentMonth ? 1 : 0.4,
 										position: 'relative',
@@ -852,6 +841,24 @@ export default function RemindersPage() {
 										{day.date()}
 									</Typography>
 									<Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+										{isVacationDay ? (
+											<Box
+												sx={{
+													mt: 0.25,
+													px: 0.5,
+													py: 0.25,
+													borderRadius: 1,
+													bgcolor: 'rgba(251, 191, 36, 0.18)',
+													border: '1px solid rgba(251, 191, 36, 0.35)',
+													color: '#fde68a',
+													fontSize: 10,
+													lineHeight: 1.2,
+													fontWeight: 600,
+												}}
+											>
+												Vacation
+											</Box>
+										) : null}
 										{dayReminders.slice(0, 3).map((rem, i) => (
 											<Box
 												key={rem.name + i}
@@ -1171,9 +1178,11 @@ export default function RemindersPage() {
 								},
 							}}
 						>
+							<VacationModeBanner />
 							<CalendarView
 								reminders={remindersList}
 								focusDate={calendarFocus}
+								vacationDays={vacationDays}
 							/>
 						</Box>
 					</Box>

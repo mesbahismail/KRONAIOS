@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { PomodoroProvider } from '@/components/PomodoroContext';
+import { VacationModeProvider } from '@/components/VacationModeContext';
 import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
 import KronaThemeSync from '@/components/KronaThemeSync';
@@ -11,12 +12,14 @@ const queryClient = new QueryClient();
 export default function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<QueryClientProvider client={queryClient}>
-			<PomodoroProvider>
-				<DocumentTitleTimer />
-				<ThemeRegistry options={{ key: 'joy' }}>
-					<KronaThemeSync />
-					{children}
-				</ThemeRegistry>
+			<VacationModeProvider>
+				<PomodoroProvider>
+					<DocumentTitleTimer />
+					<ThemeRegistry options={{ key: 'joy' }}>
+						<KronaThemeSync />
+						{children}
+					</ThemeRegistry>
+				</PomodoroProvider>
 				<Toaster
 					position="bottom-center"
 					reverseOrder={false}
@@ -37,7 +40,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 						},
 					}}
 				/>
-			</PomodoroProvider>
+			</VacationModeProvider>
 		</QueryClientProvider>
 	);
 }

@@ -1,4 +1,5 @@
 import { localDateKey } from '@/lib/localDate';
+import { isVacationModeActive } from '@/lib/vacationMode';
 import { notifySessionsUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { formatDecimalHours, secondsToWorkedMinutes } from '@/lib/taskTime';
 import { supabase } from '@/lib/supabaseClient';
@@ -9,6 +10,7 @@ export async function addTaskWorkedSeconds(
 	taskId: string,
 	seconds: number,
 ): Promise<number | null> {
+	if (isVacationModeActive()) return null;
 	if (seconds <= 0) return null;
 
 	const { data: task } = await supabase

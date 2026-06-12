@@ -1,6 +1,5 @@
 /* Scoped marketing + auth theme (does not rely on html.dark) */
 .krona-marketing {
-	scroll-behavior: smooth;
 	--km-gradient: linear-gradient(
 		120deg,
 		#6320de 0%,
@@ -64,20 +63,39 @@
 	}
 }
 
+@media (prefers-reduced-motion: no-preference) {
+	html:has(.krona-marketing) {
+		scroll-behavior: smooth;
+	}
+}
+
 .krona-marquee {
 	display: flex;
 	width: max-content;
 	gap: 1.25rem;
 	animation: krona-marquee-scroll 48s linear infinite;
+	will-change: transform;
+	transform: translate3d(0, 0, 0);
+	backface-visibility: hidden;
+}
+
+.krona-marquee--paused {
+	animation-play-state: paused !important;
 }
 
 .krona-marquee:hover {
 	animation-play-state: paused;
 }
 
+.krona-landing-reviews-marquee {
+	contain: layout paint style;
+	isolation: isolate;
+}
+
 .krona-landing-reviews-marquee .krona-marquee {
 	align-items: stretch;
 	gap: 1.25rem;
+	pointer-events: none;
 }
 
 @media (min-width: 640px) {
@@ -89,6 +107,10 @@
 .krona-landing-review-card--marquee {
 	min-height: 240px;
 	height: 240px;
+	/* Solid surface — backdrop-filter on a moving row tanks scroll perf */
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	background: var(--km-surface);
 }
 
 @keyframes krona-marquee-scroll {

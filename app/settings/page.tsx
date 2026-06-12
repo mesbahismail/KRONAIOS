@@ -41,6 +41,7 @@ import {
 	SETTINGS_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
 import { createClient } from '@/utils/supabase/client';
+import NextLink from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
 	loadPersonalProfile,
@@ -89,6 +90,22 @@ const SETTINGS_TABS = [
 const SETTINGS_TIMER_TAB_INDEX = 3;
 const SETTINGS_ACCOUNT_TAB_INDEX = 2;
 
+const SETTINGS_TAB_QUERY_PARAMS = [
+	'notifications',
+	'subscription',
+	'account',
+	'timer',
+] as const;
+
+function settingsTabIndexFromQuery(tabParam: string | null): number | null {
+	if (!tabParam) return null;
+	if (tabParam === 'notifications') return 0;
+	if (tabParam === 'subscription' || tabParam === 'plans') return 1;
+	if (tabParam === 'account' || tabParam === 'profile') return SETTINGS_ACCOUNT_TAB_INDEX;
+	if (tabParam === 'timer') return SETTINGS_TIMER_TAB_INDEX;
+	return null;
+}
+
 type AccountBaseline = { name: string; email: string };
 type AccountUnsavedAction = 'tab' | 'leave' | 'signout';
 
@@ -110,21 +127,17 @@ function SettingsField({
 }
 
 function OpenSettingsTabFromQuery({
-	onSelectTab,
+	applyTabFromUrlRef,
 }: {
-	onSelectTab: (n: number) => void;
+	applyTabFromUrlRef: React.MutableRefObject<(n: number) => void>;
 }) {
 	const searchParams = useSearchParams();
 	useEffect(() => {
-		const tabParam = searchParams.get('tab');
-		if (tabParam === 'timer') {
-			onSelectTab(SETTINGS_TIMER_TAB_INDEX);
-		} else if (tabParam === 'account' || tabParam === 'profile') {
-			onSelectTab(SETTINGS_ACCOUNT_TAB_INDEX);
-		} else if (tabParam === 'subscription' || tabParam === 'plans') {
-			onSelectTab(1);
+		const idx = settingsTabIndexFromQuery(searchParams.get('tab'));
+		if (idx != null) {
+			applyTabFromUrlRef.current(idx);
 		}
-	}, [searchParams, onSelectTab]);
+	}, [searchParams, applyTabFromUrlRef]);
 	return null;
 }
 
@@ -133,7 +146,6 @@ export default function App() {
 	const [tab, setTab] = React.useState(0);
 	const [name, setName] = React.useState('John Doe');
 	const [email, setEmail] = React.useState('john@example.com');
-	const [password, setPassword] = React.useState('');
 	const [background, setBackground] = React.useState('default');
 	const [colorMode, setColorMode] = React.useState<'light' | 'dark'>('light'); // Rename from theme to colorMode
 	const { durations, setDurations } = usePomodoroTimer();
@@ -269,17 +281,6 @@ export default function App() {
 				return;
 			}
 
-			if (password.trim()) {
-				const { error } = await supabase.auth.updateUser({
-					password: password.trim(),
-				});
-				if (error) {
-					showKronaError(error.message);
-					return;
-				}
-				setPassword('');
-			}
-
 			if (email.trim() && email.trim() !== user.email) {
 				const { error } = await supabase.auth.updateUser({ email: email.trim() });
 				if (error) {
@@ -291,7 +292,6 @@ export default function App() {
 			const savedName = name.trim();
 			const savedEmail = email.trim();
 			setAccountBaseline({ name: savedName, email: savedEmail });
-			setPassword('');
 			accountDirtyToastShownRef.current = false;
 			showKronaSuccess('Account settings saved.');
 		} finally {
@@ -303,15 +303,13 @@ export default function App() {
 		if (!accountLoaded) return false;
 		return (
 			name.trim() !== accountBaseline.name.trim() ||
-			email.trim() !== accountBaseline.email.trim() ||
-			password.trim() !== ''
+			email.trim() !== accountBaseline.email.trim()
 		);
-	}, [accountLoaded, name, email, password, accountBaseline]);
+	}, [accountLoaded, name, email, accountBaseline]);
 
 	const resetAccountForm = React.useCallback(() => {
 		setName(accountBaseline.name);
 		setEmail(accountBaseline.email);
-		setPassword('');
 		accountDirtyToastShownRef.current = false;
 	}, [accountBaseline]);
 
@@ -335,6 +333,20 @@ export default function App() {
 		return () => window.removeEventListener('beforeunload', onBeforeUnload);
 	}, [accountDirty]);
 
+	const applyTabChange = React.useCallback(
+		(nextTab: number) => {
+			setTab(nextTab);
+			const param = SETTINGS_TAB_QUERY_PARAMS[nextTab];
+			if (param) {
+				router.replace(`/settings?tab=${param}`, { scroll: false });
+			}
+		},
+		[router],
+	);
+
+	const applyTabFromUrlRef = React.useRef(applyTabChange);
+	applyTabFromUrlRef.current = applyTabChange;
+
 	const requestTabChange = React.useCallback(
 		(nextTab: number) => {
 			if (
@@ -347,9 +359,9 @@ export default function App() {
 				setUnsavedModalOpen(true);
 				return;
 			}
-			setTab(nextTab);
+			applyTabChange(nextTab);
 		},
-		[tab, accountDirty],
+		[tab, accountDirty, applyTabChange],
 	);
 
 	const requestLeaveSettings = React.useCallback(() => {
@@ -385,7 +397,7 @@ export default function App() {
 		resetAccountForm();
 
 		if (unsavedAction === 'tab' && pendingTab != null) {
-			setTab(pendingTab);
+			applyTabChange(pendingTab);
 			setPendingTab(null);
 			return;
 		}
@@ -490,7 +502,7 @@ export default function App() {
 		<CssVarsProvider theme={joyTheme} defaultMode={colorMode}>
 			<CssBaseline />
 			<Suspense fallback={null}>
-				<OpenSettingsTabFromQuery onSelectTab={requestTabChange} />
+				<OpenSettingsTabFromQuery applyTabFromUrlRef={applyTabFromUrlRef} />
 			</Suspense>
 			<Box
 				sx={{
@@ -817,19 +829,36 @@ export default function App() {
 												}}
 											/>
 										</SettingsField>
-										<SettingsField label="Password">
-											<Input
-												type="password"
-												placeholder={kronaPlaceholders.settings.password}
-												value={password}
-												onChange={(e) => setPassword(e.target.value)}
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 0.5,
+											}}
+										>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}
+											>
+												Password
+											</Typography>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'var(--krona-text-muted)', mb: 0.5 }}
+											>
+												Update your password on a separate secure page.
+											</Typography>
+											<Button
+												component={NextLink}
+												href="/password"
 												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
+													...kronaSecondaryButtonSx,
+													alignSelf: 'flex-start',
 												}}
-											/>
-										</SettingsField>
+											>
+												Change password
+											</Button>
+										</Box>
 										<Button
 											variant="solid"
 											loading={accountSaving}

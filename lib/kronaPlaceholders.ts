@@ -19,10 +19,14 @@ export const kronaPlaceholders = {
 		newPassword: 'New password',
 		confirmPassword: 'Confirm new password',
 	},
+	password: {
+		current: 'Current password',
+		new: 'New password',
+		confirm: 'Confirm new password',
+	},
 	settings: {
 		name: 'Your name',
 		email: 'name@example.com',
-		password: 'New password',
 		workMinutes: 'e.g. 25',
 		shortBreakMinutes: 'e.g. 5',
 		longBreakMinutes: 'e.g. 15',

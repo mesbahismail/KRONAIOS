@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Box, Button, LinearProgress, Menu, MenuItem, Typography } from '@mui/joy';
 import { Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabaseClient';
 import {
 	aggregateProgressPercent,
 	challengeGift,
@@ -30,11 +31,24 @@ export default function KronaChallengeNavProgress() {
 	const [loading, setLoading] = React.useState(true);
 
 	const reload = React.useCallback(async () => {
-		await syncDailyChallengeProgress();
-		await ensureRepeatDailyFocusChallenge();
-		const rows = await fetchDailyChallenges();
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			setLoading(false);
+			return;
+		}
+
+		const rows = await fetchDailyChallenges({ userId: user.id });
 		setChallenges(rows);
 		setLoading(false);
+
+		void (async () => {
+			await Promise.all([
+				syncDailyChallengeProgress(undefined, { userId: user.id }),
+				ensureRepeatDailyFocusChallenge({ userId: user.id }),
+			]);
+			setChallenges(await fetchDailyChallenges({ userId: user.id }));
+		})();
 	}, []);
 
 	React.useEffect(() => {

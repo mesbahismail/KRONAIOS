@@ -8,11 +8,13 @@ import {
 	IconButton,
 	Menu,
 	MenuItem,
+	Switch,
 	Typography,
 } from '@mui/joy';
 import { CircleHelp, LogOut, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import ThemeToggle from '@/components/ThemeToggle';
+import { useVacationMode } from '@/components/VacationModeContext';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
@@ -25,6 +27,8 @@ export default function UserAccountControls({
 	tourId?: string;
 }) {
 	const router = useRouter();
+	const { active: vacationActive, loading: vacationLoading, setActive: setVacationActive } =
+		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
 	const [label, setLabel] = React.useState('');
@@ -172,6 +176,41 @@ export default function UserAccountControls({
 							Dark mode
 						</Typography>
 						<ThemeToggle />
+					</Box>
+					<Box
+						sx={{
+							px: 2,
+							py: 1.25,
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: 2,
+						}}
+						onClick={(e) => e.stopPropagation()}
+					>
+						<Box sx={{ minWidth: 0 }}>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+								Vacation mode
+							</Typography>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text-muted)', mt: 0.25, lineHeight: 1.35 }}
+							>
+								Pause tracking and show empty states
+							</Typography>
+						</Box>
+						<Switch
+							checked={vacationActive}
+							disabled={vacationLoading}
+							onChange={(e) => void setVacationActive(e.target.checked)}
+							aria-label="Vacation mode"
+							sx={{
+								'--Switch-trackWidth': '48px',
+								'--Switch-trackHeight': '24px',
+								'--Switch-trackRadius': '24px',
+								flexShrink: 0,
+							}}
+						/>
 					</Box>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<MenuItem

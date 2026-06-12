@@ -12,6 +12,7 @@ import {
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueCompactSx,
 } from '@/lib/kronaStyles';
+import { supabase } from '@/lib/supabaseClient';
 import {
 	aggregateProgressPercent,
 	DAILY_CHALLENGE_TITLE,
@@ -19,6 +20,10 @@ import {
 	syncDailyChallengeProgress,
 } from '@/lib/challenges';
 import { secondsToDisplayHours } from '@/lib/taskTime';
+import { useVacationMode } from '@/components/VacationModeContext';
+import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
+import { Palmtree } from 'lucide-react';
+import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 
 function TodayProgressStat({
 	label,
@@ -89,6 +94,7 @@ function TodayProgressDivider() {
 }
 
 export default function DashboardTodayProgressWidget() {
+	const { active: vacationActive } = useVacationMode();
 	const { todayTotal } = usePomodoroStats();
 	const tasksFinished = useTodayTasksFinished();
 	const [challengeProgress, setChallengeProgress] = React.useState(0);
@@ -102,10 +108,26 @@ export default function DashboardTodayProgressWidget() {
 	const restHrs = secondsToDisplayHours(safeToday.rest);
 
 	const reloadChallengeProgress = React.useCallback(async () => {
-		await syncDailyChallengeProgress();
-		const rows = await fetchDailyChallenges();
+		if (vacationActive) {
+			setChallengeProgress(0);
+			return;
+		}
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			setChallengeProgress(0);
+			return;
+		}
+
+		const rows = await fetchDailyChallenges({ userId: user.id });
 		setChallengeProgress(aggregateProgressPercent(rows));
-	}, []);
+
+		void (async () => {
+			await syncDailyChallengeProgress(undefined, { userId: user.id });
+			const fresh = await fetchDailyChallenges({ userId: user.id });
+			setChallengeProgress(aggregateProgressPercent(fresh));
+		})();
+	}, [vacationActive]);
 
 	React.useEffect(() => {
 		void reloadChallengeProgress();
@@ -115,11 +137,13 @@ export default function DashboardTodayProgressWidget() {
 		window.addEventListener('krona:challenges-updated', onRefresh);
 		window.addEventListener('krona:tasks-updated', onRefresh);
 		window.addEventListener('krona:sessions-updated', onRefresh);
+		window.addEventListener('krona:vacation-updated', onRefresh);
 		window.addEventListener('focus', onRefresh);
 		return () => {
 			window.removeEventListener('krona:challenges-updated', onRefresh);
 			window.removeEventListener('krona:tasks-updated', onRefresh);
 			window.removeEventListener('krona:sessions-updated', onRefresh);
+			window.removeEventListener('krona:vacation-updated', onRefresh);
 			window.removeEventListener('focus', onRefresh);
 		};
 	}, [reloadChallengeProgress]);
@@ -144,23 +168,27 @@ export default function DashboardTodayProgressWidget() {
 				mb={1.5}
 			/>
 
-			<Box
-				sx={{
-					flex: 1,
-					display: 'flex',
-					alignItems: 'center',
-					gap: { xs: 1.5, md: 2.5 },
-					minHeight: 0,
-				}}
-			>
-				<TodayProgressStat label="Time worked" value={workHrs} unit="hrs" />
-				<TodayProgressDivider />
-				<TodayProgressStat label="Hours rested" value={restHrs} unit="hrs" />
-				<TodayProgressDivider />
-				<TodayProgressStat label="Tasks finished" value={String(tasksFinished)} />
-			</Box>
+			{vacationActive ? (
+				<DashboardWidgetEmpty icon={Palmtree}>{VACATION_MODE_EMPTY_MESSAGE}</DashboardWidgetEmpty>
+			) : (
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						alignItems: 'center',
+						gap: { xs: 1.5, md: 2.5 },
+						minHeight: 0,
+					}}
+				>
+					<TodayProgressStat label="Time worked" value={workHrs} unit="hrs" />
+					<TodayProgressDivider />
+					<TodayProgressStat label="Hours rested" value={restHrs} unit="hrs" />
+					<TodayProgressDivider />
+					<TodayProgressStat label="Tasks finished" value={String(tasksFinished)} />
+				</Box>
+			)}
 
-			<Box sx={{ mt: 2, width: '100%' }}>
+			<Box sx={{ mt: 2, width: '100%', display: vacationActive ? 'none' : 'block' }}>
 				<Box
 					sx={{
 						display: 'flex',

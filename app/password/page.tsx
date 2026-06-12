@@ -1,0 +1,238 @@
+'use client';
+
+import * as React from 'react';
+import NextLink from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+	Box,
+	Button,
+	CssBaseline,
+	CssVarsProvider,
+	FormControl,
+	FormHelperText,
+	FormLabel,
+	Input,
+	Typography,
+	extendTheme,
+} from '@mui/joy';
+import Background from '@/components/Background';
+import Top from '@/components/Top';
+import { changePassword, validateChangePassword } from '@/lib/changePassword';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import {
+	kronaPrimaryButtonSx,
+	kronaSecondaryButtonSx,
+	kronaSettingsInputSx,
+	SETTINGS_PAGE_MAX_WIDTH,
+} from '@/lib/kronaStyles';
+import { supabase } from '@/lib/supabaseClient';
+
+const theme = extendTheme({
+	fontFamily: {
+		display: 'Poppins, sans-serif',
+		body: 'Poppins, sans-serif',
+	},
+});
+
+export default function PasswordPage() {
+	const router = useRouter();
+	const [currentPassword, setCurrentPassword] = React.useState('');
+	const [newPassword, setNewPassword] = React.useState('');
+	const [confirmPassword, setConfirmPassword] = React.useState('');
+	const [formError, setFormError] = React.useState<string | null>(null);
+	const [saving, setSaving] = React.useState(false);
+	const [ready, setReady] = React.useState(false);
+
+	React.useEffect(() => {
+		void (async () => {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (!user) {
+				router.replace('/login');
+				return;
+			}
+			setReady(true);
+		})();
+	}, [router]);
+
+	const handleSubmit = async (event: React.FormEvent) => {
+		event.preventDefault();
+		const input = { currentPassword, newPassword, confirmPassword };
+		const validationError = validateChangePassword(input);
+		if (validationError) {
+			setFormError(validationError);
+			return;
+		}
+
+		setSaving(true);
+		setFormError(null);
+		const result = await changePassword(input);
+		setSaving(false);
+
+		if (!result.ok) {
+			setFormError(result.message);
+			showKronaError(result.message);
+			return;
+		}
+
+		setCurrentPassword('');
+		setNewPassword('');
+		setConfirmPassword('');
+		showKronaSuccess('Password updated successfully.');
+		router.push('/settings?tab=account');
+	};
+
+	if (!ready) {
+		return (
+			<CssVarsProvider theme={theme}>
+				<CssBaseline />
+				<Box
+					sx={{
+						minHeight: '100vh',
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						color: 'var(--krona-text)',
+					}}
+				>
+					<Background />
+					<Typography level="body-md">Loading…</Typography>
+				</Box>
+			</CssVarsProvider>
+		);
+	}
+
+	return (
+		<CssVarsProvider theme={theme}>
+			<CssBaseline />
+			<Box
+				sx={{
+					display: 'flex',
+					minHeight: '100vh',
+					position: 'relative',
+					overflow: 'hidden',
+				}}
+			>
+				<Background />
+				<Box
+					className="krona-main-content"
+					sx={{
+						flex: 1,
+						display: 'flex',
+						flexDirection: 'column',
+						position: 'relative',
+						zIndex: 1,
+						minWidth: 0,
+						color: 'var(--krona-text)',
+					}}
+				>
+					<Top title="Password" />
+					<Box
+						sx={{
+							flex: 1,
+							px: { xs: 2, md: 4 },
+							py: { xs: 3, md: 4 },
+							maxWidth: SETTINGS_PAGE_MAX_WIDTH,
+							mx: 'auto',
+							width: '100%',
+						}}
+					>
+						<Typography level="h3" sx={{ color: 'var(--krona-text)', mb: 1 }}>
+							Change password
+						</Typography>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text-muted)', mb: 3, maxWidth: 480 }}
+						>
+							Enter your current password, then choose a new one. You&apos;ll stay
+							signed in on this device after updating.
+						</Typography>
+
+						<Box
+							component="form"
+							onSubmit={(e) => void handleSubmit(e)}
+							sx={{
+								display: 'flex',
+								flexDirection: 'column',
+								gap: 2,
+								maxWidth: 400,
+							}}
+						>
+							<FormControl>
+								<FormLabel>Current password</FormLabel>
+								<Input
+									type="password"
+									autoComplete="current-password"
+									placeholder={kronaPlaceholders.password.current}
+									value={currentPassword}
+									onChange={(e) => setCurrentPassword(e.target.value)}
+									sx={{
+										...kronaSettingsInputSx,
+										color: 'var(--krona-text)',
+										'& input': { color: 'var(--krona-text)' },
+									}}
+								/>
+							</FormControl>
+
+							<FormControl>
+								<FormLabel>New password</FormLabel>
+								<Input
+									type="password"
+									autoComplete="new-password"
+									placeholder={kronaPlaceholders.password.new}
+									value={newPassword}
+									onChange={(e) => setNewPassword(e.target.value)}
+									sx={{
+										...kronaSettingsInputSx,
+										color: 'var(--krona-text)',
+										'& input': { color: 'var(--krona-text)' },
+									}}
+								/>
+								<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
+									Use at least 8 characters.
+								</FormHelperText>
+							</FormControl>
+
+							<FormControl>
+								<FormLabel>Confirm new password</FormLabel>
+								<Input
+									type="password"
+									autoComplete="new-password"
+									placeholder={kronaPlaceholders.password.confirm}
+									value={confirmPassword}
+									onChange={(e) => setConfirmPassword(e.target.value)}
+									sx={{
+										...kronaSettingsInputSx,
+										color: 'var(--krona-text)',
+										'& input': { color: 'var(--krona-text)' },
+									}}
+								/>
+							</FormControl>
+
+							{formError ? (
+								<Typography level="body-sm" sx={{ color: '#f87171' }}>
+									{formError}
+								</Typography>
+							) : null}
+
+							<Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 1 }}>
+								<Button type="submit" loading={saving} sx={kronaPrimaryButtonSx}>
+									Update password
+								</Button>
+								<Button
+									component={NextLink}
+									href="/settings?tab=account"
+									sx={kronaSecondaryButtonSx}
+								>
+									Cancel
+								</Button>
+							</Box>
+						</Box>
+					</Box>
+				</Box>
+			</Box>
+		</CssVarsProvider>
+	);
+}

@@ -99,12 +99,13 @@ function RoutineActivityNameInput({
 }) {
 	const [draft, setDraft] = React.useState(() => routineActivityLabel(activity));
 	const [focused, setFocused] = React.useState(false);
+	const focusedRef = React.useRef(false);
 
 	React.useEffect(() => {
-		if (!focused) {
+		if (!focusedRef.current) {
 			setDraft(routineActivityLabel(activity));
 		}
-	}, [activity, focused]);
+	}, [activity]);
 
 	const repeatLabel = formatRoutineRepeatDays(
 		normalizeRoutineRepeatDays(repeatDays, anchorDay),
@@ -120,8 +121,16 @@ function RoutineActivityNameInput({
 					setDraft(next);
 					onLabelChange(next);
 				}}
-				onFocus={() => setFocused(true)}
-				onBlur={() => setFocused(false)}
+				onFocus={() => {
+					focusedRef.current = true;
+					setFocused(true);
+				}}
+				onBlur={() => {
+					focusedRef.current = false;
+					setFocused(false);
+					setDraft(routineActivityLabel(activity));
+				}}
+				onKeyDown={(e) => e.stopPropagation()}
 				variant="plain"
 				placeholder={showPlaceholder ? kronaPlaceholders.routine.activity : undefined}
 				sx={routineActivityInputSx}
@@ -248,6 +257,7 @@ export default function RoutineEditorPage() {
 	const [pendingDayToggle, setPendingDayToggle] = React.useState<number | null>(null);
 	const [draggingIndex, setDraggingIndex] = React.useState<number | null>(null);
 	const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
+	const skipItemsResetRef = React.useRef(false);
 
 	const reload = React.useCallback(async (uid: string) => {
 		try {
@@ -294,6 +304,10 @@ export default function RoutineEditorPage() {
 
 	React.useEffect(() => {
 		if (!loaded) return;
+		if (skipItemsResetRef.current) {
+			skipItemsResetRef.current = false;
+			return;
+		}
 		const { items: next, conflict } = pickForEditor(selectedDays, allRows);
 		setItems(next);
 		setScheduleConflict(conflict);
@@ -378,7 +392,11 @@ export default function RoutineEditorPage() {
 					return false;
 				}
 
-				await reload(userId);
+				if (!options?.quiet) {
+					await reload(userId);
+				} else {
+					skipItemsResetRef.current = true;
+				}
 				const title = routineTitle.trim() || 'My routine';
 				setRoutineTitle(title);
 				setBaseline(normalizeSnapshot(selectedDays, title, sorted));
@@ -452,17 +470,31 @@ export default function RoutineEditorPage() {
 		return resolveActivityEndSql(item, next).slice(0, 5);
 	};
 
-	const updateActivityLabel = (item: RoutineItem, label: string) => {
-		const current = item.activity ?? '';
-		const emoji = label.trim()
-			? suggestRoutineActivityEmoji(label)
-			: routineActivityEmoji(current);
-		updateItemByKey(item.editorKey, { activity: formatRoutineActivity(emoji, label) });
+	const updateActivityLabel = (editorKey: string | undefined, label: string) => {
+		if (!editorKey) return;
+		setItems((prev) =>
+			prev.map((item) => {
+				if (item.editorKey !== editorKey) return item;
+				const current = item.activity ?? '';
+				const emoji = routineActivityLabel(current).trim()
+					? routineActivityEmoji(current)
+					: label.trim()
+						? suggestRoutineActivityEmoji(label)
+						: routineActivityEmoji(current);
+				return { ...item, activity: formatRoutineActivity(emoji, label) };
+			}),
+		);
 	};
 
-	const updateActivityEmoji = (item: RoutineItem, emoji: string) => {
-		const label = routineActivityLabel(item.activity ?? '');
-		updateItemByKey(item.editorKey, { activity: formatRoutineActivity(emoji, label) });
+	const updateActivityEmoji = (editorKey: string | undefined, emoji: string) => {
+		if (!editorKey) return;
+		setItems((prev) =>
+			prev.map((item) => {
+				if (item.editorKey !== editorKey) return item;
+				const label = routineActivityLabel(item.activity ?? '');
+				return { ...item, activity: formatRoutineActivity(emoji, label) };
+			}),
+		);
 	};
 
 	const anchorDay = selectedDays[0] ?? new Date().getDay();
@@ -722,13 +754,18 @@ export default function RoutineEditorPage() {
 							>
 								<RoutineActivityEmojiPicker
 									emoji={routineActivityEmoji(item.activity)}
-									onEmojiChange={(emoji) => updateActivityEmoji(item, emoji)}
+									onEmojiChange={(emoji) =>
+										updateActivityEmoji(item.editorKey, emoji)
+									}
 								/>
 								<RoutineActivityNameInput
+									key={item.editorKey}
 									activity={item.activity}
 									repeatDays={item.repeatDays}
 									anchorDay={anchorDay}
-									onLabelChange={(label) => updateActivityLabel(item, label)}
+									onLabelChange={(label) =>
+										updateActivityLabel(item.editorKey, label)
+									}
 								/>
 								<Box
 									sx={{

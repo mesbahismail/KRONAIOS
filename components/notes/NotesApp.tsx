@@ -8,10 +8,6 @@ import {
 	IconButton,
 	Button,
 	Divider,
-	Dropdown,
-	Menu,
-	MenuButton,
-	MenuItem,
 	Tooltip,
 } from '@mui/joy';
 import {
@@ -23,7 +19,6 @@ import {
 	List,
 	Copy,
 	Table2,
-	ListChecks,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -55,7 +50,6 @@ import KronaListDivider from '@/components/krona/KronaListDivider';
 import {
 	kronaControlTextSx,
 	kronaPrimaryButtonSx,
-	kronaMenuSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
@@ -259,18 +253,13 @@ export default function NotesApp() {
 		editorRef.current?.insertAtCursor(prefix);
 	};
 
-	const convertSelectionToChecklist = () => {
-		editorRef.current?.saveSelection();
-		editorRef.current?.convertSelectionToChecklist();
-	};
-
 	const convertSelectionToBulletList = () => {
 		editorRef.current?.saveSelection();
 		editorRef.current?.convertSelectionToBulletList();
 	};
 
-	const insertTable = (columns: number, dataRows: number) => {
-		onProseChange(insertTableBlock(proseBody, columns, dataRows));
+	const insertTable = () => {
+		onProseChange(insertTableBlock(proseBody, 2, 2));
 	};
 
 	const duplicateActive = React.useCallback(async () => {
@@ -704,17 +693,6 @@ export default function NotesApp() {
 										/>
 									</Box>
 								</Tooltip>
-								<Tooltip title="Turn selection into tasks">
-									<IconButton
-										size="sm"
-										aria-label="Turn selection into tasks"
-										onMouseDown={(e) => e.preventDefault()}
-										onClick={convertSelectionToChecklist}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<ListChecks size={16} />
-									</IconButton>
-								</Tooltip>
 								<Tooltip title="Turn selection into bullet list">
 									<IconButton
 										size="sm"
@@ -727,42 +705,14 @@ export default function NotesApp() {
 									</IconButton>
 								</Tooltip>
 								<Tooltip title="Insert table">
-									<Box component="span" sx={{ display: 'inline-flex' }}>
-										<Dropdown>
-											<MenuButton
-												slots={{ root: IconButton }}
-												slotProps={{
-													root: {
-														size: 'sm',
-														'aria-label': 'Insert table',
-														sx: kronaSecondaryIconButtonSx,
-													},
-												}}
-											>
-												<Table2 size={16} />
-											</MenuButton>
-											<Menu placement="bottom-end" sx={kronaMenuSx}>
-												<MenuItem
-													disabled
-													sx={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}
-												>
-													Table size
-												</MenuItem>
-												<MenuItem onClick={() => insertTable(2, 2)}>
-													2 columns × 2 rows
-												</MenuItem>
-												<MenuItem onClick={() => insertTable(3, 3)}>
-													3 columns × 3 rows
-												</MenuItem>
-												<MenuItem onClick={() => insertTable(4, 4)}>
-													4 columns × 4 rows
-												</MenuItem>
-												<MenuItem onClick={() => insertTable(3, 5)}>
-													3 columns × 5 rows
-												</MenuItem>
-											</Menu>
-										</Dropdown>
-									</Box>
+									<IconButton
+										size="sm"
+										aria-label="Insert table"
+										onClick={insertTable}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<Table2 size={16} />
+									</IconButton>
 								</Tooltip>
 								<Tooltip title="Duplicate note">
 									<IconButton

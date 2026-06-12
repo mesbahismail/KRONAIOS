@@ -79,6 +79,13 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					lastEmittedRef.current = value;
 					return;
 				}
+				// Ignore trailing-newline-only drift from legacy saves while typing.
+				const trimTrail = (text: string) => text.replace(/\n+$/, '');
+				if (trimTrail(domMarkdown) === trimTrail(value)) {
+					lastEmittedRef.current = value;
+					return;
+				}
+				pendingSelectionRef.current = captureNoteEditorSelection(root, domMarkdown);
 			}
 			lastEmittedRef.current = value;
 			syncDomFromMarkdown(value);
@@ -107,10 +114,20 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 		const emitMarkdown = React.useCallback(() => {
 			const root = rootRef.current;
 			if (!root) return;
+			const beforeMarkdown = noteHtmlToMarkdown(root);
+			const selection = isFocusedRef.current
+				? captureNoteEditorSelection(root, beforeMarkdown)
+				: null;
 			normalizeNoteEditorDom(root);
 			const next = noteHtmlToMarkdown(root);
 			lastEmittedRef.current = next;
 			onChange(next);
+			if (selection && isFocusedRef.current) {
+				const start = Math.min(selection.start, next.length);
+				const end = Math.min(selection.end, next.length);
+				restoreNoteEditorSelection(root, next, start, end);
+				selectionRef.current = { start, end };
+			}
 			return next;
 		}, [onChange]);
 

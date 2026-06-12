@@ -22,6 +22,26 @@ export function computeAvgDailyWorkHours(
 	return totalWorkSec / 7 / 3600;
 }
 
+export type TaskCompletionRow = {
+	status?: string | null;
+	time_assigned_minutes?: number | null;
+	total_time_worked_minutes?: number | null;
+	updated_at?: string | null;
+};
+
+/** Tasks marked done within [startMs, endMs] by completion (`updated_at`). */
+export function countTasksFinishedInRange(
+	tasks: TaskCompletionRow[],
+	startMs: number,
+	endMs = Date.now(),
+): number {
+	return tasks.filter((task) => {
+		if (!isTaskDone(task) || !task.updated_at) return false;
+		const at = new Date(task.updated_at).getTime();
+		return at >= startMs && at <= endMs;
+	}).length;
+}
+
 /** Compare today's work time to yesterday; `last7Days[0]` is today. */
 export function computeWorkTrendVsPreviousDay(
 	last7Days: Array<{ work: number }>,

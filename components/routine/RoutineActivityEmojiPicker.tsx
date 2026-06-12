@@ -71,7 +71,9 @@ export default function RoutineActivityEmojiPicker({
 							key={option}
 							size="sm"
 							aria-label={`Use ${option}`}
-							onClick={() => {
+							onMouseDown={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
 								onEmojiChange(option);
 								setOpen(false);
 							}}

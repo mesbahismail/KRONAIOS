@@ -71,6 +71,7 @@ import {
 } from '@/components/dashboard/useDashboardTasks';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
+import VacationModeBanner from '@/components/VacationModeBanner';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -831,6 +832,7 @@ export default function DashboardHome() {
 					overflow: 'hidden',
 				}}
 			>
+				<VacationModeBanner />
 				<Box
 					sx={{
 						display: 'grid',

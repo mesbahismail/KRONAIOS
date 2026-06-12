@@ -2,7 +2,9 @@
 
 import * as React from 'react';
 import { Box, Typography } from '@mui/joy';
-import { ArrowDown, ArrowUp, BarChart3, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Palmtree, Zap } from 'lucide-react';
+import { useVacationMode } from '@/components/VacationModeContext';
+import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 import { usePomodoroStats } from '@/components/PomodoroContext';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import {
@@ -23,6 +25,7 @@ const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
 const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
 
 export default function DashboardPerformanceWidget() {
+	const { active: vacationActive } = useVacationMode();
 	const { last7Days } = usePomodoroStats();
 
 	const avgHours = React.useMemo(() => {
@@ -66,7 +69,9 @@ export default function DashboardPerformanceWidget() {
 					textAlign: 'center',
 				}}
 			>
-				{hasData ? (
+				{vacationActive ? (
+					<DashboardWidgetEmpty icon={Palmtree}>{VACATION_MODE_EMPTY_MESSAGE}</DashboardWidgetEmpty>
+				) : hasData ? (
 					<Box
 						sx={{
 							display: 'flex',

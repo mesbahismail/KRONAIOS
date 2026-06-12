@@ -14,12 +14,20 @@ export type TimerDurationSettings = {
 	longBreakMinutes: number;
 };
 
+export type VacationSettings = {
+	active: boolean;
+	/** Local calendar days (YYYY-MM-DD) recorded as vacation. */
+	days: string[];
+	startedAt?: string;
+};
+
 export type UserAppSettings = {
 	pomodoro?: Partial<PomodoroPreferences>;
 	timer?: Partial<TimerDurationSettings>;
 	notifications?: Partial<NotificationPreferences>;
 	theme?: 'light' | 'dark';
 	onboardingDone?: boolean;
+	vacation?: VacationSettings;
 };
 
 const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
@@ -58,6 +66,7 @@ export async function saveUserAppSettings(
 		pomodoro: { ...current.pomodoro, ...patch.pomodoro },
 		timer: { ...current.timer, ...patch.timer },
 		notifications: { ...current.notifications, ...patch.notifications },
+		vacation: patch.vacation ?? current.vacation,
 	};
 
 	const { error } = await supabase.from('personal').upsert(

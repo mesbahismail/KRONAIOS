@@ -16,7 +16,7 @@ const faqs = [
 	{
 		question: 'Where can I update account and password settings?',
 		answer:
-			'Use the profile avatar (top right) and choose Settings, or pick Settings from the mobile menu.',
+			'Open Settings from your profile menu for name and email. To change your password, go to Settings → Account → Change password.',
 	},
 ];
 

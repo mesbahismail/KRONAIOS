@@ -359,9 +359,23 @@ export const kronaDropdownControlSx: SxProps = {
 };
 
 export const kronaDateChipSx: SxProps = {
-	gap: 0.25,
-	'& .MuiChip-label': { pl: 0 },
-	'& .MuiChip-startDecorator': { marginInlineEnd: '2px' },
+	gap: 0.5,
+	display: 'inline-flex',
+	alignItems: 'center',
+	'& .MuiChip-label': {
+		pl: 0,
+		lineHeight: 1,
+		display: 'flex',
+		alignItems: 'center',
+	},
+	'& .MuiChip-startDecorator': {
+		marginInlineEnd: '2px',
+		display: 'inline-flex',
+		alignItems: 'center',
+		justifyContent: 'center',
+		lineHeight: 0,
+		'& svg': { display: 'block' },
+	},
 };
 
 export const kronaMoreIconButtonSx: SxProps = {

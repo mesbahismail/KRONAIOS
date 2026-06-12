@@ -29,3 +29,8 @@ export function notifyRoutinesUpdated() {
 	if (typeof window === 'undefined') return;
 	window.dispatchEvent(new Event('krona:routines-updated'));
 }
+
+export function notifyVacationModeUpdated() {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(new Event('krona:vacation-updated'));
+}

@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
 import { landingContainerClass } from './landingLayout';
 
 const REVIEWS = [
@@ -75,25 +74,48 @@ function ReviewCard({
 }
 
 export default function LandingReviews() {
+	const sectionRef = React.useRef<HTMLElement>(null);
+	const marqueeRef = React.useRef<HTMLDivElement>(null);
 	const marqueeRow = React.useMemo(() => [...REVIEWS, ...REVIEWS], []);
 
+	React.useEffect(() => {
+		const section = sectionRef.current;
+		const marquee = marqueeRef.current;
+		if (!section || !marquee) return;
+
+		const pauseWhenHidden = (visible: boolean) => {
+			marquee.classList.toggle('krona-marquee--paused', !visible);
+		};
+
+		if (typeof IntersectionObserver === 'undefined') return;
+
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				pauseWhenHidden(entry?.isIntersecting ?? false);
+			},
+			{ rootMargin: '80px 0px', threshold: 0 },
+		);
+
+		observer.observe(section);
+		return () => observer.disconnect();
+	}, []);
+
 	return (
-		<section id="reviews" className="scroll-mt-28 py-16 sm:py-20">
+		<section
+			ref={sectionRef}
+			id="reviews"
+			className="scroll-mt-28 py-16 sm:py-20"
+			style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 360px' }}
+		>
 			<div className={landingContainerClass}>
-				<motion.div
-					className="mx-auto max-w-2xl text-center"
-					initial={{ opacity: 0, y: 16 }}
-					whileInView={{ opacity: 1, y: 0 }}
-					viewport={{ once: true }}
-					transition={{ duration: 0.5 }}
-				>
+				<div className="mx-auto max-w-2xl text-center">
 					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
 						Loved by focused builders
 					</h2>
 					<p className="mt-3 text-[var(--km-text-muted)]">
 						Freelancers, designers, developers & creators
 					</p>
-				</motion.div>
+				</div>
 			</div>
 
 			<div className="krona-landing-reviews-marquee relative mt-10 w-full overflow-hidden">
@@ -111,7 +133,7 @@ export default function LandingReviews() {
 					}}
 					aria-hidden
 				/>
-				<div className="krona-marquee gap-5 px-4 sm:gap-6 sm:px-6">
+				<div ref={marqueeRef} className="krona-marquee gap-5 px-4 sm:gap-6 sm:px-6">
 					{marqueeRow.map((review, i) => (
 						<ReviewCard key={`${review.name}-${i}`} {...review} />
 					))}

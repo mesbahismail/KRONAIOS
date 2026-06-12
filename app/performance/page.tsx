@@ -8,6 +8,9 @@ import Typography from '@mui/joy/Typography';
 import Sheet from '@mui/joy/Sheet';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import VacationModeBanner from '@/components/VacationModeBanner';
+import { usePomodoroStats } from '@/components/PomodoroContext';
+import { useVacationMode } from '@/components/VacationModeContext';
 import {
 	kronaTabBarSx,
 	kronaTabButtonSx,
@@ -17,12 +20,16 @@ import {
 import dayjs from 'dayjs';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { countTasksFinishedInRange } from '@/lib/performanceMetrics';
 import {
 	applyInProgressWorkToDayTotals,
 	buildSessionDayTotals,
 	dailyWorkRowsFromSessionTotals,
 	fetchMergedSessionsInRange,
 	readInProgressWorkSeconds,
+	sessionCompletedAt,
+	type SessionDayTotals,
+	type SessionRow,
 } from '@/lib/sessionSync';
 import { formatDecimalHours } from '@/lib/taskTime';
 
@@ -52,6 +59,21 @@ const theme = extendTheme({
 });
 
 type PeriodKey = 'week' | 'month' | 'quarter' | 'year';
+
+function buildWeekDayTotalsFromStats(
+	last7Days: Array<{ key: string; work: number; rest: number }>,
+): Map<string, SessionDayTotals> {
+	const byDate = new Map<string, SessionDayTotals>();
+	for (let i = 0; i < last7Days.length; i += 1) {
+		const day = last7Days[i]!;
+		const inProgress = i === 0 ? readInProgressWorkSeconds() : 0;
+		byDate.set(day.key, {
+			workSeconds: day.work + inProgress,
+			restSeconds: day.rest,
+		});
+	}
+	return byDate;
+}
 
 function buildChartDays(
 	period: PeriodKey,
@@ -198,10 +220,13 @@ function WorkHoursChart({
 }
 
 export default function App() {
+	const { active: vacationActive } = useVacationMode();
+	const { last7Days } = usePomodoroStats();
 	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
 	const [metrics, setMetrics] = React.useState({
 		totalWorkHours: 0,
 		totalRestHours: 0,
+		tasksFinished: 0,
 		avgDailyWorkHours: 0,
 		bestFocusPeriod: '--',
 		trendWork: 0,
@@ -224,6 +249,23 @@ export default function App() {
 
 	const loadMetrics = React.useCallback(async () => {
 		try {
+			if (vacationActive) {
+				setMetrics({
+					totalWorkHours: 0,
+					totalRestHours: 0,
+					tasksFinished: 0,
+					avgDailyWorkHours: 0,
+					bestFocusPeriod: '--',
+					trendWork: 0,
+					trendRest: 0,
+					trendAvgDaily: 0,
+					trendBestFocus: 0,
+					chartDays: buildChartDays('week', new Map(), dayjs()),
+					taskBreakdown: [],
+				});
+				return;
+			}
+
 			const { data: userRes } = await supabase.auth.getUser();
 			if (!userRes.user) return;
 
@@ -234,11 +276,21 @@ export default function App() {
 			if (selectedPeriod === 'year') start = now.subtract(1, 'year');
 
 			const startIso = start.toISOString();
+			const startMs = start.valueOf();
 
-			const effectiveSessionRows = await fetchMergedSessionsInRange(
+			let effectiveSessionRows: SessionRow[] = await fetchMergedSessionsInRange(
 				userRes.user.id,
 				startIso,
 			);
+
+			let byDate =
+				selectedPeriod === 'week'
+					? buildWeekDayTotalsFromStats(last7Days)
+					: buildSessionDayTotals(effectiveSessionRows);
+
+			if (selectedPeriod !== 'week') {
+				applyInProgressWorkToDayTotals(byDate);
+			}
 
 			const { data: taskSessionRows } = await supabase
 				.from('sessions')
@@ -248,14 +300,26 @@ export default function App() {
 				.not('task_id', 'is', null)
 				.gte('started_at', startIso);
 
-			const byDate = buildSessionDayTotals(effectiveSessionRows);
-			applyInProgressWorkToDayTotals(byDate);
+			const { data: taskRows } = await supabase
+				.from('tasks')
+				.select(
+					'status, time_assigned_minutes, total_time_worked_minutes, updated_at',
+				)
+				.eq('user_id', userRes.user.id)
+				.gte('updated_at', startIso);
+
+			const tasksFinished = countTasksFinishedInRange(taskRows ?? [], startMs);
 
 			const dailyRows = dailyWorkRowsFromSessionTotals(userRes.user.id, byDate);
 			if (dailyRows.length > 0) {
-				await supabase.from('work').upsert(dailyRows, {
-					onConflict: 'user_id,work_date',
-				});
+				void supabase
+					.from('work')
+					.upsert(dailyRows, { onConflict: 'user_id,work_date' })
+					.then(({ error }) => {
+						if (error) {
+							console.warn('[performance] work upsert failed:', error.message);
+						}
+					});
 			}
 
 			const effectiveWorkRows = dailyRows.map((r) => ({
@@ -268,31 +332,27 @@ export default function App() {
 				effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
 			);
 
-			// Best focus period from work sessions by hour bucket.
 			const focusBuckets = Array.from({ length: 24 }, () => 0);
 			effectiveSessionRows.forEach((row) => {
 				if (row.session_kind !== 'work') return;
-				const hour = dayjs(row.started_at).hour();
+				const hour = dayjs(sessionCompletedAt(row)).hour();
 				focusBuckets[hour] += Number(row.duration_seconds || 0);
 			});
 			const inProgressWork = readInProgressWorkSeconds();
 			if (inProgressWork > 0) {
 				focusBuckets[dayjs().hour()] += inProgressWork;
 			}
-				const bestHour = focusBuckets.reduce(
-					(bestIdx, val, idx, arr) => (val > arr[bestIdx] ? idx : bestIdx),
-					0,
-				);
-				const hasFocusData = focusBuckets.some((v) => v > 0);
-				const bestFocusPeriod = hasFocusData
-					? `${String(bestHour).padStart(2, '0')}:00 to ${String(
-							(bestHour + 1) % 24,
-					  ).padStart(2, '0')}:00`
-					: '--';
-
-			const workSessionRows = effectiveSessionRows.filter(
-				(r) => r.session_kind === 'work',
+			const bestHour = focusBuckets.reduce(
+				(bestIdx, val, idx, arr) => (val > arr[bestIdx] ? idx : bestIdx),
+				0,
 			);
+			const hasFocusData = focusBuckets.some((v) => v > 0);
+			const bestFocusPeriod = hasFocusData
+				? `${String(bestHour).padStart(2, '0')}:00 to ${String(
+						(bestHour + 1) % 24,
+					).padStart(2, '0')}:00`
+				: '--';
+
 			const totalWorkSeconds = [...byDate.values()].reduce(
 				(sum, day) => sum + day.workSeconds,
 				0,
@@ -301,24 +361,20 @@ export default function App() {
 				(sum, day) => sum + day.restSeconds,
 				0,
 			);
-			const totalWorkHours = Number(
-				formatDecimalHours(totalWorkSeconds / 3600),
-			);
-			const totalRestHours = Number(
-				formatDecimalHours(totalRestSeconds / 3600),
-			);
+			const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
+			const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
 			const chartDays = buildChartDays(selectedPeriod, byDate, now);
 
-				const periodMs = now.diff(start);
-				const mid = start.add(periodMs / 2, 'millisecond');
-				let firstWork = 0;
-				let secondWork = 0;
-				let firstRest = 0;
-				let secondRest = 0;
-				const firstBuckets = Array.from({ length: 24 }, () => 0);
-				const secondBuckets = Array.from({ length: 24 }, () => 0);
+			const periodMs = now.diff(start);
+			const mid = start.add(periodMs / 2, 'millisecond');
+			let firstWork = 0;
+			let secondWork = 0;
+			let firstRest = 0;
+			let secondRest = 0;
+			const firstBuckets = Array.from({ length: 24 }, () => 0);
+			const secondBuckets = Array.from({ length: 24 }, () => 0);
 			effectiveSessionRows.forEach((row) => {
-				const at = dayjs(row.started_at);
+				const at = dayjs(sessionCompletedAt(row));
 				const dur = Number(row.duration_seconds || 0);
 				const inSecond = at.isAfter(mid) || at.isSame(mid);
 				if (row.session_kind === 'work') {
@@ -377,6 +433,7 @@ export default function App() {
 			setMetrics({
 				totalWorkHours,
 				totalRestHours,
+				tasksFinished,
 				avgDailyWorkHours:
 					avgDailyWorkHours > 0
 						? avgDailyWorkHours
@@ -393,10 +450,10 @@ export default function App() {
 				chartDays,
 				taskBreakdown,
 			});
-		} catch {
-			/* ignore */
+		} catch (error) {
+			console.warn('[performance] loadMetrics failed:', error);
 		}
-	}, [selectedPeriod]);
+	}, [last7Days, selectedPeriod, vacationActive]);
 
 	React.useEffect(() => {
 		void loadMetrics();
@@ -406,11 +463,13 @@ export default function App() {
 		};
 		window.addEventListener('krona:sessions-updated', refresh);
 		window.addEventListener('krona:tasks-updated', refresh);
+		window.addEventListener('krona:vacation-updated', refresh);
 		window.addEventListener('focus', refresh);
 		window.addEventListener('pageshow', onPageShow);
 		return () => {
 			window.removeEventListener('krona:sessions-updated', refresh);
 			window.removeEventListener('krona:tasks-updated', refresh);
+			window.removeEventListener('krona:vacation-updated', refresh);
 			window.removeEventListener('focus', refresh);
 			window.removeEventListener('pageshow', onPageShow);
 		};
@@ -498,6 +557,7 @@ export default function App() {
 								gap: 2,
 							}}
 						>
+							<VacationModeBanner />
 							<WorkHoursChart
 								days={metrics.chartDays}
 								periodLabel={
@@ -511,33 +571,39 @@ export default function App() {
 									gridTemplateColumns: {
 										xs: '1fr',
 										sm: 'repeat(2, 1fr)',
-										lg: 'repeat(4, 1fr)',
+										lg: 'repeat(3, 1fr)',
+										xl: 'repeat(5, 1fr)',
 									},
 									gap: 2,
-									flex: '0 0 30%',
+									flex: '0 0 auto',
 									minHeight: 0,
 								}}
 							>
 								{[
 									{
-										label: 'Total Work Period',
+										label: 'Time worked',
 										value: `${formatDecimalHours(metrics.totalWorkHours)}h`,
 										trend: metrics.trendWork,
 									},
 									{
-										label: 'Total Rest Period',
+										label: 'Time rested',
 										value: `${formatDecimalHours(metrics.totalRestHours)}h`,
 										trend: metrics.trendRest,
 									},
 									{
-										label: 'Best Focus Time',
-										value: metrics.bestFocusPeriod,
-										trend: metrics.trendBestFocus,
+										label: 'Tasks finished',
+										value: String(metrics.tasksFinished),
+										trend: null,
 									},
 									{
-										label: 'Average Daily Work Hours',
+										label: 'Average daily work hours',
 										value: `${formatDecimalHours(metrics.avgDailyWorkHours)}h`,
 										trend: metrics.trendAvgDaily,
+									},
+									{
+										label: 'Best focus time',
+										value: metrics.bestFocusPeriod,
+										trend: metrics.trendBestFocus,
 									},
 								].map((card) => (
 									<Sheet
@@ -567,7 +633,7 @@ export default function App() {
 											>
 												{card.value}
 											</Typography>
-											<TrendBadge delta={card.trend} />
+											<TrendBadge delta={card.trend ?? 0} />
 										</Box>
 									</Sheet>
 								))}

@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
+import { isVacationModeActive } from '@/lib/vacationMode';
 import type { ChallengeGift } from '@/lib/challengeGifts';
 import { getChallengeGift } from '@/lib/challengeGifts';
 import { supabase } from '@/lib/supabaseClient';
@@ -160,19 +161,6 @@ function todayDateKey(): string {
 
 function isSameLocalDay(iso: string, dateKey: string): boolean {
 	return dayjs(iso).format('YYYY-MM-DD') === dateKey;
-}
-
-async function computeTaskProgress(
-	userId: string,
-	taskIds: string[],
-	dateKey: string,
-): Promise<number> {
-	const { data: tasks } = await supabase
-		.from('tasks')
-		.select('id, status, updated_at')
-		.eq('user_id', userId);
-
-	return computeTaskProgressFromTasks(tasks ?? [], taskIds, dateKey);
 }
 
 function computeTaskProgressFromTasks(
@@ -418,6 +406,8 @@ export async function syncDailyChallengeProgress(
 	dateKey: string = todayDateKey(),
 	options?: { userId?: string },
 ): Promise<DailyChallenge[]> {
+	if (isVacationModeActive()) return [];
+
 	let userId = options?.userId;
 	if (!userId) {
 		const { data: userRes } = await supabase.auth.getUser();
@@ -449,39 +439,39 @@ export async function syncDailyChallengeProgress(
 	]);
 
 	const allTasks = tasksResult.data ?? [];
+	const updated: DailyChallenge[] = [];
 
-	const updated = (
-		await Promise.all(
-			challenges.map(async (challenge) => {
-				const progress =
-					challenge.challenge_type === 'tasks'
-						? computeTaskProgressFromTasks(allTasks, challenge.task_ids, dateKey)
-						: focusMinutes;
+	await Promise.all(
+		challenges.map(async (challenge) => {
+			const progress =
+				challenge.challenge_type === 'tasks'
+					? computeTaskProgressFromTasks(allTasks, challenge.task_ids, dateKey)
+					: focusMinutes;
 
-				const completed = progress >= challenge.target_value;
-				if (progress === challenge.progress_value && !completed) {
-					return challenge;
-				}
+			const completed = progress >= challenge.target_value;
+			const wasCompleted = challenge.status === 'completed';
+			if (progress === challenge.progress_value && completed === wasCompleted) {
+				return;
+			}
 
-				const patch: Record<string, unknown> = { progress_value: progress };
-				if (completed) {
-					patch.status = 'completed';
-					patch.completed_at = new Date().toISOString();
-				}
+			const patch: Record<string, unknown> = { progress_value: progress };
+			if (completed && !wasCompleted) {
+				patch.status = 'completed';
+				patch.completed_at = new Date().toISOString();
+			}
 
-				const { data: saved, error: saveError } = await supabase
-					.from('daily_challenges')
-					.update(patch)
-					.eq('id', challenge.id)
-					.select('*')
-					.single();
+			const { data: saved, error: saveError } = await supabase
+				.from('daily_challenges')
+				.update(patch)
+				.eq('id', challenge.id)
+				.select('*')
+				.single();
 
-				if (saveError || !saved) return challenge;
-				return mapRow(saved as Record<string, unknown>);
-			}),
-		)
-	).filter((challenge) => challenge.progress_value !== rows.find((r) => r.id === challenge.id)?.progress_value ||
-		challenge.status !== rows.find((r) => r.id === challenge.id)?.status);
+			if (!saveError && saved) {
+				updated.push(mapRow(saved as Record<string, unknown>));
+			}
+		}),
+	);
 
 	if (updated.length > 0 && typeof window !== 'undefined') {
 		notifyChallengesUpdated();

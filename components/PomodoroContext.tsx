@@ -28,6 +28,7 @@ import {
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
 import { showKronaToast } from '@/lib/kronaToast';
+import { isVacationModeActive } from '@/lib/vacationMode';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -221,7 +222,7 @@ export const PomodoroProvider = ({
 	};
 
 	const recordWorkSession = useCallback((duration: number, timestamp = Date.now()) => {
-		if (duration <= 0) return;
+		if (duration <= 0 || isVacationModeActive()) return;
 		const entry: SessionEntry = { timestamp, duration };
 		setSessions((s) => mergeSessions([entry], s));
 		window.dispatchEvent(new Event('krona:sessions-updated'));
@@ -259,7 +260,7 @@ export const PomodoroProvider = ({
 				Math.floor((now - activeStartAtRef.current) / 1000),
 			);
 		}
-		if (duration > 0) {
+		if (duration > 0 && !isVacationModeActive()) {
 			const taskId = getSelectedTaskId();
 			logEventSync('task_time_add', {
 				task_id: taskId,
@@ -550,27 +551,29 @@ export const PomodoroProvider = ({
 				modeRef.current === 'longBreak'
 					? currentDurations.longBreak
 					: currentDurations.break;
-			const newRest = { timestamp: Date.now(), duration: finishedDuration };
-			setRestSessions((s) => [newRest, ...s].slice(0, 500));
-			window.dispatchEvent(new Event('krona:sessions-updated'));
-			logEventSync('session_completed', {
-				kind: 'rest',
-				duration_seconds: finishedDuration,
-			});
+			if (!isVacationModeActive()) {
+				const newRest = { timestamp: Date.now(), duration: finishedDuration };
+				setRestSessions((s) => [newRest, ...s].slice(0, 500));
+				window.dispatchEvent(new Event('krona:sessions-updated'));
+				logEventSync('session_completed', {
+					kind: 'rest',
+					duration_seconds: finishedDuration,
+				});
 
-			void (async () => {
-				try {
-					const {
-						data: { user },
-					} = await supabase.auth.getUser();
-					if (!user) return;
-					await persistSessionToDb(user.id, {
-						timestamp: Date.now(),
-						duration: finishedDuration,
-						sessionKind: 'rest',
-					});
-				} catch {}
-			})();
+				void (async () => {
+					try {
+						const {
+							data: { user },
+						} = await supabase.auth.getUser();
+						if (!user) return;
+						await persistSessionToDb(user.id, {
+							timestamp: Date.now(),
+							duration: finishedDuration,
+							sessionKind: 'rest',
+						});
+					} catch {}
+				})();
+			}
 			setModeState('work');
 			setRemaining(currentDurations.work);
 			if (shouldAutoAdvance) {
