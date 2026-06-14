@@ -72,6 +72,7 @@ import {
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
+import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -115,6 +116,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [newTaskHasTime, setNewTaskHasTime] = React.useState(true);
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
+	const [newTaskRepeatable, setNewTaskRepeatable] = React.useState(false);
 	const [newProjectName, setNewProjectName] = React.useState('');
 	const [showNewProjectInput, setShowNewProjectInput] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
@@ -297,6 +299,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setNewTaskHasTime(true);
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
+		setNewTaskRepeatable(false);
 		setNewTaskProjectId(null);
 		setNewProjectName('');
 		setShowNewProjectInput(false);
@@ -321,6 +324,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		}
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
+		setNewTaskRepeatable(task.repeatable);
 		setAddOpen(true);
 	};
 
@@ -359,6 +363,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					newTaskHasTime && newTaskHours.trim()
 						? Number(newTaskHours) || 0
 						: null,
+				repeatable: newTaskRepeatable,
 			});
 			setSavingTask(false);
 			if (ok) {
@@ -396,6 +401,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					: null,
 			deadline,
 			addToReminders: newTaskReminder && Boolean(deadline),
+			repeatable: newTaskRepeatable,
 		});
 		setSavingTask(false);
 		if (id) {
@@ -420,14 +426,20 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					title="My tasks"
 					href="/projects"
 					actions={
-						<IconButton
-							size="sm"
-							aria-label="Add task"
-							onClick={() => setAddOpen(true)}
-							sx={kronaPrimaryIconButtonSx}
-						>
-							<Plus size={18} />
-						</IconButton>
+						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+							<RepeatableTaskToggleButton
+								active={newTaskRepeatable}
+								onToggle={() => setNewTaskRepeatable((prev) => !prev)}
+							/>
+							<IconButton
+								size="sm"
+								aria-label="Add task"
+								onClick={() => setAddOpen(true)}
+								sx={kronaPrimaryIconButtonSx}
+							>
+								<Plus size={18} />
+							</IconButton>
+						</Box>
 					}
 				/>
 				<KronaSearchCreateToolbar
@@ -601,6 +613,30 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</FormControl>
 						) : null}
 					</FormControl>
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 1,
+							mb: 1.25,
+						}}
+					>
+						<RepeatableTaskToggleButton
+							active={newTaskRepeatable}
+							onToggle={() => setNewTaskRepeatable((prev) => !prev)}
+						/>
+						<Box>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+								Repeatable daily
+							</Typography>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text-muted)', lineHeight: 1.45 }}
+							>
+								Resets each day — add to routines as a daily habit.
+							</Typography>
+						</Box>
+					</Box>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
 						<Checkbox
 							checked={newTaskHasTime}

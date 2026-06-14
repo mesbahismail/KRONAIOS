@@ -517,6 +517,7 @@ export type Database = {
           name: string
           project_id: string | null
           reminder: boolean
+          repeatable: boolean
           schedule_mode: string
           status: string
           time_assigned_minutes: number
@@ -532,6 +533,7 @@ export type Database = {
           name: string
           project_id?: string | null
           reminder?: boolean
+          repeatable?: boolean
           schedule_mode?: string
           status?: string
           time_assigned_minutes?: number
@@ -547,6 +549,7 @@ export type Database = {
           name?: string
           project_id?: string | null
           reminder?: boolean
+          repeatable?: boolean
           schedule_mode?: string
           status?: string
           time_assigned_minutes?: number

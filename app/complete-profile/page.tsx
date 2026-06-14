@@ -4,7 +4,6 @@ import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
-	userHasAppAccess,
 } from '@/lib/access';
 import { createClient } from '@/utils/supabase/server';
 
@@ -30,7 +29,7 @@ export default async function CompleteProfilePage() {
 		.maybeSingle();
 
 	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
-		redirect(userHasAppAccess(access) ? '/' : '/subscribe');
+		redirect('/');
 	}
 
 	const meta = user.user_metadata as Record<string, unknown> | undefined;

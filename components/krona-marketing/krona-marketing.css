@@ -51,6 +51,8 @@
 	--km-nav-border: rgba(18, 21, 31, 0.06);
 	--km-mockup-bg: #eef1f8;
 	--km-star: #d97706;
+	background: linear-gradient(135deg, #faf8ff 0%, #eef1f8 50%, #e4edf8 100%);
+	background-attachment: fixed;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -37,7 +37,10 @@ export default function MarketingThemeShell({
 			const stored = localStorage.getItem(STORAGE_KEY) as MarketingTheme | null;
 			if (stored === 'light' || stored === 'dark') {
 				setThemeState(stored);
+				return;
 			}
+			const prefersDark = document.documentElement.classList.contains('dark');
+			setThemeState(prefersDark ? 'dark' : 'light');
 		} catch {
 			/* ignore */
 		}
@@ -88,11 +91,6 @@ export default function MarketingThemeShell({
 			<div
 				className="krona-marketing min-h-dvh w-full max-w-full overflow-x-hidden transition-colors duration-300"
 				data-krona-theme={theme}
-				style={{
-					background: 'var(--krona-bg-gradient)',
-					backgroundAttachment: 'fixed',
-					color: 'var(--km-text)',
-				}}
 			>
 				{children}
 			</div>

@@ -6,6 +6,7 @@ import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
+import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -18,6 +19,7 @@ export type DashboardTask = {
 	assignedSeconds?: number;
 	createdAt: Date;
 	status: string;
+	repeatable: boolean;
 };
 
 type TaskRow = {
@@ -28,6 +30,7 @@ type TaskRow = {
 	created_at: string;
 	project_id: string | null;
 	status: string | null;
+	repeatable: boolean | null;
 };
 
 export type DashboardProject = { id: string; name: string };
@@ -56,6 +59,7 @@ export function useDashboardTasks() {
 						: undefined,
 				createdAt: new Date(t.created_at),
 				status: t.status || 'pending',
+				repeatable: Boolean(t.repeatable),
 			})),
 		[],
 	);
@@ -71,12 +75,14 @@ export function useDashboardTasks() {
 			}
 			userIdRef.current = user.id;
 
+			await resetStaleRepeatableTasks(user.id);
+
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
 				supabase.from('projects').select('id,name').eq('user_id', user.id),
 				supabase
 					.from('tasks')
 					.select(
-						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,repeatable',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false }),
@@ -161,6 +167,7 @@ export function useDashboardTasks() {
 				name: string;
 				projectId: string | null;
 				assignedHours: number | null;
+				repeatable?: boolean;
 			},
 		) => {
 			const uid = userIdRef.current;
@@ -175,6 +182,7 @@ export function useDashboardTasks() {
 					time_assigned_minutes: hasAssigned
 						? Math.round(input.assignedHours! * 60)
 						: 0,
+					...(input.repeatable != null ? { repeatable: input.repeatable } : {}),
 				})
 				.eq('id', taskId)
 				.eq('user_id', uid);
@@ -237,6 +245,7 @@ export function useDashboardTasks() {
 			assignedHours: number | null;
 			deadline: Date | null;
 			addToReminders: boolean;
+			repeatable?: boolean;
 		}) => {
 			const uid = userIdRef.current;
 			if (!uid || !input.name.trim()) return null;
@@ -258,6 +267,7 @@ export function useDashboardTasks() {
 						schedule_mode: hasDeadline ? 'deadline' : 'manual',
 						daily_goal_minutes: 0,
 						reminder: hasDeadline,
+						repeatable: Boolean(input.repeatable),
 					},
 				])
 				.select('id')

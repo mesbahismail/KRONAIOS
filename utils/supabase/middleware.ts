@@ -7,6 +7,10 @@ import {
 import { userIsAdmin } from '@/lib/admin';
 import { hasBirthday } from '@/lib/profileBirthday';
 import { getAccessBlockReason, isPostCheckoutReturn } from '@/lib/subscription';
+import {
+	isPremiumAppPath,
+	premiumFeatureKeyFromPath,
+} from '@/lib/premiumFeatures';
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
@@ -214,6 +218,7 @@ export async function updateSession(request: NextRequest) {
 		if (
 			user &&
 			!hasAccess &&
+			isPremiumAppPath(pathname) &&
 			!pathStartsWith(pathname, SUBSCRIPTION_EXEMPT_PREFIXES) &&
 			!settingsSubscriptionTab &&
 			!postCheckoutReturn
@@ -221,6 +226,10 @@ export async function updateSession(request: NextRequest) {
 			const subscribeUrl = new URL('/subscribe', request.nextUrl.origin);
 			if (accessBlockReason !== 'none') {
 				subscribeUrl.searchParams.set('reason', accessBlockReason);
+			}
+			const feature = premiumFeatureKeyFromPath(pathname);
+			if (feature) {
+				subscribeUrl.searchParams.set('feature', feature);
 			}
 			const redirect = NextResponse.redirect(subscribeUrl);
 			copyCookies(supabaseResponse, redirect);
@@ -237,13 +246,11 @@ export async function updateSession(request: NextRequest) {
 
 		if (
 			user &&
-			(pathname.startsWith('/landing') ||
-				pathname.startsWith('/login') ||
+			(pathname.startsWith('/login') ||
 				pathname.startsWith('/signin'))
 		) {
-			const destination = hasAccess ? '/' : '/subscribe';
 			const redirect = NextResponse.redirect(
-				new URL(destination, request.nextUrl.origin),
+				new URL('/', request.nextUrl.origin),
 			);
 			copyCookies(supabaseResponse, redirect);
 			return redirect;

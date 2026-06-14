@@ -48,6 +48,7 @@ import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolba
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
+import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import { logEventSync } from '@/lib/telemetry';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
@@ -249,6 +250,7 @@ export default function App() {
 	}>({});
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
+	const [newTaskRepeatable, setNewTaskRepeatable] = React.useState(false);
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
 	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
 		number | null
@@ -784,6 +786,7 @@ export default function App() {
 						status: 'pending',
 						schedule_mode: 'manual',
 						daily_goal_minutes: 0,
+						repeatable: newTaskRepeatable,
 					},
 					])
 					.select('id')
@@ -809,6 +812,7 @@ export default function App() {
 		})();
 		setNewTask('');
 		setNewTaskTime(0);
+		setNewTaskRepeatable(false);
 		requestAnimationFrame(() => addTaskInputRef.current?.focus());
 	};
 
@@ -2379,6 +2383,10 @@ background: 'var(--krona-accent-gradient-hover)',
 										'& input': { color: '#fff' },
 										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
 									}}
+								/>
+								<RepeatableTaskToggleButton
+									active={newTaskRepeatable}
+									onToggle={() => setNewTaskRepeatable((prev) => !prev)}
 								/>
 								<Button onClick={handleAddTask} sx={kronaPrimaryButtonSx}>
 									Add

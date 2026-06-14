@@ -41,8 +41,7 @@ export default function LandingHero() {
 					<motion.div
 						className="krona-landing-hero-copy-col min-w-0"
 						initial={{ opacity: 0, y: 24 }}
-						whileInView={{ opacity: 1, y: 0 }}
-						viewport={motionViewport}
+						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.55, ease: motionEase }}
 					>
 						<span className="krona-landing-badge">All-in-one workspace</span>
@@ -95,8 +94,7 @@ export default function LandingHero() {
 					<motion.div
 						className="krona-landing-hero-mockup-col min-w-0"
 						initial={{ opacity: 0, y: 28 }}
-						whileInView={{ opacity: 1, y: 0 }}
-						viewport={motionViewport}
+						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.6, delay: 0.08, ease: motionEase }}
 					>
 						<HeroDashboardMockup />

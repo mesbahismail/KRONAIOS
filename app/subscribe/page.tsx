@@ -10,6 +10,13 @@ import {
 	getAccessBlockReason,
 	type AccessBlockReason,
 } from '@/lib/subscription';
+import {
+	FREE_TIER_FEATURES,
+	isPremiumFeatureKey,
+	PREMIUM_TIER_FEATURES,
+	premiumFeatureLabel,
+	type PremiumFeatureKey,
+} from '@/lib/premiumFeatures';
 import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
@@ -17,31 +24,62 @@ import {
 } from '@/lib/access';
 import { createClient } from '@/utils/supabase/server';
 
-function lockedCopy(reason: AccessBlockReason): {
+function lockedCopy(
+	reason: AccessBlockReason,
+	feature: PremiumFeatureKey | null,
+): {
 	title: string;
 	body: string;
 } {
+	const featureName = feature ? premiumFeatureLabel(feature) : null;
+
+	if (featureName) {
+		switch (reason) {
+			case 'trial_expired':
+				return {
+					title: `Upgrade to use ${featureName}`,
+					body: `Your trial has ended. Subscribe to unlock ${featureName} and all premium features.`,
+				};
+			case 'payment_required':
+				return {
+					title: `Upgrade to use ${featureName}`,
+					body: `Update your payment method to restore access to ${featureName} and other premium features.`,
+				};
+			case 'subscription_ended':
+				return {
+					title: `Upgrade to use ${featureName}`,
+					body: `Your subscription has ended. Resubscribe to open ${featureName} again.`,
+				};
+			case 'no_subscription':
+			default:
+				return {
+					title: `Upgrade to use ${featureName}`,
+					body: `${featureName} is a premium feature. Start your free trial to unlock routines, daily challenges, performance insights, and notes — tasks, projects, and reminders stay free.`,
+				};
+		}
+	}
+
 	switch (reason) {
 		case 'trial_expired':
 			return {
 				title: 'Your free trial has ended',
-				body: 'Your 7-day trial is over. Add a payment method in Lemon Squeezy to keep using Krona, or start a new subscription.',
+				body: 'Your 7-day trial is over. Add a payment method in Lemon Squeezy to keep using premium features, or start a new subscription.',
 			};
 		case 'payment_required':
 			return {
 				title: 'Update your payment method',
-				body: 'We could not process your last payment. Update your billing details in Lemon Squeezy to restore access immediately.',
+				body: 'We could not process your last payment. Update your billing details in Lemon Squeezy to restore premium access immediately.',
 			};
 		case 'subscription_ended':
 			return {
 				title: 'Your subscription has ended',
-				body: 'Your paid period has expired. Subscribe again to continue using Krona.',
+				body: 'Your paid period has expired. Subscribe again to unlock premium features.',
 			};
 		case 'no_subscription':
 		default:
 			return {
-				title: 'Start your free trial',
-				body: 'Krona is a paid subscription with a 7-day free trial. Start checkout to unlock the app — you will not be charged until the trial ends.',
+				title: 'Unlock premium features',
+				body: 'Create a free account for tasks, projects, and reminders. Upgrade when you need routines, daily challenges, performance, or notes.',
 			};
 	}
 }
@@ -49,7 +87,7 @@ function lockedCopy(reason: AccessBlockReason): {
 export default async function SubscribePage({
 	searchParams,
 }: {
-	searchParams: Promise<{ reason?: string }>;
+	searchParams: Promise<{ reason?: string; feature?: string }>;
 }) {
 	const params = await searchParams;
 	const supabase = await createClient();
@@ -95,13 +133,17 @@ export default async function SubscribePage({
 			? reasonParam
 			: computedReason;
 
+	const featureParam = params.feature;
+	const feature =
+		featureParam && isPremiumFeatureKey(featureParam) ? featureParam : null;
+
 	const checkoutUrl = buildCheckoutUrl({
 		userId: user.id,
 		email: user.email,
 		appOrigin: getAppOrigin(),
 	});
 
-	const copy = lockedCopy(reason);
+	const copy = lockedCopy(reason, feature);
 
 	return (
 		<div className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col justify-center px-6 py-12">
@@ -115,11 +157,23 @@ export default async function SubscribePage({
 
 			{reason === 'no_subscription' ? (
 				<ul className="mt-6 space-y-2 text-sm text-muted-foreground">
-					<li>• Full access to tasks, projects, notes, routine, invoices & more</li>
-					<li>• Cancel anytime from your Lemon Squeezy account</li>
-					<li>• Same email as sign-in is pre-filled at checkout when possible</li>
+					<li>
+						• <span className="text-foreground/90">Free:</span>{' '}
+						{FREE_TIER_FEATURES.join(', ')}
+					</li>
+					<li>
+						• <span className="text-foreground/90">Premium:</span>{' '}
+						{PREMIUM_TIER_FEATURES.join(', ')}
+					</li>
+					<li>• 7-day free trial for premium — cancel anytime</li>
 				</ul>
 			) : null}
+
+			<p className="mt-6 text-center text-sm text-muted-foreground">
+				<Link href="/" className="underline underline-offset-2">
+					Continue with free features
+				</Link>
+			</p>
 
 			<SubscribeLockedActions reason={reason} checkoutUrl={checkoutUrl} />
 

@@ -80,5 +80,5 @@ export async function completeProfileAction(
 	revalidatePath('/complete-profile');
 	revalidatePath('/subscribe');
 
-	redirect('/subscribe');
+	redirect('/');
 }
