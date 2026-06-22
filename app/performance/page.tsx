@@ -26,6 +26,7 @@ import {
 	buildSessionDayTotals,
 	dailyWorkRowsFromSessionTotals,
 	fetchMergedSessionsInRange,
+	mergeSessionRows,
 	readInProgressWorkSeconds,
 	sessionCompletedAt,
 	type SessionDayTotals,
@@ -86,6 +87,35 @@ function mergeSessionDayTotals(
 		});
 	}
 	return merged;
+}
+
+function pomodoroEntriesToSessionRows(
+	entries: Array<{ timestamp: number; duration: number }>,
+	kind: 'work' | 'rest',
+): SessionRow[] {
+	return entries
+		.filter((entry) => entry.duration > 0)
+		.map((entry) => ({
+			duration_seconds: entry.duration,
+			session_kind: kind,
+			started_at: new Date(entry.timestamp - entry.duration * 1000).toISOString(),
+		}));
+}
+
+function emptyMetricsForPeriod(period: PeriodKey) {
+	return {
+		totalWorkHours: 0,
+		totalRestHours: 0,
+		tasksFinished: 0,
+		avgDailyWorkHours: 0,
+		bestFocusPeriod: '--' as string,
+		trendWork: 0,
+		trendRest: 0,
+		trendAvgDaily: 0,
+		trendBestFocus: 0,
+		chartDays: buildChartDays(period, new Map(), dayjs()),
+		taskBreakdown: [] as Array<{ taskId: string; name: string; hours: number }>,
+	};
 }
 
 function buildChartDays(
@@ -234,21 +264,9 @@ function WorkHoursChart({
 
 export default function App() {
 	const { active: vacationActive, loading: vacationLoading } = useVacationMode();
-	const { last7Days } = usePomodoroStats();
+	const { last7Days, sessions: pomodoroWorkSessions } = usePomodoroStats();
 	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
-	const [metrics, setMetrics] = React.useState({
-		totalWorkHours: 0,
-		totalRestHours: 0,
-		tasksFinished: 0,
-		avgDailyWorkHours: 0,
-		bestFocusPeriod: '--',
-		trendWork: 0,
-		trendRest: 0,
-		trendAvgDaily: 0,
-		trendBestFocus: 0,
-		chartDays: [] as Array<{ label: string; workHours: number }>,
-		taskBreakdown: [] as Array<{ taskId: string; name: string; hours: number }>,
-	});
+	const [metrics, setMetrics] = React.useState(() => emptyMetricsForPeriod('week'));
 
 	const periods = [
 		{ key: 'week' as const, label: 'Last week' },
@@ -265,24 +283,15 @@ export default function App() {
 			if (vacationLoading) return;
 
 			if (vacationActive) {
-				setMetrics({
-					totalWorkHours: 0,
-					totalRestHours: 0,
-					tasksFinished: 0,
-					avgDailyWorkHours: 0,
-					bestFocusPeriod: '--',
-					trendWork: 0,
-					trendRest: 0,
-					trendAvgDaily: 0,
-					trendBestFocus: 0,
-					chartDays: buildChartDays('week', new Map(), dayjs()),
-					taskBreakdown: [],
-				});
+				setMetrics(emptyMetricsForPeriod(selectedPeriod));
 				return;
 			}
 
 			const { data: userRes } = await supabase.auth.getUser();
-			if (!userRes.user) return;
+			if (!userRes.user) {
+				setMetrics(emptyMetricsForPeriod(selectedPeriod));
+				return;
+			}
 
 			const now = dayjs();
 			let start = now.subtract(7, 'day');
@@ -293,20 +302,19 @@ export default function App() {
 			const startIso = start.toISOString();
 			const startMs = start.valueOf();
 
-			let effectiveSessionRows: SessionRow[] = await fetchMergedSessionsInRange(
-				userRes.user.id,
-				startIso,
+			const effectiveSessionRows: SessionRow[] = mergeSessionRows(
+				await fetchMergedSessionsInRange(userRes.user.id, startIso),
+				pomodoroEntriesToSessionRows(pomodoroWorkSessions, 'work'),
 			);
 
 			const sessionByDate = buildSessionDayTotals(effectiveSessionRows);
-			let byDate =
+			const byDate =
 				selectedPeriod === 'week'
 					? mergeSessionDayTotals(
-							buildWeekDayTotalsFromStats(last7Days),
 							sessionByDate,
+							buildWeekDayTotalsFromStats(last7Days),
 						)
 					: sessionByDate;
-
 			applyInProgressWorkToDayTotals(byDate);
 
 			const { data: taskSessionRows } = await supabase
@@ -470,7 +478,13 @@ export default function App() {
 		} catch (error) {
 			console.warn('[performance] loadMetrics failed:', error);
 		}
-	}, [last7Days, selectedPeriod, vacationActive, vacationLoading]);
+	}, [
+		last7Days,
+		pomodoroWorkSessions,
+		selectedPeriod,
+		vacationActive,
+		vacationLoading,
+	]);
 
 	React.useEffect(() => {
 		void loadMetrics();

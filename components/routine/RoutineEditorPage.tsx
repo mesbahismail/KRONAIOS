@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import Background from '@/components/Background';
 import {
+	createRoutineEditorKey,
 	formatRoutineActivity,
 	formatRoutineRepeatDays,
 	minutesToTime,
@@ -190,7 +191,12 @@ function pickForEditor(
 	});
 	const allSame = snapshots.every((s) => s === snapshots[0]);
 	if (allSame) {
-		return { items: JSON.parse(snapshots[0]) as RoutineItem[], conflict: false };
+		const day = sorted[0]!;
+		const parsed = JSON.parse(snapshots[0]) as RoutineItem[];
+		return {
+			items: attachRoutineRepeatDays(parsed, day, rows),
+			conflict: false,
+		};
 	}
 	return { items: [], conflict: true };
 }
@@ -225,7 +231,7 @@ function defaultNewBlock(items: RoutineItem[], anchorDay: number): RoutineItem {
 			endTime: '10:00',
 			activity: formatRoutineActivity('✨', 'New block'),
 			repeatDays: [anchorDay],
-			editorKey: `rb-${crypto.randomUUID()}`,
+			editorKey: createRoutineEditorKey(),
 		};
 	}
 	const sorted = sortRoutineItemsByTime(items);
@@ -238,7 +244,7 @@ function defaultNewBlock(items: RoutineItem[], anchorDay: number): RoutineItem {
 		endTime: minutesToTime(endMinutes),
 		activity: formatRoutineActivity('✨', 'New block'),
 		repeatDays: [anchorDay],
-		editorKey: `rb-${crypto.randomUUID()}`,
+		editorKey: createRoutineEditorKey(),
 	};
 }
 
@@ -318,13 +324,21 @@ export default function RoutineEditorPage() {
 			skipItemsResetRef.current = false;
 			return;
 		}
-		const { items: next, conflict } = pickForEditor(selectedDays, allRows);
-		setItems(next);
-		setScheduleConflict(conflict);
-		const primary = [...selectedDays].sort((a, b) => a - b)[0];
-		const title = scheduleTitles.get(primary) ?? 'My routine';
-		setRoutineTitle(title);
-		setBaseline(normalizeSnapshot(selectedDays, title, next));
+		try {
+			const { items: next, conflict } = pickForEditor(selectedDays, allRows);
+			setItems(next);
+			setScheduleConflict(conflict);
+			const primary = [...selectedDays].sort((a, b) => a - b)[0];
+			const title = scheduleTitles.get(primary) ?? 'My routine';
+			setRoutineTitle(title);
+			setBaseline(normalizeSnapshot(selectedDays, title, next));
+		} catch (error) {
+			console.error('[routine] editor load failed', error);
+			setItems([]);
+			setScheduleConflict(false);
+			setRoutineTitle('My routine');
+			setBaseline(normalizeSnapshot(selectedDays, 'My routine', []));
+		}
 	}, [loaded, selectedDays, allRows, scheduleTitles]);
 
 	const isDirty = React.useMemo(() => {

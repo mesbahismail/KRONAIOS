@@ -185,7 +185,9 @@ function computeTaskProgressFromTasks(
 
 async function computeFocusProgress(userId: string, dateKey: string): Promise<number> {
 	const startIso = dayjs(dateKey).startOf('day').toISOString();
-	const rows = await fetchMergedSessionsInRange(userId, startIso);
+	const rows = await fetchMergedSessionsInRange(userId, startIso, {
+		awaitBackfill: false,
+	});
 
 	let totalSeconds = 0;
 	for (const row of rows) {
@@ -270,7 +272,7 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 
 	if ((existingToday?.length ?? 0) >= MAX_DAILY_CHALLENGES) return;
 
-	const { data: template } = await supabase
+	const { data: template, error: templateError } = await supabase
 		.from('daily_challenges')
 		.select('*')
 		.eq('user_id', userId)
@@ -280,9 +282,11 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 		.limit(1)
 		.maybeSingle();
 
+	if (templateError?.message?.includes('repeat_daily')) return;
+
 	if (!template || template.challenge_date === dateKey) return;
 
-	await createDailyChallenge({
+	void createDailyChallenge({
 		challenge_type: 'focus_minutes',
 		target_value: Number(template.target_value),
 		gift_key: String(template.gift_key),
@@ -292,84 +296,156 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 	});
 }
 
-export async function createDailyChallenge(input: ChallengeInput): Promise<DailyChallenge | null> {
-	const { data: userRes } = await supabase.auth.getUser();
-	const user = userRes.user;
-	if (!user) return null;
+export type ChallengeSaveResult =
+	| { ok: true; challenge: DailyChallenge }
+	| { ok: false; error: string };
 
-	const challengeDate = input.challenge_date ?? todayDateKey();
-	const { data: existing } = await supabase
-		.from('daily_challenges')
-		.select('id, gift_key')
-		.eq('user_id', user.id)
-		.eq('challenge_date', challengeDate)
-		.order('created_at', { ascending: true });
-
-	if ((existing?.length ?? 0) >= MAX_DAILY_CHALLENGES) {
-		console.warn('[challenges] max daily goals reached');
-		return null;
+function challengeSaveErrorMessage(error: { message?: string } | null): string {
+	const message = error?.message?.trim();
+	if (!message) {
+		return 'Could not save your goal. Run the latest database migration, then try again.';
 	}
-
-	const inheritedGift = existing?.[0]?.gift_key;
-	const giftKey = input.gift_key || inheritedGift || 'coffee';
-
-	const payload = {
-		user_id: user.id,
-		title: DAILY_CHALLENGE_TITLE,
-		challenge_type: input.challenge_type,
-		target_value: Math.max(1, Math.round(input.target_value)),
-		task_ids: input.task_ids ?? [],
-		gift_key: giftKey,
-		challenge_date: challengeDate,
-		status: 'active' as const,
-		progress_value: 0,
-		repeat_daily:
-			input.challenge_type === 'focus_minutes' ? Boolean(input.repeat_daily) : false,
-	};
-
-	const { data, error } = await supabase
-		.from('daily_challenges')
-		.insert(payload)
-		.select('*')
-		.single();
-
-	if (error) {
-		console.warn('[challenges] create failed', error.message);
-		return null;
+	if (message.includes('repeat_daily')) {
+		return 'Database is missing the repeat_daily column. Run the latest Supabase migration, then try again.';
 	}
-	return mapRow(data as Record<string, unknown>);
+	if (message.includes('daily_challenges')) {
+		return 'Daily challenges table is not set up. Run the latest Supabase migration, then try again.';
+	}
+	return message;
+}
+
+export async function createDailyChallenge(
+	input: ChallengeInput,
+): Promise<ChallengeSaveResult> {
+	try {
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			return { ok: false, error: 'Sign in to create a daily challenge.' };
+		}
+
+		const challengeDate = input.challenge_date ?? todayDateKey();
+		const { data: existing } = await supabase
+			.from('daily_challenges')
+			.select('id, gift_key')
+			.eq('user_id', user.id)
+			.eq('challenge_date', challengeDate)
+			.order('created_at', { ascending: true });
+
+		if ((existing?.length ?? 0) >= MAX_DAILY_CHALLENGES) {
+			console.warn('[challenges] max daily goals reached');
+			return {
+				ok: false,
+				error: `You can add up to ${MAX_DAILY_CHALLENGES} goals per day.`,
+			};
+		}
+
+		const inheritedGift = existing?.[0]?.gift_key;
+		const giftKey = input.gift_key || inheritedGift || 'coffee';
+
+		const payload = {
+			user_id: user.id,
+			title: DAILY_CHALLENGE_TITLE,
+			challenge_type: input.challenge_type,
+			target_value: Math.max(1, Math.round(input.target_value)),
+			task_ids: input.task_ids ?? [],
+			gift_key: giftKey,
+			challenge_date: challengeDate,
+			status: 'active' as const,
+			progress_value: 0,
+			repeat_daily:
+				input.challenge_type === 'focus_minutes' ? Boolean(input.repeat_daily) : false,
+		};
+
+		let { data, error } = await supabase
+			.from('daily_challenges')
+			.insert(payload)
+			.select('*')
+			.single();
+
+		if (error?.message?.includes('repeat_daily')) {
+			const { repeat_daily: _repeatDaily, ...withoutRepeatDaily } = payload;
+			({ data, error } = await supabase
+				.from('daily_challenges')
+				.insert(withoutRepeatDaily)
+				.select('*')
+				.single());
+		}
+
+		if (error) {
+			console.warn('[challenges] create failed', error.message);
+			return { ok: false, error: challengeSaveErrorMessage(error) };
+		}
+		if (!data) {
+			return { ok: false, error: 'Could not create your goal. Please try again.' };
+		}
+		return { ok: true, challenge: mapRow(data as Record<string, unknown>) };
+	} catch (error) {
+		console.warn('[challenges] create threw', error);
+		return {
+			ok: false,
+			error:
+				error instanceof Error
+					? error.message
+					: 'Could not create your goal. Please try again.',
+		};
+	}
 }
 
 export async function updateDailyChallenge(
 	id: string,
 	patch: Partial<ChallengeInput> & { status?: ChallengeStatus },
-): Promise<DailyChallenge | null> {
-	const updates: Record<string, unknown> = {};
-	if (patch.challenge_type !== undefined) updates.challenge_type = patch.challenge_type;
-	if (patch.target_value !== undefined) {
-		updates.target_value = Math.max(1, Math.round(patch.target_value));
-	}
-	if (patch.task_ids !== undefined) updates.task_ids = patch.task_ids;
-	if (patch.gift_key !== undefined) updates.gift_key = patch.gift_key;
-	if (patch.challenge_date !== undefined) updates.challenge_date = patch.challenge_date;
-	if (patch.status !== undefined) updates.status = patch.status;
-	if (patch.repeat_daily !== undefined) updates.repeat_daily = patch.repeat_daily;
-	if (patch.challenge_type !== undefined && patch.challenge_type !== 'focus_minutes') {
-		updates.repeat_daily = false;
-	}
+): Promise<ChallengeSaveResult> {
+	try {
+		const updates: Record<string, unknown> = {};
+		if (patch.challenge_type !== undefined) updates.challenge_type = patch.challenge_type;
+		if (patch.target_value !== undefined) {
+			updates.target_value = Math.max(1, Math.round(patch.target_value));
+		}
+		if (patch.task_ids !== undefined) updates.task_ids = patch.task_ids;
+		if (patch.gift_key !== undefined) updates.gift_key = patch.gift_key;
+		if (patch.challenge_date !== undefined) updates.challenge_date = patch.challenge_date;
+		if (patch.status !== undefined) updates.status = patch.status;
+		if (patch.repeat_daily !== undefined) updates.repeat_daily = patch.repeat_daily;
+		if (patch.challenge_type !== undefined && patch.challenge_type !== 'focus_minutes') {
+			updates.repeat_daily = false;
+		}
 
-	const { data, error } = await supabase
-		.from('daily_challenges')
-		.update(updates)
-		.eq('id', id)
-		.select('*')
-		.single();
+		let { data, error } = await supabase
+			.from('daily_challenges')
+			.update(updates)
+			.eq('id', id)
+			.select('*')
+			.single();
 
-	if (error) {
-		console.warn('[challenges] update failed', error.message);
-		return null;
+		if (error?.message?.includes('repeat_daily') && 'repeat_daily' in updates) {
+			const { repeat_daily: _repeatDaily, ...withoutRepeatDaily } = updates;
+			({ data, error } = await supabase
+				.from('daily_challenges')
+				.update(withoutRepeatDaily)
+				.eq('id', id)
+				.select('*')
+				.single());
+		}
+
+		if (error) {
+			console.warn('[challenges] update failed', error.message);
+			return { ok: false, error: challengeSaveErrorMessage(error) };
+		}
+		if (!data) {
+			return { ok: false, error: 'Could not update your goal. Please try again.' };
+		}
+		return { ok: true, challenge: mapRow(data as Record<string, unknown>) };
+	} catch (error) {
+		console.warn('[challenges] update threw', error);
+		return {
+			ok: false,
+			error:
+				error instanceof Error
+					? error.message
+					: 'Could not update your goal. Please try again.',
+		};
 	}
-	return mapRow(data as Record<string, unknown>);
 }
 
 export async function updateTodayRewardGift(

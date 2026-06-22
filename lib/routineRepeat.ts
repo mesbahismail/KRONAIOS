@@ -1,4 +1,5 @@
 import {
+	createRoutineEditorKey,
 	normalizeRoutineRepeatDays,
 	timeToMinutes,
 	type RoutineItem,
@@ -51,9 +52,7 @@ export function inferRoutineRepeatDays(
 }
 
 function ensureEditorKey(item: RoutineItem): RoutineItem {
-	return item.editorKey
-		? item
-		: { ...item, editorKey: `rb-${crypto.randomUUID()}` };
+	return item.editorKey ? item : { ...item, editorKey: createRoutineEditorKey() };
 }
 
 export function attachRoutineRepeatDays(

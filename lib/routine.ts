@@ -55,8 +55,42 @@ export const DEFAULT_ROUTINE: RoutineItem[] = [
 	{ time: '22:00', activity: 'Sleep' },
 ];
 
-const EMOJI_LEADING =
-	/^(\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)/u;
+/** Stable editor row id (not persisted). Safari-safe when randomUUID is unavailable. */
+export function createRoutineEditorKey(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		try {
+			return `rb-${crypto.randomUUID()}`;
+		} catch {
+			/* non-secure context */
+		}
+	}
+	return `rb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function matchLeadingEmojiSegment(activity: string): string | null {
+	if (!activity) return null;
+	try {
+		const match = activity.match(
+			/^(\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)/u,
+		);
+		if (match) return match[0];
+	} catch {
+		/* Safari < 16.4: Unicode property escapes unsupported */
+	}
+	const known = [...ROUTINE_ACTIVITY_EMOJI_OPTIONS].sort((a, b) => b.length - a.length);
+	for (const emoji of known) {
+		if (activity.startsWith(emoji)) return emoji;
+	}
+	const first = activity.codePointAt(0);
+	if (first === undefined) return null;
+	if (
+		(first >= 0x1f300 && first <= 0x1faff) ||
+		(first >= 0x2600 && first <= 0x27bf)
+	) {
+		return String.fromCodePoint(first);
+	}
+	return null;
+}
 
 /** Keyword → emoji when activity name has no leading emoji. */
 const ROUTINE_LABEL_EMOJI: ReadonlyArray<[string, string]> = [
@@ -295,16 +329,14 @@ export function formatRoutineActivity(emoji: string, label: string): string {
 }
 
 export function routineActivityEmoji(activity: string): string {
-	const match = activity.match(EMOJI_LEADING);
-	if (match) return match[0];
+	const emoji = matchLeadingEmojiSegment(activity);
+	if (emoji) return emoji;
 	return suggestRoutineActivityEmoji(routineActivityLabel(activity));
 }
 
 export function routineActivityLabel(activity: string): string {
-	const match = activity.match(
-		/^(\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u,
-	);
-	return match ? activity.slice(match[0].length).trimStart() : activity;
+	const emoji = matchLeadingEmojiSegment(activity);
+	return emoji ? activity.slice(emoji.length).trimStart() : activity;
 }
 
 export function getRoutineItemEndMinutes(

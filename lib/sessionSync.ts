@@ -309,8 +309,23 @@ export function dailyWorkRowsFromSessionTotals(
 export async function fetchMergedSessionsInRange(
 	userId: string,
 	startIso: string,
+	options?: { awaitBackfill?: boolean },
 ): Promise<SessionRow[]> {
-	await backfillLocalSessionsToDb(userId);
+	const backfill = backfillLocalSessionsToDb(userId);
+	if (options?.awaitBackfill !== false) {
+		try {
+			await Promise.race([
+				backfill,
+				new Promise<void>((_, reject) => {
+					setTimeout(() => reject(new Error('backfill timeout')), 8_000);
+				}),
+			]);
+		} catch {
+			/* continue with local + DB rows already stored */
+		}
+	} else {
+		void backfill;
+	}
 
 	const startMs = new Date(startIso).getTime();
 	// Include sessions that may have started before the range but finished within it.

@@ -25,6 +25,7 @@ import { Check, Clock, Edit, ListChecks, Plus, Trash2, Trophy, X } from 'lucide-
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import VacationModeBanner from '@/components/VacationModeBanner';
+import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
 import { CHALLENGE_GIFTS, challengeGiftRewardTitle } from '@/lib/challengeGifts';
 import {
 	allTodayGoalsCompleted,
@@ -223,38 +224,43 @@ export default function ChallengesApp() {
 		}
 
 		setSaving(true);
-		const payload = {
-			challenge_type: form.challenge_type,
-			target_value: form.target_value,
-			task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
-			gift_key: form.gift_key,
-			repeat_daily: form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
-		};
+		setFormError(null);
+		try {
+			const payload = {
+				challenge_type: form.challenge_type,
+				target_value: form.target_value,
+				task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
+				gift_key: form.gift_key,
+				repeat_daily: form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
+			};
 
-		const saved = isEditing
-			? await updateDailyChallenge(editingChallenge!.id, payload)
-			: await createDailyChallenge(payload);
+			const result = isEditing
+				? await updateDailyChallenge(editingChallenge!.id, payload)
+				: await createDailyChallenge(payload);
 
-		setSaving(false);
-		if (!saved) {
+			if (!result.ok) {
+				setFormError(result.error);
+				return;
+			}
+
+			if (isEditing) {
+				void syncDailyChallengeProgress(todayKey);
+			}
+
+			notifyChallengesUpdated();
+			setModalOpen(false);
+			resetForm();
+			void reload();
+		} catch (error) {
+			console.warn('[challenges] save failed', error);
 			setFormError(
-				isEditing
-					? 'Could not update your goal.'
-					: canAddGoal
-						? 'Could not create goal. Run the latest database migration.'
-						: `You can add up to ${MAX_DAILY_CHALLENGES} goals per day.`,
+				error instanceof Error
+					? error.message
+					: 'Could not save your goal. Please try again.',
 			);
-			return;
+		} finally {
+			setSaving(false);
 		}
-
-		if (isEditing) {
-			await syncDailyChallengeProgress(todayKey);
-		}
-
-		notifyChallengesUpdated();
-		setModalOpen(false);
-		resetForm();
-		void reload();
 	};
 
 	const selectedGift = CHALLENGE_GIFTS.find((g) => g.key === form.gift_key);
@@ -262,32 +268,45 @@ export default function ChallengesApp() {
 
 	const handleSaveReward = async () => {
 		setSaving(true);
-		const ok = isEmptyToday
-			? true
-			: await updateTodayRewardGift(rewardGiftKey, todayKey);
-		setSaving(false);
-		if (!ok) {
-			setFormError('Could not update your reward.');
-			return;
-		}
-		notifyChallengesUpdated();
-		setRewardModalOpen(false);
 		setFormError(null);
-		void reload();
+		try {
+			const ok = isEmptyToday
+				? true
+				: await updateTodayRewardGift(rewardGiftKey, todayKey);
+			if (!ok) {
+				setFormError('Could not update your reward.');
+				return;
+			}
+			notifyChallengesUpdated();
+			setRewardModalOpen(false);
+			void reload();
+		} catch (error) {
+			console.warn('[challenges] reward save failed', error);
+			setFormError('Could not update your reward.');
+		} finally {
+			setSaving(false);
+		}
 	};
 
 	const handleDeleteGoal = async (challenge: DailyChallenge) => {
 		setSaving(true);
-		const ok = await deleteDailyChallenge(challenge.id);
-		setSaving(false);
-		if (!ok) {
+		setFormError(null);
+		try {
+			const ok = await deleteDailyChallenge(challenge.id);
+			if (!ok) {
+				setFormError('Could not delete this goal.');
+				return;
+			}
+			notifyChallengesUpdated();
+			setModalOpen(false);
+			resetForm();
+			void reload();
+		} catch (error) {
+			console.warn('[challenges] delete failed', error);
 			setFormError('Could not delete this goal.');
-			return;
+		} finally {
+			setSaving(false);
 		}
-		notifyChallengesUpdated();
-		setModalOpen(false);
-		resetForm();
-		void reload();
 	};
 
 	const renderGoalCard = (challenge: DailyChallenge) => {
@@ -430,11 +449,7 @@ export default function ChallengesApp() {
 		>
 			<VacationModeBanner />
 			{loading ? (
-				<Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-						Loading…
-					</Typography>
-				</Box>
+				<ChallengesPageSkeleton />
 			) : isEmptyToday ? (
 				<Box
 					sx={{
@@ -903,8 +918,8 @@ export default function ChallengesApp() {
 						</Button>
 						<Button
 							loading={saving}
+							disabled={saving || (isEditing && !editAcknowledged)}
 							onClick={() => void handleSave()}
-							disabled={isEditing && !editAcknowledged}
 							sx={kronaPrimaryButtonSx}
 						>
 							{isEditing ? 'Save goal' : 'Add goal'}
@@ -970,7 +985,12 @@ export default function ChallengesApp() {
 						>
 							Cancel
 						</Button>
-						<Button loading={saving} onClick={() => void handleSaveReward()} sx={kronaPrimaryButtonSx}>
+						<Button
+							loading={saving}
+							disabled={saving}
+							onClick={() => void handleSaveReward()}
+							sx={kronaPrimaryButtonSx}
+						>
 							Save reward
 						</Button>
 					</Box>
