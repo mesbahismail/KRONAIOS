@@ -17,6 +17,7 @@ import {
 	Clock,
 	GripVertical,
 	ListChecks,
+	ListPlus,
 	Pencil,
 	Plus,
 	Trash2,
@@ -52,9 +53,11 @@ import {
 } from '@/lib/routineDb';
 import { attachRoutineRepeatDays } from '@/lib/routineRepeat';
 import {
-	fetchRepeatableTasks,
-	type RepeatableTaskOption,
-} from '@/lib/repeatableTasks';
+	createDailyRoutineTask,
+	DAILY_ROUTINE_PROJECT_NAME,
+	fetchDailyRoutineTasks,
+	type DailyRoutineTaskOption,
+} from '@/lib/dailyRoutineTasks';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	kronaModalCloseButtonSx,
@@ -269,10 +272,12 @@ export default function RoutineEditorPage() {
 	const [draggingIndex, setDraggingIndex] = React.useState<number | null>(null);
 	const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
 	const [taskPickerOpen, setTaskPickerOpen] = React.useState(false);
-	const [repeatableTasks, setRepeatableTasks] = React.useState<RepeatableTaskOption[]>(
+	const [repeatableTasks, setRepeatableTasks] = React.useState<DailyRoutineTaskOption[]>(
 		[],
 	);
 	const [repeatableTasksLoading, setRepeatableTasksLoading] = React.useState(false);
+	const [savingRoutineTaskKey, setSavingRoutineTaskKey] = React.useState<string | null>(
+		null);
 	const skipItemsResetRef = React.useRef(false);
 
 	const reload = React.useCallback(async (uid: string) => {
@@ -532,12 +537,12 @@ export default function RoutineEditorPage() {
 		setTaskPickerOpen(true);
 		if (!userId) return;
 		setRepeatableTasksLoading(true);
-		void fetchRepeatableTasks(userId)
+		void fetchDailyRoutineTasks(userId)
 			.then(setRepeatableTasks)
 			.finally(() => setRepeatableTasksLoading(false));
 	};
 
-	const addRepeatableTaskBlock = (task: RepeatableTaskOption) => {
+	const addRepeatableTaskBlock = (task: DailyRoutineTaskOption) => {
 		setItems((prev) =>
 			sortRoutineItemsByTime([
 				...prev,
@@ -548,6 +553,27 @@ export default function RoutineEditorPage() {
 			]),
 		);
 		setTaskPickerOpen(false);
+	};
+
+	const addRoutineItemAsTask = async (item: RoutineItem, idx: number) => {
+		if (!userId) return;
+		const label = routineActivityLabel(item.activity ?? '').trim();
+		if (!label) {
+			showKronaError('Add an activity name before saving it as a task.');
+			return;
+		}
+		const key = item.editorKey ?? String(idx);
+		setSavingRoutineTaskKey(key);
+		try {
+			const created = await createDailyRoutineTask(userId, label);
+			if (!created) {
+				showKronaError('Could not add this routine item to tasks.');
+				return;
+			}
+			showKronaSuccess(`Added to ${DAILY_ROUTINE_PROJECT_NAME}`);
+		} finally {
+			setSavingRoutineTaskKey(null);
+		}
 	};
 
 	const updateRepeatDays = (editorKey: string | undefined, repeatDays: number[]) => {
@@ -871,6 +897,24 @@ export default function RoutineEditorPage() {
 									/>
 									<IconButton
 										size="sm"
+										aria-label={`Add ${routineActivityLabel(item.activity)} to tasks`}
+										disabled={savingRoutineTaskKey === (item.editorKey ?? String(idx))}
+										onClick={() => void addRoutineItemAsTask(item, idx)}
+										sx={{
+											color: 'rgba(129, 140, 248, 0.95)',
+											borderRadius: '8px',
+											flexShrink: 0,
+											'&:hover': {
+												bgcolor: 'rgba(83, 79, 255, 0.18)',
+												color: '#c7d2fe',
+											},
+											'&:disabled': { opacity: 0.45 },
+										}}
+									>
+										<ListPlus size={16} />
+									</IconButton>
+									<IconButton
+										size="sm"
 										aria-label={`Reorder ${routineActivityLabel(item.activity)}`}
 										draggable
 										onDragStart={(e) => {
@@ -981,13 +1025,14 @@ export default function RoutineEditorPage() {
 						<X size={18} />
 					</IconButton>
 					<Typography level="h4" sx={{ mb: 0.5, pr: 4, color: 'var(--krona-text)' }}>
-						Add repeatable task
+						Add from {DAILY_ROUTINE_PROJECT_NAME}
 					</Typography>
 					<Typography
 						level="body-sm"
 						sx={{ mb: 2, color: 'var(--krona-text-muted)', lineHeight: 1.5 }}
 					>
-						Choose from tasks marked as repeatable in your task list.
+						Choose a task from your {DAILY_ROUTINE_PROJECT_NAME} folder, or use the
+						list icon on a routine block to save it as a task.
 					</Typography>
 					{repeatableTasksLoading ? (
 						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
@@ -995,8 +1040,8 @@ export default function RoutineEditorPage() {
 						</Typography>
 					) : repeatableTasks.length === 0 ? (
 						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-							No repeatable tasks yet. Create a task on the dashboard and enable
-							&quot;Repeatable&quot; to see it here.
+							No tasks in {DAILY_ROUTINE_PROJECT_NAME} yet. Use the list icon on a
+							routine block to add one.
 						</Typography>
 					) : (
 						<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>

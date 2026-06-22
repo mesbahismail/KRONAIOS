@@ -6,6 +6,7 @@ import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
+import { ensureDailyRoutineProject } from '@/lib/dailyRoutineTasks';
 import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
@@ -42,6 +43,7 @@ export function useDashboardTasks() {
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
 	const userIdRef = useRef<string | null>(null);
+	const skipNextTasksUpdatedReloadRef = useRef(false);
 
 	const mapRows = useCallback(
 		(rows: TaskRow[], projectMap: Map<string, string>) =>
@@ -64,7 +66,7 @@ export function useDashboardTasks() {
 		[],
 	);
 
-	const reloadTasks = useCallback(async () => {
+	const reloadTasks = useCallback(async (options?: { skipRepeatableReset?: boolean }) => {
 		try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
@@ -75,7 +77,9 @@ export function useDashboardTasks() {
 			}
 			userIdRef.current = user.id;
 
-			await resetStaleRepeatableTasks(user.id);
+			if (!options?.skipRepeatableReset) {
+				await resetStaleRepeatableTasks(user.id);
+			}
 
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
 				supabase.from('projects').select('id,name').eq('user_id', user.id),
@@ -107,7 +111,13 @@ export function useDashboardTasks() {
 		const onPageShow = (e: PageTransitionEvent) => {
 			if (e.persisted) void reloadTasks();
 		};
-		const onTasksUpdated = () => void reloadTasks();
+		const onTasksUpdated = () => {
+			if (skipNextTasksUpdatedReloadRef.current) {
+				skipNextTasksUpdatedReloadRef.current = false;
+				return;
+			}
+			void reloadTasks();
+		};
 		window.addEventListener('focus', onFocus);
 		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
@@ -222,16 +232,29 @@ export function useDashboardTasks() {
 		async (taskId: string, completed: boolean) => {
 			const uid = userIdRef.current;
 			if (!uid) return false;
+
+			setTasks((prev) =>
+				prev.map((task) =>
+					task.id === taskId
+						? { ...task, status: completed ? 'done' : 'pending' }
+						: task,
+				),
+			);
+
 			const { error } = await supabase
 				.from('tasks')
 				.update({ status: completed ? 'done' : 'pending' })
 				.eq('id', taskId)
 				.eq('user_id', uid);
-			if (error) return false;
+			if (error) {
+				await reloadTasks({ skipRepeatableReset: true });
+				return false;
+			}
 			if (completed) {
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
-			await reloadTasks();
+			skipNextTasksUpdatedReloadRef.current = true;
+			await reloadTasks({ skipRepeatableReset: true });
 			notifyTasksUpdated();
 			return true;
 		},
@@ -252,12 +275,17 @@ export function useDashboardTasks() {
 			const hasAssigned =
 				input.assignedHours != null && input.assignedHours > 0;
 			const hasDeadline = input.deadline != null;
+			let projectId = input.projectId;
+			if (input.repeatable && !projectId) {
+				projectId = (await ensureDailyRoutineProject(uid)) ?? null;
+				if (!projectId) return null;
+			}
 			const { data, error } = await supabase
 				.from('tasks')
 				.insert([
 					{
 						user_id: uid,
-						project_id: input.projectId || null,
+						project_id: projectId || null,
 						name: input.name.trim(),
 						time_assigned_minutes: hasAssigned
 							? Math.round(input.assignedHours! * 60)
@@ -280,7 +308,7 @@ export function useDashboardTasks() {
 						data.id as string,
 						input.name.trim(),
 						input.deadline!,
-						input.projectId,
+						projectId,
 					);
 				} catch {
 					/* ignore */

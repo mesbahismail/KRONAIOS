@@ -129,6 +129,7 @@ export default function ChallengesApp() {
 	const [form, setForm] = React.useState(emptyForm);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
+	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
 	const hasLoadedOnceRef = React.useRef(false);
 
 	const reload = React.useCallback(async (options?: { silent?: boolean }) => {
@@ -209,6 +210,7 @@ export default function ChallengesApp() {
 	const resetForm = () => {
 		setForm(emptyForm);
 		setFormError(null);
+		setTaskPickerSearch('');
 		setEditingChallenge(null);
 		setEditAcknowledged(false);
 	};
@@ -244,7 +246,7 @@ export default function ChallengesApp() {
 			}
 
 			if (isEditing) {
-				void syncDailyChallengeProgress(todayKey);
+				await syncDailyChallengeProgress(todayKey);
 			}
 
 			notifyChallengesUpdated();
@@ -427,6 +429,7 @@ export default function ChallengesApp() {
 		setEditAcknowledged(false);
 		setForm(nextForm);
 		setFormError(null);
+		setTaskPickerSearch('');
 		setModalOpen(true);
 	};
 
@@ -434,6 +437,15 @@ export default function ChallengesApp() {
 		setModalOpen(false);
 		resetForm();
 	};
+
+	const filteredTasksForPicker = React.useMemo(() => {
+		const query = taskPickerSearch.trim().toLowerCase();
+		if (!query) return tasks;
+		return tasks.filter((task) => {
+			const label = taskOptionLabel(task).toLowerCase();
+			return label.includes(query) || task.name.toLowerCase().includes(query);
+		});
+	}, [tasks, taskPickerSearch]);
 
 	return (
 		<Box
@@ -772,6 +784,12 @@ export default function ChallengesApp() {
 					{form.challenge_type === 'tasks' ? (
 						<FormControl sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
 							<FormLabel>Tasks to complete</FormLabel>
+							<Input
+								placeholder={kronaPlaceholders.search.tasks}
+								value={taskPickerSearch}
+								onChange={(e) => setTaskPickerSearch(e.target.value)}
+								sx={{ ...kronaInputSx, mb: 1 }}
+							/>
 							<Select
 								multiple
 								value={form.task_ids}
@@ -795,7 +813,7 @@ export default function ChallengesApp() {
 								}}
 								slotProps={challengeSelectSlotProps}
 							>
-								{tasks.map((task) => {
+								{filteredTasksForPicker.map((task) => {
 									const checked = form.task_ids.includes(task.id);
 									return (
 										<Option
@@ -846,7 +864,11 @@ export default function ChallengesApp() {
 									);
 								})}
 							</Select>
-							<FormHelperText>Pick the tasks that count toward this challenge.</FormHelperText>
+							{taskPickerSearch.trim() && filteredTasksForPicker.length === 0 ? (
+								<FormHelperText>No tasks match your search.</FormHelperText>
+							) : (
+								<FormHelperText>Pick the tasks that count toward this challenge.</FormHelperText>
+							)}
 						</FormControl>
 					) : (
 						<FormControl sx={{ mb: 2 }}>

@@ -1,11 +1,13 @@
 import { localDateKey } from '@/lib/localDate';
 import { notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	createDailyRoutineTask,
+	fetchDailyRoutineTasks,
+	type DailyRoutineTaskOption,
+} from '@/lib/dailyRoutineTasks';
 import { supabase } from '@/lib/supabaseClient';
 
-export type RepeatableTaskOption = {
-	id: string;
-	name: string;
-};
+export type RepeatableTaskOption = DailyRoutineTaskOption;
 
 /** Reset repeatable tasks that were completed on a previous calendar day. */
 export async function resetStaleRepeatableTasks(userId: string): Promise<number> {
@@ -43,20 +45,7 @@ export async function resetStaleRepeatableTasks(userId: string): Promise<number>
 export async function fetchRepeatableTasks(
 	userId: string,
 ): Promise<RepeatableTaskOption[]> {
-	const { data, error } = await supabase
-		.from('tasks')
-		.select('id, name')
-		.eq('user_id', userId)
-		.eq('repeatable', true)
-		.order('name', { ascending: true });
-
-	if (error) {
-		console.warn('[repeatableTasks] fetch failed:', error.message);
-		return [];
-	}
-
-	return (data ?? []).map((row) => ({
-		id: row.id as string,
-		name: row.name as string,
-	}));
+	return fetchDailyRoutineTasks(userId);
 }
+
+export { createDailyRoutineTask };
