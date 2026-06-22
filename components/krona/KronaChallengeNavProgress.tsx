@@ -92,7 +92,7 @@ export default function KronaChallengeNavProgress() {
 				component="button"
 				type="button"
 				ref={anchorRef}
-				aria-label="Daily challenges"
+				aria-label={DAILY_CHALLENGE_TITLE}
 				aria-expanded={open}
 				aria-haspopup="menu"
 				onClick={() => {
@@ -205,7 +205,7 @@ export default function KronaChallengeNavProgress() {
 
 				{challenges.length === 0 ? (
 					<MenuItem disabled sx={{ opacity: 0.8 }}>
-						No challenges yet today
+						No goals yet today
 					</MenuItem>
 				) : (
 					challenges.map((challenge) => {

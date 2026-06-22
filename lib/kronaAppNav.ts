@@ -1,8 +1,10 @@
+import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
+
 export const KRONA_APP_NAV_ITEMS = [
 	{ path: '/', label: 'Home' },
 	{ path: '/projects', label: 'Projects' },
 	{ path: '/notes', label: 'Notes' },
-	{ path: '/challenges', label: 'Challenges' },
+	{ path: '/challenges', label: DAILY_CHALLENGES_NAME },
 	{ path: '/performance', label: 'Performance' },
 	{ path: '/routine', label: 'Routine' },
 	{ path: '/reminders', label: 'Reminders' },

@@ -65,6 +65,21 @@ import {
 } from '@/lib/kronaStyles';
 
 const CHALLENGE_MODAL_Z_INDEX = 1400;
+const CHALLENGE_SAVE_TIMEOUT_MS = 15_000;
+
+async function withChallengeSaveTimeout<T>(
+	promise: Promise<T>,
+	actionLabel: string,
+): Promise<T> {
+	return Promise.race([
+		promise,
+		new Promise<T>((_, reject) => {
+			setTimeout(() => {
+				reject(new Error(`${actionLabel} timed out. Check your connection and try again.`));
+			}, CHALLENGE_SAVE_TIMEOUT_MS);
+		}),
+	]);
+}
 const CHALLENGE_SELECT_LISTBOX_Z_INDEX = 1600;
 
 const challengeTaskListboxSx = {
@@ -189,9 +204,11 @@ export default function ChallengesApp() {
 		};
 		window.addEventListener('krona:tasks-updated', onRefresh);
 		window.addEventListener('krona:sessions-updated', onRefresh);
+		window.addEventListener('krona:challenges-updated', onRefresh);
 		return () => {
 			window.removeEventListener('krona:tasks-updated', onRefresh);
 			window.removeEventListener('krona:sessions-updated', onRefresh);
+			window.removeEventListener('krona:challenges-updated', onRefresh);
 		};
 	}, [reload]);
 
@@ -216,6 +233,7 @@ export default function ChallengesApp() {
 	};
 
 	const handleSave = async () => {
+		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
 			setFormError('Pick at least one task, or switch to focus time.');
 			return;
@@ -237,8 +255,11 @@ export default function ChallengesApp() {
 			};
 
 			const result = isEditing
-				? await updateDailyChallenge(editingChallenge!.id, payload)
-				: await createDailyChallenge(payload);
+				? await withChallengeSaveTimeout(
+						updateDailyChallenge(editingChallenge!.id, payload),
+						'Saving your goal',
+					)
+				: await withChallengeSaveTimeout(createDailyChallenge(payload), 'Adding your goal');
 
 			if (!result.ok) {
 				setFormError(result.error);
@@ -514,7 +535,7 @@ export default function ChallengesApp() {
 							onClick={openCreate}
 							sx={kronaPrimaryButtonSx}
 						>
-							Create challenge
+							Create goal
 						</Button>
 					</Box>
 				</Box>
@@ -684,7 +705,7 @@ export default function ChallengesApp() {
 							}}
 						>
 							<Typography level="body-sm" sx={{ color: 'var(--krona-text)', mb: 1 }}>
-								Editing your daily challenge can change or reset today&apos;s progress.
+								Editing a goal can change or reset today&apos;s progress.
 							</Typography>
 							<Checkbox
 								size="sm"
@@ -893,7 +914,7 @@ export default function ChallengesApp() {
 									level="body-xs"
 									sx={{ color: 'var(--krona-text-muted)', mt: 1, pl: 3.5, lineHeight: 1.5 }}
 								>
-									We&apos;ll set up the same focus challenge for you each day so you can build
+									We&apos;ll set up the same focus goal for you each day so you can build
 									a streak.
 								</Typography>
 							</Box>
@@ -940,7 +961,7 @@ export default function ChallengesApp() {
 						</Button>
 						<Button
 							loading={saving}
-							disabled={saving || (isEditing && !editAcknowledged)}
+							disabled={isEditing && !editAcknowledged}
 							onClick={() => void handleSave()}
 							sx={kronaPrimaryButtonSx}
 						>
@@ -1009,7 +1030,6 @@ export default function ChallengesApp() {
 						</Button>
 						<Button
 							loading={saving}
-							disabled={saving}
 							onClick={() => void handleSaveReward()}
 							sx={kronaPrimaryButtonSx}
 						>

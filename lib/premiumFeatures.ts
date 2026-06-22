@@ -1,4 +1,6 @@
 /** Premium-only app areas (freemium: everything else is free). */
+import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
+
 export const PREMIUM_FEATURE_KEYS = [
 	'routine',
 	'challenges',
@@ -10,7 +12,7 @@ export type PremiumFeatureKey = (typeof PREMIUM_FEATURE_KEYS)[number];
 
 export const PREMIUM_FEATURE_LABELS: Record<PremiumFeatureKey, string> = {
 	routine: 'Routines',
-	challenges: 'Daily challenges',
+	challenges: DAILY_CHALLENGES_NAME,
 	performance: 'Performance',
 	notes: 'Notes',
 };

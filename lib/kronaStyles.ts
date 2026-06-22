@@ -513,6 +513,19 @@ export const kronaPrimaryButtonSx: SxProps = {
 		background: 'var(--krona-accent-gradient-hover)',
 		boxShadow: 'var(--krona-accent-shadow)',
 	},
+	'&:disabled, &.Mui-disabled': {
+		opacity: 1,
+		color: 'rgba(255, 255, 255, 0.48)',
+		background:
+			'linear-gradient(45deg, color-mix(in srgb, #6320de 24%, transparent) 0%, color-mix(in srgb, #534fff 24%, transparent) 34%, color-mix(in srgb, #15a1f1 24%, transparent) 68%, color-mix(in srgb, #00bdd3 24%, transparent) 100%)',
+		boxShadow: 'none',
+		cursor: 'not-allowed',
+	},
+	'&:disabled:hover, &.Mui-disabled:hover': {
+		background:
+			'linear-gradient(45deg, color-mix(in srgb, #6320de 24%, transparent) 0%, color-mix(in srgb, #534fff 24%, transparent) 34%, color-mix(in srgb, #15a1f1 24%, transparent) 68%, color-mix(in srgb, #00bdd3 24%, transparent) 100%)',
+		boxShadow: 'none',
+	},
 };
 
 /** Compact gradient icon control (widget + headers). */

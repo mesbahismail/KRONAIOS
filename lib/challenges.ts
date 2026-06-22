@@ -10,7 +10,10 @@ import {
 } from '@/lib/sessionSync';
 import { supabase } from '@/lib/supabaseClient';
 
-export const DAILY_CHALLENGE_TITLE = 'My daily challenge';
+export const DAILY_CHALLENGES_NAME = 'Daily Challenges';
+
+/** Display title for the Daily Challenges feature across the app. */
+export const DAILY_CHALLENGE_TITLE = DAILY_CHALLENGES_NAME;
 
 export const DAILY_CHALLENGE_DESCRIPTION =
 	'Complete your daily quests and earn the rewards you\u2019ve worked for. Small wins today create bigger achievements tomorrow.';
@@ -325,12 +328,17 @@ export async function createDailyChallenge(
 		}
 
 		const challengeDate = input.challenge_date ?? todayDateKey();
-		const { data: existing } = await supabase
+		const { data: existing, error: existingError } = await supabase
 			.from('daily_challenges')
 			.select('id, gift_key')
 			.eq('user_id', user.id)
 			.eq('challenge_date', challengeDate)
 			.order('created_at', { ascending: true });
+
+		if (existingError) {
+			console.warn('[challenges] existing lookup failed', existingError.message);
+			return { ok: false, error: challengeSaveErrorMessage(existingError) };
+		}
 
 		if ((existing?.length ?? 0) >= MAX_DAILY_CHALLENGES) {
 			console.warn('[challenges] max daily goals reached');

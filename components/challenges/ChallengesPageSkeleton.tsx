@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Skeleton, Sheet } from '@mui/joy';
+import { DAILY_CHALLENGE_TITLE } from '@/lib/challenges';
 import { kronaSkeletonSx, kronaWidgetCardSx } from '@/lib/kronaStyles';
 
 function LineSkeleton({
@@ -82,7 +83,7 @@ export default function ChallengesPageSkeleton() {
 				flex: 1,
 			}}
 			aria-busy
-			aria-label="Loading daily challenges"
+			aria-label={`Loading ${DAILY_CHALLENGE_TITLE}`}
 		>
 			<Box sx={{ minWidth: 0 }}>
 				<Box sx={{ mb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>

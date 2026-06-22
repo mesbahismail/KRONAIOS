@@ -5,6 +5,7 @@ import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
 import ChallengesApp from '@/components/challenges/ChallengesApp';
 
 const theme = extendTheme({
@@ -41,7 +42,7 @@ function ChallengesPageContent() {
 					color: 'var(--krona-text)',
 				}}
 			>
-				<Top title="Challenges" />
+				<Top title={DAILY_CHALLENGES_NAME} />
 				<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
 					<ChallengesApp />
 				</Box>
