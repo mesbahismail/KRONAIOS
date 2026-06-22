@@ -247,20 +247,22 @@ export default function ChallengesApp() {
 		setSaving(true);
 		setFormError(null);
 		try {
-			const payload = {
+			const basePayload = {
 				challenge_type: form.challenge_type,
 				target_value: form.target_value,
 				task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
 				repeat_daily: form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
-				...(isEditing ? {} : { gift_key: rewardKey }),
 			};
 
 			const result = isEditing
 				? await withChallengeSaveTimeout(
-						updateDailyChallenge(editingChallenge!.id, payload),
+						updateDailyChallenge(editingChallenge!.id, basePayload),
 						'Saving your goal',
 					)
-				: await withChallengeSaveTimeout(createDailyChallenge(payload), 'Adding your goal');
+				: await withChallengeSaveTimeout(
+						createDailyChallenge({ ...basePayload, gift_key: rewardKey }),
+						'Adding your goal',
+					);
 
 			if (!result.ok) {
 				setFormError(result.error);
