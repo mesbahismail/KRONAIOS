@@ -207,7 +207,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setSelectedFolderProjectId(null);
 	};
 
-	const handleFolderBack = () => {
+	const handleFolderBack = (event?: React.MouseEvent) => {
+		event?.preventDefault();
+		event?.stopPropagation();
 		setSelectedFolderProjectId(null);
 	};
 
@@ -576,7 +578,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								<IconButton
 									size="sm"
 									aria-label="Back to projects"
-									onClick={handleFolderBack}
+									onClick={(event) => handleFolderBack(event)}
 									sx={kronaSecondaryIconButtonSx}
 								>
 									<ChevronLeft size={18} />
@@ -599,7 +601,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							'My tasks'
 						)
 					}
-					href="/projects"
+					href={selectedFolderProjectId ? undefined : '/projects'}
 					actions={
 						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
 							<TaskFolderFilterButton
