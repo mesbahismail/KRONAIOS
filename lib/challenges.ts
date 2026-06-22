@@ -3,6 +3,11 @@ import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
 import { isVacationModeActive } from '@/lib/vacationMode';
 import type { ChallengeGift } from '@/lib/challengeGifts';
 import { getChallengeGift } from '@/lib/challengeGifts';
+import {
+	fetchMergedSessionsInRange,
+	readInProgressWorkSeconds,
+	sessionCompletionDateKey,
+} from '@/lib/sessionSync';
 import { supabase } from '@/lib/supabaseClient';
 
 export const DAILY_CHALLENGE_TITLE = 'My daily challenge';
@@ -179,21 +184,17 @@ function computeTaskProgressFromTasks(
 }
 
 async function computeFocusProgress(userId: string, dateKey: string): Promise<number> {
-	const start = dayjs(dateKey).startOf('day').toISOString();
-	const end = dayjs(dateKey).endOf('day').toISOString();
+	const startIso = dayjs(dateKey).startOf('day').toISOString();
+	const rows = await fetchMergedSessionsInRange(userId, startIso);
 
-	const { data: sessions } = await supabase
-		.from('sessions')
-		.select('duration_seconds, session_kind, started_at')
-		.eq('user_id', userId)
-		.eq('session_kind', 'work')
-		.gte('started_at', start)
-		.lte('started_at', end);
+	let totalSeconds = 0;
+	for (const row of rows) {
+		if (row.session_kind !== 'work') continue;
+		if (sessionCompletionDateKey(row) !== dateKey) continue;
+		totalSeconds += Number(row.duration_seconds ?? 0);
+	}
 
-	const totalSeconds = (sessions ?? []).reduce(
-		(sum, row) => sum + Number(row.duration_seconds ?? 0),
-		0,
-	);
+	totalSeconds += readInProgressWorkSeconds();
 	return Math.floor(totalSeconds / 60);
 }
 

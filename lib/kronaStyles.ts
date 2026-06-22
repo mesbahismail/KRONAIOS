@@ -572,6 +572,21 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
 };
 
+/** Active / selected state for secondary toggle icon buttons (folder filter, repeatable, etc.). */
+export const kronaToggleIconButtonActiveSx: SxProps = {
+	color: '#fff',
+	borderColor: 'color-mix(in srgb, #534fff 55%, transparent)',
+	bgcolor: 'color-mix(in srgb, #534fff 28%, transparent)',
+	'&:hover': {
+		bgcolor: 'color-mix(in srgb, #534fff 36%, transparent)',
+	},
+};
+
+export const kronaToggleIconButtonSx = (active: boolean): SxProps => ({
+	...kronaSecondaryIconButtonSx,
+	...(active ? kronaToggleIconButtonActiveSx : {}),
+});
+
 /** Nav bar timer transport controls and matching header icon actions (e.g. feedback). */
 export const kronaNavTimerControlSx: SxProps = {
 	...kronaSecondaryIconButtonSx,

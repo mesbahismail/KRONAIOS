@@ -723,7 +723,12 @@ export default function ChallengesApp() {
 							value={
 								form.challenge_type === 'tasks'
 									? String(form.target_value)
-									: String(Math.max(1, Math.round(form.target_value / 60)))
+									: String(
+											Math.max(
+												0.5,
+												Math.round((form.target_value / 60) * 10) / 10,
+											),
+										)
 							}
 							slotProps={{
 								input: {
@@ -732,11 +737,17 @@ export default function ChallengesApp() {
 								},
 							}}
 							onChange={(e) => {
-								const raw = Math.max(1, Number(e.target.value) || 1);
+								const raw = Number(e.target.value);
+								const safe =
+									form.challenge_type === 'tasks'
+										? Math.max(1, Math.round(raw) || 1)
+										: Math.max(0.5, raw || 0.5);
 								setForm((prev) => ({
 									...prev,
 									target_value:
-										prev.challenge_type === 'tasks' ? raw : Math.round(raw * 60),
+										prev.challenge_type === 'tasks'
+											? safe
+											: Math.round(safe * 60),
 								}));
 							}}
 							sx={kronaInputSx}

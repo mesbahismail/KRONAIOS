@@ -64,15 +64,28 @@ function buildWeekDayTotalsFromStats(
 	last7Days: Array<{ key: string; work: number; rest: number }>,
 ): Map<string, SessionDayTotals> {
 	const byDate = new Map<string, SessionDayTotals>();
-	for (let i = 0; i < last7Days.length; i += 1) {
-		const day = last7Days[i]!;
-		const inProgress = i === 0 ? readInProgressWorkSeconds() : 0;
+	for (const day of last7Days) {
 		byDate.set(day.key, {
-			workSeconds: day.work + inProgress,
+			workSeconds: day.work,
 			restSeconds: day.rest,
 		});
 	}
 	return byDate;
+}
+
+function mergeSessionDayTotals(
+	primary: Map<string, SessionDayTotals>,
+	secondary: Map<string, SessionDayTotals>,
+): Map<string, SessionDayTotals> {
+	const merged = new Map(primary);
+	for (const [key, totals] of secondary) {
+		const existing = merged.get(key) ?? { workSeconds: 0, restSeconds: 0 };
+		merged.set(key, {
+			workSeconds: Math.max(existing.workSeconds, totals.workSeconds),
+			restSeconds: Math.max(existing.restSeconds, totals.restSeconds),
+		});
+	}
+	return merged;
 }
 
 function buildChartDays(
@@ -220,7 +233,7 @@ function WorkHoursChart({
 }
 
 export default function App() {
-	const { active: vacationActive } = useVacationMode();
+	const { active: vacationActive, loading: vacationLoading } = useVacationMode();
 	const { last7Days } = usePomodoroStats();
 	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
 	const [metrics, setMetrics] = React.useState({
@@ -249,6 +262,8 @@ export default function App() {
 
 	const loadMetrics = React.useCallback(async () => {
 		try {
+			if (vacationLoading) return;
+
 			if (vacationActive) {
 				setMetrics({
 					totalWorkHours: 0,
@@ -283,14 +298,16 @@ export default function App() {
 				startIso,
 			);
 
+			const sessionByDate = buildSessionDayTotals(effectiveSessionRows);
 			let byDate =
 				selectedPeriod === 'week'
-					? buildWeekDayTotalsFromStats(last7Days)
-					: buildSessionDayTotals(effectiveSessionRows);
+					? mergeSessionDayTotals(
+							buildWeekDayTotalsFromStats(last7Days),
+							sessionByDate,
+						)
+					: sessionByDate;
 
-			if (selectedPeriod !== 'week') {
-				applyInProgressWorkToDayTotals(byDate);
-			}
+			applyInProgressWorkToDayTotals(byDate);
 
 			const { data: taskSessionRows } = await supabase
 				.from('sessions')
@@ -453,7 +470,7 @@ export default function App() {
 		} catch (error) {
 			console.warn('[performance] loadMetrics failed:', error);
 		}
-	}, [last7Days, selectedPeriod, vacationActive]);
+	}, [last7Days, selectedPeriod, vacationActive, vacationLoading]);
 
 	React.useEffect(() => {
 		void loadMetrics();
@@ -461,12 +478,14 @@ export default function App() {
 		const onPageShow = (e: PageTransitionEvent) => {
 			if (e.persisted) void loadMetrics();
 		};
+		const interval = window.setInterval(refresh, 30_000);
 		window.addEventListener('krona:sessions-updated', refresh);
 		window.addEventListener('krona:tasks-updated', refresh);
 		window.addEventListener('krona:vacation-updated', refresh);
 		window.addEventListener('focus', refresh);
 		window.addEventListener('pageshow', onPageShow);
 		return () => {
+			window.clearInterval(interval);
 			window.removeEventListener('krona:sessions-updated', refresh);
 			window.removeEventListener('krona:tasks-updated', refresh);
 			window.removeEventListener('krona:vacation-updated', refresh);

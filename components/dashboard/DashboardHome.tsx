@@ -26,6 +26,8 @@ import {
 	Clock3,
 	ClipboardList,
 	X,
+	Folder,
+	ChevronLeft,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
@@ -52,6 +54,7 @@ import {
 	kronaModalDialogSx,
 	kronaModalCloseButtonSx,
 	kronaMetaDotSx,
+	kronaTitleSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
 } from '@/lib/kronaStyles';
@@ -73,6 +76,7 @@ import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutC
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
+import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -88,6 +92,8 @@ function greetingPrefix() {
 }
 
 const cardSx = kronaWidgetCardSx;
+
+const UNASSIGNED_FOLDER_ID = '__unassigned__';
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
@@ -126,12 +132,54 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		assignedHours?: string;
 		deadline?: string;
 	}>({});
+	const [folderBrowseOpen, setFolderBrowseOpen] = React.useState(false);
+	const [selectedFolderProjectId, setSelectedFolderProjectId] = React.useState<
+		string | null
+	>(null);
+
+	const folderEntries = React.useMemo(() => {
+		const search = taskSearch.trim().toLowerCase();
+		const entries = projects.map((p) => {
+			const projectTasks = sortedTasks.filter((t) => t.projectId === p.id);
+			return {
+				id: p.id,
+				name: p.name,
+				taskCount: projectTasks.length,
+				activeCount: projectTasks.filter((t) => !isDashboardTaskDone(t.status))
+					.length,
+			};
+		});
+		const unassignedTasks = sortedTasks.filter((t) => !t.projectId);
+		if (unassignedTasks.length > 0) {
+			entries.push({
+				id: UNASSIGNED_FOLDER_ID,
+				name: 'Unassigned',
+				taskCount: unassignedTasks.length,
+				activeCount: unassignedTasks.filter((t) => !isDashboardTaskDone(t.status))
+					.length,
+			});
+		}
+		entries.sort((a, b) => a.name.localeCompare(b.name));
+		if (!search) return entries;
+		return entries.filter((entry) => entry.name.toLowerCase().includes(search));
+	}, [projects, sortedTasks, taskSearch]);
+
+	const scopedTasks = React.useMemo(() => {
+		if (!folderBrowseOpen || selectedFolderProjectId === null) {
+			return sortedTasks;
+		}
+		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) {
+			return sortedTasks.filter((t) => !t.projectId);
+		}
+		return sortedTasks.filter((t) => t.projectId === selectedFolderProjectId);
+	}, [folderBrowseOpen, selectedFolderProjectId, sortedTasks]);
+
 	const filteredTasks = React.useMemo(
 		() =>
-			sortedTasks.filter((t) =>
+			scopedTasks.filter((t) =>
 				t.name.toLowerCase().includes(taskSearch.trim().toLowerCase()),
 			),
-		[sortedTasks, taskSearch],
+		[scopedTasks, taskSearch],
 	);
 	const activeTasks = React.useMemo(
 		() => filteredTasks.filter((t) => !isDashboardTaskDone(t.status)),
@@ -142,6 +190,105 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		[filteredTasks],
 	);
 	const hasTasks = activeTasks.length > 0 || doneTasks.length > 0;
+
+	const selectedFolderName = React.useMemo(() => {
+		if (!selectedFolderProjectId) return null;
+		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) return 'Unassigned';
+		return projects.find((p) => p.id === selectedFolderProjectId)?.name ?? 'Project';
+	}, [projects, selectedFolderProjectId]);
+
+	const handleFolderFilterToggle = () => {
+		if (folderBrowseOpen) {
+			setFolderBrowseOpen(false);
+			setSelectedFolderProjectId(null);
+			return;
+		}
+		setFolderBrowseOpen(true);
+		setSelectedFolderProjectId(null);
+	};
+
+	const handleFolderBack = () => {
+		setSelectedFolderProjectId(null);
+	};
+
+	const openAddTask = () => {
+		if (
+			selectedFolderProjectId &&
+			selectedFolderProjectId !== UNASSIGNED_FOLDER_ID
+		) {
+			setNewTaskProjectId(selectedFolderProjectId);
+		}
+		setAddOpen(true);
+	};
+
+	const renderFolderRow = (entry: {
+		id: string;
+		name: string;
+		taskCount: number;
+		activeCount: number;
+	}) => (
+		<Box
+			key={entry.id}
+			onClick={() => setSelectedFolderProjectId(entry.id)}
+			sx={{
+				...kronaWidgetListItemSx,
+				borderRadius: '14px',
+				border: '1px solid var(--krona-surface-border)',
+				p: 1.25,
+				cursor: 'pointer',
+				bgcolor: 'var(--krona-widget-bg)',
+				'&:hover': {
+					bgcolor: 'var(--krona-widget-list-item-hover)',
+				},
+			}}
+		>
+			<Box
+				sx={{
+					display: 'flex',
+					gap: 1.5,
+					alignItems: 'center',
+					minWidth: 0,
+				}}
+			>
+				<Box
+					sx={{
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						width: 32,
+						height: 32,
+						borderRadius: '10px',
+						flexShrink: 0,
+						bgcolor: 'color-mix(in srgb, #534fff 22%, transparent)',
+						color: '#fff',
+					}}
+				>
+					<Folder size={16} aria-hidden />
+				</Box>
+				<Box sx={{ minWidth: 0, flex: 1 }}>
+					<Typography
+						level="body-sm"
+						sx={{
+							fontWeight: 600,
+							color: 'var(--krona-text)',
+							overflow: 'hidden',
+							textOverflow: 'ellipsis',
+							whiteSpace: 'nowrap',
+						}}
+					>
+						{entry.name}
+					</Typography>
+					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+						{entry.activeCount > 0
+							? `${entry.activeCount} active · ${entry.taskCount} total`
+							: entry.taskCount === 0
+								? 'No tasks'
+								: `${entry.taskCount} task${entry.taskCount === 1 ? '' : 's'}`}
+					</Typography>
+				</Box>
+			</Box>
+		</Box>
+	);
 
 	const renderTaskRow = (task: DashboardTask) => {
 		const isDone = isDashboardTaskDone(task.status);
@@ -423,10 +570,42 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			>
 				<DashboardWidgetHeader
 					widgetId="tasks"
-					title="My tasks"
+					title={
+						selectedFolderProjectId && selectedFolderName ? (
+							<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+								<IconButton
+									size="sm"
+									aria-label="Back to projects"
+									onClick={handleFolderBack}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<ChevronLeft size={18} />
+								</IconButton>
+								<Typography
+									level="title-md"
+									sx={{
+										...kronaTitleSx,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{selectedFolderName}
+								</Typography>
+							</Box>
+						) : folderBrowseOpen ? (
+							'Projects'
+						) : (
+							'My tasks'
+						)
+					}
 					href="/projects"
 					actions={
 						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+							<TaskFolderFilterButton
+								active={folderBrowseOpen}
+								onToggle={handleFolderFilterToggle}
+							/>
 							<RepeatableTaskToggleButton
 								active={newTaskRepeatable}
 								onToggle={() => setNewTaskRepeatable((prev) => !prev)}
@@ -434,7 +613,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<IconButton
 								size="sm"
 								aria-label="Add task"
-								onClick={() => setAddOpen(true)}
+								onClick={openAddTask}
 								sx={kronaPrimaryIconButtonSx}
 							>
 								<Plus size={18} />
@@ -443,21 +622,27 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					}
 				/>
 				<KronaSearchCreateToolbar
-					searchPlaceholder={kronaPlaceholders.search.tasks}
+					searchPlaceholder={
+						folderBrowseOpen && !selectedFolderProjectId
+							? kronaPlaceholders.search.projects
+							: kronaPlaceholders.search.tasks
+					}
 					searchValue={taskSearch}
 					onSearchChange={setTaskSearch}
 					sx={{ mb: 3, gap: 2, flexShrink: 0 }}
 					endSlot={
-						<Select
-							value={sortBy}
-							onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
-							sx={{ ...kronaDropdownControlSx, minWidth: 130 }}
-						>
-							<Option value="newest">Newest</Option>
-							<Option value="oldest">Oldest</Option>
-							<Option value="name">Name</Option>
-							<Option value="timeWorked">Time worked</Option>
-						</Select>
+						folderBrowseOpen && !selectedFolderProjectId ? null : (
+							<Select
+								value={sortBy}
+								onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
+								sx={{ ...kronaDropdownControlSx, minWidth: 130 }}
+							>
+								<Option value="newest">Newest</Option>
+								<Option value="oldest">Oldest</Option>
+								<Option value="name">Name</Option>
+								<Option value="timeWorked">Time worked</Option>
+							</Select>
+						)
 					}
 				/>
 				<DashboardWidgetScrollArea
@@ -465,6 +650,39 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				>
 					{tasksLoading ? (
 						<TaskListSkeleton />
+					) : folderBrowseOpen && !selectedFolderProjectId ? (
+						folderEntries.length === 0 ? (
+							<Box
+								sx={{
+									flex: 1,
+									display: 'flex',
+									flexDirection: 'column',
+									alignItems: 'center',
+									justifyContent: 'center',
+									textAlign: 'center',
+									gap: 1.5,
+									py: 2,
+								}}
+							>
+								<Folder
+									size={48}
+									strokeWidth={1.25}
+									color="var(--krona-text)"
+									style={{ opacity: 0.48 }}
+									aria-hidden
+								/>
+								<Typography
+									level="body-sm"
+									sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
+								>
+									{projects.length === 0
+										? 'No projects yet. Create one when adding a task.'
+										: 'No projects match your search.'}
+								</Typography>
+							</Box>
+						) : (
+							folderEntries.map(renderFolderRow)
+						)
 					) : !hasTasks ? (
 						<Box
 							sx={{
@@ -488,7 +706,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}>
 								No tasks yet. Add one to track time and stay on top of your work.
 							</Typography>
-							<Button size="sm" onClick={() => setAddOpen(true)} sx={kronaPrimaryButtonSx}>
+							<Button size="sm" onClick={openAddTask} sx={kronaPrimaryButtonSx}>
 								Add task
 							</Button>
 						</Box>

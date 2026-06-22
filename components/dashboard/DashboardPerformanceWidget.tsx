@@ -20,6 +20,7 @@ import {
 	computeWorkTrendVsPreviousDay,
 } from '@/lib/performanceMetrics';
 import { formatDecimalHours } from '@/lib/taskTime';
+import { readInProgressWorkSeconds } from '@/lib/sessionSync';
 
 const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
 const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
@@ -29,7 +30,13 @@ export default function DashboardPerformanceWidget() {
 	const { last7Days } = usePomodoroStats();
 
 	const avgHours = React.useMemo(() => {
-		return formatDecimalHours(computeAvgDailyWorkHours(last7Days));
+		const days = Array.isArray(last7Days) ? last7Days : [];
+		const inProgress = readInProgressWorkSeconds();
+		const totalWorkSec = days.reduce(
+			(s, d, i) => s + (d.work || 0) + (i === 0 ? inProgress : 0),
+			0,
+		);
+		return formatDecimalHours(totalWorkSec / 7 / 3600);
 	}, [last7Days]);
 
 	const trend = React.useMemo(
@@ -39,7 +46,9 @@ export default function DashboardPerformanceWidget() {
 
 	const hasData = React.useMemo(() => {
 		const days = Array.isArray(last7Days) ? last7Days : [];
-		return days.some((d) => (d.work || 0) > 0);
+		return (
+			days.some((d) => (d.work || 0) > 0) || readInProgressWorkSeconds() > 0
+		);
 	}, [last7Days]);
 
 	return (

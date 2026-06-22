@@ -215,14 +215,25 @@ export function readInProgressWorkSeconds(): number {
 			mode?: string;
 			remaining?: number;
 			periodEndAt?: number | null;
+			workStartedAt?: number | null;
 		};
 		if (!state.running || state.mode !== 'work') return 0;
+
+		if (
+			typeof state.workStartedAt === 'number' &&
+			Number.isFinite(state.workStartedAt)
+		) {
+			return Math.max(0, Math.floor((Date.now() - state.workStartedAt) / 1000));
+		}
 
 		const configRaw = window.localStorage.getItem('krona:pomodoro-config');
 		const config = configRaw
 			? (JSON.parse(configRaw) as { work?: number })
 			: null;
-		const workPeriodSeconds = Number(config?.work) || 25 * 60;
+		const workPeriodSeconds =
+			Number.isFinite(Number(config?.work)) && Number(config?.work) >= 60
+				? Number(config!.work)
+				: 25 * 60;
 
 		if (typeof state.periodEndAt === 'number' && Number.isFinite(state.periodEndAt)) {
 			const remaining = Math.max(

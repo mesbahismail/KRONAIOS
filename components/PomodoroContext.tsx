@@ -177,6 +177,7 @@ export const PomodoroProvider = ({
 	const remainingRef = useRef(remaining);
 	const workCycleCountRef = useRef(workCycleCount);
 	const autoAdvanceRef = useRef(readPomodoroPreferences().autoAdvance);
+	const workPeriodEndHandledRef = useRef(false);
 
 	useEffect(() => {
 		autoAdvanceRef.current = readPomodoroPreferences().autoAdvance;
@@ -385,13 +386,19 @@ export const PomodoroProvider = ({
 		try {
 			const saved = localStorage.getItem('pomodoro_state');
 			if (saved) {
-				const { remaining: r, mode: m, running: wasRunning, periodEndAt } =
-					JSON.parse(saved) as {
-						remaining?: number;
-						mode?: string;
-						running?: boolean;
-						periodEndAt?: number | null;
-					};
+				const {
+					remaining: r,
+					mode: m,
+					running: wasRunning,
+					periodEndAt,
+					workStartedAt,
+				} = JSON.parse(saved) as {
+					remaining?: number;
+					mode?: string;
+					running?: boolean;
+					periodEndAt?: number | null;
+					workStartedAt?: number | null;
+				};
 				const restoredMode: 'work' | 'break' | 'longBreak' =
 					m === 'break' || m === 'longBreak' ? m : 'work';
 				const maxForMode = secondsForMode(restoredMode, durations);
@@ -416,13 +423,22 @@ export const PomodoroProvider = ({
 						isFinite(restoredRemaining) && restoredRemaining > 0
 							? Math.min(maxForMode, restoredRemaining)
 							: maxForMode;
+					shouldRun = Boolean(wasRunning);
 				}
 
 				setModeState(restoredMode);
 				setRemaining(clampedRemaining);
 				setRunning(shouldRun);
-				if (shouldRun && restoredMode === 'work' && !activeStartAtRef.current) {
-					activeStartAtRef.current = Date.now();
+				if (shouldRun && restoredMode === 'work') {
+					if (
+						typeof workStartedAt === 'number' &&
+						Number.isFinite(workStartedAt)
+					) {
+						activeStartAtRef.current = workStartedAt;
+					} else {
+						const elapsed = Math.max(0, maxForMode - clampedRemaining);
+						activeStartAtRef.current = Date.now() - elapsed * 1000;
+					}
 				}
 			} else {
 				setRemaining(secondsForMode('work', durations));
@@ -486,6 +502,8 @@ export const PomodoroProvider = ({
 				mode,
 				running,
 				periodEndAt: periodEndAtRef.current,
+				workStartedAt:
+					running && mode === 'work' ? activeStartAtRef.current : null,
 			}),
 		);
 	}, [remaining, mode, running]);
@@ -513,7 +531,12 @@ export const PomodoroProvider = ({
 	}, [syncRemainingFromDeadline]);
 
 	useEffect(() => {
-		if (remaining > 0) return;
+		if (remaining > 0) {
+			workPeriodEndHandledRef.current = false;
+			return;
+		}
+		if (workPeriodEndHandledRef.current) return;
+		workPeriodEndHandledRef.current = true;
 
 		const currentDurations = durationsRef.current;
 		const shouldAutoAdvance = autoAdvanceRef.current;
@@ -529,9 +552,13 @@ export const PomodoroProvider = ({
 		);
 
 		if (modeRef.current === 'work') {
-			const finishedDuration = currentDurations.work;
-			flushActiveWork(finishedDuration);
-			recordWorkSession(finishedDuration);
+			// Record only elapsed work since start/resume — never the full period again
+			// (pauses already flushed partial sessions; overriding with full period inflated totals).
+			if (activeStartAtRef.current) {
+				flushActiveWork();
+			} else {
+				recordWorkSession(currentDurations.work);
+			}
 
 			const wc = workCycleCountRef.current;
 			const nextMode = (wc + 1) % 4 === 0 ? 'longBreak' : 'break';
