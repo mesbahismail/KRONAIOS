@@ -101,8 +101,11 @@ export async function loadDashboardBundle(
 			.eq('user_id', userId)
 			.order('due_date', { ascending: true, nullsFirst: false })
 			.limit(REMINDERS_LIMIT),
-		fetchUserRoutineRows(userId),
-		fetchDailyChallenges({ userId, dateKey: todayKey }),
+		fetchUserRoutineRows(userId, supabase).catch((error) => {
+			console.warn('[dashboard] routine load failed', error);
+			return [];
+		}),
+		fetchDailyChallenges({ userId, dateKey: todayKey, supabase }),
 	]);
 
 	const projects = (projectRes.data || []).map((p) => ({ id: p.id, name: p.name }));
@@ -124,7 +127,7 @@ export async function loadDashboardBundle(
 	let challenges = challengesInitial;
 	if (options?.syncChallenges) {
 		await syncDailyChallengeProgress(todayKey, { userId });
-		challenges = await fetchDailyChallenges({ userId, dateKey: todayKey });
+		challenges = await fetchDailyChallenges({ userId, dateKey: todayKey, supabase });
 	}
 
 	const tasksFinishedToday = countTasksFinishedOnDay(

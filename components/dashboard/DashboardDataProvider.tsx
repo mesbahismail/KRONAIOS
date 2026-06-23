@@ -36,6 +36,26 @@ const DashboardDataContext = React.createContext<DashboardDataState | null>(null
 const FOCUS_REFETCH_DEBOUNCE_MS = 800;
 let focusRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
+const EMPTY_PROJECTS: DashboardProject[] = [];
+const EMPTY_TASKS: DashboardTask[] = [];
+const EMPTY_NOTES: NoteRow[] = [];
+const EMPTY_REMINDERS: DashboardReminderRow[] = [];
+const EMPTY_ROUTINE: RoutineItem[] = [];
+const EMPTY_CHALLENGES: DailyChallenge[] = [];
+
+function normalizeDashboardBundle(raw: DashboardBundle): DashboardBundle {
+	return {
+		...raw,
+		tasks: raw.tasks.map((task) => ({
+			...task,
+			createdAt:
+				task.createdAt instanceof Date
+					? task.createdAt
+					: new Date(task.createdAt as unknown as string),
+		})),
+	};
+}
+
 export function useDashboardData(): DashboardDataState {
 	const ctx = React.useContext(DashboardDataContext);
 	if (!ctx) {
@@ -55,7 +75,7 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 	const pendingRefetchRef = React.useRef(false);
 
 	const applyBundle = React.useCallback((next: DashboardBundle) => {
-		setBundle(next);
+		setBundle(normalizeDashboardBundle(next));
 	}, []);
 
 	const refetch = React.useCallback(async (_key: DashboardDataKey = 'all') => {
@@ -66,11 +86,14 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		loadingRef.current = true;
 		try {
 			const res = await fetch('/api/dashboard', { credentials: 'same-origin' });
-			if (!res.ok) return;
+			if (!res.ok) {
+				console.warn('[dashboard] fetch failed', res.status, res.statusText);
+				return;
+			}
 			const data = (await res.json()) as DashboardBundle;
 			applyBundle(data);
-		} catch {
-			/* ignore */
+		} catch (error) {
+			console.warn('[dashboard] fetch error', error);
 		} finally {
 			loadingRef.current = false;
 			setLoading(false);
@@ -122,12 +145,12 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		() => ({
 			userId: bundle?.userId ?? null,
 			firstName: bundle?.firstName ?? null,
-			projects: bundle?.projects ?? [],
-			tasks: bundle?.tasks ?? [],
-			notes: bundle?.notes ?? [],
-			reminders: bundle?.reminders ?? [],
-			routine: bundle?.routine ?? [],
-			challenges: bundle?.challenges ?? [],
+			projects: bundle?.projects ?? EMPTY_PROJECTS,
+			tasks: bundle?.tasks ?? EMPTY_TASKS,
+			notes: bundle?.notes ?? EMPTY_NOTES,
+			reminders: bundle?.reminders ?? EMPTY_REMINDERS,
+			routine: bundle?.routine ?? EMPTY_ROUTINE,
+			challenges: bundle?.challenges ?? EMPTY_CHALLENGES,
 			challengeProgress: bundle?.challengeProgress ?? 0,
 			tasksFinishedToday: bundle?.tasksFinishedToday ?? 0,
 			loading,

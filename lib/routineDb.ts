@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
 	sortRoutineItemsByTime,
 	timeToMinutes,
@@ -120,8 +121,12 @@ export function getRoutineRowsForDay(rows: RoutineDbRow[], day: number): Routine
 	return rows.filter((r) => r.day_of_week === null);
 }
 
-export async function fetchUserRoutineRows(userId: string): Promise<RoutineDbRow[]> {
-	const { data, error } = await supabase
+export async function fetchUserRoutineRows(
+	userId: string,
+	client?: SupabaseClient,
+): Promise<RoutineDbRow[]> {
+	const db = client ?? supabase;
+	const { data, error } = await db
 		.from('routine')
 		.select('activity_name, activity_start_time, activity_end_time, day_of_week')
 		.eq('user_id', userId)

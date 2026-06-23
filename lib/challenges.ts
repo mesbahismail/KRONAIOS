@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import dayjs from 'dayjs';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
 import { isVacationModeActive } from '@/lib/vacationMode';
@@ -209,16 +210,18 @@ export async function fetchDailyChallenges(options?: {
 	dateKey?: string;
 	includeArchived?: boolean;
 	userId?: string;
+	supabase?: SupabaseClient;
 }): Promise<DailyChallenge[]> {
 	const dateKey = options?.dateKey ?? todayDateKey();
+	const db = options?.supabase ?? supabase;
 	let userId = options?.userId;
 	if (!userId) {
-		const { data: userRes } = await supabase.auth.getUser();
+		const { data: userRes } = await db.auth.getUser();
 		if (!userRes.user) return [];
 		userId = userRes.user.id;
 	}
 
-	let query = supabase
+	let query = db
 		.from('daily_challenges')
 		.select('*')
 		.eq('user_id', userId)
