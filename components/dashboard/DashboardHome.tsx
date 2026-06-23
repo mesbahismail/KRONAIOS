@@ -61,7 +61,7 @@ import {
 import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
-import { showKronaSuccess } from '@/lib/kronaToast';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
 	formatDecimalHours,
 } from '@/lib/taskTime';
@@ -213,7 +213,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	};
 
 	const openAddTask = () => {
-		if (
+		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) {
+			setNewTaskProjectId(null);
+		} else if (
 			selectedFolderProjectId &&
 			selectedFolderProjectId !== UNASSIGNED_FOLDER_ID
 		) {
@@ -551,6 +553,14 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		if (id) {
 			setAddOpen(false);
 			resetTaskForm();
+			if (folderBrowseOpen && !selectedFolderProjectId) {
+				setSelectedFolderProjectId(
+					projectId ? projectId : UNASSIGNED_FOLDER_ID,
+				);
+			}
+			showKronaSuccess('Task added.');
+		} else {
+			showKronaError('Could not create task. Please try again.');
 		}
 	};
 

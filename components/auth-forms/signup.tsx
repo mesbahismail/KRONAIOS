@@ -10,7 +10,9 @@ import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { isStrongPassword } from '@/lib/passwordPolicy';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
+import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 interface SignUpProps {
 	allowEmail: boolean;
@@ -134,6 +136,7 @@ export default function SignUp(props: SignUpProps) {
 							<FieldLabel>{'Password'}</FieldLabel>
 							<Input
 								autoComplete="new-password"
+								disabled={isCreating}
 								id="password"
 								name="password"
 								placeholder={kronaPlaceholders.auth.passwordMask}
@@ -142,6 +145,7 @@ export default function SignUp(props: SignUpProps) {
 								value={password}
 								onChange={(e) => setPassword(e.target.value)}
 							/>
+							<PasswordGuidelines password={password} />
 						</Field>
 					</FieldSet>
 					<Button
@@ -153,7 +157,7 @@ export default function SignUp(props: SignUpProps) {
 							!lastName.trim() ||
 							!email.trim() ||
 							!birthDate ||
-							!password.trim()
+							!isStrongPassword(password)
 						}
 					>
 						{isCreating ? 'Creating account…' : 'Create account'}

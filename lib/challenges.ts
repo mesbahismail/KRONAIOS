@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
 import { isVacationModeActive } from '@/lib/vacationMode';
 import type { ChallengeGift } from '@/lib/challengeGifts';
-import { getChallengeGift } from '@/lib/challengeGifts';
+import { getChallengeGift, PENDING_CHALLENGE_GIFT_KEY } from '@/lib/challengeGifts';
 import {
 	fetchMergedSessionsInRange,
 	readInProgressWorkSeconds,
@@ -44,7 +44,7 @@ export type ChallengeInput = {
 	challenge_type: ChallengeType;
 	target_value: number;
 	task_ids?: string[];
-	gift_key: string;
+	gift_key?: string;
 	challenge_date?: string;
 	repeat_daily?: boolean;
 };
@@ -148,7 +148,9 @@ export function todayRewardGiftKey(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): string | null {
-	return getTodayChallenges(challenges, dateKey)[0]?.gift_key ?? null;
+	const key = getTodayChallenges(challenges, dateKey)[0]?.gift_key ?? null;
+	if (!key || key === PENDING_CHALLENGE_GIFT_KEY) return null;
+	return key;
 }
 
 export function allTodayGoalsCompleted(
@@ -349,7 +351,11 @@ export async function createDailyChallenge(
 		}
 
 		const inheritedGift = existing?.[0]?.gift_key;
-		const giftKey = input.gift_key || inheritedGift || 'coffee';
+		const giftKey =
+			input.gift_key ||
+			(inheritedGift && inheritedGift !== PENDING_CHALLENGE_GIFT_KEY
+				? inheritedGift
+				: PENDING_CHALLENGE_GIFT_KEY);
 
 		const payload = {
 			user_id: user.id,

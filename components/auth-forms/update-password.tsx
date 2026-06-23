@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -10,7 +11,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { isStrongPassword } from '@/lib/passwordPolicy';
 import { updatePassword } from '@/utils/auth-helpers/server';
+import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 interface UpdatePasswordProps {
 	redirectMethod: string;
@@ -19,7 +22,10 @@ interface UpdatePasswordProps {
 export default function UpdatePassword({
 	redirectMethod,
 }: UpdatePasswordProps) {
+	void redirectMethod;
 	const router = useRouter();
+	const [password, setPassword] = React.useState('');
+	const [passwordConfirm, setPasswordConfirm] = React.useState('');
 
 	const { mutate: submit, isPending } = useMutation({
 		mutationFn: updatePassword,
@@ -52,27 +58,40 @@ export default function UpdatePassword({
 					<Field>
 						<FieldLabel>{'New Password'}</FieldLabel>
 						<Input
-							autoComplete="password"
+							autoComplete="new-password"
 							id="password"
 							name="password"
 							placeholder={kronaPlaceholders.auth.passwordMask}
 							required
 							type="password"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
 						/>
+						<PasswordGuidelines password={password} />
 					</Field>
 					<Field>
 						<FieldLabel>{'Confirm New Password'}</FieldLabel>
 						<Input
-							autoComplete="password"
+							autoComplete="new-password"
 							id="passwordConfirm"
 							name="passwordConfirm"
 							placeholder={kronaPlaceholders.auth.passwordMask}
 							required
 							type="password"
+							value={passwordConfirm}
+							onChange={(e) => setPasswordConfirm(e.target.value)}
 						/>
 					</Field>
 				</FieldSet>
-				<Button disabled={isPending} type="submit" variant="krona">
+				<Button
+					disabled={
+						isPending ||
+						!isStrongPassword(password) ||
+						password !== passwordConfirm
+					}
+					type="submit"
+					variant="krona"
+				>
 					{'Update Password'}
 				</Button>
 			</FieldGroup>

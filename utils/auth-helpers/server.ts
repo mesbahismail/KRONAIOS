@@ -6,6 +6,7 @@ import { createClient } from '@/utils/supabase/server';
 import { getURL, getErrorRedirect, getStatusRedirect, formatAuthNetworkError } from '@/utils/helpers';
 import { getAuthCallbackURL } from '@/utils/auth-helpers/auth-url';
 import { getAuthTypes } from '@/utils/auth-helpers/settings';
+import { validateStrongPassword } from '@/lib/passwordPolicy';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
 	const regex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
@@ -210,8 +211,9 @@ export async function signUpStep1(formData: FormData): Promise<{
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
 		return { type: 'error', message: 'Birth date format is invalid.' };
 	}
-	if (!password || password.length < 6) {
-		return { type: 'error', message: 'Password must be at least 6 characters.' };
+	const passwordError = validateStrongPassword(password);
+	if (passwordError) {
+		return { type: 'error', message: passwordError };
 	}
 
 	try {
@@ -457,12 +459,16 @@ export async function updatePassword(
 	const password = String(formData.get('password')).trim();
 	const passwordConfirm = String(formData.get('passwordConfirm')).trim();
 
-	// Check that the password and confirmation match
 	if (password !== passwordConfirm) {
 		return {
 			message: 'Your password could not be updated. Passwords do not match.',
 			type: 'error',
 		};
+	}
+
+	const passwordError = validateStrongPassword(password);
+	if (passwordError) {
+		return { type: 'error', message: passwordError };
 	}
 
 	const supabase = await createClient();

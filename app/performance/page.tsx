@@ -139,7 +139,7 @@ function buildChartDays(
 			});
 			return {
 				label: mStart.format('MMM'),
-				workHours: Number(formatDecimalHours(workSeconds / 3600)),
+				workHours: workSeconds / 3600,
 			};
 		});
 	}
@@ -154,7 +154,7 @@ function buildChartDays(
 			}
 			return {
 				label: wStart.format('MMM D'),
-				workHours: Number(formatDecimalHours(workSeconds / 3600)),
+				workHours: workSeconds / 3600,
 			};
 		});
 	}
@@ -166,9 +166,7 @@ function buildChartDays(
 		const entry = byDate.get(key);
 		return {
 			label: period === 'week' ? d.format('ddd') : d.format('D'),
-			workHours: entry
-				? Number(formatDecimalHours(entry.workSeconds / 3600))
-				: 0,
+			workHours: entry ? entry.workSeconds / 3600 : 0,
 		};
 	});
 }
@@ -202,14 +200,15 @@ function WorkHoursChart({
 	days: Array<{ label: string; workHours: number }>;
 	periodLabel: string;
 }) {
+	const barAreaHeight = 200;
 	const max = Math.max(...days.map((d) => d.workHours), 0.25);
 	return (
 		<Box
 			sx={{
 				...kronaWidgetCardSx,
 				p: 3,
-				flex: '1 1 70%',
-				minHeight: 0,
+				flex: '1 1 auto',
+				minHeight: 300,
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -221,42 +220,62 @@ function WorkHoursChart({
 				sx={{
 					display: 'flex',
 					alignItems: 'flex-end',
-					gap: 1,
-					flex: 1,
-					minHeight: 180,
+					gap: { xs: 0.5, sm: 1 },
+					height: barAreaHeight,
+					flexShrink: 0,
 				}}
 			>
-				{days.map((d, i) => (
-					<Box
-						key={`${d.label}-${i}`}
-						sx={{
-							flex: 1,
-							display: 'flex',
-							flexDirection: 'column',
-							alignItems: 'center',
-							gap: 0.75,
-							height: '100%',
-							justifyContent: 'flex-end',
-						}}
-					>
+				{days.map((d, i) => {
+					const labelHeight = 22;
+					const usableHeight = barAreaHeight - labelHeight - 6;
+					const barHeight =
+						d.workHours > 0
+							? Math.max(6, (d.workHours / max) * usableHeight)
+							: 4;
+					return (
 						<Box
+							key={`${d.label}-${i}`}
 							sx={{
-								width: '100%',
-								maxWidth: 48,
-								height: `${Math.max(4, (d.workHours / max) * 100)}%`,
-								borderRadius: '8px',
-								background: 'var(--krona-accent-gradient)',
-								opacity: d.workHours > 0 ? 1 : 0.25,
+								flex: 1,
+								minWidth: 0,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'flex-end',
+								gap: 0.75,
+								height: barAreaHeight,
 							}}
-						/>
-						<Typography
-							level="body-xs"
-							sx={{ color: 'var(--krona-text-muted)', fontSize: 11 }}
 						>
-							{d.label}
-						</Typography>
-					</Box>
-				))}
+							<Box
+								title={
+									d.workHours > 0
+										? `${formatDecimalHours(d.workHours)}h`
+										: 'No focus time'
+								}
+								sx={{
+									width: '100%',
+									maxWidth: 48,
+									height: barHeight,
+									borderRadius: '8px',
+									background: 'var(--krona-accent-gradient)',
+									opacity: d.workHours > 0 ? 1 : 0.3,
+									transition: 'height 0.2s ease',
+								}}
+							/>
+							<Typography
+								level="body-xs"
+								sx={{
+									color: 'var(--krona-text-muted)',
+									fontSize: 11,
+									lineHeight: 1.2,
+									textAlign: 'center',
+								}}
+							>
+								{d.label}
+							</Typography>
+						</Box>
+					);
+				})}
 			</Box>
 		</Box>
 	);
@@ -588,6 +607,7 @@ export default function App() {
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 2,
+								overflowY: 'auto',
 							}}
 						>
 							<VacationModeBanner />
@@ -605,7 +625,6 @@ export default function App() {
 										xs: '1fr',
 										sm: 'repeat(2, 1fr)',
 										lg: 'repeat(3, 1fr)',
-										xl: 'repeat(5, 1fr)',
 									},
 									gap: 2,
 									flex: '0 0 auto',
@@ -670,58 +689,79 @@ export default function App() {
 										</Box>
 									</Sheet>
 								))}
-							</Box>
-
-							{metrics.taskBreakdown.length > 0 ? (
-								<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, flexShrink: 0 }}>
+								<Sheet
+									sx={{
+										...kronaWidgetCardSx,
+										p: 2.5,
+										height: '100%',
+										display: 'flex',
+										flexDirection: 'column',
+										minHeight: 120,
+									}}
+								>
 									<Typography
-										level="title-sm"
-										sx={{
-											color: 'var(--krona-text)',
-											fontWeight: 600,
-											mb: 1.5,
-										}}
+										level="body-sm"
+										sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
 									>
 										Time by task
 									</Typography>
-									<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-										{metrics.taskBreakdown.map((task) => (
-											<Box
-												key={task.taskId}
-												sx={{
-													display: 'flex',
-													alignItems: 'center',
-													justifyContent: 'space-between',
-													gap: 2,
-												}}
-											>
-												<Typography
-													level="body-sm"
+									{metrics.taskBreakdown.length === 0 ? (
+										<Typography
+											level="body-sm"
+											sx={{ color: 'var(--krona-text-muted)', mt: 1 }}
+										>
+											No task time yet
+										</Typography>
+									) : (
+										<Box
+											sx={{
+												mt: 1,
+												display: 'flex',
+												flexDirection: 'column',
+												gap: 0.75,
+												flex: 1,
+												minHeight: 0,
+												overflowY: 'auto',
+											}}
+										>
+											{metrics.taskBreakdown.map((task) => (
+												<Box
+													key={task.taskId}
 													sx={{
-														color: 'var(--krona-text)',
-														fontWeight: 500,
-														overflow: 'hidden',
-														textOverflow: 'ellipsis',
-														whiteSpace: 'nowrap',
-														minWidth: 0,
+														display: 'flex',
+														alignItems: 'center',
+														justifyContent: 'space-between',
+														gap: 1.5,
 													}}
 												>
-													{task.name}
-												</Typography>
-												<Typography
-													level="body-sm"
-													sx={{
-														color: 'var(--krona-text-muted)',
-														flexShrink: 0,
-													}}
-												>
-													{formatDecimalHours(task.hours)}h
-												</Typography>
-											</Box>
-										))}
-									</Box>
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'var(--krona-text)',
+															fontWeight: 500,
+															overflow: 'hidden',
+															textOverflow: 'ellipsis',
+															whiteSpace: 'nowrap',
+															minWidth: 0,
+														}}
+													>
+														{task.name}
+													</Typography>
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'var(--krona-text-muted)',
+															flexShrink: 0,
+														}}
+													>
+														{formatDecimalHours(task.hours)}h
+													</Typography>
+												</Box>
+											))}
+										</Box>
+									)}
 								</Sheet>
-							) : null}
+							</Box>
 						</Box>
 					</Box>
 				</Box>

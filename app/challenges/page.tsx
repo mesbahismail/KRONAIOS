@@ -1,17 +1,13 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import * as React from 'react';
 import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
 import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import ChallengesApp from '@/components/challenges/ChallengesApp';
 import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
-import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
-
-const ChallengesApp = dynamic(() => import('@/components/challenges/ChallengesApp'), {
-	loading: () => <ChallengesPageSkeleton />,
-});
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -29,7 +25,8 @@ function ChallengesPageContent() {
 		<Box
 			sx={{
 				display: 'flex',
-				minHeight: '100vh',
+				minHeight: '100dvh',
+				height: '100dvh',
 				position: 'relative',
 				overflow: 'hidden',
 			}}
@@ -44,11 +41,21 @@ function ChallengesPageContent() {
 					position: 'relative',
 					zIndex: 1,
 					minWidth: 0,
+					minHeight: 0,
+					overflow: 'hidden',
 					color: 'var(--krona-text)',
 				}}
 			>
 				<Top title={DAILY_CHALLENGES_NAME} />
-				<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						flexDirection: 'column',
+						minHeight: 0,
+						overflow: 'hidden',
+					}}
+				>
 					<ChallengesApp />
 				</Box>
 			</Box>

@@ -1,12 +1,11 @@
 import { supabase } from '@/lib/supabaseClient';
+import { validateStrongPassword } from '@/lib/passwordPolicy';
 
 export type ChangePasswordInput = {
 	currentPassword: string;
 	newPassword: string;
 	confirmPassword: string;
 };
-
-const MIN_PASSWORD_LENGTH = 8;
 
 export function validateChangePassword(input: ChangePasswordInput): string | null {
 	const current = input.currentPassword.trim();
@@ -15,9 +14,8 @@ export function validateChangePassword(input: ChangePasswordInput): string | nul
 
 	if (!current) return 'Enter your current password.';
 	if (!next) return 'Enter a new password.';
-	if (next.length < MIN_PASSWORD_LENGTH) {
-		return `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
-	}
+	const passwordError = validateStrongPassword(next);
+	if (passwordError) return passwordError;
 	if (next !== confirm) return 'New passwords do not match.';
 	if (next === current) {
 		return 'New password must be different from your current password.';

@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useRef } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
@@ -15,10 +15,14 @@ import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { isStrongPassword } from '@/lib/passwordPolicy';
 import { updatePassword } from '@/utils/auth-helpers/server';
+import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 export default function PasswordUpdate() {
 	const formRef = useRef<HTMLFormElement>(null);
+	const [password, setPassword] = useState('');
+	const [passwordConfirm, setPasswordConfirm] = useState('');
 
 	const { mutate: submit, isPending } = useMutation({
 		mutationFn: updatePassword,
@@ -34,6 +38,8 @@ export default function PasswordUpdate() {
 				toast.error(result.message.toString());
 			} else {
 				toast.success(result.message.toString());
+				setPassword('');
+				setPasswordConfirm('');
 				if (formRef.current) {
 					formRef.current.reset();
 				}
@@ -69,14 +75,17 @@ export default function PasswordUpdate() {
 									</FieldLabel>
 									<Input
 										autoCapitalize="none"
-										autoComplete="current-password"
+										autoComplete="new-password"
 										autoCorrect="off"
 										id="password"
 										name="password"
 										placeholder={kronaPlaceholders.account.newPassword}
 										required
 										type="password"
+										value={password}
+										onChange={(e) => setPassword(e.target.value)}
 									/>
+									<PasswordGuidelines password={password} />
 								</Field>
 								<Field>
 									<FieldLabel htmlFor="checkout-7j9-card-name-43j">
@@ -84,13 +93,15 @@ export default function PasswordUpdate() {
 									</FieldLabel>
 									<Input
 										autoCapitalize="none"
-										autoComplete="current-password"
+										autoComplete="new-password"
 										autoCorrect="off"
 										id="passwordConfirm"
 										name="passwordConfirm"
 										placeholder={kronaPlaceholders.account.confirmPassword}
 										required
 										type="password"
+										value={passwordConfirm}
+										onChange={(e) => setPasswordConfirm(e.target.value)}
 									/>
 								</Field>
 							</FieldGroup>
@@ -98,7 +109,11 @@ export default function PasswordUpdate() {
 						<Field orientation="horizontal">
 							<Button
 								color="neutral"
-								disabled={isPending}
+								disabled={
+									isPending ||
+									!isStrongPassword(password) ||
+									password !== passwordConfirm
+								}
 								size="sm"
 								type="submit"
 							>

@@ -10,14 +10,20 @@ import {
 	type DailyChallenge,
 } from '@/lib/challenges';
 
+type ReloadOptions = {
+	fetchOnly?: boolean;
+};
+
 type ChallengesSyncState = {
 	challenges: DailyChallenge[];
 	progress: number;
 	loading: boolean;
-	reload: () => Promise<void>;
+	reload: (options?: ReloadOptions) => Promise<void>;
 };
 
 const ChallengesSyncContext = React.createContext<ChallengesSyncState | null>(null);
+
+const EVENT_REFETCH_DEBOUNCE_MS = 800;
 
 let syncPromise: Promise<void> | null = null;
 
@@ -50,8 +56,9 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 	const [challenges, setChallenges] = React.useState<DailyChallenge[]>([]);
 	const [loading, setLoading] = React.useState(true);
 	const userIdRef = React.useRef<string | null>(null);
+	const reloadDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-	const reload = React.useCallback(async () => {
+	const reload = React.useCallback(async (options?: ReloadOptions) => {
 		const { data: userRes } = await supabase.auth.getUser();
 		const user = userRes.user;
 		if (!user) {
@@ -66,8 +73,12 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 		setChallenges(rows);
 		setLoading(false);
 
-		await syncChallengesOnce(user.id);
-		setChallenges(await fetchDailyChallenges({ userId: user.id }));
+		if (options?.fetchOnly) return;
+
+		void (async () => {
+			await syncChallengesOnce(user.id);
+			setChallenges(await fetchDailyChallenges({ userId: user.id }));
+		})();
 	}, []);
 
 	React.useEffect(() => {
@@ -75,14 +86,29 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 	}, [reload]);
 
 	React.useEffect(() => {
-		const onRefresh = () => void reload();
-		window.addEventListener('krona:tasks-updated', onRefresh);
-		window.addEventListener('krona:sessions-updated', onRefresh);
-		window.addEventListener('krona:challenges-updated', onRefresh);
+		const onChallengesUpdated = () => {
+			void reload({ fetchOnly: true });
+		};
+		const onTasksOrSessionsUpdated = () => {
+			if (reloadDebounceRef.current) {
+				clearTimeout(reloadDebounceRef.current);
+			}
+			reloadDebounceRef.current = setTimeout(() => {
+				reloadDebounceRef.current = null;
+				void reload();
+			}, EVENT_REFETCH_DEBOUNCE_MS);
+		};
+
+		window.addEventListener('krona:tasks-updated', onTasksOrSessionsUpdated);
+		window.addEventListener('krona:sessions-updated', onTasksOrSessionsUpdated);
+		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
 		return () => {
-			window.removeEventListener('krona:tasks-updated', onRefresh);
-			window.removeEventListener('krona:sessions-updated', onRefresh);
-			window.removeEventListener('krona:challenges-updated', onRefresh);
+			if (reloadDebounceRef.current) {
+				clearTimeout(reloadDebounceRef.current);
+			}
+			window.removeEventListener('krona:tasks-updated', onTasksOrSessionsUpdated);
+			window.removeEventListener('krona:sessions-updated', onTasksOrSessionsUpdated);
+			window.removeEventListener('krona:challenges-updated', onChallengesUpdated);
 		};
 	}, [reload]);
 

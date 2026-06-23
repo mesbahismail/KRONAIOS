@@ -52,13 +52,17 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 	const [bundle, setBundle] = React.useState<DashboardBundle | null>(null);
 	const [loading, setLoading] = React.useState(true);
 	const loadingRef = React.useRef(false);
+	const pendingRefetchRef = React.useRef(false);
 
 	const applyBundle = React.useCallback((next: DashboardBundle) => {
 		setBundle(next);
 	}, []);
 
 	const refetch = React.useCallback(async (_key: DashboardDataKey = 'all') => {
-		if (loadingRef.current) return;
+		if (loadingRef.current) {
+			pendingRefetchRef.current = true;
+			return;
+		}
 		loadingRef.current = true;
 		try {
 			const res = await fetch('/api/dashboard', { credentials: 'same-origin' });
@@ -70,6 +74,10 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		} finally {
 			loadingRef.current = false;
 			setLoading(false);
+			if (pendingRefetchRef.current) {
+				pendingRefetchRef.current = false;
+				void refetch(_key);
+			}
 		}
 	}, [applyBundle]);
 

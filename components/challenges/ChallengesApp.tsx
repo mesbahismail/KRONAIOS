@@ -26,7 +26,17 @@ import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
-import { CHALLENGE_GIFTS, challengeGiftRewardTitle } from '@/lib/challengeGifts';
+import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
+import {
+	CHALLENGE_GIFTS,
+	challengeGiftRewardTitle,
+	customRewardGiftKey,
+	customRewardNameFromKey,
+	isCustomRewardGiftKey,
+	resolveRewardDisplay,
+	TROPHY_REWARD_IMAGE,
+} from '@/lib/challengeGifts';
+import { playChallengeCompleteSound } from '@/lib/challengeCompleteSound';
 import {
 	allTodayGoalsCompleted,
 	canAddChallengeToday,
@@ -36,8 +46,6 @@ import {
 	DAILY_CHALLENGE_DESCRIPTION,
 	DAILY_CHALLENGE_TITLE,
 	deleteDailyChallenge,
-	ensureRepeatDailyFocusChallenge,
-	fetchDailyChallenges,
 	getTodayChallenges,
 	MAX_DAILY_CHALLENGES,
 	syncDailyChallengeProgress,
@@ -62,6 +70,9 @@ import {
 	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
+	kronaTabBarSx,
+	kronaTabButtonSx,
+	kronaTitleSx,
 	kronaWidgetCardSx,
 } from '@/lib/kronaStyles';
 
@@ -132,86 +143,68 @@ function challengeToForm(challenge: DailyChallenge): ChallengeForm {
 }
 
 export default function ChallengesApp() {
-	const [challenges, setChallenges] = React.useState<DailyChallenge[]>([]);
+	const { challenges, loading } = useChallengesSync();
 	const [tasks, setTasks] = React.useState<TaskOption[]>([]);
-	const [loading, setLoading] = React.useState(true);
+	const [tasksLoading, setTasksLoading] = React.useState(false);
+	const tasksLoadedRef = React.useRef(false);
 	const [modalOpen, setModalOpen] = React.useState(false);
 	const [rewardModalOpen, setRewardModalOpen] = React.useState(false);
-	const [rewardModalMode, setRewardModalMode] = React.useState<'create' | 'edit'>('create');
 	const [rewardGiftKey, setRewardGiftKey] = React.useState(CHALLENGE_GIFTS[0]?.key ?? 'coffee');
+	const [customRewardName, setCustomRewardName] = React.useState('');
+	const [rewardPickerTab, setRewardPickerTab] = React.useState<'preset' | 'custom'>('preset');
 	const [rewardFormError, setRewardFormError] = React.useState<string | null>(null);
+	const [savingReward, setSavingReward] = React.useState(false);
+	const prevGoalsWonRef = React.useRef<boolean | null>(null);
 	const [editingChallenge, setEditingChallenge] = React.useState<DailyChallenge | null>(null);
 	const [editAcknowledged, setEditAcknowledged] = React.useState(false);
 	const [form, setForm] = React.useState(emptyForm);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
-	const hasLoadedOnceRef = React.useRef(false);
 
-	const reload = React.useCallback(async (options?: { silent?: boolean }) => {
-		if (!hasLoadedOnceRef.current && !options?.silent) {
-			setLoading(true);
-		}
+	const loadTasksForPicker = React.useCallback(async () => {
+		if (tasksLoadedRef.current) return;
+		setTasksLoading(true);
+		try {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) return;
 
-		const { data: userRes } = await supabase.auth.getUser();
-		const user = userRes.user;
-		if (!user) {
-			setLoading(false);
-			return;
-		}
-
-		const todayKey = dayjs().format('YYYY-MM-DD');
-		const [rows, taskRes] = await Promise.all([
-			fetchDailyChallenges({ userId: user.id, dateKey: todayKey }),
-			supabase
+			const { data } = await supabase
 				.from('tasks')
 				.select('id, name, project_id, projects(name)')
 				.eq('user_id', user.id)
 				.neq('status', 'done')
-				.order('name'),
-		]);
+				.order('name');
 
-		setChallenges(rows);
-		setTasks(
-			(taskRes.data ?? []).map((row) => ({
-				id: row.id,
-				name: row.name,
-				projectName:
-					row.projects && typeof row.projects === 'object' && 'name' in row.projects
-						? String((row.projects as { name: string }).name)
-						: null,
-			})),
-		);
-		hasLoadedOnceRef.current = true;
-		setLoading(false);
-
-		void (async () => {
-			await Promise.all([
-				syncDailyChallengeProgress(todayKey, { userId: user.id }),
-				ensureRepeatDailyFocusChallenge({ userId: user.id }),
-			]);
-			const fresh = await fetchDailyChallenges({ userId: user.id, dateKey: todayKey });
-			setChallenges(fresh);
-		})();
+			tasksLoadedRef.current = true;
+			setTasks(
+				(data ?? []).map((row) => ({
+					id: row.id,
+					name: row.name,
+					projectName:
+						row.projects && typeof row.projects === 'object' && 'name' in row.projects
+							? String((row.projects as { name: string }).name)
+							: null,
+				})),
+			);
+		} finally {
+			setTasksLoading(false);
+		}
 	}, []);
 
 	React.useEffect(() => {
-		void reload();
-	}, [reload]);
+		if (!modalOpen) return;
+		void loadTasksForPicker();
+	}, [modalOpen, loadTasksForPicker]);
 
 	React.useEffect(() => {
-		const onRefresh = () => {
-			void reload();
+		const onTasksUpdated = () => {
+			tasksLoadedRef.current = false;
 		};
-		window.addEventListener('krona:tasks-updated', onRefresh);
-		window.addEventListener('krona:sessions-updated', onRefresh);
-		window.addEventListener('krona:challenges-updated', onRefresh);
-		return () => {
-			window.removeEventListener('krona:tasks-updated', onRefresh);
-			window.removeEventListener('krona:sessions-updated', onRefresh);
-			window.removeEventListener('krona:challenges-updated', onRefresh);
-		};
-	}, [reload]);
+		window.addEventListener('krona:tasks-updated', onTasksUpdated);
+		return () => window.removeEventListener('krona:tasks-updated', onTasksUpdated);
+	}, []);
 
 	const todayKey = dayjs().format('YYYY-MM-DD');
 	const todayChallenges = getTodayChallenges(challenges, todayKey);
@@ -220,11 +213,51 @@ export default function ChallengesApp() {
 	const isEmptyToday = !loading && !hasTodayGoals;
 	const isEditing = editingChallenge !== null;
 	const persistedRewardKey = todayRewardGiftKey(challenges, todayKey);
-	const rewardKey = persistedRewardKey ?? rewardGiftKey;
-	const rewardGift = CHALLENGE_GIFTS.find((g) => g.key === rewardKey) ?? CHALLENGE_GIFTS[0];
+	const rewardDisplay = resolveRewardDisplay(persistedRewardKey);
+	const hasRewardSelected = Boolean(rewardDisplay);
 	const goalsWon = allTodayGoalsCompleted(challenges, todayKey);
 	const goalTypeLabel =
 		goalTypeOptions.find((o) => o.value === form.challenge_type)?.label ?? 'Select goal type';
+
+	const openRewardModal = React.useCallback(() => {
+		setRewardFormError(null);
+		if (persistedRewardKey && isCustomRewardGiftKey(persistedRewardKey)) {
+			setRewardPickerTab('custom');
+			setCustomRewardName(customRewardNameFromKey(persistedRewardKey) ?? '');
+		} else {
+			setRewardPickerTab('preset');
+			setRewardGiftKey(persistedRewardKey ?? CHALLENGE_GIFTS[0]?.key ?? 'coffee');
+			setCustomRewardName('');
+		}
+		setRewardModalOpen(true);
+	}, [persistedRewardKey]);
+
+	React.useEffect(() => {
+		if ((hasTodayGoals && !hasRewardSelected) || (goalsWon && !hasRewardSelected)) {
+			openRewardModal();
+		}
+	}, [hasTodayGoals, hasRewardSelected, goalsWon, openRewardModal]);
+
+	React.useEffect(() => {
+		if (loading) return;
+		if (prevGoalsWonRef.current === null) {
+			prevGoalsWonRef.current = goalsWon;
+			return;
+		}
+		if (!prevGoalsWonRef.current && goalsWon) {
+			playChallengeCompleteSound();
+			if (hasRewardSelected && rewardDisplay) {
+				showKronaSuccess(`You earned your reward: ${rewardDisplay.title}!`, {
+					duration: 6000,
+				});
+			} else {
+				showKronaSuccess('All goals completed! Pick your reward to celebrate.', {
+					duration: 6000,
+				});
+			}
+		}
+		prevGoalsWonRef.current = goalsWon;
+	}, [goalsWon, loading, hasRewardSelected, rewardDisplay]);
 
 	const resetForm = () => {
 		setForm(emptyForm);
@@ -261,7 +294,7 @@ export default function ChallengesApp() {
 						'Saving your goal',
 					)
 				: await withChallengeSaveTimeout(
-						createDailyChallenge({ ...basePayload, gift_key: rewardKey }),
+						createDailyChallenge(basePayload),
 						'Adding your goal',
 					);
 
@@ -278,7 +311,6 @@ export default function ChallengesApp() {
 			setModalOpen(false);
 			resetForm();
 			showKronaSuccess(isEditing ? 'Goal updated.' : 'Goal added.');
-			void reload();
 		} catch (error) {
 			console.warn('[challenges] save failed', error);
 			setFormError(
@@ -291,26 +323,41 @@ export default function ChallengesApp() {
 		}
 	};
 
-	const handleSaveReward = async () => {
-		setSaving(true);
+	const saveRewardKey = async (giftKey: string) => {
+		if (savingReward) return false;
+		setSavingReward(true);
 		setRewardFormError(null);
 		try {
-			if (hasTodayGoals) {
-				const ok = await updateTodayRewardGift(rewardGiftKey, todayKey);
-				if (!ok) {
-					setRewardFormError('Could not update your reward.');
-					return;
-				}
-				notifyChallengesUpdated();
-				void reload();
+			const ok = await updateTodayRewardGift(giftKey, todayKey);
+			if (!ok) {
+				setRewardFormError('Could not save your reward.');
+				return false;
 			}
+			notifyChallengesUpdated();
 			setRewardModalOpen(false);
+			showKronaSuccess('Reward saved.');
+			return true;
 		} catch (error) {
 			console.warn('[challenges] reward save failed', error);
-			setRewardFormError('Could not update your reward.');
+			setRewardFormError('Could not save your reward.');
+			return false;
 		} finally {
-			setSaving(false);
+			setSavingReward(false);
 		}
+	};
+
+	const handleSelectPresetReward = async (giftKey: string) => {
+		setRewardGiftKey(giftKey);
+		await saveRewardKey(giftKey);
+	};
+
+	const handleSaveCustomReward = async () => {
+		const name = customRewardName.trim();
+		if (!name) {
+			setRewardFormError('Enter a name for your reward.');
+			return;
+		}
+		await saveRewardKey(customRewardGiftKey(name));
 	};
 
 	const handleDeleteGoal = async (challenge: DailyChallenge) => {
@@ -326,7 +373,6 @@ export default function ChallengesApp() {
 			setModalOpen(false);
 			resetForm();
 			showKronaSuccess('Goal deleted.');
-			void reload();
 		} catch (error) {
 			console.warn('[challenges] delete failed', error);
 			setFormError('Could not delete this goal.');
@@ -441,13 +487,6 @@ export default function ChallengesApp() {
 		setModalOpen(true);
 	};
 
-	const openRewardModal = (mode: 'create' | 'edit') => {
-		setRewardModalMode(mode);
-		setRewardGiftKey(rewardKey ?? CHALLENGE_GIFTS[0]?.key ?? 'coffee');
-		setRewardFormError(null);
-		setRewardModalOpen(true);
-	};
-
 	const openEdit = (challenge: DailyChallenge) => {
 		const nextForm = challengeToForm(challenge);
 		setEditingChallenge(challenge);
@@ -478,57 +517,111 @@ export default function ChallengesApp() {
 		return [...selectedMissing, ...filtered];
 	}, [tasks, taskPickerSearch, form.task_ids]);
 
-	const renderRewardPanel = (mode: 'create' | 'edit') => (
-		<Sheet
+	const renderRewardPanel = () => (
+		<Box
 			sx={{
-				...kronaWidgetCardSx,
 				p: { xs: 2, md: 2.5 },
-				minHeight: { lg: 420 },
+				height: '100%',
+				minHeight: 0,
+				flex: 1,
 				display: 'flex',
 				flexDirection: 'column',
+				alignItems: 'center',
+				textAlign: 'center',
+				width: '100%',
+				minWidth: 0,
+				overflow: 'hidden',
 			}}
 		>
-			<Typography level="title-sm" sx={{ color: 'var(--krona-text)', mb: 2 }}>
-				{goalsWon ? 'You earned your reward!' : 'Your reward awaits!'}
-			</Typography>
+			<Box sx={{ flexShrink: 0, width: '100%' }}>
+				<Typography
+					level="title-lg"
+					sx={{
+						...kronaTitleSx,
+						color: 'var(--krona-text)',
+						fontSize: { xs: 26, md: 30 },
+						lineHeight: 1.2,
+						mb: 0.5,
+						textAlign: 'center',
+					}}
+				>
+					{goalsWon
+						? 'You earned your reward!'
+						: hasRewardSelected
+							? 'Your reward awaits!'
+							: 'Choose your reward'}
+				</Typography>
+				{goalsWon ? (
+					<Typography
+						level="body-sm"
+						sx={{
+							color: '#fbbf24',
+							mb: 4,
+							fontWeight: 600,
+							textAlign: 'center',
+						}}
+					>
+						All goals completed — enjoy your treat!
+					</Typography>
+				) : hasRewardSelected ? (
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 4, textAlign: 'center' }}
+					>
+						Complete all of today&apos;s goals to unlock this reward.
+					</Typography>
+				) : (
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 4, textAlign: 'center' }}
+					>
+						Pick what you earn when you finish every goal today.
+					</Typography>
+				)}
+			</Box>
+
 			<Box
 				sx={{
 					flex: 1,
+					minHeight: 0,
+					width: '100%',
 					display: 'flex',
-					flexDirection: 'column',
 					alignItems: 'center',
 					justifyContent: 'center',
-					gap: 2,
+					overflow: 'hidden',
 				}}
 			>
 				<Box
+					component="img"
+					src={rewardDisplay?.imageSrc ?? TROPHY_REWARD_IMAGE}
+					alt={rewardDisplay?.title ?? 'Reward'}
 					sx={{
-						width: '100%',
-						maxWidth: 360,
-						aspectRatio: '4 / 3',
+						maxHeight: '100%',
+						maxWidth: '100%',
+						width: 'auto',
+						height: 'auto',
+						aspectRatio: '1 / 1',
 						borderRadius: '20px',
-						overflow: 'hidden',
-						border: '1px solid rgba(255,255,255,0.12)',
-						bgcolor: 'rgba(255,255,255,0.04)',
-						backgroundImage: rewardGift?.imageSrc
-							? `url(${rewardGift.imageSrc})`
-							: undefined,
-						backgroundSize: 'cover',
-						backgroundPosition: 'center',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
+						objectFit: 'cover',
+						border: goalsWon ? '2px solid rgba(251, 191, 36, 0.5)' : 'none',
+						boxShadow: goalsWon
+							? '0 12px 60px rgba(0, 0, 0, 0.28), 0 0 60px rgba(251, 191, 36, 0.18)'
+							: '0 12px 60px rgba(0, 0, 0, 0.22)',
 					}}
-				>
-					{!rewardGift?.imageSrc ? (
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', px: 2, textAlign: 'center' }}
-						>
-							{rewardGift?.emoji ?? '🎁'} Reward image coming soon
-						</Typography>
-					) : null}
-				</Box>
+				/>
+			</Box>
+
+			<Box
+				sx={{
+					flexShrink: 0,
+					display: 'flex',
+					flexDirection: 'column',
+					alignItems: 'center',
+					gap: 2,
+					width: '100%',
+					mt: 4,
+				}}
+			>
 				<Typography
 					level="h3"
 					sx={{
@@ -537,18 +630,21 @@ export default function ChallengesApp() {
 						textAlign: 'center',
 					}}
 				>
-					{rewardGift ? challengeGiftRewardTitle(rewardGift) : 'Pick a reward'}
+					{rewardDisplay?.title ?? 'No reward selected'}
 				</Typography>
 				<Button
 					size="sm"
-					variant="plain"
-					onClick={() => openRewardModal(mode)}
-					sx={{ color: 'var(--krona-text-muted)' }}
+					onClick={openRewardModal}
+					sx={{
+						...kronaSecondaryButtonSx,
+						width: 'auto',
+						minWidth: 148,
+					}}
 				>
-					{mode === 'create' ? 'Choose reward' : 'Change reward'}
+					{hasRewardSelected ? 'Change reward' : 'Choose reward'}
 				</Button>
 			</Box>
-		</Sheet>
+		</Box>
 	);
 
 	return (
@@ -558,9 +654,11 @@ export default function ChallengesApp() {
 				display: 'flex',
 				flexDirection: 'column',
 				minHeight: 0,
+				height: '100%',
+				maxHeight: '100%',
+				overflow: 'hidden',
 				px: { xs: 2, md: 3 },
 				py: { xs: 2, md: 3 },
-				pb: 4,
 			}}
 		>
 			<VacationModeBanner />
@@ -569,81 +667,80 @@ export default function ChallengesApp() {
 			) : isEmptyToday ? (
 				<Box
 					sx={{
-						display: 'grid',
-						gridTemplateColumns: { xs: '1fr', lg: '1.05fr 0.95fr' },
-						gap: { xs: 3, lg: 4 },
-						alignItems: 'start',
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
 						flex: 1,
+						px: 2,
 					}}
 				>
 					<Box
 						sx={{
 							display: 'flex',
+							flexDirection: 'column',
 							alignItems: 'center',
-							justifyContent: 'center',
-							minHeight: { xs: 'auto', lg: 420 },
-							px: 2,
+							textAlign: 'center',
+							maxWidth: 420,
 						}}
 					>
 						<Box
 							sx={{
+								width: 72,
+								height: 72,
+								borderRadius: '20px',
+								bgcolor: 'rgba(255,255,255,0.08)',
 								display: 'flex',
-								flexDirection: 'column',
 								alignItems: 'center',
-								textAlign: 'center',
-								maxWidth: 420,
+								justifyContent: 'center',
+								mb: 2.5,
 							}}
 						>
-							<Box
-								sx={{
-									width: 72,
-									height: 72,
-									borderRadius: '20px',
-									bgcolor: 'rgba(255,255,255,0.08)',
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-									mb: 2.5,
-								}}
-							>
-								<Trophy size={36} color="var(--krona-text)" aria-hidden />
-							</Box>
-							<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
-								{DAILY_CHALLENGE_TITLE}
-							</Typography>
-							<Typography
-								level="body-sm"
-								sx={{
-									color: 'var(--krona-text-muted)',
-									mt: 1,
-									mb: 3,
-									lineHeight: 1.65,
-								}}
-							>
-								{DAILY_CHALLENGE_DESCRIPTION}
-							</Typography>
-							<Button
-								startDecorator={<Plus size={16} />}
-								onClick={openCreate}
-								sx={kronaPrimaryButtonSx}
-							>
-								Create goal
-							</Button>
+							<Trophy size={36} color="var(--krona-text)" aria-hidden />
 						</Box>
+						<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
+							{DAILY_CHALLENGE_TITLE}
+						</Typography>
+						<Typography
+							level="body-sm"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								mt: 1,
+								mb: 3,
+								lineHeight: 1.65,
+							}}
+						>
+							{DAILY_CHALLENGE_DESCRIPTION}
+						</Typography>
+						<Button
+							startDecorator={<Plus size={16} />}
+							onClick={openCreate}
+							sx={kronaPrimaryButtonSx}
+						>
+							Create goal
+						</Button>
 					</Box>
-					{renderRewardPanel('create')}
 				</Box>
 			) : (
 			<Box
 				sx={{
 					display: 'grid',
-					gridTemplateColumns: { xs: '1fr', lg: '1.05fr 0.95fr' },
+					gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 40%) minmax(0, 1fr)' },
 					gap: { xs: 3, lg: 4 },
-					alignItems: 'start',
+					alignItems: { xs: 'start', lg: 'stretch' },
 					flex: 1,
+					minHeight: 0,
+					overflow: 'hidden',
 				}}
 			>
-				<Box sx={{ minWidth: 0 }}>
+				<Box
+					sx={{
+						minWidth: 0,
+						minHeight: 0,
+						overflowY: 'auto',
+						overflowX: 'hidden',
+						pr: { lg: 0.5 },
+					}}
+				>
 					<Box sx={{ mb: 2 }}>
 						<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
 							{DAILY_CHALLENGE_TITLE}
@@ -689,7 +786,18 @@ export default function ChallengesApp() {
 					</Box>
 				</Box>
 
-				{renderRewardPanel('edit')}
+				<Box
+					sx={{
+						display: 'flex',
+						flexDirection: 'column',
+						minHeight: 0,
+						height: '100%',
+						minWidth: 0,
+						overflow: 'hidden',
+					}}
+				>
+					{renderRewardPanel()}
+				</Box>
 			</Box>
 			)}
 
@@ -842,6 +950,7 @@ export default function ChallengesApp() {
 							<Select
 								multiple
 								value={form.task_ids}
+								disabled={tasksLoading}
 								onChange={(_, value) =>
 									setForm((prev) => ({
 										...prev,
@@ -915,6 +1024,8 @@ export default function ChallengesApp() {
 							</Select>
 							{taskPickerSearch.trim() && filteredTasksForPicker.length === 0 ? (
 								<FormHelperText>No tasks match your search.</FormHelperText>
+							) : tasksLoading ? (
+								<FormHelperText>Loading tasks…</FormHelperText>
 							) : (
 								<FormHelperText>Pick the tasks that count toward this challenge.</FormHelperText>
 							)}
@@ -974,6 +1085,7 @@ export default function ChallengesApp() {
 			<Modal
 				open={rewardModalOpen}
 				onClose={() => {
+					if (!hasRewardSelected) return;
 					setRewardModalOpen(false);
 					setRewardFormError(null);
 				}}
@@ -982,70 +1094,177 @@ export default function ChallengesApp() {
 				<ModalDialog
 					sx={{
 						...kronaModalDialogSx,
-						width: { xs: '94vw', sm: 400 },
+						width: { xs: '94vw', sm: 480 },
+						maxHeight: '90vh',
+						overflow: 'auto',
 					}}
 				>
 					<IconButton
 						onClick={() => {
+							if (!hasRewardSelected) return;
 							setRewardModalOpen(false);
 							setRewardFormError(null);
 						}}
 						sx={{ ...kronaModalCloseButtonSx, position: 'absolute', top: 12, right: 12 }}
 						aria-label="Close"
+						disabled={!hasRewardSelected}
 					>
 						<X size={18} />
 					</IconButton>
 					<Typography level="h4" sx={{ color: 'var(--krona-text)', mb: 0.5 }}>
-						{rewardModalMode === 'create' ? 'Choose your reward' : 'Change your reward'}
+						{hasRewardSelected ? 'Change your reward' : 'Choose your reward'}
 					</Typography>
 					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
-						{rewardModalMode === 'create'
-							? 'Pick what you earn when you complete all of today\'s goals. You can change it later.'
-							: 'Complete all of today\'s goals to unlock this reward.'}
+						Pick a preset reward or name your own — your reward card shows the full image.
 					</Typography>
-					<FormControl sx={{ mb: 2 }}>
-						<FormLabel>Reward</FormLabel>
-						<Select
-							value={rewardGiftKey}
-							onChange={(_, value) => setRewardGiftKey(String(value ?? ''))}
-							sx={kronaDropdownControlSx}
-							slotProps={challengeSelectSlotProps}
+
+					<Box sx={{ ...kronaTabBarSx, mb: 2 }}>
+						<Box
+							component="button"
+							type="button"
+							onClick={() => setRewardPickerTab('preset')}
+							sx={{ ...kronaTabButtonSx(rewardPickerTab === 'preset'), flex: 1 }}
+						>
+							Preset rewards
+						</Box>
+						<Box
+							component="button"
+							type="button"
+							onClick={() => setRewardPickerTab('custom')}
+							sx={{ ...kronaTabButtonSx(rewardPickerTab === 'custom'), flex: 1 }}
+						>
+							Custom name
+						</Box>
+					</Box>
+
+					{rewardPickerTab === 'preset' ? (
+						<Box
+							sx={{
+								display: 'grid',
+								gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+								gap: 1,
+								mb: 2,
+								maxHeight: 360,
+								overflowY: 'auto',
+								pr: 0.5,
+							}}
 						>
 							{CHALLENGE_GIFTS.map((gift) => (
-								<Option
+								<Button
 									key={gift.key}
-									value={gift.key}
-									label={gift.label}
-									sx={{ ...kronaMenuItemSx, py: 1 }}
+									disabled={savingReward}
+									onClick={() => void handleSelectPresetReward(gift.key)}
+									sx={{
+										...kronaSecondaryButtonSx,
+										display: 'flex',
+										width: '100%',
+										height: 'auto',
+										minHeight: 56,
+										px: 1.25,
+										py: 1.25,
+										flexDirection: 'row',
+										alignItems: 'center',
+										justifyContent: 'flex-start',
+										gap: 1,
+										borderColor:
+											rewardGiftKey === gift.key
+												? 'rgba(99, 102, 241, 0.6)'
+												: 'var(--krona-surface-border)',
+										bgcolor:
+											rewardGiftKey === gift.key
+												? 'rgba(99, 102, 241, 0.12)'
+												: 'var(--krona-widget-bg)',
+									}}
 								>
-									{gift.emoji} {challengeGiftRewardTitle(gift)}
-								</Option>
+									<Box
+										aria-hidden
+										sx={{
+											fontSize: 28,
+											lineHeight: 1,
+											flexShrink: 0,
+											width: 36,
+											textAlign: 'center',
+										}}
+									>
+										{gift.emoji}
+									</Box>
+									<Typography
+										level="body-sm"
+										sx={{
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											lineHeight: 1.25,
+											textAlign: 'left',
+										}}
+									>
+										{challengeGiftRewardTitle(gift)}
+									</Typography>
+								</Button>
 							))}
-						</Select>
-					</FormControl>
+						</Box>
+					) : (
+						<FormControl sx={{ mb: 2 }}>
+							<FormLabel>Reward name</FormLabel>
+							<Input
+								placeholder="e.g. Ice cream sundae"
+								value={customRewardName}
+								onChange={(e) => setCustomRewardName(e.target.value)}
+								sx={kronaInputSx}
+							/>
+							<FormHelperText>
+								Your reward card will show this name with the trophy image.
+							</FormHelperText>
+							<Box
+								sx={{
+									mt: 2,
+									display: 'flex',
+									justifyContent: 'center',
+								}}
+							>
+								<Box
+									component="img"
+									src={TROPHY_REWARD_IMAGE}
+									alt="Trophy reward preview"
+									sx={{
+										width: 120,
+										height: 120,
+										borderRadius: '16px',
+										objectFit: 'cover',
+										border: '1px solid var(--krona-surface-border)',
+									}}
+								/>
+							</Box>
+						</FormControl>
+					)}
+
 					{rewardFormError ? (
 						<Typography level="body-sm" sx={{ color: '#f87171', mb: 1.5 }}>
 							{rewardFormError}
 						</Typography>
 					) : null}
+
 					<Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-						<Button
-							variant="plain"
-							onClick={() => {
-								setRewardModalOpen(false);
-								setRewardFormError(null);
-							}}
-							sx={kronaSecondaryButtonSx}
-						>
-							Cancel
-						</Button>
-						<Button
-							loading={saving}
-							onClick={() => void handleSaveReward()}
-							sx={kronaPrimaryButtonSx}
-						>
-							{rewardModalMode === 'create' ? 'Save reward' : 'Update reward'}
-						</Button>
+						{hasRewardSelected ? (
+							<Button
+								variant="plain"
+								onClick={() => {
+									setRewardModalOpen(false);
+									setRewardFormError(null);
+								}}
+								sx={kronaSecondaryButtonSx}
+							>
+								Cancel
+							</Button>
+						) : null}
+						{rewardPickerTab === 'custom' ? (
+							<Button
+								loading={savingReward}
+								onClick={() => void handleSaveCustomReward()}
+								sx={kronaPrimaryButtonSx}
+							>
+								Save reward
+							</Button>
+						) : null}
 					</Box>
 				</ModalDialog>
 			</Modal>

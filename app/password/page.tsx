@@ -9,7 +9,6 @@ import {
 	CssBaseline,
 	CssVarsProvider,
 	FormControl,
-	FormHelperText,
 	FormLabel,
 	Input,
 	Typography,
@@ -18,6 +17,8 @@ import {
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { changePassword, validateChangePassword } from '@/lib/changePassword';
+import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
+import { isStrongPassword } from '@/lib/passwordPolicy';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
@@ -190,9 +191,7 @@ export default function PasswordPage() {
 										'& input': { color: 'var(--krona-text)' },
 									}}
 								/>
-								<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
-									Use at least 8 characters.
-								</FormHelperText>
+								<PasswordGuidelines password={newPassword} variant="joy" />
 							</FormControl>
 
 							<FormControl>
@@ -218,7 +217,15 @@ export default function PasswordPage() {
 							) : null}
 
 							<Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 1 }}>
-								<Button type="submit" loading={saving} sx={kronaPrimaryButtonSx}>
+								<Button
+									type="submit"
+									loading={saving}
+									disabled={
+										!isStrongPassword(newPassword) ||
+										newPassword !== confirmPassword
+									}
+									sx={kronaPrimaryButtonSx}
+								>
 									Update password
 								</Button>
 								<Button

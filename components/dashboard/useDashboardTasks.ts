@@ -40,8 +40,14 @@ export function useDashboardTasks() {
 	const [projects, setProjects] = useState<DashboardProject[]>(dashboard?.projects ?? []);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
-	const userIdRef = useRef<string | null>(null);
+	const userIdRef = useRef<string | null>(dashboard?.userId ?? null);
 	const skipNextTasksUpdatedReloadRef = useRef(false);
+
+	useEffect(() => {
+		if (dashboard?.userId) {
+			userIdRef.current = dashboard.userId;
+		}
+	}, [dashboard?.userId]);
 
 	const mapRows = useCallback(
 		(rows: TaskRow[], projectMap: Map<string, string>) =>
@@ -65,7 +71,7 @@ export function useDashboardTasks() {
 
 	const reloadTasks = useCallback(async () => {
 		if (dashboard) {
-			setLoading(dashboard.loading);
+			await dashboard.refetch('all');
 			return;
 		}
 		try {
@@ -175,6 +181,18 @@ export function useDashboardTasks() {
 		}
 	}, [tasks, sortBy]);
 
+	const resolveUserId = useCallback(async (): Promise<string | null> => {
+		if (userIdRef.current) return userIdRef.current;
+		if (dashboard?.userId) {
+			userIdRef.current = dashboard.userId;
+			return dashboard.userId;
+		}
+		const { data: userRes } = await supabase.auth.getUser();
+		const uid = userRes.user?.id ?? null;
+		if (uid) userIdRef.current = uid;
+		return uid;
+	}, [dashboard?.userId]);
+
 	const updateTask = useCallback(
 		async (
 			taskId: string,
@@ -184,7 +202,7 @@ export function useDashboardTasks() {
 				assignedHours: number | null;
 			},
 		) => {
-			const uid = userIdRef.current;
+			const uid = await resolveUserId();
 			if (!uid || !input.name.trim()) return false;
 			const hasAssigned =
 				input.assignedHours != null && input.assignedHours > 0;
@@ -204,12 +222,12 @@ export function useDashboardTasks() {
 			notifyTasksUpdated();
 			return true;
 		},
-		[reloadTasks],
+		[reloadTasks, resolveUserId],
 	);
 
 	const deleteTask = useCallback(
 		async (taskId: string) => {
-			const uid = userIdRef.current;
+			const uid = await resolveUserId();
 			if (!uid) return false;
 			const { error } = await supabase
 				.from('tasks')
@@ -228,12 +246,12 @@ export function useDashboardTasks() {
 			notifyRemindersUpdated();
 			return true;
 		},
-		[reloadTasks],
+		[reloadTasks, resolveUserId],
 	);
 
 	const setTaskCompleted = useCallback(
 		async (taskId: string, completed: boolean) => {
-			const uid = userIdRef.current;
+			const uid = await resolveUserId();
 			if (!uid) return false;
 
 			setTasks((prev) =>
@@ -261,7 +279,7 @@ export function useDashboardTasks() {
 			notifyTasksUpdated();
 			return true;
 		},
-		[reloadTasks],
+		[reloadTasks, resolveUserId],
 	);
 
 	const createTask = useCallback(
@@ -272,7 +290,7 @@ export function useDashboardTasks() {
 			deadline: Date | null;
 			addToReminders: boolean;
 		}) => {
-			const uid = userIdRef.current;
+			const uid = await resolveUserId();
 			if (!uid || !input.name.trim()) return null;
 			const hasAssigned =
 				input.assignedHours != null && input.assignedHours > 0;
@@ -298,6 +316,25 @@ export function useDashboardTasks() {
 				.select('id')
 				.single();
 			if (error || !data?.id) return null;
+			const projectName = projectId
+				? projects.find((p) => p.id === projectId)?.name ?? 'Project'
+				: 'Unassigned';
+			const optimisticTask: DashboardTask = {
+				id: data.id as string,
+				name: input.name.trim(),
+				projectId: projectId || null,
+				project: projectName,
+				totalTime: 0,
+				assignedSeconds: hasAssigned
+					? Math.round(input.assignedHours! * 3600)
+					: undefined,
+				createdAt: new Date(),
+				status: 'pending',
+			};
+			setTasks((prev) => {
+				if (prev.some((task) => task.id === optimisticTask.id)) return prev;
+				return [optimisticTask, ...prev];
+			});
 			if (hasDeadline) {
 				try {
 					await createReminderForTask(
@@ -315,7 +352,7 @@ export function useDashboardTasks() {
 			notifyTasksUpdated();
 			return data.id as string;
 		},
-		[reloadTasks],
+		[reloadTasks, resolveUserId, projects],
 	);
 
 	const selectedTask = tasks.find((t) => t.id === selectedTaskId);
