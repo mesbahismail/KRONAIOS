@@ -5,6 +5,7 @@ import { isAdminRole, type UserRole } from '@/lib/userRole';
 const DEFAULT_ADMIN_EMAILS = [
 	'methenshe@gmail.com',
 	'mesbahismailone@gmail.com',
+	'chaabane.o@gmail.com',
 ] as const;
 
 function normalizeEmail(email: string): string {

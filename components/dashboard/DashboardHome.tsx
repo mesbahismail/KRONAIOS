@@ -73,9 +73,9 @@ import {
 	type DashboardTask,
 } from '@/components/dashboard/useDashboardTasks';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
+import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
-import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import {
 	DashboardWidgetHeader,
@@ -122,7 +122,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [newTaskHasTime, setNewTaskHasTime] = React.useState(true);
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
-	const [newTaskRepeatable, setNewTaskRepeatable] = React.useState(false);
 	const [newProjectName, setNewProjectName] = React.useState('');
 	const [showNewProjectInput, setShowNewProjectInput] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
@@ -448,7 +447,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setNewTaskHasTime(true);
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
-		setNewTaskRepeatable(false);
 		setNewTaskProjectId(null);
 		setNewProjectName('');
 		setShowNewProjectInput(false);
@@ -473,7 +471,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		}
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
-		setNewTaskRepeatable(task.repeatable);
 		setAddOpen(true);
 	};
 
@@ -512,7 +509,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					newTaskHasTime && newTaskHours.trim()
 						? Number(newTaskHours) || 0
 						: null,
-				repeatable: newTaskRepeatable,
 			});
 			setSavingTask(false);
 			if (ok) {
@@ -550,7 +546,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					: null,
 			deadline,
 			addToReminders: newTaskReminder && Boolean(deadline),
-			repeatable: newTaskRepeatable,
 		});
 		setSavingTask(false);
 		if (id) {
@@ -607,10 +602,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<TaskFolderFilterButton
 								active={folderBrowseOpen}
 								onToggle={handleFolderFilterToggle}
-							/>
-							<RepeatableTaskToggleButton
-								active={newTaskRepeatable}
-								onToggle={() => setNewTaskRepeatable((prev) => !prev)}
 							/>
 							<IconButton
 								size="sm"
@@ -833,30 +824,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</FormControl>
 						) : null}
 					</FormControl>
-					<Box
-						sx={{
-							display: 'flex',
-							alignItems: 'center',
-							gap: 1,
-							mb: 1.25,
-						}}
-					>
-						<RepeatableTaskToggleButton
-							active={newTaskRepeatable}
-							onToggle={() => setNewTaskRepeatable((prev) => !prev)}
-						/>
-						<Box>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
-								Repeatable daily
-							</Typography>
-							<Typography
-								level="body-xs"
-								sx={{ color: 'var(--krona-text-muted)', lineHeight: 1.45 }}
-							>
-								Resets each day — add to routines as a daily habit.
-							</Typography>
-						</Box>
-					</Box>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
 						<Checkbox
 							checked={newTaskHasTime}
@@ -1004,33 +971,16 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 });
 
 export default function DashboardHome() {
-	const [firstName, setFirstName] = React.useState('');
+	return (
+		<DashboardDataProvider>
+			<DashboardHomeContent />
+		</DashboardDataProvider>
+	);
+}
 
-	React.useEffect(() => {
-		(async () => {
-			try {
-				const { data: userRes } = await supabase.auth.getUser();
-				const user = userRes.user;
-				if (!user) return;
-				const { data: personal } = await supabase
-					.from('personal')
-					.select('first_name')
-					.eq('user_id', user.id)
-					.maybeSingle();
-				const fn = personal?.first_name?.trim();
-				if (fn) setFirstName(fn);
-				else {
-					const meta = user.user_metadata as Record<string, unknown> | undefined;
-					const fromMeta =
-						(typeof meta?.first_name === 'string' && meta.first_name) || '';
-					setFirstName(fromMeta || user.email?.split('@')[0] || 'there');
-				}
-
-			} catch {
-				/* ignore */
-			}
-		})();
-	}, []);
+function DashboardHomeContent() {
+	const dashboard = useDashboardData();
+	const firstName = dashboard.firstName || 'there';
 
 	React.useEffect(() => {
 		if (typeof window === 'undefined') return;
@@ -1071,7 +1021,7 @@ export default function DashboardHome() {
 			<Background />
 			<Top
 				showLogo
-				greetingLabel={`${greetingPrefix()}, ${firstName || 'there'}!`}
+				greetingLabel={`${greetingPrefix()}, ${firstName}!`}
 			/>
 
 			<Box

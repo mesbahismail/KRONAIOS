@@ -1,12 +1,17 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
 import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
-import ChallengesApp from '@/components/challenges/ChallengesApp';
+import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
+
+const ChallengesApp = dynamic(() => import('@/components/challenges/ChallengesApp'), {
+	loading: () => <ChallengesPageSkeleton />,
+});
 
 const theme = extendTheme({
 	colorSchemes: {

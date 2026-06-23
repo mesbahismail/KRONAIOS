@@ -2,11 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import DashboardHome from '@/components/dashboard/DashboardHome';
 import PostCheckoutActivator from '@/components/subscribe/PostCheckoutActivator';
-import { userIsAdmin } from '@/lib/admin';
-import {
-	fetchUserAccessContextForUser,
-	userHasAppAccess,
-} from '@/lib/access';
+import { readRequestAccessFlags } from '@/lib/serverAccessFromRequest';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function HomePage({
@@ -34,12 +30,11 @@ export default async function HomePage({
 		redirect('/landing');
 	}
 
-	const access = await fetchUserAccessContextForUser(supabase, user);
-	const isAdmin = userIsAdmin({ email: access.email, role: access.role });
-	const hasAccess = userHasAppAccess(access);
+	const accessFlags = await readRequestAccessFlags();
+	const hasAccess = accessFlags?.hasAccess ?? false;
+	const isAdmin = accessFlags?.isAdmin ?? false;
 	const isPostCheckout = params.checkout === 'success';
 
-	// Admins never use the post-checkout activation flow.
 	if (isPostCheckout && (hasAccess || isAdmin)) {
 		redirect('/');
 	}

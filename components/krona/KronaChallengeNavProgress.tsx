@@ -4,20 +4,15 @@ import * as React from 'react';
 import { Box, Button, LinearProgress, Menu, MenuItem, Typography } from '@mui/joy';
 import { Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabaseClient';
 import {
-	aggregateProgressPercent,
 	challengeGift,
 	challengeProgressLabel,
 	challengeProgressPercent,
 	DAILY_CHALLENGE_DESCRIPTION,
 	DAILY_CHALLENGE_TITLE,
-	ensureRepeatDailyFocusChallenge,
-	fetchDailyChallenges,
-	pickPrimaryChallenge,
-	syncDailyChallengeProgress,
 	type DailyChallenge,
 } from '@/lib/challenges';
+import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
 import { kronaMenuSx, kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 
 const MENU_OFFSET_PX = 28;
@@ -27,63 +22,9 @@ export default function KronaChallengeNavProgress() {
 	const router = useRouter();
 	const anchorRef = React.useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = React.useState(false);
-	const [challenges, setChallenges] = React.useState<DailyChallenge[]>([]);
-	const [loading, setLoading] = React.useState(true);
+	const { challenges, progress, loading } = useChallengesSync();
 
-	const reload = React.useCallback(async () => {
-		const { data: userRes } = await supabase.auth.getUser();
-		const user = userRes.user;
-		if (!user) {
-			setLoading(false);
-			return;
-		}
-
-		const rows = await fetchDailyChallenges({ userId: user.id });
-		setChallenges(rows);
-		setLoading(false);
-
-		void (async () => {
-			await Promise.all([
-				syncDailyChallengeProgress(undefined, { userId: user.id }),
-				ensureRepeatDailyFocusChallenge({ userId: user.id }),
-			]);
-			setChallenges(await fetchDailyChallenges({ userId: user.id }));
-		})();
-	}, []);
-
-	React.useEffect(() => {
-		void reload();
-	}, [reload]);
-
-	React.useEffect(() => {
-		const onRefresh = () => {
-			void reload();
-		};
-		window.addEventListener('krona:tasks-updated', onRefresh);
-		window.addEventListener('krona:sessions-updated', onRefresh);
-		window.addEventListener('krona:challenges-updated', onRefresh);
-		return () => {
-			window.removeEventListener('krona:tasks-updated', onRefresh);
-			window.removeEventListener('krona:sessions-updated', onRefresh);
-			window.removeEventListener('krona:challenges-updated', onRefresh);
-		};
-	}, [reload]);
-
-	React.useEffect(() => {
-		if (!open) return;
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target as Element | null;
-			if (!target) return;
-			if (anchorRef.current?.contains(target)) return;
-			if (target.closest('[role="menu"]')) return;
-			setOpen(false);
-		};
-		window.addEventListener('pointerdown', onPointerDown);
-		return () => window.removeEventListener('pointerdown', onPointerDown);
-	}, [open]);
-
-	const primary = pickPrimaryChallenge(challenges);
-	const progress = aggregateProgressPercent(challenges);
+	const primary = challenges[0];
 	const gift = primary ? challengeGift(primary) : undefined;
 
 	return (
@@ -95,10 +36,7 @@ export default function KronaChallengeNavProgress() {
 				aria-label={DAILY_CHALLENGE_TITLE}
 				aria-expanded={open}
 				aria-haspopup="menu"
-				onClick={() => {
-					setOpen((prev) => !prev);
-					void reload();
-				}}
+				onClick={() => setOpen((prev) => !prev)}
 				sx={{
 					display: 'inline-flex',
 					alignItems: 'center',
@@ -208,7 +146,7 @@ export default function KronaChallengeNavProgress() {
 						No goals yet today
 					</MenuItem>
 				) : (
-					challenges.map((challenge) => {
+					challenges.map((challenge: DailyChallenge) => {
 						const pct = challengeProgressPercent(challenge);
 						return (
 							<MenuItem

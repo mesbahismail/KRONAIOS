@@ -5,12 +5,57 @@ import {
 	userHasAppAccess,
 } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
+import {
+	ACCESS_CACHE_COOKIE,
+	ACCESS_CACHE_TTL_MS,
+	decodeAccessCache,
+	encodeAccessCache,
+	encodeProfileCompleteCookie,
+	PROFILE_COMPLETE_COOKIE,
+	readProfileCompleteCookie,
+} from '@/lib/middlewareAccessCache';
 import { hasBirthday } from '@/lib/profileBirthday';
 import { getAccessBlockReason, isPostCheckoutReturn } from '@/lib/subscription';
 import {
 	isPremiumAppPath,
 	premiumFeatureKeyFromPath,
 } from '@/lib/premiumFeatures';
+
+function setAccessHeaders(
+	requestHeaders: Headers,
+	flags: { hasAccess: boolean; isAdmin: boolean; profileComplete: boolean },
+) {
+	requestHeaders.set(
+		'x-krona-access',
+		JSON.stringify({
+			hasAccess: flags.hasAccess,
+			isAdmin: flags.isAdmin,
+			profileComplete: flags.profileComplete,
+			fromCache: true,
+		}),
+	);
+}
+
+function attachAccessCacheCookies(
+	response: NextResponse,
+	userId: string,
+	flags: { hasAccess: boolean; isAdmin: boolean; profileComplete: boolean },
+) {
+	response.cookies.set(ACCESS_CACHE_COOKIE, encodeAccessCache({ uid: userId, ...flags }), {
+		httpOnly: true,
+		sameSite: 'lax',
+		path: '/',
+		maxAge: Math.ceil(ACCESS_CACHE_TTL_MS / 1000),
+	});
+	if (flags.profileComplete) {
+		response.cookies.set(PROFILE_COMPLETE_COOKIE, encodeProfileCompleteCookie(userId), {
+			httpOnly: true,
+			sameSite: 'lax',
+			path: '/',
+			maxAge: 60 * 60 * 24 * 365,
+		});
+	}
+}
 
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
@@ -119,27 +164,54 @@ export async function updateSession(request: NextRequest) {
 
 		let hasAccess = false;
 		let isAdmin = false;
+		let profileComplete = false;
 		let accessBlockReason = 'no_subscription' as ReturnType<
 			typeof getAccessBlockReason
 		>;
 
 		if (user) {
-			try {
-				const accessContext = await fetchUserAccessContextForUser(
-					supabase,
-					user,
-				);
-				isAdmin = userIsAdmin({
-					email: accessContext.email,
-					role: accessContext.role,
-				});
-				accessBlockReason = getAccessBlockReason(accessContext.subscription);
-				hasAccess = userHasAppAccess(accessContext);
-			} catch (err) {
-				console.warn('[middleware] access lookup failed:', err);
-				isAdmin = userIsAdmin({ email: user.email });
-				hasAccess = isAdmin;
+			const cachedAccess = decodeAccessCache(request.cookies.get(ACCESS_CACHE_COOKIE)?.value);
+			const cachedProfileComplete = readProfileCompleteCookie(
+				request.cookies.get(PROFILE_COMPLETE_COOKIE)?.value,
+				user.id,
+			);
+
+			if (cachedAccess && cachedAccess.uid === user.id) {
+				hasAccess = cachedAccess.hasAccess;
+				isAdmin = cachedAccess.isAdmin;
+				profileComplete = cachedAccess.profileComplete || cachedProfileComplete;
+			} else {
+				try {
+					const accessContext = await fetchUserAccessContextForUser(
+						supabase,
+						user,
+					);
+					isAdmin = userIsAdmin({
+						email: accessContext.email,
+						role: accessContext.role,
+					});
+					accessBlockReason = getAccessBlockReason(accessContext.subscription);
+					hasAccess = userHasAppAccess(accessContext);
+					profileComplete = cachedProfileComplete;
+				} catch (err) {
+					console.warn('[middleware] access lookup failed:', err);
+					isAdmin = userIsAdmin({ email: user.email });
+					hasAccess = isAdmin;
+				}
 			}
+
+			const requestHeaders = new Headers(request.headers);
+			setAccessHeaders(requestHeaders, { hasAccess, isAdmin, profileComplete });
+			const nextWithHeaders = NextResponse.next({
+				request: { headers: requestHeaders },
+			});
+			copyCookies(supabaseResponse, nextWithHeaders);
+			attachAccessCacheCookies(nextWithHeaders, user.id, {
+				hasAccess,
+				isAdmin,
+				profileComplete,
+			});
+			supabaseResponse = nextWithHeaders;
 		}
 
 		const settingsSubscriptionTab =
@@ -185,7 +257,7 @@ export async function updateSession(request: NextRequest) {
 			return redirect;
 		}
 
-		if (user && !pathname.startsWith('/complete-profile')) {
+		if (user && !pathname.startsWith('/complete-profile') && !profileComplete) {
 			const { data: personal, error } = await supabase
 				.from('personal')
 				.select('birthday')
@@ -205,7 +277,14 @@ export async function updateSession(request: NextRequest) {
 					'/subscribe',
 				]);
 
-				if (birthdayMissing && !profileExempt) {
+				if (!birthdayMissing) {
+					profileComplete = true;
+					attachAccessCacheCookies(supabaseResponse, user.id, {
+						hasAccess,
+						isAdmin,
+						profileComplete: true,
+					});
+				} else if (!profileExempt) {
 					const redirect = NextResponse.redirect(
 						new URL('/complete-profile', request.nextUrl.origin),
 					);

@@ -14,6 +14,7 @@ import {
 } from '@/lib/kronaStyles';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { NotesListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
+import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -23,10 +24,17 @@ import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScroll
 const NOTES_FETCH_LIMIT = 8;
 
 export default function DashboardNotesWidget() {
-	const [notes, setNotes] = React.useState<NoteRow[]>([]);
-	const [loading, setLoading] = React.useState(true);
+	const dashboard = useDashboardDataOptional();
+	const [notes, setNotes] = React.useState<NoteRow[]>(dashboard?.notes ?? []);
+	const [loading, setLoading] = React.useState(dashboard ? dashboard.loading : true);
 
 	React.useEffect(() => {
+		if (dashboard) {
+			setNotes(dashboard.notes);
+			setLoading(dashboard.loading);
+			return;
+		}
+
 		let cancelled = false;
 
 		const load = async () => {
@@ -58,7 +66,7 @@ export default function DashboardNotesWidget() {
 			window.removeEventListener('focus', onRefresh);
 			window.removeEventListener('krona:notes-updated', onRefresh);
 		};
-	}, []);
+	}, [dashboard]);
 
 	return (
 		<DashboardWidgetShell

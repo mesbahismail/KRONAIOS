@@ -12,15 +12,12 @@ import {
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueCompactSx,
 } from '@/lib/kronaStyles';
-import { supabase } from '@/lib/supabaseClient';
 import {
-	aggregateProgressPercent,
 	DAILY_CHALLENGE_TITLE,
-	fetchDailyChallenges,
-	syncDailyChallengeProgress,
 } from '@/lib/challenges';
 import { secondsToDisplayHours } from '@/lib/taskTime';
 import { useVacationMode } from '@/components/VacationModeContext';
+import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { Palmtree } from 'lucide-react';
 import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
@@ -97,7 +94,8 @@ export default function DashboardTodayProgressWidget() {
 	const { active: vacationActive } = useVacationMode();
 	const { todayTotal } = usePomodoroStats();
 	const tasksFinished = useTodayTasksFinished();
-	const [challengeProgress, setChallengeProgress] = React.useState(0);
+	const challengesSync = useChallengesSyncOptional();
+	const challengeProgress = vacationActive ? 0 : (challengesSync?.progress ?? 0);
 
 	const safeToday =
 		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
@@ -106,47 +104,6 @@ export default function DashboardTodayProgressWidget() {
 
 	const workHrs = secondsToDisplayHours(safeToday.work);
 	const restHrs = secondsToDisplayHours(safeToday.rest);
-
-	const reloadChallengeProgress = React.useCallback(async () => {
-		if (vacationActive) {
-			setChallengeProgress(0);
-			return;
-		}
-		const { data: userRes } = await supabase.auth.getUser();
-		const user = userRes.user;
-		if (!user) {
-			setChallengeProgress(0);
-			return;
-		}
-
-		const rows = await fetchDailyChallenges({ userId: user.id });
-		setChallengeProgress(aggregateProgressPercent(rows));
-
-		void (async () => {
-			await syncDailyChallengeProgress(undefined, { userId: user.id });
-			const fresh = await fetchDailyChallenges({ userId: user.id });
-			setChallengeProgress(aggregateProgressPercent(fresh));
-		})();
-	}, [vacationActive]);
-
-	React.useEffect(() => {
-		void reloadChallengeProgress();
-		const onRefresh = () => {
-			void reloadChallengeProgress();
-		};
-		window.addEventListener('krona:challenges-updated', onRefresh);
-		window.addEventListener('krona:tasks-updated', onRefresh);
-		window.addEventListener('krona:sessions-updated', onRefresh);
-		window.addEventListener('krona:vacation-updated', onRefresh);
-		window.addEventListener('focus', onRefresh);
-		return () => {
-			window.removeEventListener('krona:challenges-updated', onRefresh);
-			window.removeEventListener('krona:tasks-updated', onRefresh);
-			window.removeEventListener('krona:sessions-updated', onRefresh);
-			window.removeEventListener('krona:vacation-updated', onRefresh);
-			window.removeEventListener('focus', onRefresh);
-		};
-	}, [reloadChallengeProgress]);
 
 	return (
 		<DashboardWidgetShell

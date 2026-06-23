@@ -6,8 +6,7 @@ import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
-import { ensureDailyRoutineProject } from '@/lib/dailyRoutineTasks';
-import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
+import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -20,7 +19,6 @@ export type DashboardTask = {
 	assignedSeconds?: number;
 	createdAt: Date;
 	status: string;
-	repeatable: boolean;
 };
 
 type TaskRow = {
@@ -31,15 +29,15 @@ type TaskRow = {
 	created_at: string;
 	project_id: string | null;
 	status: string | null;
-	repeatable: boolean | null;
 };
 
 export type DashboardProject = { id: string; name: string };
 
 export function useDashboardTasks() {
-	const [tasks, setTasks] = useState<DashboardTask[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [projects, setProjects] = useState<DashboardProject[]>([]);
+	const dashboard = useDashboardDataOptional();
+	const [tasks, setTasks] = useState<DashboardTask[]>(dashboard?.tasks ?? []);
+	const [loading, setLoading] = useState(dashboard ? dashboard.loading : true);
+	const [projects, setProjects] = useState<DashboardProject[]>(dashboard?.projects ?? []);
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
 	const userIdRef = useRef<string | null>(null);
@@ -61,12 +59,15 @@ export function useDashboardTasks() {
 						: undefined,
 				createdAt: new Date(t.created_at),
 				status: t.status || 'pending',
-				repeatable: Boolean(t.repeatable),
 			})),
 		[],
 	);
 
-	const reloadTasks = useCallback(async (options?: { skipRepeatableReset?: boolean }) => {
+	const reloadTasks = useCallback(async () => {
+		if (dashboard) {
+			setLoading(dashboard.loading);
+			return;
+		}
 		try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
@@ -77,16 +78,12 @@ export function useDashboardTasks() {
 			}
 			userIdRef.current = user.id;
 
-			if (!options?.skipRepeatableReset) {
-				await resetStaleRepeatableTasks(user.id);
-			}
-
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
 				supabase.from('projects').select('id,name').eq('user_id', user.id),
 				supabase
 					.from('tasks')
 					.select(
-						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,repeatable',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false }),
@@ -103,9 +100,17 @@ export function useDashboardTasks() {
 		} finally {
 			setLoading(false);
 		}
-	}, [mapRows]);
+	}, [mapRows, dashboard]);
 
 	useEffect(() => {
+		if (!dashboard) return;
+		setTasks(dashboard.tasks);
+		setProjects(dashboard.projects);
+		setLoading(dashboard.loading);
+	}, [dashboard?.tasks, dashboard?.projects, dashboard?.loading, dashboard]);
+
+	useEffect(() => {
+		if (dashboard) return;
 		void reloadTasks();
 		const onFocus = () => void reloadTasks();
 		const onPageShow = (e: PageTransitionEvent) => {
@@ -126,7 +131,7 @@ export function useDashboardTasks() {
 			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 		};
-	}, [reloadTasks]);
+	}, [reloadTasks, dashboard]);
 
 	useEffect(() => {
 		try {
@@ -177,7 +182,6 @@ export function useDashboardTasks() {
 				name: string;
 				projectId: string | null;
 				assignedHours: number | null;
-				repeatable?: boolean;
 			},
 		) => {
 			const uid = userIdRef.current;
@@ -192,7 +196,6 @@ export function useDashboardTasks() {
 					time_assigned_minutes: hasAssigned
 						? Math.round(input.assignedHours! * 60)
 						: 0,
-					...(input.repeatable != null ? { repeatable: input.repeatable } : {}),
 				})
 				.eq('id', taskId)
 				.eq('user_id', uid);
@@ -247,14 +250,14 @@ export function useDashboardTasks() {
 				.eq('id', taskId)
 				.eq('user_id', uid);
 			if (error) {
-				await reloadTasks({ skipRepeatableReset: true });
+				await reloadTasks();
 				return false;
 			}
 			if (completed) {
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
 			skipNextTasksUpdatedReloadRef.current = true;
-			await reloadTasks({ skipRepeatableReset: true });
+			await reloadTasks();
 			notifyTasksUpdated();
 			return true;
 		},
@@ -268,18 +271,13 @@ export function useDashboardTasks() {
 			assignedHours: number | null;
 			deadline: Date | null;
 			addToReminders: boolean;
-			repeatable?: boolean;
 		}) => {
 			const uid = userIdRef.current;
 			if (!uid || !input.name.trim()) return null;
 			const hasAssigned =
 				input.assignedHours != null && input.assignedHours > 0;
 			const hasDeadline = input.deadline != null;
-			let projectId = input.projectId;
-			if (input.repeatable && !projectId) {
-				projectId = (await ensureDailyRoutineProject(uid)) ?? null;
-				if (!projectId) return null;
-			}
+			const projectId = input.projectId;
 			const { data, error } = await supabase
 				.from('tasks')
 				.insert([
@@ -295,7 +293,6 @@ export function useDashboardTasks() {
 						schedule_mode: hasDeadline ? 'deadline' : 'manual',
 						daily_goal_minutes: 0,
 						reminder: hasDeadline,
-						repeatable: Boolean(input.repeatable),
 					},
 				])
 				.select('id')

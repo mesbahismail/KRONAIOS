@@ -6,6 +6,7 @@ import { VacationModeProvider } from '@/components/VacationModeContext';
 import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
 import KronaThemeSync from '@/components/KronaThemeSync';
+import { ChallengesSyncProvider } from '@/components/challenges/ChallengesSyncContext';
 
 const queryClient = new QueryClient();
 
@@ -17,7 +18,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 					<DocumentTitleTimer />
 					<ThemeRegistry options={{ key: 'joy' }}>
 						<KronaThemeSync />
-						{children}
+						<ChallengesSyncProvider>{children}</ChallengesSyncProvider>
 					</ThemeRegistry>
 				</PomodoroProvider>
 				<Toaster

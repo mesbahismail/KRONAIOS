@@ -8,12 +8,15 @@ import {
 } from '@/lib/routineDb';
 import { supabase } from '@/lib/supabaseClient';
 import type { RoutineItem } from '@/lib/routine';
+import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 export function useDashboardRoutine() {
-	const [routine, setRoutine] = React.useState<RoutineItem[]>([]);
-	const [loading, setLoading] = React.useState(true);
+	const dashboard = useDashboardDataOptional();
+	const [routine, setRoutine] = React.useState<RoutineItem[]>(dashboard?.routine ?? []);
+	const [loading, setLoading] = React.useState(dashboard ? dashboard.loading : true);
 
 	const loadRoutine = React.useCallback(async () => {
+		if (dashboard) return;
 		try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
@@ -35,19 +38,27 @@ export function useDashboardRoutine() {
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [dashboard]);
 
 	React.useEffect(() => {
+		if (!dashboard) return;
+		setRoutine(dashboard.routine);
+		setLoading(dashboard.loading);
+	}, [dashboard?.routine, dashboard?.loading, dashboard]);
+
+	React.useEffect(() => {
+		if (dashboard) return;
 		void loadRoutine();
-	}, [loadRoutine]);
+	}, [loadRoutine, dashboard]);
 
 	React.useEffect(() => {
+		if (dashboard) return;
 		const onRefresh = () => {
 			void loadRoutine();
 		};
 		window.addEventListener('krona:routines-updated', onRefresh);
 		return () => window.removeEventListener('krona:routines-updated', onRefresh);
-	}, [loadRoutine]);
+	}, [loadRoutine, dashboard]);
 
 	return { routine, loading };
 }

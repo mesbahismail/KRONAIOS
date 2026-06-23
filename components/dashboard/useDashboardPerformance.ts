@@ -4,6 +4,7 @@ import * as React from 'react';
 import { isTaskDone } from '@/lib/performanceMetrics';
 import { localDateKey } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
+import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 type TaskRow = {
 	status?: string | null;
@@ -41,9 +42,19 @@ export function countTasksFinishedOnDay(tasks: TaskRow[], day: Date): number {
 }
 
 export function useTodayTasksFinished() {
-	const [tasksFinished, setTasksFinished] = React.useState(0);
+	const dashboard = useDashboardDataOptional();
+	const [tasksFinished, setTasksFinished] = React.useState(
+		dashboard?.tasksFinishedToday ?? 0,
+	);
 
 	React.useEffect(() => {
+		if (dashboard) {
+			setTasksFinished(dashboard.tasksFinishedToday);
+		}
+	}, [dashboard?.tasksFinishedToday, dashboard]);
+
+	React.useEffect(() => {
+		if (dashboard) return;
 		let cancelled = false;
 
 		(async () => {
@@ -92,7 +103,7 @@ export function useTodayTasksFinished() {
 			cancelled = true;
 			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 		};
-	}, []);
+	}, [dashboard]);
 
 	return tasksFinished;
 }

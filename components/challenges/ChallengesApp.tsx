@@ -48,6 +48,7 @@ import {
 	type DailyChallenge,
 } from '@/lib/challenges';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
+import { showKronaSuccess } from '@/lib/kronaToast';
 import { supabase } from '@/lib/supabaseClient';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
@@ -276,6 +277,7 @@ export default function ChallengesApp() {
 			notifyChallengesUpdated();
 			setModalOpen(false);
 			resetForm();
+			showKronaSuccess(isEditing ? 'Goal updated.' : 'Goal added.');
 			void reload();
 		} catch (error) {
 			console.warn('[challenges] save failed', error);
@@ -323,6 +325,7 @@ export default function ChallengesApp() {
 			notifyChallengesUpdated();
 			setModalOpen(false);
 			resetForm();
+			showKronaSuccess('Goal deleted.');
 			void reload();
 		} catch (error) {
 			console.warn('[challenges] delete failed', error);
