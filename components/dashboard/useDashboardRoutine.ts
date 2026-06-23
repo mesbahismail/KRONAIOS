@@ -12,8 +12,10 @@ import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataPr
 
 export function useDashboardRoutine() {
 	const dashboard = useDashboardDataOptional();
-	const [routine, setRoutine] = React.useState<RoutineItem[]>(dashboard?.routine ?? []);
-	const [loading, setLoading] = React.useState(dashboard ? dashboard.loading : true);
+	const [localRoutine, setLocalRoutine] = React.useState<RoutineItem[]>([]);
+	const [localLoading, setLocalLoading] = React.useState(true);
+	const routine = dashboard ? dashboard.routine : localRoutine;
+	const loading = dashboard ? dashboard.loading : localLoading;
 
 	const loadRoutine = React.useCallback(async () => {
 		if (dashboard) return;
@@ -21,30 +23,24 @@ export function useDashboardRoutine() {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user) {
-				setRoutine([]);
+				setLocalRoutine([]);
 				return;
 			}
 
 			const rows = await fetchUserRoutineRows(user.id);
 			if (rows.length === 0) {
-				setRoutine([]);
+				setLocalRoutine([]);
 				return;
 			}
 
 			const dow = new Date().getDay();
-			setRoutine(mapDbRowsToRoutineItems(getRoutineRowsForDay(rows, dow)));
+			setLocalRoutine(mapDbRowsToRoutineItems(getRoutineRowsForDay(rows, dow)));
 		} catch {
-			setRoutine([]);
+			setLocalRoutine([]);
 		} finally {
-			setLoading(false);
+			setLocalLoading(false);
 		}
 	}, [dashboard]);
-
-	React.useEffect(() => {
-		if (!dashboard) return;
-		setRoutine(dashboard.routine);
-		setLoading(dashboard.loading);
-	}, [dashboard?.routine, dashboard?.loading, dashboard]);
 
 	React.useEffect(() => {
 		if (dashboard) return;

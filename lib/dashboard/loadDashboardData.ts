@@ -6,7 +6,7 @@ import {
 	syncDailyChallengeProgress,
 	type DailyChallenge,
 } from '@/lib/challenges';
-import { countTasksFinishedOnDay } from '@/components/dashboard/useDashboardPerformance';
+import { countTasksFinishedOnDay } from '@/lib/dashboard/countTasksFinishedOnDay';
 import type { DashboardProject, DashboardTask } from '@/components/dashboard/useDashboardTasks';
 import type { NoteRow } from '@/lib/notes';
 import type { DashboardReminderRow } from '@/lib/reminders';

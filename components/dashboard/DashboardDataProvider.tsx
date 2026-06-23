@@ -1,12 +1,14 @@
 'use client';
 
 import * as React from 'react';
+import { loadDashboardBundle } from '@/lib/dashboard/loadDashboardData';
 import type { DashboardBundle } from '@/lib/dashboard/loadDashboardData';
 import type { DashboardProject, DashboardTask } from '@/components/dashboard/useDashboardTasks';
 import type { NoteRow } from '@/lib/notes';
 import type { DashboardReminderRow } from '@/lib/reminders';
 import type { RoutineItem } from '@/lib/routine';
 import type { DailyChallenge } from '@/lib/challenges';
+import { supabase } from '@/lib/supabaseClient';
 
 export type DashboardDataKey =
 	| 'all'
@@ -73,6 +75,7 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 	const [loading, setLoading] = React.useState(true);
 	const loadingRef = React.useRef(false);
 	const pendingRefetchRef = React.useRef(false);
+	const initialLoadRef = React.useRef(true);
 
 	const applyBundle = React.useCallback((next: DashboardBundle) => {
 		setBundle(normalizeDashboardBundle(next));
@@ -84,18 +87,23 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 			return;
 		}
 		loadingRef.current = true;
+		if (initialLoadRef.current) {
+			setLoading(true);
+		}
 		try {
-			const res = await fetch('/api/dashboard', { credentials: 'same-origin' });
-			if (!res.ok) {
-				console.warn('[dashboard] fetch failed', res.status, res.statusText);
+			const { data: userRes, error: authError } = await supabase.auth.getUser();
+			if (authError || !userRes.user) {
+				console.warn('[dashboard] auth unavailable', authError?.message);
 				return;
 			}
-			const data = (await res.json()) as DashboardBundle;
+
+			const data = await loadDashboardBundle(supabase, userRes.user.id);
 			applyBundle(data);
 		} catch (error) {
-			console.warn('[dashboard] fetch error', error);
+			console.warn('[dashboard] load failed', error);
 		} finally {
 			loadingRef.current = false;
+			initialLoadRef.current = false;
 			setLoading(false);
 			if (pendingRefetchRef.current) {
 				pendingRefetchRef.current = false;

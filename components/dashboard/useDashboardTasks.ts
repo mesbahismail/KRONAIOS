@@ -35,9 +35,12 @@ export type DashboardProject = { id: string; name: string };
 
 export function useDashboardTasks() {
 	const dashboard = useDashboardDataOptional();
-	const [tasks, setTasks] = useState<DashboardTask[]>(dashboard?.tasks ?? []);
-	const [loading, setLoading] = useState(dashboard ? dashboard.loading : true);
-	const [projects, setProjects] = useState<DashboardProject[]>(dashboard?.projects ?? []);
+	const [localTasks, setLocalTasks] = useState<DashboardTask[]>([]);
+	const [localLoading, setLocalLoading] = useState(true);
+	const [localProjects, setLocalProjects] = useState<DashboardProject[]>([]);
+	const tasks = dashboard ? dashboard.tasks : localTasks;
+	const projects = dashboard ? dashboard.projects : localProjects;
+	const loading = dashboard ? dashboard.loading : localLoading;
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
 	const userIdRef = useRef<string | null>(dashboard?.userId ?? null);
@@ -78,8 +81,8 @@ export function useDashboardTasks() {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user) {
-				setTasks([]);
-				setProjects([]);
+				setLocalTasks([]);
+				setLocalProjects([]);
 				return;
 			}
 			userIdRef.current = user.id;
@@ -96,24 +99,17 @@ export function useDashboardTasks() {
 			]);
 
 			if (error) return;
-			setProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
+			setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
 			const projectMap = new Map(
 				(projectRows || []).map((p) => [p.id, p.name] as const),
 			);
-			setTasks(mapRows((taskRows as TaskRow[]) || [], projectMap));
+			setLocalTasks(mapRows((taskRows as TaskRow[]) || [], projectMap));
 		} catch {
 			/* ignore */
 		} finally {
-			setLoading(false);
+			setLocalLoading(false);
 		}
 	}, [mapRows, dashboard]);
-
-	useEffect(() => {
-		if (!dashboard) return;
-		setTasks(dashboard.tasks);
-		setProjects(dashboard.projects);
-		setLoading(dashboard.loading);
-	}, [dashboard?.tasks, dashboard?.projects, dashboard?.loading, dashboard]);
 
 	useEffect(() => {
 		if (dashboard) return;
@@ -254,14 +250,6 @@ export function useDashboardTasks() {
 			const uid = await resolveUserId();
 			if (!uid) return false;
 
-			setTasks((prev) =>
-				prev.map((task) =>
-					task.id === taskId
-						? { ...task, status: completed ? 'done' : 'pending' }
-						: task,
-				),
-			);
-
 			const { error } = await supabase
 				.from('tasks')
 				.update({ status: completed ? 'done' : 'pending' })
@@ -316,25 +304,6 @@ export function useDashboardTasks() {
 				.select('id')
 				.single();
 			if (error || !data?.id) return null;
-			const projectName = projectId
-				? projects.find((p) => p.id === projectId)?.name ?? 'Project'
-				: 'Unassigned';
-			const optimisticTask: DashboardTask = {
-				id: data.id as string,
-				name: input.name.trim(),
-				projectId: projectId || null,
-				project: projectName,
-				totalTime: 0,
-				assignedSeconds: hasAssigned
-					? Math.round(input.assignedHours! * 3600)
-					: undefined,
-				createdAt: new Date(),
-				status: 'pending',
-			};
-			setTasks((prev) => {
-				if (prev.some((task) => task.id === optimisticTask.id)) return prev;
-				return [optimisticTask, ...prev];
-			});
 			if (hasDeadline) {
 				try {
 					await createReminderForTask(
@@ -352,7 +321,7 @@ export function useDashboardTasks() {
 			notifyTasksUpdated();
 			return data.id as string;
 		},
-		[reloadTasks, resolveUserId, projects],
+		[reloadTasks, resolveUserId],
 	);
 
 	const selectedTask = tasks.find((t) => t.id === selectedTaskId);

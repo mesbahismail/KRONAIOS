@@ -25,15 +25,13 @@ const NOTES_FETCH_LIMIT = 8;
 
 export default function DashboardNotesWidget() {
 	const dashboard = useDashboardDataOptional();
-	const [notes, setNotes] = React.useState<NoteRow[]>(dashboard?.notes ?? []);
-	const [loading, setLoading] = React.useState(dashboard ? dashboard.loading : true);
+	const [localNotes, setLocalNotes] = React.useState<NoteRow[]>([]);
+	const [localLoading, setLocalLoading] = React.useState(true);
+	const notes = dashboard ? dashboard.notes : localNotes;
+	const loading = dashboard ? dashboard.loading : localLoading;
 
 	React.useEffect(() => {
-		if (dashboard) {
-			setNotes(dashboard.notes);
-			setLoading(dashboard.loading);
-			return;
-		}
+		if (dashboard) return;
 
 		let cancelled = false;
 
@@ -48,12 +46,12 @@ export default function DashboardNotesWidget() {
 						.eq('user_id', user.id)
 						.order('updated_at', { ascending: false })
 						.limit(NOTES_FETCH_LIMIT);
-					if (!cancelled && data) setNotes(data as NoteRow[]);
+					if (!cancelled && data) setLocalNotes(data as NoteRow[]);
 				}
 			} catch {
 				/* table may not exist yet */
 			} finally {
-				if (!cancelled) setLoading(false);
+				if (!cancelled) setLocalLoading(false);
 			}
 		};
 

@@ -2,17 +2,17 @@
 
 import * as React from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { reminderDueIso, type DashboardReminderRow } from '@/lib/reminders';
+import { type DashboardReminderRow } from '@/lib/reminders';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 const WIDGET_LIMIT = 4;
 
 export function useDashboardReminders() {
 	const dashboard = useDashboardDataOptional();
-	const [reminders, setReminders] = React.useState<DashboardReminderRow[]>(
-		dashboard?.reminders ?? [],
-	);
-	const [loading, setLoading] = React.useState(dashboard ? dashboard.loading : true);
+	const [localReminders, setLocalReminders] = React.useState<DashboardReminderRow[]>([]);
+	const [localLoading, setLocalLoading] = React.useState(true);
+	const reminders = dashboard ? dashboard.reminders : localReminders;
+	const loading = dashboard ? dashboard.loading : localLoading;
 
 	const reload = React.useCallback(async () => {
 		if (dashboard) return;
@@ -20,7 +20,7 @@ export function useDashboardReminders() {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user) {
-				setReminders([]);
+				setLocalReminders([]);
 				return;
 			}
 
@@ -31,19 +31,13 @@ export function useDashboardReminders() {
 				.order('due_date', { ascending: true, nullsFirst: false })
 				.limit(WIDGET_LIMIT);
 
-			setReminders((data as DashboardReminderRow[]) || []);
+			setLocalReminders((data as DashboardReminderRow[]) || []);
 		} catch {
 			/* ignore */
 		} finally {
-			setLoading(false);
+			setLocalLoading(false);
 		}
 	}, [dashboard]);
-
-	React.useEffect(() => {
-		if (!dashboard) return;
-		setReminders(dashboard.reminders);
-		setLoading(dashboard.loading);
-	}, [dashboard?.reminders, dashboard?.loading, dashboard]);
 
 	React.useEffect(() => {
 		if (dashboard) return;

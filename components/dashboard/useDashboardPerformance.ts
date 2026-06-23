@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { isTaskDone } from '@/lib/performanceMetrics';
-import { localDateKey } from '@/lib/localDate';
+import { countTasksFinishedOnDay } from '@/lib/dashboard/countTasksFinishedOnDay';
 import { supabase } from '@/lib/supabaseClient';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
@@ -31,27 +30,12 @@ async function fetchRecentTasks(
 	return [];
 }
 
-/** Tasks marked done with `updated_at` on the local calendar day. */
-export function countTasksFinishedOnDay(tasks: TaskRow[], day: Date): number {
-	const key = localDateKey(day);
-	return tasks.filter((task) => {
-		if (!isTaskDone(task)) return false;
-		if (!task.updated_at) return false;
-		return localDateKey(new Date(task.updated_at)) === key;
-	}).length;
-}
+export { countTasksFinishedOnDay } from '@/lib/dashboard/countTasksFinishedOnDay';
 
 export function useTodayTasksFinished() {
 	const dashboard = useDashboardDataOptional();
-	const [tasksFinished, setTasksFinished] = React.useState(
-		dashboard?.tasksFinishedToday ?? 0,
-	);
-
-	React.useEffect(() => {
-		if (dashboard) {
-			setTasksFinished(dashboard.tasksFinishedToday);
-		}
-	}, [dashboard?.tasksFinishedToday, dashboard]);
+	const [localTasksFinished, setLocalTasksFinished] = React.useState(0);
+	const tasksFinished = dashboard ? dashboard.tasksFinishedToday : localTasksFinished;
 
 	React.useEffect(() => {
 		if (dashboard) return;
@@ -62,7 +46,7 @@ export function useTodayTasksFinished() {
 				const { data: userRes } = await supabase.auth.getUser();
 				const user = userRes.user;
 				if (!user) {
-					if (!cancelled) setTasksFinished(0);
+					if (!cancelled) setLocalTasksFinished(0);
 					return;
 				}
 
@@ -75,10 +59,10 @@ export function useTodayTasksFinished() {
 				);
 
 				if (!cancelled) {
-					setTasksFinished(countTasksFinishedOnDay(rows, new Date()));
+					setLocalTasksFinished(countTasksFinishedOnDay(rows, new Date()));
 				}
 			} catch {
-				if (!cancelled) setTasksFinished(0);
+				if (!cancelled) setLocalTasksFinished(0);
 			}
 		})();
 
@@ -94,7 +78,7 @@ export function useTodayTasksFinished() {
 					start.toISOString(),
 					'updated_at',
 				);
-				if (!cancelled) setTasksFinished(countTasksFinishedOnDay(rows, new Date()));
+				if (!cancelled) setLocalTasksFinished(countTasksFinishedOnDay(rows, new Date()));
 			})();
 		};
 
