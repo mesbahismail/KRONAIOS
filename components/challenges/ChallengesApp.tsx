@@ -11,6 +11,7 @@ import {
 	FormLabel,
 	IconButton,
 	Input,
+	LinearProgress,
 	Menu,
 	MenuButton,
 	MenuItem,
@@ -42,6 +43,8 @@ import {
 	canAddChallengeToday,
 	challengeGoalStatusLabel,
 	challengeGoalTitle,
+	challengeProgressLabel,
+	challengeProgressPercent,
 	createDailyChallenge,
 	DAILY_CHALLENGE_DESCRIPTION,
 	DAILY_CHALLENGE_TITLE,
@@ -97,7 +100,7 @@ const CHALLENGE_SELECT_LISTBOX_Z_INDEX = 1600;
 const challengeTaskListboxSx = {
 	...kronaDropdownSurfaceSx,
 	zIndex: CHALLENGE_SELECT_LISTBOX_Z_INDEX,
-	maxHeight: 240,
+	maxHeight: 'min(50vh, 360px)',
 	overflow: 'auto',
 } as const;
 
@@ -117,10 +120,16 @@ const goalTypeOptions: { value: ChallengeType; label: string }[] = [
 ];
 
 function taskOptionLabel(task: TaskOption): string {
-	return task.projectName ? `${task.projectName} · ${task.name}` : task.name;
+	const base = task.projectName ? `${task.projectName} · ${task.name}` : task.name;
+	return task.isDone ? `${base} (done)` : base;
 }
 
-type TaskOption = { id: string; name: string; projectName: string | null };
+type TaskOption = {
+	id: string;
+	name: string;
+	projectName: string | null;
+	isDone: boolean;
+};
 
 const emptyForm = {
 	challenge_type: 'tasks' as ChallengeType,
@@ -146,7 +155,6 @@ export default function ChallengesApp() {
 	const { challenges, loading } = useChallengesSync();
 	const [tasks, setTasks] = React.useState<TaskOption[]>([]);
 	const [tasksLoading, setTasksLoading] = React.useState(false);
-	const tasksLoadedRef = React.useRef(false);
 	const [modalOpen, setModalOpen] = React.useState(false);
 	const [rewardModalOpen, setRewardModalOpen] = React.useState(false);
 	const [rewardGiftKey, setRewardGiftKey] = React.useState(CHALLENGE_GIFTS[0]?.key ?? 'coffee');
@@ -156,38 +164,50 @@ export default function ChallengesApp() {
 	const [savingReward, setSavingReward] = React.useState(false);
 	const prevGoalsWonRef = React.useRef<boolean | null>(null);
 	const [editingChallenge, setEditingChallenge] = React.useState<DailyChallenge | null>(null);
-	const [editAcknowledged, setEditAcknowledged] = React.useState(false);
 	const [form, setForm] = React.useState(emptyForm);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
 
 	const loadTasksForPicker = React.useCallback(async () => {
-		if (tasksLoadedRef.current) return;
 		setTasksLoading(true);
 		try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
-			if (!user) return;
+			if (!user) {
+				setTasks([]);
+				return;
+			}
 
-			const { data } = await supabase
+			const { data, error } = await supabase
 				.from('tasks')
-				.select('id, name, project_id, projects(name)')
+				.select('id, name, status, project_id, projects(name)')
 				.eq('user_id', user.id)
-				.neq('status', 'done')
 				.order('name');
 
-			tasksLoadedRef.current = true;
-			setTasks(
-				(data ?? []).map((row) => ({
-					id: row.id,
-					name: row.name,
-					projectName:
-						row.projects && typeof row.projects === 'object' && 'name' in row.projects
-							? String((row.projects as { name: string }).name)
-							: null,
-				})),
-			);
+			if (error) {
+				console.warn('[challenges] task picker load failed', error.message);
+				return;
+			}
+
+			const next = (data ?? []).map((row) => ({
+				id: row.id,
+				name: row.name,
+				projectName:
+					row.projects && typeof row.projects === 'object' && 'name' in row.projects
+						? String((row.projects as { name: string }).name)
+						: null,
+				isDone: row.status === 'done',
+			}));
+
+			next.sort((a, b) => {
+				const projectA = (a.projectName ?? 'Unassigned').toLowerCase();
+				const projectB = (b.projectName ?? 'Unassigned').toLowerCase();
+				if (projectA !== projectB) return projectA.localeCompare(projectB);
+				return a.name.localeCompare(b.name);
+			});
+
+			setTasks(next);
 		} finally {
 			setTasksLoading(false);
 		}
@@ -200,11 +220,11 @@ export default function ChallengesApp() {
 
 	React.useEffect(() => {
 		const onTasksUpdated = () => {
-			tasksLoadedRef.current = false;
+			if (modalOpen) void loadTasksForPicker();
 		};
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 		return () => window.removeEventListener('krona:tasks-updated', onTasksUpdated);
-	}, []);
+	}, [modalOpen, loadTasksForPicker]);
 
 	const todayKey = dayjs().format('YYYY-MM-DD');
 	const todayChallenges = getTodayChallenges(challenges, todayKey);
@@ -264,17 +284,12 @@ export default function ChallengesApp() {
 		setFormError(null);
 		setTaskPickerSearch('');
 		setEditingChallenge(null);
-		setEditAcknowledged(false);
 	};
 
 	const handleSave = async () => {
 		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
 			setFormError('Pick at least one task, or switch to focus time.');
-			return;
-		}
-		if (isEditing && !editAcknowledged) {
-			setFormError('Confirm that you understand editing may affect today\'s progress.');
 			return;
 		}
 
@@ -384,6 +399,7 @@ export default function ChallengesApp() {
 	const renderGoalCard = (challenge: DailyChallenge) => {
 		const completed = challenge.status === 'completed';
 		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
+		const progressPct = challengeProgressPercent(challenge);
 
 		return (
 			<Sheet
@@ -474,6 +490,41 @@ export default function ChallengesApp() {
 						>
 							{challengeGoalStatusLabel(challenge)}
 						</Typography>
+						<Box sx={{ mt: 1.25 }}>
+							<Box
+								sx={{
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'space-between',
+									gap: 1,
+									mb: 0.5,
+								}}
+							>
+								<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+									{challengeProgressLabel(challenge)}
+								</Typography>
+								<Typography
+									level="body-xs"
+									sx={{ color: 'var(--krona-text)', fontWeight: 700, flexShrink: 0 }}
+								>
+									{progressPct}%
+								</Typography>
+							</Box>
+							<LinearProgress
+								determinate
+								value={progressPct}
+								sx={{
+									'--LinearProgress-radius': '999px',
+									'--LinearProgress-thickness': '8px',
+									bgcolor: 'rgba(255,255,255,0.08)',
+									'& .MuiLinearProgress-bar': {
+										background: completed
+											? 'linear-gradient(90deg, #4ade80, #86efac)'
+											: 'var(--krona-accent-gradient)',
+									},
+								}}
+							/>
+						</Box>
 					</Box>
 				</Box>
 			</Sheet>
@@ -490,7 +541,6 @@ export default function ChallengesApp() {
 	const openEdit = (challenge: DailyChallenge) => {
 		const nextForm = challengeToForm(challenge);
 		setEditingChallenge(challenge);
-		setEditAcknowledged(false);
 		setForm(nextForm);
 		setFormError(null);
 		setTaskPickerSearch('');
@@ -837,16 +887,9 @@ export default function ChallengesApp() {
 								border: '1px solid rgba(251, 191, 36, 0.28)',
 							}}
 						>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text)', mb: 1 }}>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
 								Editing a goal can change or reset today&apos;s progress.
 							</Typography>
-							<Checkbox
-								size="sm"
-								label="I understand this may affect my progress today"
-								checked={editAcknowledged}
-								onChange={(e) => setEditAcknowledged(e.target.checked)}
-								sx={{ color: 'var(--krona-text)' }}
-							/>
 						</Sheet>
 					) : null}
 
@@ -1026,8 +1069,13 @@ export default function ChallengesApp() {
 								<FormHelperText>No tasks match your search.</FormHelperText>
 							) : tasksLoading ? (
 								<FormHelperText>Loading tasks…</FormHelperText>
+							) : tasks.length === 0 ? (
+								<FormHelperText>No tasks yet. Create tasks in Projects first.</FormHelperText>
 							) : (
-								<FormHelperText>Pick the tasks that count toward this challenge.</FormHelperText>
+								<FormHelperText>
+									{tasks.length} task{tasks.length === 1 ? '' : 's'} available — pick
+									which ones count toward this challenge.
+								</FormHelperText>
 							)}
 						</FormControl>
 					) : (
@@ -1072,7 +1120,6 @@ export default function ChallengesApp() {
 						</Button>
 						<Button
 							loading={saving}
-							disabled={isEditing && !editAcknowledged}
 							onClick={() => void handleSave()}
 							sx={kronaPrimaryButtonSx}
 						>

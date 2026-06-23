@@ -145,6 +145,9 @@ export function noteHtmlToMarkdown(root: HTMLElement): string {
 function buildLinePlainToMarkdownMap(line: string): number[] {
 	const { content } = parseNoteProseBlock(line);
 	const prefixLen = line.length - content.length;
+	if (content.length === 0) {
+		return [prefixLen];
+	}
 	const map: number[] = [];
 	let md = prefixLen;
 
@@ -238,13 +241,19 @@ function markdownOffsetToPlainOffset(markdown: string, mdOffset: number): number
 	return plain;
 }
 
+function isPlaceholderBr(block: HTMLElement, br: HTMLElement): boolean {
+	return block.childNodes.length === 1 && br === block.firstChild;
+}
+
 function measureBlockPlainLength(block: HTMLElement): number {
 	let len = 0;
 	for (const child of Array.from(block.childNodes)) {
 		if (child.nodeType === Node.TEXT_NODE) {
 			len += child.textContent?.length ?? 0;
 		} else if (child instanceof HTMLElement && child.tagName === 'BR') {
-			len += 1;
+			if (!isPlaceholderBr(block, child)) {
+				len += 1;
+			}
 		} else if (child instanceof HTMLElement) {
 			len += child.textContent?.length ?? 0;
 		}
@@ -273,10 +282,13 @@ function getTextPositionWithinBlock(
 			continue;
 		}
 		if (child instanceof HTMLElement && child.tagName === 'BR') {
+			const placeholder = isPlaceholderBr(block, child);
 			if (child === targetNode) {
-				return pos + Math.min(targetOffset, 1);
+				return pos + (placeholder ? 0 : Math.min(targetOffset, 1));
 			}
-			pos += 1;
+			if (!placeholder) {
+				pos += 1;
+			}
 			continue;
 		}
 		if (child instanceof HTMLElement) {
@@ -313,13 +325,19 @@ function resolvePlainPositionInBlock(
 			continue;
 		}
 		if (child instanceof HTMLElement && child.tagName === 'BR') {
+			const placeholder = isPlaceholderBr(block, child);
 			if (remaining <= pos) {
 				return { node: block, offset: Array.from(block.childNodes).indexOf(child) };
 			}
-			if (remaining === pos + 1) {
-				return { node: block, offset: Array.from(block.childNodes).indexOf(child) + 1 };
+			if (!placeholder) {
+				if (remaining === pos + 1) {
+					return {
+						node: block,
+						offset: Array.from(block.childNodes).indexOf(child) + 1,
+					};
+				}
+				pos += 1;
 			}
-			pos += 1;
 			continue;
 		}
 		if (child instanceof HTMLElement) {
@@ -366,14 +384,33 @@ function resolvePlainPosition(
 		const block = blocks[blockIndex]!;
 		const blockTextLen = measureBlockPlainLength(block);
 
-		if (remaining <= blockTextLen) {
+		if (remaining < blockTextLen) {
+			return resolvePlainPositionInBlock(block, remaining);
+		}
+
+		if (remaining === blockTextLen) {
+			if (blockIndex < blocks.length - 1) {
+				const nextBlock = blocks[blockIndex + 1]!;
+				return (
+					resolvePlainPositionInBlock(nextBlock, 0) ?? {
+						node: nextBlock,
+						offset: 0,
+					}
+				);
+			}
 			return resolvePlainPositionInBlock(block, remaining);
 		}
 
 		remaining -= blockTextLen;
 		if (blockIndex < blocks.length - 1) {
 			if (remaining === 0) {
-				return { node: block, offset: block.childNodes.length };
+				const nextBlock = blocks[blockIndex + 1]!;
+				return (
+					resolvePlainPositionInBlock(nextBlock, 0) ?? {
+						node: nextBlock,
+						offset: 0,
+					}
+				);
 			}
 			remaining -= 1;
 		}
@@ -453,6 +490,9 @@ export function normalizeNoteEditorDom(root: HTMLElement) {
 			block.setAttribute('data-kind', 'body');
 		}
 		block.classList.add('krona-note-block');
+		if (measureBlockPlainLength(block) === 0 && !block.querySelector('br')) {
+			block.innerHTML = '<br>';
+		}
 	}
 
 	const needsMerge = Array.from(root.childNodes).some(

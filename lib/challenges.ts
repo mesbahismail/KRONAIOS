@@ -81,7 +81,16 @@ export function challengeProgressLabel(challenge: DailyChallenge): string {
 	if (challenge.challenge_type === 'tasks') {
 		return `${Math.min(challenge.progress_value, challenge.target_value)}/${challenge.target_value} tasks`;
 	}
-	return `${Math.min(challenge.progress_value, challenge.target_value)}/${challenge.target_value} min`;
+	const done = Math.min(challenge.progress_value, challenge.target_value);
+	const target = challenge.target_value;
+	if (target >= 60 && target % 60 === 0) {
+		const formatHours = (minutes: number) => {
+			const hours = minutes / 60;
+			return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+		};
+		return `${formatHours(done)}/${formatHours(target)} hrs`;
+	}
+	return `${done}/${target} min`;
 }
 
 export function challengeGoalTitle(challenge: DailyChallenge): string {

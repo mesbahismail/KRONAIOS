@@ -259,6 +259,7 @@ export function DashboardWidgetHeader({
 	title,
 	href,
 	navHint,
+	leading,
 	actions,
 	mb = 1.5,
 }: {
@@ -266,6 +267,7 @@ export function DashboardWidgetHeader({
 	title: React.ReactNode;
 	href?: string;
 	navHint?: string;
+	leading?: React.ReactNode;
 	actions?: React.ReactNode;
 	mb?: number;
 }) {
@@ -283,10 +285,22 @@ export function DashboardWidgetHeader({
 				minWidth: 0,
 			}}
 		>
-			<Box sx={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
-				<DashboardWidgetTitle href={href} navHint={resolvedNavHint}>
-					{title}
-				</DashboardWidgetTitle>
+			<Box
+				sx={{
+					minWidth: 0,
+					flex: 1,
+					overflow: 'hidden',
+					display: 'flex',
+					alignItems: 'center',
+					gap: 0.75,
+				}}
+			>
+				{leading}
+				<Box sx={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+					<DashboardWidgetTitle href={href} navHint={resolvedNavHint}>
+						{title}
+					</DashboardWidgetTitle>
+				</Box>
 			</Box>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
 				<DashboardWidgetDragHandle id={widgetId} />

@@ -140,6 +140,7 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				if (!root) return;
 				syncDomFromMarkdown(next);
 				restoreNoteEditorSelection(root, next, selection.start, selection.end);
+				selectionRef.current = selection;
 				lastEmittedRef.current = next;
 				onChange(next);
 			},

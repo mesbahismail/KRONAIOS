@@ -77,6 +77,7 @@ import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
+import { projectsDeepLink } from '@/lib/reminderSync';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -195,6 +196,19 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) return 'Unassigned';
 		return projects.find((p) => p.id === selectedFolderProjectId)?.name ?? 'Project';
 	}, [projects, selectedFolderProjectId]);
+
+	const tasksWidgetProjectLink = React.useMemo(() => {
+		if (
+			selectedFolderProjectId &&
+			selectedFolderProjectId !== UNASSIGNED_FOLDER_ID
+		) {
+			return {
+				href: projectsDeepLink(selectedFolderProjectId),
+				navHint: 'Open in projects',
+			};
+		}
+		return { href: '/projects' as const, navHint: undefined };
+	}, [selectedFolderProjectId]);
 
 	const handleFolderFilterToggle = () => {
 		if (folderBrowseOpen) {
@@ -577,36 +591,31 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			>
 				<DashboardWidgetHeader
 					widgetId="tasks"
-					title={
-						selectedFolderProjectId && selectedFolderName ? (
-							<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-								<IconButton
-									size="sm"
-									aria-label="Back to projects"
-									onClick={(event) => handleFolderBack(event)}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<ChevronLeft size={18} />
-								</IconButton>
-								<Typography
-									level="title-md"
-									sx={{
-										...kronaTitleSx,
-										overflow: 'hidden',
-										textOverflow: 'ellipsis',
-										whiteSpace: 'nowrap',
-									}}
-								>
-									{selectedFolderName}
-								</Typography>
-							</Box>
-						) : folderBrowseOpen ? (
-							'Projects'
-						) : (
-							'My tasks'
-						)
+					leading={
+						selectedFolderProjectId ? (
+							<IconButton
+								size="sm"
+								aria-label="Back to projects"
+								onClick={(event) => handleFolderBack(event)}
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<ChevronLeft size={18} />
+							</IconButton>
+						) : undefined
 					}
-					href={selectedFolderProjectId ? undefined : '/projects'}
+					title={
+						selectedFolderProjectId && selectedFolderName
+							? selectedFolderName
+							: folderBrowseOpen
+								? 'Projects'
+								: 'My tasks'
+					}
+					href={
+						selectedFolderProjectId === UNASSIGNED_FOLDER_ID
+							? undefined
+							: tasksWidgetProjectLink.href
+					}
+					navHint={tasksWidgetProjectLink.navHint}
 					actions={
 						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
 							<TaskFolderFilterButton
