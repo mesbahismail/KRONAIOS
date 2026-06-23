@@ -2,24 +2,16 @@
 
 import * as React from 'react';
 import { Box } from '@mui/joy';
+import { EditorContent, useEditor } from '@tiptap/react';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import type { NoteTextFormat } from '@/lib/noteFormatting';
+import { createNoteTiptapExtensions } from '@/lib/noteTiptapExtensions';
+import { insertTableBlock } from '@/lib/noteTables';
 import {
-	applyFormatToNoteEditor,
-	captureNoteEditorSelection,
-	continueBulletListOnEnter,
-	convertProseSelectionToBulletList,
-	deleteNoteMarkdownRange,
-	handleBulletListOnBackspace,
-	insertNoteSoftBreakAtCursor,
-	mergeNoteMarkdownAfterCursor,
-	mergeNoteMarkdownBeforeCursor,
-	normalizeNoteEditorDom,
-	noteHtmlToMarkdown,
-	noteMarkdownToHtml,
-	restoreNoteEditorSelection,
-	splitNoteMarkdownAtCursor,
-} from '@/lib/noteProseRichText';
+	getNoteMarkdownSelection,
+	noteMarkdownToTiptapHtml,
+	tiptapEditorToNoteMarkdown,
+} from '@/lib/noteTiptap';
 
 export type NoteProseEditableHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
@@ -38,281 +30,175 @@ type NoteProseEditableProps = {
 	onFocusCapture?: () => void;
 };
 
+function trimTrailingNewlines(text: string): string {
+	return text.replace(/\n+$/, '');
+}
+
+function markdownEquivalent(a: string, b: string): boolean {
+	return a === b || trimTrailingNewlines(a) === trimTrailingNewlines(b);
+}
+
 const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEditableProps>(
 	function NoteProseEditable(
 		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, onFocusCapture },
 		ref,
 	) {
-		const rootRef = React.useRef<HTMLDivElement | null>(null);
 		const lastEmittedRef = React.useRef(value);
-		const selectionRef = React.useRef<{ start: number; end: number }>({ start: 0, end: 0 });
-		const pendingSelectionRef = React.useRef<{ start: number; end: number } | null>(null);
-		const isComposingRef = React.useRef(false);
-		const isFocusedRef = React.useRef(false);
+		const selectionRef = React.useRef({ start: 0, end: 0 });
+		const onChangeRef = React.useRef(onChange);
+		const onFocusCaptureRef = React.useRef(onFocusCapture);
+		const valueRef = React.useRef(value);
+		valueRef.current = value;
+		onChangeRef.current = onChange;
+		onFocusCaptureRef.current = onFocusCapture;
 
-		const readMarkdownFromDom = React.useCallback(() => {
-			const root = rootRef.current;
-			if (!root) return lastEmittedRef.current;
-			return noteHtmlToMarkdown(root);
+		const extensions = React.useMemo(
+			() =>
+				createNoteTiptapExtensions({
+					placeholder,
+					slashActions: {
+						onInsertTable: (prose) => {
+							const next = insertTableBlock(prose, 2, 2);
+							lastEmittedRef.current = next;
+							onChangeRef.current(next);
+						},
+					},
+				}),
+			[placeholder],
+		);
+
+		const emitMarkdown = React.useCallback((currentEditor: NonNullable<ReturnType<typeof useEditor>>) => {
+			const next = tiptapEditorToNoteMarkdown(currentEditor);
+			if (markdownEquivalent(next, lastEmittedRef.current)) {
+				selectionRef.current = getNoteMarkdownSelection(currentEditor);
+				return;
+			}
+			lastEmittedRef.current = next;
+			selectionRef.current = getNoteMarkdownSelection(currentEditor);
+			onChangeRef.current(next);
 		}, []);
 
-		const readSelection = React.useCallback(() => {
-			const root = rootRef.current;
-			if (!root) return { start: 0, end: 0 };
-			const markdown = readMarkdownFromDom();
-			return captureNoteEditorSelection(root, markdown);
-		}, [readMarkdownFromDom]);
-
-		const syncDomFromMarkdown = React.useCallback((markdown: string) => {
-			const root = rootRef.current;
-			if (!root) return;
-			root.innerHTML = noteMarkdownToHtml(markdown);
-			normalizeNoteEditorDom(root);
-		}, []);
+		const editor = useEditor(
+			{
+				extensions,
+				content: noteMarkdownToTiptapHtml(valueRef.current),
+				immediatelyRender: false,
+				shouldRerenderOnTransaction: false,
+				autofocus: false,
+				editorProps: {
+					attributes: {
+						class: 'krona-note-tiptap-surface',
+						spellcheck: 'true',
+					},
+					handleKeyDown: (_view, event) => {
+						event.stopPropagation();
+						return false;
+					},
+				},
+				onUpdate: ({ editor: currentEditor }) => {
+					emitMarkdown(currentEditor);
+				},
+				onSelectionUpdate: ({ editor: currentEditor }) => {
+					selectionRef.current = getNoteMarkdownSelection(currentEditor);
+				},
+				onFocus: () => {
+					onFocusCaptureRef.current?.();
+				},
+				onBlur: ({ editor: currentEditor }) => {
+					emitMarkdown(currentEditor);
+				},
+			},
+			[extensions],
+		);
 
 		React.useEffect(() => {
-			if (value === lastEmittedRef.current) return;
-			const root = rootRef.current;
-			if (root && isFocusedRef.current) {
-				const domMarkdown = noteHtmlToMarkdown(root);
-				if (domMarkdown === value) {
-					lastEmittedRef.current = value;
-					return;
-				}
-				// Ignore trailing-newline-only drift from legacy saves while typing.
-				const trimTrail = (text: string) => text.replace(/\n+$/, '');
-				if (trimTrail(domMarkdown) === trimTrail(value)) {
-					lastEmittedRef.current = value;
-					return;
-				}
-				pendingSelectionRef.current = captureNoteEditorSelection(root, domMarkdown);
+			if (!editor) return;
+			if (editor.isFocused) return;
+			if (markdownEquivalent(value, lastEmittedRef.current)) return;
+
+			const current = tiptapEditorToNoteMarkdown(editor);
+			if (markdownEquivalent(current, value)) {
+				lastEmittedRef.current = value;
+				return;
 			}
+
 			lastEmittedRef.current = value;
-			syncDomFromMarkdown(value);
-			const pending = pendingSelectionRef.current;
-			if (pending && rootRef.current) {
-				restoreNoteEditorSelection(
-					rootRef.current,
-					value,
-					pending.start,
-					pending.end,
-				);
-				pendingSelectionRef.current = null;
-			}
-		}, [syncDomFromMarkdown, value]);
-
-		React.useLayoutEffect(() => {
-			const root = rootRef.current;
-			if (!root || root.childNodes.length > 0) return;
-			syncDomFromMarkdown(value);
-		}, [syncDomFromMarkdown, value]);
-
-		const trackSelection = React.useCallback(() => {
-			selectionRef.current = readSelection();
-		}, [readSelection]);
-
-		const emitMarkdown = React.useCallback(() => {
-			const root = rootRef.current;
-			if (!root) return;
-			const beforeMarkdown = noteHtmlToMarkdown(root);
-			const selection = isFocusedRef.current
-				? captureNoteEditorSelection(root, beforeMarkdown)
-				: null;
-			normalizeNoteEditorDom(root);
-			const next = noteHtmlToMarkdown(root);
-			lastEmittedRef.current = next;
-			onChange(next);
-			if (selection && isFocusedRef.current) {
-				const start = Math.min(selection.start, next.length);
-				const end = Math.min(selection.end, next.length);
-				restoreNoteEditorSelection(root, next, start, end);
-				selectionRef.current = { start, end };
-			}
-			return next;
-		}, [onChange]);
-
-		const commitMarkdown = React.useCallback(
-			(
-				next: string,
-				selection: { start: number; end: number },
-			) => {
-				const root = rootRef.current;
-				if (!root) return;
-				syncDomFromMarkdown(next);
-				restoreNoteEditorSelection(root, next, selection.start, selection.end);
-				selectionRef.current = selection;
-				lastEmittedRef.current = next;
-				onChange(next);
-			},
-			[onChange, syncDomFromMarkdown],
-		);
+			editor.commands.setContent(noteMarkdownToTiptapHtml(value), { emitUpdate: false });
+			selectionRef.current = getNoteMarkdownSelection(editor);
+		}, [editor, value]);
 
 		React.useImperativeHandle(
 			ref,
 			() => ({
 				applyFormat: (format: NoteTextFormat) => {
-					const root = rootRef.current;
-					if (!root) return;
-					const current = noteHtmlToMarkdown(root) || lastEmittedRef.current;
-					const result = applyFormatToNoteEditor(
-						root,
-						current,
-						format,
-						selectionRef.current,
-					);
-					commitMarkdown(result.markdown, {
-						start: result.selectionStart,
-						end: result.selectionEnd,
-					});
+					if (!editor) return;
+					const chain = editor.chain().focus();
+					switch (format) {
+						case 'header':
+							chain.toggleHeading({ level: 1 }).run();
+							break;
+						case 'subheader1':
+							chain.toggleHeading({ level: 2 }).run();
+							break;
+						case 'subheader2':
+							chain.toggleHeading({ level: 3 }).run();
+							break;
+						case 'body':
+							chain.setParagraph().run();
+							break;
+						case 'bold':
+							chain.toggleBold().run();
+							break;
+						case 'italic':
+							chain.toggleItalic().run();
+							break;
+						case 'strikethrough':
+							chain.toggleStrike().run();
+							break;
+					}
 				},
 				insertAtCursor: (prefix: string) => {
-					const root = rootRef.current;
-					if (!root) return;
-					const current = noteHtmlToMarkdown(root) || lastEmittedRef.current;
-					const { start, end } = selectionRef.current;
-					const before = current.slice(0, start);
-					const after = current.slice(end);
-					const lineStart = before.lastIndexOf('\n') + 1;
-					const needsNewline = lineStart > 0 && start > 0;
-					const insert = `${needsNewline ? '\n' : ''}${prefix}`;
-					const next = before + insert + after;
-					const cursor = start + insert.length;
-					commitMarkdown(next, { start: cursor, end: cursor });
+					if (!editor) return;
+					editor.chain().focus().insertContent(prefix).run();
 				},
-				saveSelection: trackSelection,
+				saveSelection: () => {
+					if (!editor) return;
+					selectionRef.current = getNoteMarkdownSelection(editor);
+				},
 				getSelection: () => selectionRef.current,
 				convertSelectionToBulletList: () => {
-					const root = rootRef.current;
-					if (!root) return;
-					const current = noteHtmlToMarkdown(root) || lastEmittedRef.current;
-					const { start, end } = selectionRef.current;
-					const result = convertProseSelectionToBulletList(current, start, end);
-					commitMarkdown(result.markdown, {
-						start: result.selectionStart,
-						end: result.selectionEnd,
-					});
+					if (!editor) return;
+					const chain = editor.chain().focus();
+					if (editor.isActive('bulletList')) {
+						chain.toggleBulletList().run();
+						return;
+					}
+					if (editor.can().toggleBulletList()) {
+						chain.toggleBulletList().run();
+						return;
+					}
+					chain.insertContent({
+						type: 'bulletList',
+						content: [
+							{
+								type: 'listItem',
+								content: [{ type: 'paragraph' }],
+							},
+						],
+					}).run();
 				},
 				focus: () => {
-					rootRef.current?.focus({ preventScroll: true });
+					editor?.commands.focus();
 				},
 			}),
-			[commitMarkdown, onChange, trackSelection],
+			[editor],
 		);
-
-		const handleInput = () => {
-			if (isComposingRef.current) return;
-			emitMarkdown();
-			trackSelection();
-		};
-
-		const applyMarkdownEdit = React.useCallback(
-			(
-				result: { markdown: string; selectionStart: number; selectionEnd: number },
-			) => {
-				commitMarkdown(result.markdown, {
-					start: result.selectionStart,
-					end: result.selectionEnd,
-				});
-			},
-			[commitMarkdown],
-		);
-
-		const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-			event.stopPropagation();
-			const root = rootRef.current;
-			if (!root) return;
-
-			if (isComposingRef.current || event.nativeEvent.isComposing) return;
-
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				const current = readMarkdownFromDom();
-				const { start, end } = readSelection();
-
-				if (event.shiftKey) {
-					applyMarkdownEdit(insertNoteSoftBreakAtCursor(current, start, end));
-					return;
-				}
-
-				const listResult = continueBulletListOnEnter(current, start);
-				if (listResult) {
-					applyMarkdownEdit(listResult);
-					return;
-				}
-
-				applyMarkdownEdit(splitNoteMarkdownAtCursor(current, start, end));
-				return;
-			}
-
-			if (event.key === 'Backspace' || event.key === 'Delete') {
-				const current = readMarkdownFromDom();
-				const { start, end } = readSelection();
-
-				if (start !== end) {
-					event.preventDefault();
-					applyMarkdownEdit(deleteNoteMarkdownRange(current, start, end));
-					return;
-				}
-
-				if (event.key === 'Backspace') {
-					const bulletResult = handleBulletListOnBackspace(current, start);
-					if (bulletResult) {
-						event.preventDefault();
-						applyMarkdownEdit(bulletResult);
-						return;
-					}
-
-					const merged = mergeNoteMarkdownBeforeCursor(current, start);
-					if (merged) {
-						event.preventDefault();
-						applyMarkdownEdit(merged);
-						return;
-					}
-				}
-
-				if (event.key === 'Delete') {
-					const merged = mergeNoteMarkdownAfterCursor(current, start);
-					if (merged) {
-						event.preventDefault();
-						applyMarkdownEdit(merged);
-						return;
-					}
-				}
-			}
-		};
 
 		return (
 			<Box
-				ref={rootRef}
-				contentEditable
-				role="textbox"
-				aria-multiline
-				spellCheck
-				data-placeholder={placeholder}
-				data-empty={!value ? 'true' : undefined}
 				className="krona-note-prose-editable"
-				onInput={handleInput}
-				onKeyDown={handleKeyDown}
-				onKeyUp={trackSelection}
-				onMouseUp={trackSelection}
-				onSelect={trackSelection}
-				onBlur={(e) => {
-					isFocusedRef.current = false;
-					trackSelection();
-				}}
-				onFocusCapture={(e) => {
-					isFocusedRef.current = true;
-					onFocusCapture?.();
-				}}
-				onCompositionStart={() => {
-					isComposingRef.current = true;
-				}}
-				onCompositionEnd={() => {
-					isComposingRef.current = false;
-					emitMarkdown();
-					trackSelection();
-				}}
-				suppressContentEditableWarning
+				data-empty={!value ? 'true' : undefined}
+				onKeyDown={(event) => event.stopPropagation()}
 				sx={{
 					width: '100%',
 					minHeight,
@@ -321,16 +207,16 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					fontSize: 'var(--krona-note-editor-font-size)',
 					lineHeight: 1.7,
 					color: 'var(--krona-text)',
-					whiteSpace: 'pre-wrap',
 					wordBreak: 'break-word',
 					flexShrink: 0,
-					'&[data-empty="true"] .krona-note-block:first-of-type::before': {
-						content: `"${placeholder.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
-						color: 'var(--krona-text-muted)',
-						pointerEvents: 'none',
+					'& .krona-note-tiptap-surface': {
+						outline: 'none',
+						minHeight: 'inherit',
 					},
 				}}
-			/>
+			>
+				<EditorContent editor={editor} />
+			</Box>
 		);
 	},
 );

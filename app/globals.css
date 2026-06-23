@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'tippy.js/dist/tippy.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -299,6 +300,87 @@ body {
 	}
 	.krona-note-prose-editable {
 		outline: none !important;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface {
+		outline: none !important;
+		min-height: inherit;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface > * + * {
+		margin-top: 0;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface h1,
+	.krona-note-prose-editable .krona-note-tiptap-surface h2,
+	.krona-note-prose-editable .krona-note-tiptap-surface h3,
+	.krona-note-prose-editable .krona-note-tiptap-surface p,
+	.krona-note-prose-editable .krona-note-tiptap-surface li {
+		margin: 0;
+		padding: 0;
+		min-height: calc(var(--krona-note-editor-font-size) * 1.7);
+		line-height: 1.7;
+		color: var(--krona-text);
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface h1 {
+		font-size: 22px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface h2 {
+		font-size: 18px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface h3 {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface p,
+	.krona-note-prose-editable .krona-note-tiptap-surface li {
+		font-size: var(--krona-note-editor-font-size);
+		font-weight: 400;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface ul,
+	.krona-note-prose-editable .krona-note-tiptap-surface ol {
+		margin: 0;
+		padding: 0 0 0 1.25rem;
+		list-style-position: outside;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface ul {
+		list-style-type: disc;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface ol {
+		list-style-type: decimal;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface hr {
+		border: none;
+		border-top: 1px solid var(--krona-surface-border);
+		margin: 0.5rem 0;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface li > p {
+		min-height: 0;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface strong,
+	.krona-note-prose-editable .krona-note-tiptap-surface b {
+		font-weight: 700;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface em,
+	.krona-note-prose-editable .krona-note-tiptap-surface i {
+		font-style: italic;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface s {
+		text-decoration: line-through;
+	}
+	.krona-note-prose-editable .krona-note-tiptap-surface p.is-editor-empty:first-child::before {
+		content: attr(data-placeholder);
+		color: var(--krona-text-muted);
+		float: left;
+		height: 0;
+		pointer-events: none;
+	}
+	.krona-note-prose-editable .suggestion {
+		background: rgba(83, 79, 255, 0.14);
+		border-radius: 4px;
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
 	}
 	.krona-note-prose-editable .krona-note-block {
 		margin: 0;
@@ -612,4 +694,22 @@ textarea:not(:placeholder-shown)::placeholder,
 [class*='MuiInput-root'] input:not(:placeholder-shown)::placeholder,
 [class*='MuiTextarea-root'] textarea:not(:placeholder-shown)::placeholder {
 	opacity: 0 !important;
+}
+
+/* Slash menu — outside @layer so tippy defaults do not win */
+.tippy-box[data-theme~='krona-note-slash'] {
+	background: transparent !important;
+	border: none !important;
+	box-shadow: none !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+.tippy-box[data-theme~='krona-note-slash'] .tippy-content {
+	padding: 0 !important;
+}
+.tippy-box[data-theme~='krona-note-slash'] > .tippy-svg-arrow {
+	display: none;
+}
+.krona-note-slash-menu__item.is-active {
+	background: var(--krona-secondary-bg) !important;
 }
