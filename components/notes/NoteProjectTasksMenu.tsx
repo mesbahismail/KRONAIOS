@@ -6,7 +6,6 @@ import {
 	Dropdown,
 	IconButton,
 	Input,
-	ListDivider,
 	Menu,
 	MenuButton,
 	MenuItem,
@@ -16,11 +15,10 @@ import {
 	Button,
 	Switch,
 } from '@mui/joy';
-import { Folder, FolderKanban, ListChecks, Plus, X } from 'lucide-react';
+import { FolderKanban, ListChecks, Plus, X } from 'lucide-react';
 import {
 	insertProjectTaskGroup,
 	insertProjectTasksIntoNote,
-	insertTaskFolder,
 	parseChecklistGroups,
 } from '@/lib/notes';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
@@ -58,9 +56,6 @@ export default function NoteProjectTasksMenu({
 	const [creating, setCreating] = React.useState(false);
 	const [nameError, setNameError] = React.useState('');
 	const [syncWithProjects, setSyncWithProjects] = React.useState(true);
-	const [folderOpen, setFolderOpen] = React.useState(false);
-	const [folderName, setFolderName] = React.useState('');
-	const [folderError, setFolderError] = React.useState('');
 
 	React.useEffect(() => {
 		if (menuOpen) void loadProjects();
@@ -88,36 +83,6 @@ export default function NoteProjectTasksMenu({
 				: insertProjectTaskGroup(body, project.name, project.id);
 		onBodyChange(next);
 		setMenuOpen(false);
-	};
-
-	const openFolderModal = () => {
-		setMenuOpen(false);
-		setFolderName('');
-		setFolderError('');
-		setFolderOpen(true);
-	};
-
-	const closeFolderModal = () => {
-		setFolderOpen(false);
-		setFolderName('');
-		setFolderError('');
-	};
-
-	const handleCreateFolder = () => {
-		if (!folderName.trim()) {
-			setFolderError('Folder name is required.');
-			return;
-		}
-		if (
-			parseChecklistGroups(body).some(
-				(group) => group.projectName === folderName.trim(),
-			)
-		) {
-			setFolderError('A list with this name already exists in this note.');
-			return;
-		}
-		onBodyChange(insertTaskFolder(body, folderName));
-		closeFolderModal();
 	};
 
 	const openNewProjectModal = () => {
@@ -203,63 +168,12 @@ export default function NoteProjectTasksMenu({
 							</MenuItem>
 						))
 					)}
-					<ListDivider />
-					<MenuItem onClick={openFolderModal}>
-						<Folder size={14} style={{ marginRight: 8, opacity: 0.8 }} />
-						New tasks folder
-					</MenuItem>
 					<MenuItem onClick={openNewProjectModal}>
 						<Plus size={14} style={{ marginRight: 8, opacity: 0.8 }} />
 						New project
 					</MenuItem>
 				</Menu>
 			</Dropdown>
-
-			<Modal open={folderOpen} onClose={closeFolderModal}>
-				<ModalDialog sx={{ ...kronaModalDialogSx, position: 'relative' }}>
-					<IconButton
-						size="sm"
-						aria-label="Close"
-						onClick={closeFolderModal}
-						sx={kronaModalCloseButtonSx}
-					>
-						<X size={18} />
-					</IconButton>
-					<Typography level="h4" sx={{ mb: 0.5 }}>
-						New tasks folder
-					</Typography>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
-						Create a named task list in this note. It stays here only and does
-						not appear on the Projects page.
-					</Typography>
-					<Input
-						autoFocus
-						placeholder={kronaPlaceholders.notes.folderName}
-						value={folderName}
-						onChange={(e) => {
-							setFolderName(e.target.value);
-							if (folderError) setFolderError('');
-						}}
-						onKeyDown={(e) => {
-							if (e.key === 'Enter') handleCreateFolder();
-						}}
-						sx={kronaSearchInputSx}
-					/>
-					{folderError ? (
-						<Typography level="body-xs" sx={{ color: 'var(--joy-palette-danger-500)', mt: 1 }}>
-							{folderError}
-						</Typography>
-					) : null}
-					<Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2.5 }}>
-						<Button variant="plain" onClick={closeFolderModal}>
-							Cancel
-						</Button>
-						<Button onClick={handleCreateFolder} sx={kronaPrimaryButtonSx}>
-							Create folder
-						</Button>
-					</Box>
-				</ModalDialog>
-			</Modal>
 
 			<Modal open={newProjectOpen} onClose={closeNewProjectModal}>
 				<ModalDialog sx={{ ...kronaModalDialogSx, position: 'relative' }}>

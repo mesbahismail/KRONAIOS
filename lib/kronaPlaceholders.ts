@@ -33,8 +33,8 @@ export const kronaPlaceholders = {
 	},
 	notes: {
 		untitled: 'Untitled',
-		prose: 'Start writing…',
-		proseContinue: 'Continue writing…',
+		prose: 'Type / for commands',
+		proseContinue: 'Type / for commands',
 		task: 'Task',
 		folderName: 'Folder name',
 		projectName: 'Project name',

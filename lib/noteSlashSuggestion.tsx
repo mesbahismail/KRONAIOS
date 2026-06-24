@@ -2,11 +2,11 @@ import { Extension } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import { ReactRenderer } from '@tiptap/react';
 import Suggestion, {
+	exitSuggestion,
 	type SuggestionKeyDownProps,
 	type SuggestionOptions,
 	type SuggestionProps,
 } from '@tiptap/suggestion';
-import tippy, { type Instance as TippyInstance } from 'tippy.js';
 import NoteSlashMenu, {
 	type NoteSlashMenuHandle,
 } from '@/components/notes/NoteSlashMenu';
@@ -17,25 +17,15 @@ import {
 	type NoteSlashCommandItem,
 } from '@/lib/noteSlashCommands';
 
-const slashPluginKey = new PluginKey('noteSlashCommand');
+export const slashPluginKey = new PluginKey('noteSlashCommand');
 
-function getClientRect(
-	clientRect?: (() => DOMRect | null) | null,
-): DOMRect {
-	return clientRect?.() ?? new DOMRect(0, 0, 0, 0);
-}
-
-function getSlashPopupContainer(editor: SuggestionProps<NoteSlashCommandItem>['editor']) {
-	return (
-		editor.view.dom.closest('.krona-main-content') ??
-		editor.view.dom.closest('.krona-note-prose-editable') ??
-		document.body
-	);
-}
+export type NoteSlashCommandActionsRef = {
+	current?: NoteSlashCommandActions;
+};
 
 function createSlashSuggestionRenderer() {
 	let component: ReactRenderer<NoteSlashMenuHandle> | null = null;
-	let popup: TippyInstance | null = null;
+	let unmountPopup: (() => void) | null = null;
 
 	return {
 		onStart(props: SuggestionProps<NoteSlashCommandItem>) {
@@ -43,38 +33,21 @@ function createSlashSuggestionRenderer() {
 				props,
 				editor: props.editor,
 			});
-
-			popup = tippy(document.body, {
-				getReferenceClientRect: () => getClientRect(props.clientRect),
-				appendTo: () => getSlashPopupContainer(props.editor),
-				content: component.element,
-				showOnCreate: true,
-				interactive: true,
-				trigger: 'manual',
-				placement: 'bottom-start',
-				theme: 'krona-note-slash',
-				arrow: false,
-				offset: [0, 8],
-				maxWidth: 'none',
-				zIndex: 12000,
-			});
+			unmountPopup = props.mount(component.element);
 		},
 		onUpdate(props: SuggestionProps<NoteSlashCommandItem>) {
 			component?.updateProps(props);
-			popup?.setProps({
-				getReferenceClientRect: () => getClientRect(props.clientRect),
-			});
 		},
 		onKeyDown(props: SuggestionKeyDownProps) {
 			if (props.event.key === 'Escape') {
-				popup?.hide();
+				exitSuggestion(props.view, slashPluginKey);
 				return true;
 			}
 			return component?.ref?.onKeyDown(props) ?? false;
 		},
 		onExit() {
-			popup?.destroy();
-			popup = null;
+			unmountPopup?.();
+			unmountPopup = null;
 			component?.destroy();
 			component = null;
 		},
@@ -82,19 +55,21 @@ function createSlashSuggestionRenderer() {
 }
 
 function createSlashSuggestionOptions(
-	slashActions?: NoteSlashCommandActions,
+	actionsRef: NoteSlashCommandActionsRef,
 ): Omit<SuggestionOptions<NoteSlashCommandItem>, 'editor'> {
-	const commands = createNoteSlashCommands(slashActions);
+	const getCommands = () => createNoteSlashCommands(actionsRef.current);
 
 	return {
 		pluginKey: slashPluginKey,
 		char: '/',
 		startOfLine: true,
 		allowedPrefixes: null,
+		initialItems: getCommands(),
 		command: ({ editor, range, props }) => {
 			props.command({ editor, range });
+			exitSuggestion(editor.view, slashPluginKey);
 		},
-		items: ({ query }) => filterNoteSlashCommands(commands, query),
+		items: async ({ query }) => filterNoteSlashCommands(getCommands(), query),
 		render: createSlashSuggestionRenderer,
 	};
 }
@@ -102,14 +77,14 @@ function createSlashSuggestionOptions(
 export type { NoteSlashCommandActions };
 
 export function createNoteSlashSuggestionExtension(
-	slashActions?: NoteSlashCommandActions,
+	actionsRef: NoteSlashCommandActionsRef,
 ) {
 	return Extension.create({
 		name: 'noteSlashCommand',
 
 		addOptions() {
 			return {
-				slashActions,
+				actionsRef,
 			};
 		},
 
@@ -117,11 +92,9 @@ export function createNoteSlashSuggestionExtension(
 			return [
 				Suggestion({
 					editor: this.editor,
-					...createSlashSuggestionOptions(this.options.slashActions),
+					...createSlashSuggestionOptions(this.options.actionsRef),
 				}),
 			];
 		},
 	});
 }
-
-export const NoteSlashCommandExtension = createNoteSlashSuggestionExtension();

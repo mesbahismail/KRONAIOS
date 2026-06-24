@@ -84,6 +84,7 @@ const NoteSlashMenu = React.forwardRef<NoteSlashMenuHandle, NoteSlashMenuProps>(
 					maxWidth: 320,
 					boxShadow: '0 16px 48px rgba(0, 0, 0, 0.28)',
 					fontFamily: 'Poppins, sans-serif',
+					zIndex: 12000,
 				}}
 			>
 				<Box

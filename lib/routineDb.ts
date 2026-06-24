@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+	minutesToTime,
 	sortRoutineItemsByTime,
 	timeToMinutes,
 	type RoutineItem,
@@ -50,17 +51,41 @@ export function toActivityEndSql(startTime: string, nextStartTime?: string): str
 
 /** DB requires activity_end_time > activity_start_time (same calendar day). */
 export function coerceActivityEndSqlForDb(startHhmm: string, endHhmmSs: string): string {
-	const start = timeToMinutes(startHhmm);
-	let end = timeToMinutes(endHhmmSs.slice(0, 5));
-	if (end <= start) {
-		end = Math.min(start + DEFAULT_ACTIVITY_DURATION_MINUTES, 23 * 60 + 59);
-		if (end <= start) {
-			end = Math.min(start + 1, 23 * 60 + 59);
-		}
+	return coerceRoutineActivityTimesForDb(startHhmm, endHhmmSs).endSql;
+}
+
+function coerceRoutineActivityTimesForDb(
+	startHhmm: string,
+	endHhmmSs: string,
+): { start: string; endSql: string } {
+	let startMin = timeToMinutes(startHhmm);
+	let endMin = timeToMinutes(endHhmmSs.slice(0, 5));
+
+	if (endMin <= startMin) {
+		endMin = Math.min(startMin + DEFAULT_ACTIVITY_DURATION_MINUTES, MINUTES_PER_DAY - 1);
 	}
-	const h = Math.floor(end / 60);
-	const m = end % 60;
-	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`;
+	if (endMin <= startMin) {
+		endMin = Math.min(startMin + 15, MINUTES_PER_DAY - 1);
+	}
+	if (endMin <= startMin) {
+		endMin = MINUTES_PER_DAY - 1;
+		startMin = Math.max(0, endMin - DEFAULT_ACTIVITY_DURATION_MINUTES);
+	}
+
+	return {
+		start: minutesToTime(startMin),
+		endSql: `${minutesToTime(endMin)}:00`,
+	};
+}
+
+function normalizeRoutineItemTimesForDb(
+	item: RoutineItem,
+	nextItem?: RoutineItem,
+): { start: string; endSql: string } {
+	return coerceRoutineActivityTimesForDb(
+		item.time,
+		resolveActivityEndSql(item, nextItem),
+	);
 }
 
 export function mapDbRowsToRoutineItems(
@@ -95,17 +120,17 @@ export function routineItemsToInsertRows(
 	activity_end_time: string;
 	day_of_week: number;
 }> {
-	return items.map((item, idx) => ({
-		user_id: userId,
-		version: 1,
-		activity_name: item.activity,
-		activity_start_time: `${item.time}:00`,
-		activity_end_time: coerceActivityEndSqlForDb(
-			item.time,
-			resolveActivityEndSql(item, items[idx + 1]),
-		),
-		day_of_week: dayOfWeek,
-	}));
+	return items.map((item, idx) => {
+		const { start, endSql } = normalizeRoutineItemTimesForDb(item, items[idx + 1]);
+		return {
+			user_id: userId,
+			version: 1,
+			activity_name: item.activity,
+			activity_start_time: `${start}:00`,
+			activity_end_time: endSql,
+			day_of_week: dayOfWeek,
+		};
+	});
 }
 
 export type RoutineDbRow = {

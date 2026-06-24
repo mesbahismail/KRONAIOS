@@ -26,14 +26,13 @@ import {
 	createRoutineEditorKey,
 	formatRoutineActivity,
 	formatRoutineRepeatDays,
-	minutesToTime,
 	normalizeRoutineRepeatDays,
 	reorderRoutineItemsByDrag,
 	routineActivityEmoji,
 	routineActivityLabel,
 	sortRoutineItemsByTime,
+	suggestNewRoutineBlockTimes,
 	suggestRoutineActivityEmoji,
-	timeToMinutes,
 	type RoutineItem,
 } from '@/lib/routine';
 import RoutineActivityEmojiPicker from '@/components/routine/RoutineActivityEmojiPicker';
@@ -220,23 +219,10 @@ function normalizeSnapshot(
 }
 
 function defaultNewBlock(items: RoutineItem[], anchorDay: number): RoutineItem {
-	if (items.length === 0) {
-		return {
-			time: '09:00',
-			endTime: '10:00',
-			activity: formatRoutineActivity('✨', 'New block'),
-			repeatDays: [anchorDay],
-			editorKey: createRoutineEditorKey(),
-		};
-	}
-	const sorted = sortRoutineItemsByTime(items);
-	const last = sorted[sorted.length - 1];
-	const start = last.endTime ?? resolveActivityEndSql(last, undefined).slice(0, 5);
-	const startMinutes = timeToMinutes(start);
-	const endMinutes = (startMinutes + 60) % (24 * 60);
+	const { time, endTime } = suggestNewRoutineBlockTimes(items);
 	return {
-		time: start,
-		endTime: minutesToTime(endMinutes),
+		time,
+		endTime,
 		activity: formatRoutineActivity('✨', 'New block'),
 		repeatDays: [anchorDay],
 		editorKey: createRoutineEditorKey(),

@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'tippy.js/dist/tippy.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -308,6 +307,18 @@ body {
 	.krona-note-prose-editable .krona-note-tiptap-surface > * + * {
 		margin-top: 0;
 	}
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface > * + * {
+		margin-top: 0;
+	}
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface {
+		min-height: 0 !important;
+	}
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface p,
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h1,
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h2,
+	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h3 {
+		min-height: calc(var(--krona-note-editor-font-size) * 1.7);
+	}
 	.krona-note-prose-editable .krona-note-tiptap-surface h1,
 	.krona-note-prose-editable .krona-note-tiptap-surface h2,
 	.krona-note-prose-editable .krona-note-tiptap-surface h3,
@@ -369,7 +380,10 @@ body {
 	.krona-note-prose-editable .krona-note-tiptap-surface s {
 		text-decoration: line-through;
 	}
-	.krona-note-prose-editable .krona-note-tiptap-surface p.is-editor-empty:first-child::before {
+	.krona-note-prose-editable .krona-note-tiptap-surface p.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable .krona-note-tiptap-surface h1.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable .krona-note-tiptap-surface h2.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable .krona-note-tiptap-surface h3.is-empty[data-placeholder]::before {
 		content: attr(data-placeholder);
 		color: var(--krona-text-muted);
 		float: left;
@@ -696,20 +710,6 @@ textarea:not(:placeholder-shown)::placeholder,
 	opacity: 0 !important;
 }
 
-/* Slash menu — outside @layer so tippy defaults do not win */
-.tippy-box[data-theme~='krona-note-slash'] {
-	background: transparent !important;
-	border: none !important;
-	box-shadow: none !important;
-	backdrop-filter: none !important;
-	-webkit-backdrop-filter: none !important;
-}
-.tippy-box[data-theme~='krona-note-slash'] .tippy-content {
-	padding: 0 !important;
-}
-.tippy-box[data-theme~='krona-note-slash'] > .tippy-svg-arrow {
-	display: none;
-}
 .krona-note-slash-menu__item.is-active {
 	background: var(--krona-secondary-bg) !important;
 }

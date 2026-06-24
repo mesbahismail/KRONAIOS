@@ -473,6 +473,8 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 			convertSelectionToBulletList: () =>
 				getActiveEditor()?.convertSelectionToBulletList(),
 			focus: () => getActiveEditor()?.focus(),
+			insertTable: (columns, dataRows) =>
+				getActiveEditor()?.insertTable(columns, dataRows),
 			convertSelectionToChecklist: () => {
 				const editor = getActiveEditor();
 				const proseBlockIndex = activeProseBlockIndexRef.current;
@@ -592,10 +594,11 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 
 				if (block.type === 'prose') {
 					const nextBlock = blocks[blockIndex + 1];
-					const proseMinHeight =
-						block.text.trim().length === 0 && nextBlock?.type === 'checklist'
-							? { xs: 48, md: 56 }
-							: { xs: 120, md: 160 };
+					const isEmpty = block.text.trim().length === 0;
+					const compactProse = isEmpty && nextBlock?.type === 'checklist';
+					const proseMinHeight = compactProse
+						? { xs: 48, md: 56 }
+						: { xs: 120, md: 160 };
 
 					return (
 						<Box
@@ -648,6 +651,7 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 									onBodyChange(updateProseBlockAt(body, blockIndex, text));
 								}}
 								minHeight={proseMinHeight}
+								compact={compactProse}
 								onFocusCapture={() => {
 									activeProseBlockIndexRef.current = blockIndex;
 								}}

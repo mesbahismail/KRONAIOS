@@ -19,11 +19,13 @@ type NoteContentEditorProps = {
 	onProseChange: (prose: string) => void;
 	onFocusCapture?: () => void;
 	minHeight?: number | { xs?: number; md?: number };
+	compact?: boolean;
 };
 
 export type NoteContentEditorHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
 	insertAtCursor: (prefix: string) => void;
+	insertTable: (columns?: number, dataRows?: number) => void;
 	saveSelection: () => void;
 	getSelection: () => { start: number; end: number };
 	convertSelectionToBulletList: () => void;
@@ -31,7 +33,7 @@ export type NoteContentEditorHandle = {
 };
 
 const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentEditorProps>(
-	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight }, ref) {
+	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight, compact }, ref) {
 		const lastEmittedRef = React.useRef(prose);
 		const [localProse, setLocalProse] = React.useState(prose);
 		const proseEditorRef = React.useRef<NoteProseEditableHandle | null>(null);
@@ -104,6 +106,8 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 			() => ({
 				applyFormat: (format) => getActiveEditor()?.applyFormat(format),
 				insertAtCursor: (prefix) => getActiveEditor()?.insertAtCursor(prefix),
+				insertTable: (columns, dataRows) =>
+					getActiveEditor()?.insertTable(columns, dataRows),
 				saveSelection: () => getActiveEditor()?.saveSelection(),
 				getSelection: () =>
 					getActiveEditor()?.getSelection() ?? { start: 0, end: 0 },
@@ -122,6 +126,7 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 						value={localProse}
 						onChange={commitProse}
 						minHeight={minHeight ?? { xs: 240, md: 320 }}
+						compact={compact}
 						onFocusCapture={onFocusCapture}
 					/>
 				</Box>

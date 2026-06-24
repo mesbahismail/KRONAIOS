@@ -1,5 +1,5 @@
 import type { Editor, Range } from '@tiptap/core';
-import { tiptapEditorToNoteMarkdown } from '@/lib/noteTiptap';
+import { getNoteMarkdownSelection, tiptapEditorToNoteMarkdown } from '@/lib/noteTiptap';
 
 export type NoteSlashCommandCategoryId = 'text' | 'style' | 'insert';
 
@@ -18,7 +18,7 @@ export type NoteSlashMenuRow =
 	| { type: 'item'; item: NoteSlashCommandItem; index: number };
 
 export type NoteSlashCommandActions = {
-	onInsertTable?: (prose: string) => void;
+	onInsertTable?: (prose: string, cursor: number) => void;
 };
 
 const CATEGORY_ORDER: NoteSlashCommandCategoryId[] = ['text', 'style', 'insert'];
@@ -138,8 +138,9 @@ export function createNoteSlashCommands(
 			searchTerms: ['table', 'grid', 'columns', 'rows'],
 			command: ({ editor, range }) => {
 				editor.chain().focus().deleteRange(range).run();
+				const cursor = getNoteMarkdownSelection(editor).start;
 				const prose = tiptapEditorToNoteMarkdown(editor);
-				actions?.onInsertTable?.(prose);
+				actions?.onInsertTable?.(prose, cursor);
 			},
 		},
 		{

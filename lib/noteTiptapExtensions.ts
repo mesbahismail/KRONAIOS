@@ -1,18 +1,21 @@
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
+import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	createNoteSlashSuggestionExtension,
-	type NoteSlashCommandActions,
+	type NoteSlashCommandActionsRef,
 } from '@/lib/noteSlashSuggestion';
 
 export type NoteTiptapExtensionOptions = {
-	placeholder: string;
-	slashActions?: NoteSlashCommandActions;
+	placeholder?: string;
+	slashActionsRef: NoteSlashCommandActionsRef;
 };
 
+const slashLinePlaceholder = kronaPlaceholders.notes.prose;
+
 export function createNoteTiptapExtensions({
-	placeholder,
-	slashActions,
+	placeholder = slashLinePlaceholder,
+	slashActionsRef,
 }: NoteTiptapExtensionOptions) {
 	return [
 		StarterKit.configure({
@@ -31,9 +34,17 @@ export function createNoteTiptapExtensions({
 			},
 		}),
 		Placeholder.configure({
-			placeholder,
+			placeholder: ({ node }) => {
+				if (node.type.name === 'heading') {
+					return placeholder;
+				}
+				return slashLinePlaceholder;
+			},
 			emptyEditorClass: 'is-editor-empty',
+			emptyNodeClass: 'is-empty',
+			showOnlyCurrent: true,
+			showOnlyWhenEditable: true,
 		}),
-		createNoteSlashSuggestionExtension(slashActions),
+		createNoteSlashSuggestionExtension(slashActionsRef),
 	];
 }

@@ -154,6 +154,56 @@ function routineItemEndMinutes(item: RoutineItem, nextItem?: RoutineItem): numbe
 	return timeToMinutes(item.time) + ROUTINE_DEFAULT_DURATION_MINUTES;
 }
 
+/** Pick valid same-day start/end for a newly added routine block. */
+export function suggestNewRoutineBlockTimes(
+	items: RoutineItem[],
+): { time: string; endTime: string } {
+	if (items.length === 0) {
+		return { time: '09:00', endTime: '10:00' };
+	}
+
+	const sorted = sortRoutineItemsByTime(items);
+	const last = sorted[sorted.length - 1]!;
+	const startAfterLast = routineItemEndMinutes(last) % MINUTES_PER_DAY;
+	const endAfterLast = startAfterLast + ROUTINE_DEFAULT_DURATION_MINUTES;
+
+	if (endAfterLast < MINUTES_PER_DAY && endAfterLast > startAfterLast) {
+		return {
+			time: minutesToTime(startAfterLast),
+			endTime: minutesToTime(endAfterLast),
+		};
+	}
+
+	let bestStart = 8 * 60;
+	let bestSize = 0;
+
+	for (let i = 0; i <= sorted.length; i += 1) {
+		const prev = i > 0 ? sorted[i - 1]! : null;
+		const next = i < sorted.length ? sorted[i]! : null;
+		const gapStart =
+			prev === null ? 0 : routineItemEndMinutes(prev, next ?? undefined) % MINUTES_PER_DAY;
+		const gapEnd = next === null ? MINUTES_PER_DAY - 1 : timeToMinutes(next.time);
+
+		if (gapEnd > gapStart) {
+			const size = gapEnd - gapStart;
+			if (size > bestSize) {
+				bestSize = size;
+				bestStart = gapStart;
+			}
+		}
+	}
+
+	if (bestSize >= ROUTINE_MIN_BLOCK_MINUTES) {
+		const duration = Math.min(ROUTINE_DEFAULT_DURATION_MINUTES, bestSize);
+		return {
+			time: minutesToTime(bestStart),
+			endTime: minutesToTime(bestStart + duration),
+		};
+	}
+
+	return { time: '08:00', endTime: '09:00' };
+}
+
 function placeRoutineItemInGap(
 	item: RoutineItem,
 	prev: RoutineItem | null,
@@ -180,12 +230,11 @@ function placeRoutineItemInGap(
 	}
 
 	if (prev && !next) {
-		const start = routineItemEndMinutes(prev) % MINUTES_PER_DAY;
-		const end = (start + duration) % MINUTES_PER_DAY;
+		const { time, endTime } = suggestNewRoutineBlockTimes([prev]);
 		return {
 			...item,
-			time: minutesToTime(start),
-			endTime: minutesToTime(end),
+			time,
+			endTime,
 		};
 	}
 

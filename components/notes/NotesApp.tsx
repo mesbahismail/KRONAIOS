@@ -23,11 +23,9 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import {
-	getProseBody,
 	groupNotesByDate,
 	formatNoteEditorTimestamp,
 	formatNoteListMeta,
-	mergeProseIntoBody,
 	normalizeNoteBody,
 	noteListPreview,
 	noteTitle,
@@ -43,7 +41,6 @@ import {
 	resolveProjectIdsInNoteBody,
 	syncAllProjectGroupsInNote,
 } from '@/lib/noteProjectSync';
-import { insertTableBlock } from '@/lib/noteTables';
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
 import NoteExportMenu from '@/components/notes/NoteExportMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
@@ -241,13 +238,6 @@ export default function NotesApp() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [activeId]);
 
-	const proseBody = React.useMemo(() => getProseBody(body), [body]);
-
-	const onProseChange = (prose: string) => {
-		const next = mergeProseIntoBody(prose, body);
-		onBodyChange(next);
-	};
-
 	const insertBodyPrefix = (prefix: string) => {
 		editorRef.current?.saveSelection();
 		editorRef.current?.insertAtCursor(prefix);
@@ -259,7 +249,8 @@ export default function NotesApp() {
 	};
 
 	const insertTable = () => {
-		onProseChange(insertTableBlock(proseBody, 2, 2));
+		editorRef.current?.focus();
+		editorRef.current?.insertTable(2, 2);
 	};
 
 	const duplicateActive = React.useCallback(async () => {

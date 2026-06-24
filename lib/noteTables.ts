@@ -133,12 +133,90 @@ export function insertTableBlock(
 	columns: number,
 	dataRows: number,
 ): string {
-	const blocks = parseNoteContentBlocks(prose);
-	blocks.push({
+	return insertTableAtProseCursor(prose, prose.length, columns, dataRows);
+}
+
+function serializedBlockLength(block: NoteContentBlock): number {
+	if (block.type === 'prose') return block.text.length;
+	return tableRowsToMarkdown(block.rows).length;
+}
+
+function insertTableAtCursorInBlocks(
+	blocks: NoteContentBlock[],
+	cursor: number,
+	tableBlock: NoteTableBlock,
+): NoteContentBlock[] {
+	const result: NoteContentBlock[] = [];
+	let pos = 0;
+	let inserted = false;
+
+	for (let i = 0; i < blocks.length; i += 1) {
+		const block = blocks[i]!;
+		const separatorLen = result.length > 0 ? 2 : 0;
+		const blockStart = pos + separatorLen;
+		const contentLen = serializedBlockLength(block);
+		const blockEnd = blockStart + contentLen;
+
+		if (!inserted && cursor <= blockStart) {
+			result.push(tableBlock);
+			inserted = true;
+		}
+
+		if (
+			!inserted &&
+			block.type === 'prose' &&
+			cursor >= blockStart &&
+			cursor <= blockEnd
+		) {
+			const localCursor = cursor - blockStart;
+			const before = block.text.slice(0, localCursor);
+			const after = block.text.slice(localCursor);
+			if (before.length > 0) result.push({ type: 'prose', text: before });
+			result.push(tableBlock);
+			result.push({ type: 'prose', text: after });
+			inserted = true;
+			pos = blockEnd;
+			continue;
+		}
+
+		result.push(block);
+
+		if (
+			!inserted &&
+			block.type === 'table' &&
+			cursor > blockStart &&
+			cursor <= blockEnd
+		) {
+			result.push(tableBlock);
+			inserted = true;
+		}
+
+		pos = blockEnd;
+	}
+
+	if (!inserted) {
+		result.push(tableBlock);
+		result.push({ type: 'prose', text: '' });
+	}
+
+	return result;
+}
+
+/** Insert a table at a markdown cursor position within a prose segment. */
+export function insertTableAtProseCursor(
+	prose: string,
+	cursor: number,
+	columns: number,
+	dataRows: number,
+): string {
+	const safeCursor = Math.max(0, Math.min(cursor, prose.length));
+	const tableBlock: NoteTableBlock = {
 		type: 'table',
 		id: Date.now(),
 		rows: createTableData(columns, dataRows),
-	});
-	blocks.push({ type: 'prose', text: '' });
-	return serializeNoteContentBlocks(blocks);
+	};
+	const blocks = parseNoteContentBlocks(prose);
+	return serializeNoteContentBlocks(
+		insertTableAtCursorInBlocks(blocks, safeCursor, tableBlock),
+	);
 }

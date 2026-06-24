@@ -6,7 +6,8 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import type { NoteTextFormat } from '@/lib/noteFormatting';
 import { createNoteTiptapExtensions } from '@/lib/noteTiptapExtensions';
-import { insertTableBlock } from '@/lib/noteTables';
+import type { NoteSlashCommandActionsRef } from '@/lib/noteSlashSuggestion';
+import { insertTableAtProseCursor } from '@/lib/noteTables';
 import {
 	getNoteMarkdownSelection,
 	noteMarkdownToTiptapHtml,
@@ -16,6 +17,7 @@ import {
 export type NoteProseEditableHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
 	insertAtCursor: (prefix: string) => void;
+	insertTable: (columns?: number, dataRows?: number) => void;
 	saveSelection: () => void;
 	getSelection: () => { start: number; end: number };
 	convertSelectionToBulletList: () => void;
@@ -27,6 +29,7 @@ type NoteProseEditableProps = {
 	onChange: (value: string) => void;
 	placeholder?: string;
 	minHeight?: number | { xs?: number; md?: number };
+	compact?: boolean;
 	onFocusCapture?: () => void;
 };
 
@@ -40,29 +43,34 @@ function markdownEquivalent(a: string, b: string): boolean {
 
 const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEditableProps>(
 	function NoteProseEditable(
-		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, onFocusCapture },
+		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, compact = false, onFocusCapture },
 		ref,
 	) {
 		const lastEmittedRef = React.useRef(value);
 		const selectionRef = React.useRef({ start: 0, end: 0 });
 		const onChangeRef = React.useRef(onChange);
 		const onFocusCaptureRef = React.useRef(onFocusCapture);
+		const slashActionsRef = React.useMemo<NoteSlashCommandActionsRef>(
+			() => ({ current: undefined }),
+			[],
+		);
 		const valueRef = React.useRef(value);
 		valueRef.current = value;
 		onChangeRef.current = onChange;
 		onFocusCaptureRef.current = onFocusCapture;
+		slashActionsRef.current = {
+			onInsertTable: (prose: string, cursor: number) => {
+				const next = insertTableAtProseCursor(prose, cursor, 2, 2);
+				lastEmittedRef.current = next;
+				onChangeRef.current(next);
+			},
+		};
 
 		const extensions = React.useMemo(
 			() =>
 				createNoteTiptapExtensions({
 					placeholder,
-					slashActions: {
-						onInsertTable: (prose) => {
-							const next = insertTableBlock(prose, 2, 2);
-							lastEmittedRef.current = next;
-							onChangeRef.current(next);
-						},
-					},
+					slashActionsRef,
 				}),
 			[placeholder],
 		);
@@ -161,6 +169,15 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					if (!editor) return;
 					editor.chain().focus().insertContent(prefix).run();
 				},
+				insertTable: (columns = 2, dataRows = 2) => {
+					if (!editor) return;
+					editor.commands.focus();
+					const prose = tiptapEditorToNoteMarkdown(editor);
+					const cursor = getNoteMarkdownSelection(editor).start;
+					const next = insertTableAtProseCursor(prose, cursor, columns, dataRows);
+					lastEmittedRef.current = next;
+					onChangeRef.current(next);
+				},
 				saveSelection: () => {
 					if (!editor) return;
 					selectionRef.current = getNoteMarkdownSelection(editor);
@@ -196,12 +213,16 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 
 		return (
 			<Box
-				className="krona-note-prose-editable"
+				className={
+					compact
+						? 'krona-note-prose-editable krona-note-prose-compact'
+						: 'krona-note-prose-editable'
+				}
 				data-empty={!value ? 'true' : undefined}
 				onKeyDown={(event) => event.stopPropagation()}
 				sx={{
 					width: '100%',
-					minHeight,
+					minHeight: compact ? 0 : minHeight,
 					outline: 'none',
 					fontFamily: 'inherit',
 					fontSize: 'var(--krona-note-editor-font-size)',
@@ -211,7 +232,7 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					flexShrink: 0,
 					'& .krona-note-tiptap-surface': {
 						outline: 'none',
-						minHeight: 'inherit',
+						minHeight: compact ? 0 : 'inherit',
 					},
 				}}
 			>
