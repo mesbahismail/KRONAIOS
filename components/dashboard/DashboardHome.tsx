@@ -45,7 +45,7 @@ import {
 	kronaWidgetCardSx,
 	kronaDropdownControlSx,
 	kronaInputSx,
-	kronaMenuItemDeleteSx,
+	kronaDeleteMenuItemProps,
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
@@ -54,6 +54,8 @@ import {
 	kronaModalDialogSx,
 	kronaModalCloseButtonSx,
 	kronaMetaDotSx,
+	kronaTaskPriorityStarButtonSx,
+	kronaTaskRowActionsSx,
 	kronaTitleSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
@@ -78,6 +80,8 @@ import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingT
 import VacationModeBanner from '@/components/VacationModeBanner';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import { projectsDeepLink } from '@/lib/reminderSync';
+import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
+import { isTaskPrioritized } from '@/lib/taskPriority';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -110,6 +114,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		updateTask,
 		deleteTask,
 		setTaskCompleted,
+		toggleTaskPriority,
 		projects,
 	} = useDashboardTasks();
 	const [taskSearch, setTaskSearch] = React.useState('');
@@ -307,8 +312,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		</Box>
 	);
 
-	const renderTaskRow = (task: DashboardTask) => {
+	const renderTaskRow = (task: (typeof sortedTasks)[number]) => {
 		const isDone = isDashboardTaskDone(task.status);
+		const isPrioritized = isTaskPrioritized(task.id, task.prioritized);
 		const isActiveForTimer = !isDone && task.id === selectedTaskId;
 		const assignedLabel = task.assignedSeconds
 			? task.assignedSeconds >= 3600
@@ -412,7 +418,25 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</Box>
 						</Typography>
 					</Box>
-					<Dropdown>
+					<Box className="krona-task-row-actions" sx={kronaTaskRowActionsSx}>
+						{!isDone ? (
+							<IconButton
+								size="sm"
+								variant="plain"
+								className="krona-task-priority-star"
+								aria-label={isPrioritized ? 'Remove priority' : 'Mark as priority'}
+								aria-pressed={isPrioritized}
+								onMouseDown={(e) => e.preventDefault()}
+								onClick={(e) => {
+									e.stopPropagation();
+									void toggleTaskPriority(task.id);
+								}}
+								sx={kronaTaskPriorityStarButtonSx(isPrioritized)}
+							>
+								<KronaPriorityStar active={isPrioritized} size={16} />
+							</IconButton>
+						) : null}
+						<Dropdown>
 						<MenuButton
 							slots={{ root: KronaMoreMenuButton }}
 							slotProps={{
@@ -445,12 +469,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									e.stopPropagation();
 									void deleteTask(task.id);
 								}}
-								sx={kronaMenuItemDeleteSx}
+								{...kronaDeleteMenuItemProps}
 							>
 								Delete
 							</MenuItem>
 						</Menu>
 					</Dropdown>
+					</Box>
 				</Box>
 			</Box>
 		);

@@ -515,6 +515,7 @@ export type Database = {
           deadline: string | null
           id: string
           name: string
+          prioritized: boolean
           project_id: string | null
           reminder: boolean
           repeatable: boolean
@@ -531,6 +532,7 @@ export type Database = {
           deadline?: string | null
           id?: string
           name: string
+          prioritized?: boolean
           project_id?: string | null
           reminder?: boolean
           repeatable?: boolean
@@ -547,6 +549,7 @@ export type Database = {
           deadline?: string | null
           id?: string
           name?: string
+          prioritized?: boolean
           project_id?: string | null
           reminder?: boolean
           repeatable?: boolean

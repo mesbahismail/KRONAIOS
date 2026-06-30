@@ -28,6 +28,7 @@ import {
 	readPomodoroPreferences,
 } from '@/lib/pomodoroPreferences';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { passwordPageHref } from '@/lib/kronaNestedNav';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import {
 	kronaModalCloseButtonSx,
@@ -850,7 +851,7 @@ export default function App() {
 											</Typography>
 											<Button
 												component={NextLink}
-												href="/password"
+												href={passwordPageHref()}
 												sx={{
 													...kronaSecondaryButtonSx,
 													alignSelf: 'flex-start',

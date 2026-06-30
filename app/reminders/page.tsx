@@ -56,7 +56,7 @@ import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaDropdownControlSx,
 	kronaInputSx,
-	kronaMenuItemDeleteSx,
+	kronaDeleteMenuItemProps,
 	kronaMenuSx,
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
@@ -1147,7 +1147,7 @@ export default function RemindersPage() {
 																	e.stopPropagation();
 																	handleDelete(idx);
 																}}
-																sx={kronaMenuItemDeleteSx}
+																{...kronaDeleteMenuItemProps}
 															>
 																<Trash2 size={16} style={{ marginRight: 8 }} />
 																Delete

@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { Suspense } from 'react';
 import NextLink from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
 	Box,
 	Button,
@@ -27,6 +28,10 @@ import {
 	kronaSettingsInputSx,
 	SETTINGS_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
+import {
+	nestedNavBackHref,
+	SETTINGS_ACCOUNT_PATH,
+} from '@/lib/kronaNestedNav';
 import { supabase } from '@/lib/supabaseClient';
 
 const theme = extendTheme({
@@ -37,7 +42,38 @@ const theme = extendTheme({
 });
 
 export default function PasswordPage() {
+	return (
+		<Suspense fallback={<PasswordPageLoading />}>
+			<PasswordPageContent />
+		</Suspense>
+	);
+}
+
+function PasswordPageLoading() {
+	return (
+		<CssVarsProvider theme={theme}>
+			<CssBaseline />
+			<Box
+				sx={{
+					minHeight: '100vh',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					color: 'var(--krona-text)',
+				}}
+			>
+				<Background />
+				<Typography level="body-md">Loading…</Typography>
+			</Box>
+		</CssVarsProvider>
+	);
+}
+
+function PasswordPageContent() {
 	const router = useRouter();
+	const searchParams = useSearchParams();
+	const backHref =
+		nestedNavBackHref(searchParams.get('from')) ?? SETTINGS_ACCOUNT_PATH;
 	const [currentPassword, setCurrentPassword] = React.useState('');
 	const [newPassword, setNewPassword] = React.useState('');
 	const [confirmPassword, setConfirmPassword] = React.useState('');
@@ -82,7 +118,7 @@ export default function PasswordPage() {
 		setNewPassword('');
 		setConfirmPassword('');
 		showKronaSuccess('Password updated successfully.');
-		router.push('/settings?tab=account');
+		router.push(backHref);
 	};
 
 	if (!ready) {
@@ -129,7 +165,11 @@ export default function PasswordPage() {
 						color: 'var(--krona-text)',
 					}}
 				>
-					<Top title="Password" />
+					<Top
+						title="Password"
+						backAriaLabel="Back to account settings"
+						onBack={() => router.push(backHref)}
+					/>
 					<Box
 						sx={{
 							flex: 1,
@@ -230,7 +270,7 @@ export default function PasswordPage() {
 								</Button>
 								<Button
 									component={NextLink}
-									href="/settings?tab=account"
+									href={backHref}
 									sx={kronaSecondaryButtonSx}
 								>
 									Cancel

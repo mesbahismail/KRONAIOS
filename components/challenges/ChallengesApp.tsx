@@ -66,7 +66,7 @@ import {
 	kronaDropdownControlSx,
 	kronaDropdownSurfaceSx,
 	kronaInputSx,
-	kronaMenuItemDeleteSx,
+	kronaDeleteMenuItemProps,
 	kronaMenuItemSx,
 	kronaMenuSx,
 	kronaModalCloseButtonSx,
@@ -451,7 +451,7 @@ export default function ChallengesApp() {
 								</MenuItem>
 								<MenuItem
 									onClick={() => void handleDeleteGoal(challenge)}
-									sx={kronaMenuItemDeleteSx}
+									{...kronaDeleteMenuItemProps}
 								>
 									<Trash2 size={16} style={{ marginRight: 8 }} />
 									Delete

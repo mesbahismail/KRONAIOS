@@ -87,6 +87,32 @@ export const kronaTaskCheckboxSx: SxProps = {
 	},
 };
 
+export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => ({
+	minWidth: 28,
+	minHeight: 28,
+	flexShrink: 0,
+	p: 0.5,
+	lineHeight: 0,
+	bgcolor: 'transparent',
+	'&:hover': { bgcolor: 'transparent' },
+	'&:active': { bgcolor: 'transparent' },
+	'&[aria-pressed="true"]': { bgcolor: 'transparent' },
+	...(prioritized
+		? { color: '#F5C842' }
+		: {
+				color: 'rgba(255,255,255,0.36)',
+				'&:hover': { color: 'rgba(255,255,255,0.72)', bgcolor: 'transparent' },
+			}),
+});
+
+/** Star + ⋯ grouped at the end of a task row — zero gap; compact sizes in globals.css. */
+export const kronaTaskRowActionsSx: SxProps = {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 0,
+	flexShrink: 0,
+};
+
 /** Shimmer placeholders in dashboard widgets. */
 export const kronaSkeletonSx: SxProps = {
 	bgcolor: 'color-mix(in srgb, var(--krona-text) 8%, transparent)',
@@ -392,9 +418,36 @@ export const kronaMoreIconButtonSx: SxProps = {
 	},
 };
 
+/** Class paired with global menu rules — overrides default menu text color for delete rows. */
+export const KRONA_MENU_ITEM_DELETE_CLASS = 'krona-menu-item-delete';
+
 export const kronaMenuItemDeleteSx: SxProps = {
-	color: '#f87171 !important',
-	'&:hover': { bgcolor: 'rgba(248, 113, 113, 0.12) !important' },
+	color: '#f87171',
+	'& svg': {
+		color: 'inherit',
+		stroke: 'currentColor',
+	},
+	'&:hover': {
+		bgcolor: 'rgba(248, 113, 113, 0.12)',
+		color: '#ef4444',
+	},
+};
+
+export const kronaDeleteMenuItemProps = {
+	className: KRONA_MENU_ITEM_DELETE_CLASS,
+	sx: kronaMenuItemDeleteSx,
+} as const;
+
+/** Hide native browser spin buttons on number inputs (pair with custom +/- controls). */
+export const kronaNumberInputHideSpinnersSx: SxProps = {
+	'& input[type="number"]': {
+		MozAppearance: 'textfield',
+	},
+	'& input[type="number"]::-webkit-outer-spin-button, & input[type="number"]::-webkit-inner-spin-button':
+		{
+			WebkitAppearance: 'none',
+			margin: 0,
+		},
 };
 
 /** 4px separator dot for task meta lines (project · assigned · worked). */
@@ -571,6 +624,31 @@ export const kronaSecondaryButtonSx: SxProps = {
 	border: '1px solid var(--krona-secondary-border)',
 	background: 'var(--krona-secondary-bg)',
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
+};
+
+/** Destructive action button — red fill for confirm-delete modals and similar. */
+export const kronaDeleteButtonSx: SxProps = {
+	...kronaControlTextSx,
+	borderRadius: '999px',
+	fontWeight: 600,
+	minHeight: 'var(--krona-control-height)',
+	height: 'var(--krona-control-height)',
+	maxHeight: 'var(--krona-control-height)',
+	bgcolor: '#ef4444',
+	color: '#fff',
+	border: 'none',
+	textTransform: 'none',
+	boxShadow: 'none',
+	'&:hover': {
+		bgcolor: '#dc2626',
+		boxShadow: 'none',
+	},
+	'&:disabled, &.Mui-disabled': {
+		opacity: 0.48,
+		bgcolor: '#ef4444',
+		color: '#fff',
+		cursor: 'not-allowed',
+	},
 };
 
 export const kronaSecondaryIconButtonSx: SxProps = {

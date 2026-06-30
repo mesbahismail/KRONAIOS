@@ -1,28 +1,33 @@
 'use client';
 
 import { IconButton, Tooltip } from '@mui/joy';
-import { Folder } from 'lucide-react';
-import { kronaToggleIconButtonSx } from '@/lib/kronaStyles';
+import { Folder, List } from 'lucide-react';
+import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 
 export default function TaskFolderFilterButton({
 	active,
 	onToggle,
 	size = 'sm',
 }: {
+	/** True when browsing projects/folders (not flat task list). */
 	active: boolean;
 	onToggle: () => void;
 	size?: 'sm' | 'md';
 }) {
+	const iconSize = size === 'md' ? 18 : 16;
+	const label = active ? 'Show all tasks' : 'Browse by project';
+	const Icon = active ? List : Folder;
+
 	return (
-		<Tooltip title={active ? 'Show all tasks' : 'Browse by project'}>
+		<Tooltip title={label}>
 			<IconButton
 				size={size}
-				aria-label={active ? 'Show all tasks' : 'Browse by project'}
+				aria-label={label}
 				aria-pressed={active}
 				onClick={onToggle}
-				sx={kronaToggleIconButtonSx(active)}
+				sx={kronaSecondaryIconButtonSx}
 			>
-				<Folder size={size === 'md' ? 18 : 16} />
+				<Icon size={iconSize} />
 			</IconButton>
 		</Tooltip>
 	);

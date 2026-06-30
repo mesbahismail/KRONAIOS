@@ -8,6 +8,7 @@ import {
 } from '@/lib/challenges';
 import { countTasksFinishedOnDay } from '@/lib/dashboard/countTasksFinishedOnDay';
 import type { DashboardProject, DashboardTask } from '@/components/dashboard/useDashboardTasks';
+import { isTaskPrioritized } from '@/lib/taskPriority';
 import type { NoteRow } from '@/lib/notes';
 import type { DashboardReminderRow } from '@/lib/reminders';
 import { reminderDueIso } from '@/lib/reminders';
@@ -21,6 +22,37 @@ import type { RoutineItem } from '@/lib/routine';
 const NOTES_LIMIT = 8;
 const REMINDERS_LIMIT = 4;
 
+const TASK_SELECT_BASE =
+	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at';
+
+async function fetchDashboardTaskRows(
+	supabase: SupabaseClient,
+	userId: string,
+): Promise<TaskRow[]> {
+	const withPriority = await supabase
+		.from('tasks')
+		.select(`${TASK_SELECT_BASE},prioritized`)
+		.eq('user_id', userId)
+		.order('created_at', { ascending: false });
+
+	if (!withPriority.error) {
+		return (withPriority.data as TaskRow[]) || [];
+	}
+
+	const fallback = await supabase
+		.from('tasks')
+		.select(TASK_SELECT_BASE)
+		.eq('user_id', userId)
+		.order('created_at', { ascending: false });
+
+	if (fallback.error) {
+		console.warn('[dashboard] task load failed', fallback.error.message);
+		return [];
+	}
+
+	return (fallback.data as TaskRow[]) || [];
+}
+
 type TaskRow = {
 	id: string;
 	name: string;
@@ -30,6 +62,7 @@ type TaskRow = {
 	project_id: string | null;
 	status: string | null;
 	updated_at?: string | null;
+	prioritized?: boolean | null;
 };
 
 function mapTaskRows(rows: TaskRow[], projectMap: Map<string, string>): DashboardTask[] {
@@ -45,6 +78,7 @@ function mapTaskRows(rows: TaskRow[], projectMap: Map<string, string>): Dashboar
 				: undefined,
 		createdAt: new Date(t.created_at),
 		status: t.status || 'pending',
+		prioritized: isTaskPrioritized(t.id, t.prioritized),
 	}));
 }
 
@@ -74,7 +108,7 @@ export async function loadDashboardBundle(
 	const [
 		personalRes,
 		projectRes,
-		taskRes,
+		taskRows,
 		notesRes,
 		remindersRes,
 		routineRows,
@@ -82,13 +116,7 @@ export async function loadDashboardBundle(
 	] = await Promise.all([
 		supabase.from('personal').select('first_name').eq('user_id', userId).maybeSingle(),
 		supabase.from('projects').select('id,name').eq('user_id', userId),
-		supabase
-			.from('tasks')
-			.select(
-				'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at',
-			)
-			.eq('user_id', userId)
-			.order('created_at', { ascending: false }),
+		fetchDashboardTaskRows(supabase, userId),
 		supabase
 			.from('notes')
 			.select('id, title, body, created_at, updated_at')
@@ -110,7 +138,6 @@ export async function loadDashboardBundle(
 
 	const projects = (projectRes.data || []).map((p) => ({ id: p.id, name: p.name }));
 	const projectMap = new Map(projects.map((p) => [p.id, p.name] as const));
-	const taskRows = (taskRes.data as TaskRow[]) || [];
 	const tasks = mapTaskRows(taskRows, projectMap);
 
 	const reminders = ((remindersRes.data as DashboardReminderRow[]) || []).sort(

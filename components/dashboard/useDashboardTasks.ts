@@ -6,6 +6,12 @@ import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
+import {
+	clearTaskPrioritized,
+	isTaskPrioritized,
+	setTaskPrioritized,
+	sortTasksWithPriorityFirst,
+} from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
@@ -19,6 +25,7 @@ export type DashboardTask = {
 	assignedSeconds?: number;
 	createdAt: Date;
 	status: string;
+	prioritized?: boolean;
 };
 
 type TaskRow = {
@@ -29,6 +36,7 @@ type TaskRow = {
 	created_at: string;
 	project_id: string | null;
 	status: string | null;
+	prioritized?: boolean | null;
 };
 
 export type DashboardProject = { id: string; name: string };
@@ -43,6 +51,7 @@ export function useDashboardTasks() {
 	const loading = dashboard ? dashboard.loading : localLoading;
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
+	const [priorityTick, setPriorityTick] = useState(0);
 	const userIdRef = useRef<string | null>(dashboard?.userId ?? null);
 	const skipNextTasksUpdatedReloadRef = useRef(false);
 
@@ -68,6 +77,7 @@ export function useDashboardTasks() {
 						: undefined,
 				createdAt: new Date(t.created_at),
 				status: t.status || 'pending',
+				prioritized: isTaskPrioritized(t.id, t.prioritized),
 			})),
 		[],
 	);
@@ -92,13 +102,28 @@ export function useDashboardTasks() {
 				supabase
 					.from('tasks')
 					.select(
-						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,prioritized',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false }),
 			]);
 
-			if (error) return;
+			if (error) {
+				const fallback = await supabase
+					.from('tasks')
+					.select(
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
+					)
+					.eq('user_id', user.id)
+					.order('created_at', { ascending: false });
+				if (fallback.error) return;
+				setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
+				const projectMap = new Map(
+					(projectRows || []).map((p) => [p.id, p.name] as const),
+				);
+				setLocalTasks(mapRows((fallback.data as TaskRow[]) || [], projectMap));
+				return;
+			}
 			setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
 			const projectMap = new Map(
 				(projectRows || []).map((p) => [p.id, p.name] as const),
@@ -162,20 +187,36 @@ export function useDashboardTasks() {
 		}
 	}, [selectedTaskId, tasks]);
 
+	const enrichedTasks = useMemo(
+		() =>
+			tasks.map((task) => ({
+				...task,
+				prioritized: isTaskPrioritized(task.id, task.prioritized),
+			})),
+		[tasks, priorityTick],
+	);
+
 	const sortedTasks = useMemo(() => {
-		const list = [...tasks];
+		const list = [...enrichedTasks];
 		switch (sortBy) {
 			case 'oldest':
-				return list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+				list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+				break;
 			case 'name':
-				return list.sort((a, b) => a.name.localeCompare(b.name));
+				list.sort((a, b) => a.name.localeCompare(b.name));
+				break;
 			case 'timeWorked':
-				return list.sort((a, b) => b.totalTime - a.totalTime);
+				list.sort((a, b) => b.totalTime - a.totalTime);
+				break;
 			case 'newest':
 			default:
-				return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+				list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+				break;
 		}
-	}, [tasks, sortBy]);
+		const pending = list.filter((task) => !isDashboardTaskDone(task.status));
+		const done = list.filter((task) => isDashboardTaskDone(task.status));
+		return [...sortTasksWithPriorityFirst(pending), ...done];
+	}, [enrichedTasks, sortBy]);
 
 	const resolveUserId = useCallback(async (): Promise<string | null> => {
 		if (userIdRef.current) return userIdRef.current;
@@ -231,6 +272,7 @@ export function useDashboardTasks() {
 				.eq('id', taskId)
 				.eq('user_id', uid);
 			if (error) return false;
+			clearTaskPrioritized(taskId);
 			try {
 				await deleteRemindersForTask(uid, taskId);
 			} catch {
@@ -324,10 +366,41 @@ export function useDashboardTasks() {
 		[reloadTasks, resolveUserId],
 	);
 
-	const selectedTask = tasks.find((t) => t.id === selectedTaskId);
+	const toggleTaskPriority = useCallback(
+		async (taskId: string) => {
+			const task = enrichedTasks.find((item) => item.id === taskId);
+			if (!task || isDashboardTaskDone(task.status)) return false;
+
+			const nextPrioritized = !isTaskPrioritized(task.id, task.prioritized);
+			setTaskPrioritized(task.id, nextPrioritized);
+			setPriorityTick((tick) => tick + 1);
+
+			if (!dashboard) {
+				setLocalTasks((prev) =>
+					prev.map((item) =>
+						item.id === taskId ? { ...item, prioritized: nextPrioritized } : item,
+					),
+				);
+			}
+
+			const uid = await resolveUserId();
+			if (!uid) return true;
+
+			const { error } = await supabase
+				.from('tasks')
+				.update({ prioritized: nextPrioritized })
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			if (error) return true;
+			return true;
+		},
+		[enrichedTasks, dashboard, resolveUserId],
+	);
+
+	const selectedTask = enrichedTasks.find((t) => t.id === selectedTaskId);
 
 	return {
-		tasks,
+		tasks: enrichedTasks,
 		loading,
 		projects,
 		sortedTasks,
@@ -340,6 +413,7 @@ export function useDashboardTasks() {
 		updateTask,
 		deleteTask,
 		setTaskCompleted,
+		toggleTaskPriority,
 		reloadTasks,
 	};
 }

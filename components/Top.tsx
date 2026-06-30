@@ -41,6 +41,8 @@ type TopProps = {
 	showLogo?: boolean;
 	/** Override default back navigation (dashboard). */
 	onBack?: () => void;
+	/** Accessible label for the back control when shown. */
+	backAriaLabel?: string;
 };
 
 const navSideSx = {
@@ -50,7 +52,13 @@ const navSideSx = {
 	alignItems: 'center',
 } as const;
 
-export default function Top({ title = '', greetingLabel, showLogo, onBack }: TopProps) {
+export default function Top({
+	title = '',
+	greetingLabel,
+	showLogo,
+	onBack,
+	backAriaLabel,
+}: TopProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
@@ -120,7 +128,10 @@ export default function Top({ title = '', greetingLabel, showLogo, onBack }: Top
 				{showBack && (
 					<IconButton
 						size="sm"
-						aria-label="Back to dashboard"
+						aria-label={
+							backAriaLabel ??
+							(onBack ? 'Go back' : 'Back to dashboard')
+						}
 						onClick={() => (onBack ? onBack() : router.push('/'))}
 						sx={{
 							borderRadius: '999px',
