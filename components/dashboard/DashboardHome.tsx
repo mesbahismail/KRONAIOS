@@ -784,6 +784,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					>
 						{editingTaskId ? 'Edit task' : 'New task'}
 					</Typography>
+					<Box
+						component="form"
+						onSubmit={(e) => {
+							e.preventDefault();
+							void handleSaveTask();
+						}}
+					>
 					<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.taskName)}>
 						<FormLabel sx={{ color: 'var(--krona-text)' }}>Task name</FormLabel>
 						<Input
@@ -961,13 +968,14 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						</>
 					)}
 					<Button
+						type="submit"
 						fullWidth
 						loading={savingTask}
-						onClick={() => void handleSaveTask()}
 						sx={kronaPrimaryButtonSx}
 					>
 						{editingTaskId ? 'Save changes' : 'Create task'}
 					</Button>
+					</Box>
 				</ModalDialog>
 			</Modal>
 
