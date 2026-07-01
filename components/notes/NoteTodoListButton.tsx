@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { IconButton, Tooltip } from '@mui/joy';
+import { IconButton, Tooltip, Box } from '@mui/joy';
 import { ListChecks } from 'lucide-react';
 import { insertTodoListGroup } from '@/lib/notes';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
@@ -17,14 +17,17 @@ export default function NoteTodoListButton({
 }: NoteTodoListButtonProps) {
 	return (
 		<Tooltip title="Add to-do list">
-			<IconButton
-				size="sm"
-				aria-label="Add to-do list"
-				onClick={() => onBodyChange(insertTodoListGroup(body))}
-				sx={kronaSecondaryIconButtonSx}
-			>
-				<ListChecks size={16} />
-			</IconButton>
+			<Box component="span" sx={{ display: 'inline-flex' }}>
+				<IconButton
+					size="sm"
+					aria-label="Add to-do list"
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={() => onBodyChange(insertTodoListGroup(body))}
+					sx={kronaSecondaryIconButtonSx}
+				>
+					<ListChecks size={16} />
+				</IconButton>
+			</Box>
 		</Tooltip>
 	);
 }

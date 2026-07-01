@@ -56,6 +56,9 @@ import {
 	kronaMetaDotSx,
 	kronaTaskPriorityStarButtonSx,
 	kronaTaskRowActionsSx,
+	kronaTimerSelectedTaskBg,
+	kronaTimerSelectedTaskBorder,
+	kronaTimerSelectedTaskHoverBg,
 	kronaTitleSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
@@ -340,19 +343,19 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					...kronaWidgetListItemSx,
 					borderRadius: '14px',
 					border: isActiveForTimer
-						? '1px solid color-mix(in srgb, #534fff 50%, transparent)'
+						? kronaTimerSelectedTaskBorder
 						: '1px solid var(--krona-surface-border)',
 					p: 1.25,
 					cursor: isDone ? 'default' : 'pointer',
 					opacity: isDone ? 0.72 : 1,
 					'&::before': {
 						bgcolor: isActiveForTimer
-							? 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))'
+							? kronaTimerSelectedTaskBg
 							: 'transparent',
 					},
 					'&:hover::before': {
 						bgcolor: isActiveForTimer
-							? 'color-mix(in srgb, #534fff 28%, var(--krona-widget-list-item-hover))'
+							? kronaTimerSelectedTaskHoverBg
 							: 'var(--krona-widget-list-item-hover)',
 					},
 				}}

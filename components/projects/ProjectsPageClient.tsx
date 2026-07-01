@@ -76,6 +76,7 @@ import {
 	sortTasksWithPriorityFirst,
 } from '@/lib/taskPriority';
 import { showKronaSuccess } from '@/lib/kronaToast';
+import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	kronaInputSx,
 	kronaDeleteButtonSx,
@@ -357,6 +358,7 @@ export default function App() {
 	const headerTitleInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectSearch, setProjectSearch] = React.useState('');
 	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
+	const { taskId: selectedTimerTaskId } = useSelectedTimerTask();
 	const deepLinkFocusAppliedRef = React.useRef(false);
 	const highlightTimeoutRef = React.useRef<number | null>(null);
 
@@ -2902,7 +2904,13 @@ export default function App() {
 																<TaskItem
 																	key={task.id ?? index}
 																	task={task}
-																	highlighted={highlightTaskId === task.id}
+																	highlighted={
+																		highlightTaskId === task.id &&
+																		selectedTimerTaskId !== task.id
+																	}
+																	selectedForTimer={
+																		selectedTimerTaskId === task.id
+																	}
 																	completed={false}
 																	onComplete={() => handleCompleteTask(index)}
 																	onEdit={() =>
@@ -2946,7 +2954,11 @@ export default function App() {
 																<TaskItem
 																	key={task.id ?? index}
 																	task={task}
-																	highlighted={highlightTaskId === task.id}
+																	highlighted={
+																		highlightTaskId === task.id &&
+																		selectedTimerTaskId !== task.id
+																	}
+																	selectedForTimer={false}
 																	completed={true}
 																	onComplete={() => handleUncompleteTask(index)}
 																	onEdit={() =>
@@ -3222,6 +3234,7 @@ function TaskItem({
 	task,
 	completed = false,
 	highlighted = false,
+	selectedForTimer = false,
 	onComplete,
 	onEdit,
 	onOpenEditModal,
@@ -3238,6 +3251,7 @@ function TaskItem({
 	task: Task;
 	completed?: boolean;
 	highlighted?: boolean;
+	selectedForTimer?: boolean;
 	onComplete?: () => void;
 	onEdit?: () => void;
 	onOpenEditModal?: () => void;
@@ -3277,7 +3291,10 @@ function TaskItem({
 			id={task.id ? `task-${task.id}` : undefined}
 			className="krona-task-list-row"
 			sx={{
-				...kronaTaskListRowSx({ highlighted }),
+				...kronaTaskListRowSx({
+					highlighted,
+					selected: selectedForTimer && !completed,
+				}),
 				display: 'flex',
 				alignItems: 'center',
 				gap: 1,

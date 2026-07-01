@@ -202,6 +202,16 @@ export const kronaWidgetListItemSx: SxProps = {
 /** Horizontal bleed for projects task row bg (::before). Matches list container `px: 1.5`. */
 const kronaTaskListRowBgBleedX = 12;
 
+/** Timer-selected task row accent (border 64% / fill 12%). */
+export const kronaTimerSelectedTaskBorder =
+	'1px solid color-mix(in srgb, var(--primary) 64%, transparent)';
+
+export const kronaTimerSelectedTaskBg =
+	'color-mix(in srgb, var(--primary) 12%, transparent)';
+
+export const kronaTimerSelectedTaskHoverBg =
+	'color-mix(in srgb, var(--primary) 16%, var(--krona-widget-list-item-hover))';
+
 /** Flat task rows (projects page) — bg on ::before so sides can extend without shifting content. */
 export const kronaTaskListRowSx = (options?: {
 	highlighted?: boolean;
@@ -211,13 +221,13 @@ export const kronaTaskListRowSx = (options?: {
 	const selected = options?.selected ?? false;
 
 	const baseBg = selected
-		? 'color-mix(in srgb, #534fff 22%, transparent)'
+		? kronaTimerSelectedTaskBg
 		: highlighted
 			? 'var(--krona-secondary-bg)'
 			: 'transparent';
 
 	const hoverBg = selected
-		? 'color-mix(in srgb, #534fff 28%, var(--krona-widget-list-item-hover))'
+		? kronaTimerSelectedTaskHoverBg
 		: highlighted
 			? 'var(--krona-secondary-bg)'
 			: 'var(--krona-widget-list-item-hover)';
@@ -228,6 +238,7 @@ export const kronaTaskListRowSx = (options?: {
 		width: '100%',
 		borderRadius: '8px',
 		bgcolor: 'transparent',
+		border: selected ? kronaTimerSelectedTaskBorder : '1px solid transparent',
 		'&::before': {
 			content: '""',
 			position: 'absolute',
