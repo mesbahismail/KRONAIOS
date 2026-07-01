@@ -245,8 +245,13 @@ export default function RoutineEditorPage() {
 	const [titleEditOpen, setTitleEditOpen] = React.useState(false);
 	const [saving, setSaving] = React.useState(false);
 	const [unsavedModalOpen, setUnsavedModalOpen] = React.useState(false);
-	const [unsavedAction, setUnsavedAction] = React.useState<'back' | 'days'>('back');
-	const [pendingDayToggle, setPendingDayToggle] = React.useState<number | null>(null);
+	const [openRepeatPickerKey, setOpenRepeatPickerKey] = React.useState<string | null>(
+		null,
+	);
+	const [dayDraftsVersion, setDayDraftsVersion] = React.useState(0);
+	const dayDraftsRef = React.useRef(
+		new Map<number, { items: RoutineItem[]; title: string }>(),
+	);
 	const [draggingIndex, setDraggingIndex] = React.useState<number | null>(null);
 	const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
 	const skipItemsResetRef = React.useRef(false);
@@ -319,20 +324,67 @@ export default function RoutineEditorPage() {
 
 	const isDirty = React.useMemo(() => {
 		if (!baseline) return false;
-		return (
-			JSON.stringify(normalizeSnapshot(selectedDays, routineTitle, items)) !==
-			JSON.stringify(baseline)
-		);
-	}, [baseline, selectedDays, routineTitle, items]);
 
-	const selectDay = (d: number) => {
-		setSelectedDays([d]);
+		const currentSnapshot = normalizeSnapshot(selectedDays, routineTitle, items);
+		if (JSON.stringify(currentSnapshot) !== JSON.stringify(baseline)) return true;
+
+		const currentDay = selectedDays[0];
+		for (const [day, draft] of dayDraftsRef.current) {
+			if (day === currentDay) continue;
+			const { items: dbItems } = pickForEditor([day], allRows);
+			const dbTitle = scheduleTitles.get(day) ?? 'My routine';
+			const dbSnapshot = normalizeSnapshot([day], dbTitle, dbItems);
+			const draftSnapshot = normalizeSnapshot([day], draft.title, draft.items);
+			if (JSON.stringify(draftSnapshot) !== JSON.stringify(dbSnapshot)) return true;
+		}
+		return false;
+	}, [
+		baseline,
+		selectedDays,
+		routineTitle,
+		items,
+		allRows,
+		scheduleTitles,
+		dayDraftsVersion,
+	]);
+
+	const switchToDay = (day: number) => {
+		const currentDay = selectedDays[0];
+		if (currentDay === day && selectedDays.length === 1) return;
+
+		setOpenRepeatPickerKey(null);
+
+		if (currentDay != null) {
+			dayDraftsRef.current.set(currentDay, {
+				items: sortRoutineItemsByTime(items),
+				title: routineTitle,
+			});
+			setDayDraftsVersion((version) => version + 1);
+		}
+
+		skipItemsResetRef.current = true;
+		setSelectedDays([day]);
+
+		const draft = dayDraftsRef.current.get(day);
+		const { items: dbItems, conflict } = pickForEditor([day], allRows);
+		const dbTitle = scheduleTitles.get(day) ?? 'My routine';
+
+		if (draft) {
+			setItems(draft.items);
+			setRoutineTitle(draft.title);
+			setScheduleConflict(false);
+			setBaseline(normalizeSnapshot([day], dbTitle, dbItems));
+			return;
+		}
+
+		setItems(dbItems);
+		setScheduleConflict(conflict);
+		setRoutineTitle(dbTitle);
+		setBaseline(normalizeSnapshot([day], dbTitle, dbItems));
 	};
 
 	const handleBack = () => {
 		if (isDirty) {
-			setUnsavedAction('back');
-			setPendingDayToggle(null);
 			setUnsavedModalOpen(true);
 			return;
 		}
@@ -340,28 +392,14 @@ export default function RoutineEditorPage() {
 	};
 
 	const handleToggleDay = (day: number) => {
-		const alreadySelected = selectedDays.includes(day);
-		if (alreadySelected && selectedDays.length === 1) return;
-
-		if (isDirty) {
-			setUnsavedAction('days');
-			setPendingDayToggle(day);
-			setUnsavedModalOpen(true);
-			return;
-		}
-		selectDay(day);
+		switchToDay(day);
 	};
 
 	const confirmDiscardUnsaved = () => {
 		setUnsavedModalOpen(false);
-		if (unsavedAction === 'back') {
-			router.push('/routine');
-			return;
-		}
-		if (pendingDayToggle != null) {
-			selectDay(pendingDayToggle);
-			setPendingDayToggle(null);
-		}
+		dayDraftsRef.current.clear();
+		setDayDraftsVersion((version) => version + 1);
+		router.push('/routine');
 	};
 
 	const persistRoutine = React.useCallback(
@@ -400,6 +438,11 @@ export default function RoutineEditorPage() {
 				const title = routineTitle.trim() || 'My routine';
 				setRoutineTitle(title);
 				setBaseline(normalizeSnapshot(selectedDays, title, sorted));
+				const savedDay = selectedDays[0];
+				if (savedDay != null) {
+					dayDraftsRef.current.delete(savedDay);
+					setDayDraftsVersion((version) => version + 1);
+				}
 				notifyRoutinesUpdated();
 
 				if (options?.navigateAfter) {
@@ -821,6 +864,12 @@ export default function RoutineEditorPage() {
 									<RoutineRepeatDaysPicker
 										repeatDays={item.repeatDays}
 										anchorDay={anchorDay}
+										open={openRepeatPickerKey === item.editorKey}
+										onOpenChange={(isOpen) =>
+											setOpenRepeatPickerKey(
+												isOpen ? (item.editorKey ?? null) : null,
+											)
+										}
 										onRepeatDaysChange={(days) => updateRepeatDays(item.editorKey, days)}
 									/>
 									<IconButton

@@ -14,20 +14,52 @@ type RoutineRepeatDaysPickerProps = {
 	repeatDays: number[] | undefined;
 	anchorDay: number;
 	onRepeatDaysChange: (days: number[]) => void;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 };
 
 export default function RoutineRepeatDaysPicker({
 	repeatDays,
 	anchorDay,
 	onRepeatDaysChange,
+	open: openProp,
+	onOpenChange,
 }: RoutineRepeatDaysPickerProps) {
-	const [open, setOpen] = React.useState(false);
+	const [openUncontrolled, setOpenUncontrolled] = React.useState(false);
+	const open = openProp ?? openUncontrolled;
+	const setOpen = onOpenChange ?? setOpenUncontrolled;
+	const anchorRef = React.useRef<HTMLButtonElement>(null);
+	const menuRef = React.useRef<HTMLDivElement>(null);
 	const selected = normalizeRoutineRepeatDays(repeatDays, anchorDay);
+
+	React.useEffect(() => {
+		if (!open) return;
+
+		const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+			const target = event.target;
+			if (!(target instanceof Node)) return;
+			if (anchorRef.current?.contains(target)) return;
+			if (menuRef.current?.contains(target)) return;
+			setOpen(false);
+		};
+
+		document.addEventListener('mousedown', handlePointerDown, true);
+		document.addEventListener('touchstart', handlePointerDown, true);
+		return () => {
+			document.removeEventListener('mousedown', handlePointerDown, true);
+			document.removeEventListener('touchstart', handlePointerDown, true);
+		};
+	}, [open, setOpen]);
 
 	return (
 		<Dropdown open={open} onOpenChange={(_, isOpen) => setOpen(isOpen)}>
 			<MenuButton
 				slots={{ root: IconButton }}
+				slotProps={{
+					root: {
+						ref: anchorRef,
+					},
+				}}
 				aria-label="Choose repeat days"
 				sx={{
 					color: selected.length > 1 ? 'rgba(129, 140, 248, 0.95)' : 'rgba(255,255,255,0.45)',
@@ -42,6 +74,7 @@ export default function RoutineRepeatDaysPicker({
 				<Repeat size={16} />
 			</MenuButton>
 			<Menu
+				ref={menuRef}
 				placement="bottom-end"
 				sx={{
 					...kronaMenuSx,
