@@ -41,12 +41,17 @@ function sessionCompletedAfterMs(completedMs: number, startMs: number): boolean 
 	return completedMs >= startMs;
 }
 
+function sessionStartedAtMs(startedAt: string): number {
+	const ms = new Date(startedAt).getTime();
+	return Number.isFinite(ms) ? ms : 0;
+}
+
 function sessionDedupeKey(
 	kind: 'work' | 'rest',
 	startedAt: string,
 	durationSeconds: number,
 ): string {
-	return `${kind}:${startedAt}:${durationSeconds}`;
+	return `${kind}:${sessionStartedAtMs(startedAt)}:${durationSeconds}`;
 }
 
 export async function resolveValidTaskId(

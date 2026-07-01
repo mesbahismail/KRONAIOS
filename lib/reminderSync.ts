@@ -16,6 +16,15 @@ export function projectsDeepLink(projectId: string, taskId?: string | null): str
 	return `/projects?${params.toString()}`;
 }
 
+/** Deep link to a task on the projects page when it belongs to a project. */
+export function taskDeepLink(
+	projectId: string | null | undefined,
+	taskId: string,
+): string | null {
+	if (!projectId) return null;
+	return projectsDeepLink(projectId, taskId);
+}
+
 /** Create or update a reminder row linked to a task deadline. */
 export async function upsertReminderForTask(
 	userId: string,

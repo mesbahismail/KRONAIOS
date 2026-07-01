@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import NextLink from 'next/link';
 import {
 	Box,
 	Button,
@@ -22,7 +23,7 @@ import {
 	Sheet,
 	Typography,
 } from '@mui/joy';
-import { Check, Clock, Edit, ListChecks, Plus, Trash2, Trophy, X } from 'lucide-react';
+import { Check, Clock, Edit, ListChecks, Plus, Trash2, Trophy, X, ArrowUpRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import VacationModeBanner from '@/components/VacationModeBanner';
@@ -59,6 +60,7 @@ import {
 	type DailyChallenge,
 } from '@/lib/challenges';
 import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
+import { taskDeepLink } from '@/lib/reminderSync';
 import { showKronaSuccess } from '@/lib/kronaToast';
 import { supabase } from '@/lib/supabaseClient';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
@@ -77,6 +79,9 @@ import {
 	kronaTabButtonSx,
 	kronaTitleSx,
 	kronaWidgetCardSx,
+	kronaWidgetListItemSx,
+	kronaWidgetNavHintRevealSx,
+	kronaWidgetNavHintSx,
 } from '@/lib/kronaStyles';
 
 const CHALLENGE_MODAL_Z_INDEX = 1400;
@@ -127,6 +132,7 @@ function taskOptionLabel(task: TaskOption): string {
 type TaskOption = {
 	id: string;
 	name: string;
+	projectId: string | null;
 	projectName: string | null;
 	isDone: boolean;
 };
@@ -193,6 +199,7 @@ export default function ChallengesApp() {
 			const next = (data ?? []).map((row) => ({
 				id: row.id,
 				name: row.name,
+				projectId: row.project_id ?? null,
 				projectName:
 					row.projects && typeof row.projects === 'object' && 'name' in row.projects
 						? String((row.projects as { name: string }).name)
@@ -214,17 +221,21 @@ export default function ChallengesApp() {
 	}, []);
 
 	React.useEffect(() => {
+		void loadTasksForPicker();
+	}, [loadTasksForPicker]);
+
+	React.useEffect(() => {
 		if (!modalOpen) return;
 		void loadTasksForPicker();
 	}, [modalOpen, loadTasksForPicker]);
 
 	React.useEffect(() => {
 		const onTasksUpdated = () => {
-			if (modalOpen) void loadTasksForPicker();
+			void loadTasksForPicker();
 		};
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 		return () => window.removeEventListener('krona:tasks-updated', onTasksUpdated);
-	}, [modalOpen, loadTasksForPicker]);
+	}, [loadTasksForPicker]);
 
 	const todayKey = dayjs().format('YYYY-MM-DD');
 	const todayChallenges = getTodayChallenges(challenges, todayKey);
@@ -396,6 +407,11 @@ export default function ChallengesApp() {
 		}
 	};
 
+	const taskById = React.useMemo(
+		() => new Map(tasks.map((task) => [task.id, task] as const)),
+		[tasks],
+	);
+
 	const renderGoalCard = (challenge: DailyChallenge) => {
 		const completed = challenge.status === 'completed';
 		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
@@ -408,7 +424,6 @@ export default function ChallengesApp() {
 					...kronaWidgetCardSx,
 					position: 'relative',
 					p: 2,
-					pt: completed ? 2 : 1.5,
 					height: 'auto',
 				}}
 			>
@@ -490,43 +505,152 @@ export default function ChallengesApp() {
 						>
 							{challengeGoalStatusLabel(challenge)}
 						</Typography>
-						<Box sx={{ mt: 1.25 }}>
-							<Box
-								sx={{
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'space-between',
-									gap: 1,
-									mb: 0.5,
-								}}
-							>
-								<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-									{challengeProgressLabel(challenge)}
-								</Typography>
-								<Typography
-									level="body-xs"
-									sx={{ color: 'var(--krona-text)', fontWeight: 700, flexShrink: 0 }}
-								>
-									{progressPct}%
-								</Typography>
-							</Box>
-							<LinearProgress
-								determinate
-								value={progressPct}
-								sx={{
-									'--LinearProgress-radius': '999px',
-									'--LinearProgress-thickness': '8px',
-									bgcolor: 'rgba(255,255,255,0.08)',
-									'& .MuiLinearProgress-bar': {
-										background: completed
-											? 'linear-gradient(90deg, #4ade80, #86efac)'
-											: 'var(--krona-accent-gradient)',
-									},
-								}}
-							/>
-						</Box>
 					</Box>
 				</Box>
+
+				{challenge.challenge_type === 'focus_minutes' ? (
+					<Box sx={{ mt: 1.25 }}>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								gap: 1,
+								mb: 0.5,
+							}}
+						>
+							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+								{challengeProgressLabel(challenge)}
+							</Typography>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text)', fontWeight: 700, flexShrink: 0 }}
+							>
+								{progressPct}%
+							</Typography>
+						</Box>
+						<LinearProgress
+							determinate
+							value={progressPct}
+							sx={{
+								'--LinearProgress-radius': '999px',
+								'--LinearProgress-thickness': '8px',
+								bgcolor: 'rgba(255,255,255,0.08)',
+								'& .MuiLinearProgress-bar': {
+									background: completed
+										? 'linear-gradient(90deg, #4ade80, #86efac)'
+										: 'var(--krona-accent-gradient)',
+								},
+							}}
+						/>
+					</Box>
+				) : null}
+
+				{challenge.challenge_type === 'tasks' && challenge.task_ids.length > 0 ? (
+					<Box
+						sx={{
+							mt: 1.25,
+							display: 'flex',
+							flexDirection: 'column',
+							gap: 0.75,
+						}}
+					>
+						{challenge.task_ids.map((taskId) => {
+							const task = taskById.get(taskId);
+							if (!task) return null;
+							const href = taskDeepLink(task.projectId, task.id);
+							const label = task.projectName
+								? `${task.projectName} · ${task.name}`
+								: task.name;
+							const rowBody = (
+								<>
+									<Box
+										component="span"
+										aria-hidden
+										sx={{
+											fontSize: 16,
+											lineHeight: 1,
+											flexShrink: 0,
+											opacity: task.isDone ? 1 : 0.72,
+										}}
+									>
+										{task.isDone ? '✅' : '📝'}
+									</Box>
+									<Typography
+										level="body-sm"
+										sx={{
+											flex: 1,
+											minWidth: 0,
+											color: task.isDone
+												? 'var(--krona-text-muted)'
+												: 'var(--krona-text)',
+											fontWeight: 600,
+											textDecoration: task.isDone ? 'line-through' : 'none',
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										{label}
+									</Typography>
+									{href ? (
+										<Box
+											className="krona-challenge-task-nav-hint"
+											sx={kronaWidgetNavHintSx}
+										>
+											<Typography
+												level="body-xs"
+												className="krona-widget-nav-hint-label"
+											>
+												Go to task
+											</Typography>
+											<ArrowUpRight
+												className="krona-widget-nav-arrow"
+												size={16}
+												aria-hidden
+											/>
+										</Box>
+									) : null}
+								</>
+							);
+							const rowSx = {
+								...kronaWidgetListItemSx,
+								display: 'flex',
+								alignItems: 'center',
+								gap: 1,
+								p: 1.25,
+								textDecoration: 'none',
+								color: 'inherit',
+								...(href
+									? {
+											cursor: 'pointer',
+											'&:hover .krona-challenge-task-nav-hint, &:focus-within .krona-challenge-task-nav-hint':
+												kronaWidgetNavHintRevealSx,
+										}
+									: {}),
+							};
+
+							if (!href) {
+								return (
+									<Box key={taskId} sx={rowSx}>
+										{rowBody}
+									</Box>
+								);
+							}
+
+							return (
+								<Box
+									key={taskId}
+									component={NextLink}
+									href={href}
+									sx={rowSx}
+								>
+									{rowBody}
+								</Box>
+							);
+						})}
+					</Box>
+				) : null}
 			</Sheet>
 		);
 	};
@@ -979,18 +1103,22 @@ export default function ChallengesApp() {
 					</FormControl>
 
 					{form.challenge_type === 'tasks' ? (
-						<FormControl sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
-							<FormLabel>Tasks to complete</FormLabel>
-							<Input
-								placeholder={kronaPlaceholders.search.tasks}
-								value={taskPickerSearch}
-								onChange={(e) => setTaskPickerSearch(e.target.value)}
-								onMouseDown={(e) => e.stopPropagation()}
-								onClick={(e) => e.stopPropagation()}
-								onKeyDown={(e) => e.stopPropagation()}
-								sx={{ ...kronaInputSx, mb: 1 }}
-							/>
-							<Select
+						<Box sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
+							<FormControl sx={{ mb: 1 }}>
+								<FormLabel>Search tasks</FormLabel>
+								<Input
+									placeholder={kronaPlaceholders.search.tasks}
+									value={taskPickerSearch}
+									onChange={(e) => setTaskPickerSearch(e.target.value)}
+									onMouseDown={(e) => e.stopPropagation()}
+									onClick={(e) => e.stopPropagation()}
+									onKeyDown={(e) => e.stopPropagation()}
+									sx={kronaInputSx}
+								/>
+							</FormControl>
+							<FormControl>
+								<FormLabel>Tasks to complete</FormLabel>
+								<Select
 								multiple
 								value={form.task_ids}
 								disabled={tasksLoading}
@@ -1077,7 +1205,8 @@ export default function ChallengesApp() {
 									which ones count toward this challenge.
 								</FormHelperText>
 							)}
-						</FormControl>
+							</FormControl>
+						</Box>
 					) : (
 						<FormControl sx={{ mb: 2 }}>
 							<Box

@@ -188,20 +188,25 @@ function computeTaskProgressFromTasks(
 	taskIds: string[],
 	dateKey: string,
 ): number {
-	const doneToday = tasks.filter((task) => {
-		if (task.status !== 'done') return false;
-		if (!task.updated_at || !isSameLocalDay(task.updated_at, dateKey)) return false;
-		if (taskIds.length === 0) return true;
-		return taskIds.includes(task.id);
-	});
+	const scoped =
+		taskIds.length > 0
+			? tasks.filter((task) => taskIds.includes(task.id))
+			: tasks;
 
-	return doneToday.length;
+	const doneCount = scoped.filter((task) => {
+		if (task.status !== 'done') return false;
+		// Specific tasks: any completion counts. Open goals: only tasks finished today.
+		if (taskIds.length > 0) return true;
+		return Boolean(task.updated_at && isSameLocalDay(task.updated_at, dateKey));
+	}).length;
+
+	return doneCount;
 }
 
 async function computeFocusProgress(userId: string, dateKey: string): Promise<number> {
 	const startIso = dayjs(dateKey).startOf('day').toISOString();
 	const rows = await fetchMergedSessionsInRange(userId, startIso, {
-		awaitBackfill: false,
+		awaitBackfill: true,
 	});
 
 	let totalSeconds = 0;
