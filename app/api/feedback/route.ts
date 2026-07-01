@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { fetchFeedbackUserContext } from '@/lib/feedbackUserContext';
+import { sendFeedbackEmail } from '@/lib/sendFeedbackEmail';
+import { isResendConfigured } from '@/lib/resendConfig';
 import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +11,16 @@ type FeedbackBody = {
 };
 
 export async function POST(request: Request) {
+	if (!isResendConfigured()) {
+		return NextResponse.json(
+			{
+				error:
+					'Feedback email is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL.',
+			},
+			{ status: 503 },
+		);
+	}
+
 	const supabase = await createClient();
 	const {
 		data: { user },
@@ -50,6 +63,28 @@ export async function POST(request: Request) {
 		return NextResponse.json(
 			{ error: hint, code: error?.code },
 			{ status: 500 },
+		);
+	}
+
+	const feedbackUser = await fetchFeedbackUserContext(supabase, user);
+
+	const emailResult = await sendFeedbackEmail({
+		message,
+		userId: user.id,
+		userEmail: user.email,
+		userName: feedbackUser.userName,
+		payingStatus: feedbackUser.payingStatus,
+		subscriptionStatus: feedbackUser.subscriptionStatus,
+		feedbackId: data.id,
+	});
+
+	if (!emailResult.ok) {
+		return NextResponse.json(
+			{
+				error: 'Feedback was saved but the email could not be sent. Please try again.',
+				detail: emailResult.error,
+			},
+			{ status: 502 },
 		);
 	}
 

@@ -49,6 +49,7 @@ export const kronaPlaceholders = {
 		name: 'Project name',
 		taskName: 'Task name',
 		hours: 'Hours',
+		deadlineToolbar: 'Deadline',
 		headerTitle: 'Project name',
 		editTask: 'Task name',
 		deadline: 'Select deadline',

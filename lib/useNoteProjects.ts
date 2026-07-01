@@ -3,11 +3,18 @@
 import * as React from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { syncProjectDeadlineReminder } from '@/lib/reminderSync';
 
 export type NoteProject = {
 	id: string;
 	name: string;
 	tasks: { name: string; status: string }[];
+};
+
+export type CreateNoteProjectInput = {
+	name: string;
+	deadline?: Date | null;
+	reminder?: boolean;
 };
 
 export function useNoteProjects() {
@@ -63,21 +70,42 @@ export function useNoteProjects() {
 		}
 	}, []);
 
-	const createProject = React.useCallback(async (name: string) => {
-		const trimmed = name.trim();
+	const createProject = React.useCallback(async (input: CreateNoteProjectInput) => {
+		const trimmed = input.name.trim();
 		if (!trimmed) return null;
 
 		const { data: userRes } = await supabase.auth.getUser();
 		const user = userRes.user;
 		if (!user) return null;
 
+		const deadline = input.deadline ?? null;
+		const reminder = Boolean(input.reminder && deadline);
+
 		const { data, error } = await supabase
 			.from('projects')
-			.insert({ user_id: user.id, name: trimmed })
+			.insert({
+				user_id: user.id,
+				name: trimmed,
+				deadline: deadline ? deadline.toISOString() : null,
+				reminder,
+			})
 			.select('id, name')
 			.single();
 
 		if (error || !data) return null;
+
+		if (deadline && reminder) {
+			try {
+				await syncProjectDeadlineReminder(user.id, {
+					projectId: data.id,
+					name: data.name,
+					deadline,
+					reminderEnabled: reminder,
+				});
+			} catch {
+				/* ignore */
+			}
+		}
 
 		const project: NoteProject = {
 			id: data.id,

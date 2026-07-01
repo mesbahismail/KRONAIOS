@@ -115,6 +115,28 @@ function lineToTiptapBlockHtml(line: string): string {
 	return `<p>${fallback}</p>`;
 }
 
+/** Collapse runs of 3+ newlines down to a single blank line. */
+export function collapseExcessiveBlankLines(markdown: string): string {
+	return markdown.replace(/\n{3,}/g, '\n\n');
+}
+
+/**
+ * Remove TipTap's automatic trailing empty paragraph on persist.
+ * A single trailing `\n` is editor chrome; intentional blank lines use `\n\n+`.
+ */
+export function stripSpuriousTrailingNewlines(markdown: string): string {
+	const collapsed = collapseExcessiveBlankLines(markdown);
+	if (!collapsed || !collapsed.endsWith('\n') || collapsed.endsWith('\n\n')) {
+		return collapsed;
+	}
+	return collapsed.slice(0, -1);
+}
+
+/** Normalize prose before saving, reordering, or leaving the editor. */
+export function sanitizeProseOnPersist(markdown: string): string {
+	return stripSpuriousTrailingNewlines(markdown);
+}
+
 /** Render stored note markdown as TipTap-compatible HTML. */
 export function noteMarkdownToTiptapHtml(markdown: string): string {
 	if (!markdown) return '<p></p>';

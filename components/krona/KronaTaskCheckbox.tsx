@@ -31,10 +31,14 @@ const baseSx: SxProps = {
 };
 
 const checkedSx: SxProps = {
+	boxSizing: 'border-box',
 	background: 'var(--krona-accent-gradient)',
+	bgcolor: 'transparent',
 	border: 'none',
 	'&:hover': {
 		background: 'var(--krona-accent-gradient-hover)',
+		bgcolor: 'transparent',
+		border: 'none',
 	},
 };
 
@@ -74,6 +78,7 @@ export default function KronaTaskCheckbox({
 		<Box
 			component="button"
 			type="button"
+			className="krona-task-checkbox"
 			role="checkbox"
 			aria-checked={checked}
 			aria-label={ariaLabel ?? (checked ? 'Mark incomplete' : 'Mark complete')}

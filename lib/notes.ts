@@ -1,3 +1,5 @@
+import { collapseExcessiveBlankLines, sanitizeProseOnPersist } from '@/lib/noteTiptap';
+
 export type NoteRow = {
 	id: string;
 	title: string;
@@ -409,11 +411,39 @@ export function parseNoteBodyBlocks(body: string): NoteBodyBlock[] {
 	return blocks;
 }
 
-/** Note body blocks for rendering — hides empty prose slots that trail a task card. */
+/** Note body blocks for rendering — ensures a prose editor follows task/project cards. */
 export function getNoteBodyBlocksForEditor(body: string): NoteBodyBlock[] {
-	return parseNoteBodyBlocks(body).filter((block, index, all) => {
+	const blocks = filterSandwichedEmptyProse(parseNoteBodyBlocks(body));
+	return ensureEditorTrailingProse(blocks);
+}
+
+function filterSandwichedEmptyProse(blocks: NoteBodyBlock[]): NoteBodyBlock[] {
+	return blocks.filter((block, index, all) => {
 		if (block.type !== 'prose' || block.text.trim().length > 0) return true;
-		return all[index - 1]?.type !== 'checklist';
+		const prev = all[index - 1];
+		const next = all[index + 1];
+		return !(prev?.type === 'checklist' && next?.type === 'checklist');
+	});
+}
+
+function ensureEditorTrailingProse(blocks: NoteBodyBlock[]): NoteBodyBlock[] {
+	const last = blocks[blocks.length - 1];
+	if (!last || last.type === 'checklist') {
+		return [...blocks, { type: 'prose', text: '' }];
+	}
+	return blocks;
+}
+
+/** Drop UI-only empty prose slots before persisting note body. */
+function blocksForStorage(editorBlocks: NoteBodyBlock[]): NoteBodyBlock[] {
+	return editorBlocks.filter((block, index, all) => {
+		if (block.type !== 'prose') return true;
+		if (block.text.length > 0) return true;
+		const prev = all[index - 1];
+		const next = all[index + 1];
+		if (index === 0 && next?.type === 'checklist') return false;
+		if (!next && prev?.type === 'checklist') return false;
+		return false;
 	});
 }
 
@@ -439,7 +469,7 @@ export function composeNoteBodyFromBlocks(blocks: NoteBodyBlock[]): string {
 	for (const block of blocks) {
 		if (block.type === 'prose') {
 			if (block.text.length === 0) continue;
-			parts.push(block.text);
+			parts.push(sanitizeProseOnPersist(block.text));
 			continue;
 		}
 
@@ -461,6 +491,12 @@ export function composeNoteBodyFromBlocks(blocks: NoteBodyBlock[]): string {
 
 	if (parts.length === 0) return '';
 	return `${parts.join('\n\n')}\n`;
+}
+
+export function sanitizeNoteBodyForSave(body: string): string {
+	return composeNoteBodyFromBlocks(
+		pruneEmptyProseBlocks(parseNoteBodyBlocks(body)),
+	);
 }
 
 export function updateNoteBodyBlocks(
@@ -512,15 +548,15 @@ export function updateProseBlockAt(
 	blockIndex: number,
 	text: string,
 ): string {
-	const blocks = parseNoteBodyBlocks(body);
-	if (blockIndex < 0 || blockIndex >= blocks.length) return body;
-	return composeNoteBodyFromBlocks(
-		blocks.map((block, index) =>
-			index === blockIndex && block.type === 'prose'
-				? { type: 'prose', text }
-				: block,
-		),
+	const editorBlocks = getNoteBodyBlocksForEditor(body);
+	if (blockIndex < 0 || blockIndex >= editorBlocks.length) return body;
+	if (editorBlocks[blockIndex]?.type !== 'prose') return body;
+	const updated = editorBlocks.map((block, index) =>
+		index === blockIndex && block.type === 'prose'
+			? { ...block, text: collapseExcessiveBlankLines(text) }
+			: block,
 	);
+	return composeNoteBodyFromBlocks(blocksForStorage(updated));
 }
 
 function checklistLinesFromItems(items: ChecklistLine[]): string[] {
@@ -690,6 +726,31 @@ export function insertTaskFolder(body: string, folderName: string): string {
 			},
 		];
 	});
+}
+
+/** Insert a note-only to-do list card (not linked to Projects). */
+export function insertTodoListGroup(body: string): string {
+	const groups = parseChecklistGroups(body);
+	const base = 'To-do';
+	let name = base;
+	let i = 2;
+	while (groups.some((group) => group.isTaskFolder && group.projectName === name)) {
+		name = `${base} ${i}`;
+		i += 1;
+	}
+	return updateNoteBodyBlocks(body, (blocks) => [
+		...blocks,
+		{
+			type: 'checklist' as const,
+			group: {
+				projectName: name,
+				projectId: null,
+				noteOnly: true,
+				isTaskFolder: true,
+				items: [],
+			},
+		},
+	]);
 }
 
 function mapChecklistGroups(

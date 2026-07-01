@@ -11,6 +11,8 @@ import { insertTableAtProseCursor } from '@/lib/noteTables';
 import {
 	getNoteMarkdownSelection,
 	noteMarkdownToTiptapHtml,
+	sanitizeProseOnPersist,
+	collapseExcessiveBlankLines,
 	tiptapEditorToNoteMarkdown,
 } from '@/lib/noteTiptap';
 
@@ -30,6 +32,7 @@ type NoteProseEditableProps = {
 	placeholder?: string;
 	minHeight?: number | { xs?: number; md?: number };
 	compact?: boolean;
+	fillHeight?: boolean;
 	onFocusCapture?: () => void;
 };
 
@@ -43,7 +46,7 @@ function markdownEquivalent(a: string, b: string): boolean {
 
 const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEditableProps>(
 	function NoteProseEditable(
-		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, compact = false, onFocusCapture },
+		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, compact = false, fillHeight = false, onFocusCapture },
 		ref,
 	) {
 		const lastEmittedRef = React.useRef(value);
@@ -75,16 +78,26 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 			[placeholder],
 		);
 
-		const emitMarkdown = React.useCallback((currentEditor: NonNullable<ReturnType<typeof useEditor>>) => {
-			const next = tiptapEditorToNoteMarkdown(currentEditor);
-			if (markdownEquivalent(next, lastEmittedRef.current)) {
+		const emitMarkdown = React.useCallback(
+			(
+				currentEditor: NonNullable<ReturnType<typeof useEditor>>,
+				mode: 'live' | 'persist' = 'live',
+			) => {
+				const raw = tiptapEditorToNoteMarkdown(currentEditor);
+				const next =
+					mode === 'persist'
+						? sanitizeProseOnPersist(raw)
+						: collapseExcessiveBlankLines(raw);
+				if (markdownEquivalent(next, lastEmittedRef.current)) {
+					selectionRef.current = getNoteMarkdownSelection(currentEditor);
+					return;
+				}
+				lastEmittedRef.current = next;
 				selectionRef.current = getNoteMarkdownSelection(currentEditor);
-				return;
-			}
-			lastEmittedRef.current = next;
-			selectionRef.current = getNoteMarkdownSelection(currentEditor);
-			onChangeRef.current(next);
-		}, []);
+				onChangeRef.current(next);
+			},
+			[],
+		);
 
 		const editor = useEditor(
 			{
@@ -104,7 +117,7 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					},
 				},
 				onUpdate: ({ editor: currentEditor }) => {
-					emitMarkdown(currentEditor);
+					emitMarkdown(currentEditor, 'live');
 				},
 				onSelectionUpdate: ({ editor: currentEditor }) => {
 					selectionRef.current = getNoteMarkdownSelection(currentEditor);
@@ -113,7 +126,7 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 					onFocusCaptureRef.current?.();
 				},
 				onBlur: ({ editor: currentEditor }) => {
-					emitMarkdown(currentEditor);
+					emitMarkdown(currentEditor, 'persist');
 				},
 			},
 			[extensions],
@@ -222,17 +235,18 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				onKeyDown={(event) => event.stopPropagation()}
 				sx={{
 					width: '100%',
-					minHeight: compact ? 0 : minHeight,
+					flex: fillHeight ? 1 : undefined,
+					minHeight: fillHeight ? 0 : compact ? 0 : minHeight,
 					outline: 'none',
 					fontFamily: 'inherit',
 					fontSize: 'var(--krona-note-editor-font-size)',
 					lineHeight: 1.7,
 					color: 'var(--krona-text)',
 					wordBreak: 'break-word',
-					flexShrink: 0,
+					flexShrink: fillHeight ? undefined : 0,
 					'& .krona-note-tiptap-surface': {
 						outline: 'none',
-						minHeight: compact ? 0 : 'inherit',
+						minHeight: fillHeight ? '100%' : compact ? 0 : 'inherit',
 					},
 				}}
 			>

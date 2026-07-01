@@ -79,6 +79,8 @@ import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
+import DeleteTaskChallengeWarningModal from '@/components/tasks/DeleteTaskChallengeWarningModal';
+import { findActiveTodayChallengesContainingTask } from '@/lib/challenges';
 import { projectsDeepLink } from '@/lib/reminderSync';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import { isTaskPrioritized } from '@/lib/taskPriority';
@@ -141,6 +143,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [selectedFolderProjectId, setSelectedFolderProjectId] = React.useState<
 		string | null
 	>(null);
+	const [deleteTaskModalOpen, setDeleteTaskModalOpen] = React.useState(false);
+	const [taskPendingDelete, setTaskPendingDelete] = React.useState<{
+		id: string;
+		name: string;
+		challengeCount: number;
+	} | null>(null);
 
 	const folderEntries = React.useMemo(() => {
 		const search = taskSearch.trim().toLowerCase();
@@ -258,10 +266,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				border: '1px solid var(--krona-surface-border)',
 				p: 1.25,
 				cursor: 'pointer',
-				bgcolor: 'var(--krona-widget-bg)',
-				'&:hover': {
-					bgcolor: 'var(--krona-widget-list-item-hover)',
-				},
 			}}
 		>
 			<Box
@@ -341,10 +345,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					p: 1.25,
 					cursor: isDone ? 'default' : 'pointer',
 					opacity: isDone ? 0.72 : 1,
-					bgcolor: isActiveForTimer
-						? 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))'
-						: 'var(--krona-widget-bg)',
-					'&:hover': {
+					'&::before': {
+						bgcolor: isActiveForTimer
+							? 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))'
+							: 'transparent',
+					},
+					'&:hover::before': {
 						bgcolor: isActiveForTimer
 							? 'color-mix(in srgb, #534fff 28%, var(--krona-widget-list-item-hover))'
 							: 'var(--krona-widget-list-item-hover)',
@@ -467,7 +473,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<MenuItem
 								onClick={(e) => {
 									e.stopPropagation();
-									void deleteTask(task.id);
+									requestDeleteTask(task);
 								}}
 								{...kronaDeleteMenuItemProps}
 							>
@@ -497,6 +503,34 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const closeTaskModal = () => {
 		setAddOpen(false);
 		resetTaskForm();
+	};
+
+	const closeDeleteTaskModal = () => {
+		setDeleteTaskModalOpen(false);
+		setTaskPendingDelete(null);
+	};
+
+	const requestDeleteTask = (task: DashboardTask) => {
+		void (async () => {
+			const affected = await findActiveTodayChallengesContainingTask(task.id);
+			if (affected.length > 0) {
+				setTaskPendingDelete({
+					id: task.id,
+					name: task.name,
+					challengeCount: affected.length,
+				});
+				setDeleteTaskModalOpen(true);
+				return;
+			}
+			await deleteTask(task.id);
+		})();
+	};
+
+	const handleConfirmDeleteTask = () => {
+		if (!taskPendingDelete) return;
+		const taskId = taskPendingDelete.id;
+		closeDeleteTaskModal();
+		void deleteTask(taskId);
 	};
 
 	const openEditTask = (task: (typeof sortedTasks)[number]) => {
@@ -978,6 +1012,14 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					</Box>
 				</ModalDialog>
 			</Modal>
+
+			<DeleteTaskChallengeWarningModal
+				open={deleteTaskModalOpen}
+				taskName={taskPendingDelete?.name ?? 'This task'}
+				challengeCount={taskPendingDelete?.challengeCount ?? 1}
+				onClose={closeDeleteTaskModal}
+				onConfirm={handleConfirmDeleteTask}
+			/>
 
 			<DashboardWidgetShell
 				id="timer"

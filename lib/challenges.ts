@@ -509,6 +509,55 @@ export async function deleteDailyChallenge(id: string): Promise<boolean> {
 	return true;
 }
 
+/** Active today task-type challenges that explicitly include this task. */
+export function getActiveTodayTaskChallengesContainingTask(
+	challenges: DailyChallenge[],
+	taskId: string,
+	dateKey: string = todayDateKey(),
+): DailyChallenge[] {
+	return getTodayChallenges(challenges, dateKey).filter(
+		(challenge) =>
+			challenge.status === 'active' &&
+			challenge.challenge_type === 'tasks' &&
+			challenge.task_ids.includes(taskId),
+	);
+}
+
+export async function findActiveTodayChallengesContainingTask(
+	taskId: string,
+): Promise<DailyChallenge[]> {
+	const challenges = await fetchDailyChallenges();
+	return getActiveTodayTaskChallengesContainingTask(challenges, taskId);
+}
+
+/** Remove a task from today's active daily challenges and resync progress. */
+export async function removeTaskFromTodayDailyChallenges(
+	taskId: string,
+): Promise<boolean> {
+	const affected = await findActiveTodayChallengesContainingTask(taskId);
+	if (affected.length === 0) return true;
+
+	let allOk = true;
+	for (const challenge of affected) {
+		const nextTaskIds = challenge.task_ids.filter((id) => id !== taskId);
+		const patch: Partial<ChallengeInput> = { task_ids: nextTaskIds };
+		if (nextTaskIds.length > 0) {
+			patch.target_value = Math.min(challenge.target_value, nextTaskIds.length);
+		}
+		const result = await updateDailyChallenge(challenge.id, patch);
+		if (!result.ok) allOk = false;
+	}
+
+	if (allOk) {
+		await syncDailyChallengeProgress();
+		if (typeof window !== 'undefined') {
+			notifyChallengesUpdated();
+		}
+	}
+
+	return allOk;
+}
+
 /** Recompute progress from tasks/sessions and mark completed when target is met. */
 export async function syncDailyChallengeProgress(
 	dateKey: string = todayDateKey(),

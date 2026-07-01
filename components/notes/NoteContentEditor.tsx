@@ -20,6 +20,7 @@ type NoteContentEditorProps = {
 	onFocusCapture?: () => void;
 	minHeight?: number | { xs?: number; md?: number };
 	compact?: boolean;
+	fillHeight?: boolean;
 };
 
 export type NoteContentEditorHandle = {
@@ -33,7 +34,7 @@ export type NoteContentEditorHandle = {
 };
 
 const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentEditorProps>(
-	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight, compact }, ref) {
+	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight, compact, fillHeight }, ref) {
 		const lastEmittedRef = React.useRef(prose);
 		const [localProse, setLocalProse] = React.useState(prose);
 		const proseEditorRef = React.useRef<NoteProseEditableHandle | null>(null);
@@ -120,13 +121,22 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 
 		if (!hasTables) {
 			return (
-				<Box sx={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+				<Box
+					sx={{
+						display: 'flex',
+						flexDirection: 'column',
+						flex: fillHeight ? 1 : undefined,
+						flexShrink: fillHeight ? undefined : 0,
+						minHeight: fillHeight ? 0 : undefined,
+					}}
+				>
 					<NoteProseEditable
 						ref={proseEditorRef}
 						value={localProse}
 						onChange={commitProse}
 						minHeight={minHeight ?? { xs: 240, md: 320 }}
 						compact={compact}
+						fillHeight={fillHeight}
 						onFocusCapture={onFocusCapture}
 					/>
 				</Box>
@@ -140,6 +150,7 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 					flexDirection: 'column',
 					flexShrink: 0,
 					minHeight: 0,
+					gap: 3,
 				}}
 			>
 				{blocks.map((block, index) => {
@@ -154,10 +165,8 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 						);
 					}
 
-					const isLastProse = !blocks.slice(index + 1).some((b) => b.type === 'prose');
-
 					return (
-						<Box key={`prose-${index}`} sx={{ mb: isLastProse ? 0 : 2 }}>
+						<Box key={`prose-${index}`}>
 							<NoteProseEditable
 								ref={(handle) => {
 									if (handle) blockEditorRefs.current.set(index, handle);

@@ -422,18 +422,8 @@ export type NoteBodyPanelHandle = NoteContentEditorHandle & {
 	convertSelectionToChecklist: () => void;
 };
 
-function blockMarginBottom(blocks: NoteBodyBlock[], blockIndex: number): number {
-	const block = blocks[blockIndex];
-	const next = blocks[blockIndex + 1];
-	if (!block || !next) return 0;
-	if (
-		(block.type === 'prose' && next.type === 'checklist') ||
-		(block.type === 'checklist' && next.type === 'prose')
-	) {
-		return 0;
-	}
-	return 2;
-}
+/** 24px vertical gap between note body blocks (projects, prose, tables, etc.). */
+const NOTE_BLOCK_GAP = 3;
 
 const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 	function NoteBodyPanel({ body, onBodyChange }, ref) {
@@ -576,8 +566,16 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 	);
 
 	return (
-		<Box sx={{ display: 'flex', flexDirection: 'column', flexShrink: 0, gap: 0 }}>
+		<Box
+			sx={{
+				display: 'flex',
+				flexDirection: 'column',
+				flexShrink: 0,
+				gap: NOTE_BLOCK_GAP,
+			}}
+		>
 			{blocks.map((block, blockIndex) => {
+				const isLastBlock = blockIndex === blocks.length - 1;
 				const isDragging = draggingBlockIndex === blockIndex;
 				const isDragOver =
 					dragOverBlockIndex === blockIndex && draggingBlockIndex !== blockIndex;
@@ -589,16 +587,18 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 					outline: isDragOver ? '1px solid rgba(83, 79, 255, 0.65)' : 'none',
 					boxShadow: isDragOver ? '0 0 0 1px rgba(83, 79, 255, 0.35)' : 'none',
 					transition: 'outline 0.15s, box-shadow 0.15s, opacity 0.15s',
-					mb: blockMarginBottom(blocks, blockIndex),
 				};
 
 				if (block.type === 'prose') {
+					const prevBlock = blocks[blockIndex - 1];
 					const nextBlock = blocks[blockIndex + 1];
-					const isEmpty = block.text.trim().length === 0;
-					const compactProse = isEmpty && nextBlock?.type === 'checklist';
-					const proseMinHeight = compactProse
-						? { xs: 48, md: 56 }
+					const adjacentToComponent =
+						prevBlock?.type === 'checklist' || nextBlock?.type === 'checklist';
+					const compactProse = adjacentToComponent;
+					const proseMinHeight = adjacentToComponent
+						? 0
 						: { xs: 120, md: 160 };
+					const fillRemainingHeight = isLastBlock;
 
 					return (
 						<Box
@@ -624,7 +624,17 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								setDraggingBlockIndex(null);
 								setDragOverBlockIndex(null);
 							}}
-							sx={blockShellSx}
+							sx={{
+								...blockShellSx,
+								...(fillRemainingHeight
+									? {
+											flex: 1,
+											display: 'flex',
+											flexDirection: 'column',
+											minHeight: 0,
+										}
+									: {}),
+							}}
 						>
 							<NoteContentEditor
 								ref={(handle) => {
@@ -636,9 +646,14 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 									if (text.length === 0) {
 										const prev = blocks[blockIndex - 1];
 										const next = blocks[blockIndex + 1];
+										const isCompactBeforeChecklist =
+											blockIndex === 0 && next?.type === 'checklist';
+										const isSandwichedBetweenChecklists =
+											prev?.type === 'checklist' &&
+											next?.type === 'checklist';
 										if (
-											(blockIndex === 0 && next?.type === 'checklist') ||
-											prev?.type === 'checklist'
+											isCompactBeforeChecklist ||
+											isSandwichedBetweenChecklists
 										) {
 											onBodyChange(
 												updateNoteBodyBlocks(body, (nextBlocks) =>
@@ -652,6 +667,7 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								}}
 								minHeight={proseMinHeight}
 								compact={compactProse}
+								fillHeight={fillRemainingHeight}
 								onFocusCapture={() => {
 									activeProseBlockIndexRef.current = blockIndex;
 								}}
@@ -690,7 +706,7 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 							setDraggingBlockIndex(null);
 							setDragOverBlockIndex(null);
 						}}
-						sx={{ ...blockShellSx, mb: 0 }}
+						sx={blockShellSx}
 					>
 						<TaskGroupCard
 							group={group}

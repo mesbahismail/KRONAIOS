@@ -190,6 +190,10 @@
 	transition: margin-left 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.krona-main-content.krona-notes-page {
+	padding-bottom: 0 !important;
+}
+
 @media (min-width: 900px) {
 	.krona-main-content {
 		margin-left: var(--krona-page-gap);
@@ -263,6 +267,25 @@ body {
 	}
 	.krona-task-priority-star svg {
 		flex-shrink: 0;
+	}
+	.krona-task-checkbox {
+		min-height: 26px !important;
+		height: 26px !important;
+		max-height: 26px !important;
+		min-width: 26px !important;
+		width: 26px !important;
+		max-width: 26px !important;
+	}
+	.krona-task-checkbox[aria-checked='true'] {
+		background: var(--krona-accent-gradient) !important;
+		background-color: transparent !important;
+		border: none !important;
+		box-shadow: none !important;
+	}
+	.krona-task-checkbox[aria-checked='true']:hover {
+		background: var(--krona-accent-gradient-hover) !important;
+		background-color: transparent !important;
+		border: none !important;
 	}
 	.krona-task-row-actions {
 		gap: 0 !important;
@@ -403,7 +426,7 @@ body {
 	.krona-note-prose-editable .krona-note-tiptap-surface hr {
 		border: none;
 		border-top: 1px solid var(--krona-surface-border);
-		margin: 0.5rem 0;
+		margin: 24px 0;
 	}
 	.krona-note-prose-editable .krona-note-tiptap-surface li > p {
 		min-height: 0;
@@ -564,7 +587,8 @@ body {
 	[class*='MuiCheckbox-root'].Mui-checked .MuiCheckbox-checkbox,
 	[class*='MuiCheckbox-root'] .MuiCheckbox-checkbox[data-checked='true'] {
 		background: var(--krona-accent-gradient) !important;
-		border-color: transparent !important;
+		background-color: transparent !important;
+		border: none !important;
 		color: #fff !important;
 	}
 

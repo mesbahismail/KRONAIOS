@@ -48,9 +48,11 @@ import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import { logEventSync } from '@/lib/telemetry';
+import { createReminderForTask } from '@/lib/createTaskReminder';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import dayjs from 'dayjs';
 import {
 	SELECTED_TASK_ID_KEY,
 	persistSelectedTimerTask,
@@ -86,10 +88,17 @@ import {
 	kronaSecondaryButtonSx,
 	kronaSearchInputSx,
 	kronaTaskPriorityStarButtonSx,
+	kronaTaskListRowSx,
 	kronaTaskRowActionsSx,
 	kronaToolbarRowSx,
 } from '@/lib/kronaStyles';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
+import KronaDeadlinePickerButton from '@/components/krona/KronaDeadlinePickerButton';
+import DeleteTaskChallengeWarningModal from '@/components/tasks/DeleteTaskChallengeWarningModal';
+import {
+	findActiveTodayChallengesContainingTask,
+	removeTaskFromTodayDailyChallenges,
+} from '@/lib/challenges';
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -322,6 +331,7 @@ export default function App() {
 	}>({});
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
+	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
 	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
 		number | null
@@ -347,6 +357,8 @@ export default function App() {
 	const headerTitleInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectSearch, setProjectSearch] = React.useState('');
 	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
+	const deepLinkFocusAppliedRef = React.useRef(false);
+	const highlightTimeoutRef = React.useRef<number | null>(null);
 
 	// Task edit modal state (name + time)
 	const [taskEditModalOpen, setTaskEditModalOpen] = React.useState(false);
@@ -367,6 +379,15 @@ export default function App() {
 	const [deleteProjectModalOpen, setDeleteProjectModalOpen] = React.useState(false);
 	const [projectPendingDeleteIdx, setProjectPendingDeleteIdx] =
 		React.useState<number | null>(null);
+
+	// Delete task confirmation (when task is in today's daily challenge)
+	const [deleteTaskModalOpen, setDeleteTaskModalOpen] = React.useState(false);
+	const [taskPendingDelete, setTaskPendingDelete] = React.useState<{
+		type: 'pending' | 'done';
+		idx: number;
+		taskName: string;
+		challengeCount: number;
+	} | null>(null);
 
 	// Undo assigned-time edit state
 	const [showAssignedTimeUndoToast, setShowAssignedTimeUndoToast] =
@@ -479,19 +500,38 @@ export default function App() {
 	}, []);
 
 	React.useEffect(() => {
-		if (projects.length === 0) return;
+		if (projects.length === 0 || deepLinkFocusAppliedRef.current) return;
 
 		const applyFocus = (projectId: string, taskId?: string | null) => {
+			deepLinkFocusAppliedRef.current = true;
+
 			const idx = projects.findIndex((p) => p.id === projectId);
 			if (idx >= 0) setSelectedProjectIdx(idx);
+
 			if (taskId) {
+				if (highlightTimeoutRef.current !== null) {
+					window.clearTimeout(highlightTimeoutRef.current);
+				}
 				setHighlightTaskId(taskId);
-				window.setTimeout(() => setHighlightTaskId(null), 4000);
+				highlightTimeoutRef.current = window.setTimeout(() => {
+					setHighlightTaskId(null);
+					highlightTimeoutRef.current = null;
+				}, 4000);
 				window.requestAnimationFrame(() => {
 					document
 						.getElementById(`task-${taskId}`)
 						?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 				});
+
+				const url = new URL(window.location.href);
+				if (url.searchParams.has('task')) {
+					url.searchParams.delete('task');
+					window.history.replaceState(
+						null,
+						'',
+						`${url.pathname}${url.search}${url.hash}`,
+					);
+				}
 			}
 		};
 
@@ -503,8 +543,10 @@ export default function App() {
 					projectId?: string;
 					taskId?: string | null;
 				};
-				if (parsed.projectId) applyFocus(parsed.projectId, parsed.taskId);
-				return;
+				if (parsed.projectId) {
+					applyFocus(parsed.projectId, parsed.taskId);
+					return;
+				}
 			}
 		} catch {
 			/* ignore */
@@ -513,8 +555,22 @@ export default function App() {
 		const params = new URLSearchParams(window.location.search);
 		const projectId = params.get('project');
 		const taskId = params.get('task');
-		if (projectId) applyFocus(projectId, taskId);
+		if (projectId) {
+			applyFocus(projectId, taskId);
+			return;
+		}
+
+		deepLinkFocusAppliedRef.current = true;
 	}, [projects]);
+
+	React.useEffect(
+		() => () => {
+			if (highlightTimeoutRef.current !== null) {
+				window.clearTimeout(highlightTimeoutRef.current);
+			}
+		},
+		[],
+	);
 
 	React.useEffect(() => {
 		if (selectedProjectIdx >= projects.length) {
@@ -812,10 +868,19 @@ export default function App() {
 
 	// Add new task to selected project
 	const handleAddTask = () => {
-		if (!newTask.trim()) return;
+		const taskName = newTask.trim();
+		if (!taskName) return;
 		const currentProject = projects[selectedProjectIdx];
 		if (!currentProject) return;
+
+		const deadlineDay = newTaskDeadline.trim()
+			? dayjs(newTaskDeadline.trim(), 'YYYY-MM-DD', true)
+			: null;
+		const hasDeadline = Boolean(deadlineDay?.isValid());
+		const deadlineDate = hasDeadline ? deadlineDay!.endOf('day').toDate() : null;
+		const assignedHours = !hasDeadline && newTaskTime > 0 ? newTaskTime : 0;
 		const tempTaskId = `tmp-task-${Date.now()}`;
+
 		setProjects((prev) =>
 			prev.map((proj, idx) =>
 				idx === selectedProjectIdx
@@ -827,12 +892,18 @@ export default function App() {
 									...proj.tasks.pending,
 									{
 										id: tempTaskId,
-										text: newTask,
-										time:
-											newTaskTime > 0
+										text: taskName,
+										time: hasDeadline
+											? {
+													mode: 'deadline',
+													deadline: deadlineDate!,
+													trackedHours: 0,
+													dailyGoal: 2,
+												}
+											: assignedHours > 0
 												? {
 														mode: 'manual',
-														manualHours: newTaskTime,
+														manualHours: assignedHours,
 														trackedHours: 0,
 													}
 												: undefined,
@@ -845,31 +916,73 @@ export default function App() {
 		);
 		logEventSync('project_task_create', {
 			project_index: selectedProjectIdx,
-			text: newTask,
-			manual_hours: newTaskTime > 0 ? newTaskTime : null,
+			text: taskName,
+			manual_hours: assignedHours > 0 ? assignedHours : null,
+			deadline: hasDeadline ? deadlineDay!.format('YYYY-MM-DD') : null,
 		});
-		// Persist to Supabase
-		(async () => {
+
+		const removeOptimisticTask = () => {
+			setProjects((prev) =>
+				prev.map((proj, idx) =>
+					idx !== selectedProjectIdx
+						? proj
+						: {
+								...proj,
+								tasks: {
+									...proj.tasks,
+									pending: proj.tasks.pending.filter(
+										(task) => task.id !== tempTaskId,
+									),
+								},
+							},
+				),
+			);
+		};
+
+		void (async () => {
 			try {
-				if (!userId || !currentProject?.id) return;
-				const { data } = await supabase
+				if (!userId || !currentProject?.id) {
+					removeOptimisticTask();
+					return;
+				}
+
+				const basePayload = {
+					user_id: userId,
+					project_id: currentProject.id,
+					name: taskName,
+					time_assigned_minutes: assignedHours ? Math.round(assignedHours * 60) : 0,
+					deadline: deadlineDate ? deadlineDate.toISOString() : null,
+					status: 'pending' as const,
+					schedule_mode: hasDeadline ? ('deadline' as const) : ('manual' as const),
+					daily_goal_minutes: hasDeadline ? 120 : 0,
+				};
+
+				let { data, error } = await supabase
 					.from('tasks')
 					.insert([
-					{
-						user_id: userId,
-						project_id: currentProject.id,
-						name: newTask,
-						time_assigned_minutes: newTaskTime
-							? Math.round(newTaskTime * 60)
-							: 0,
-						status: 'pending',
-						schedule_mode: 'manual',
-						daily_goal_minutes: 0,
-					},
+						{
+							...basePayload,
+							reminder: hasDeadline,
+						},
 					])
 					.select('id')
 					.single();
-				if (!data?.id) return;
+
+				if (error?.message?.includes('reminder')) {
+					({ data, error } = await supabase
+						.from('tasks')
+						.insert([basePayload])
+						.select('id')
+						.single());
+				}
+
+				if (error || !data?.id) {
+					console.warn('[projects] task create failed', error?.message);
+					removeOptimisticTask();
+					return;
+				}
+
+				const createdTaskId = data.id as string;
 				setProjects((prev) =>
 					prev.map((proj, idx) =>
 						idx !== selectedProjectIdx
@@ -879,16 +992,43 @@ export default function App() {
 									tasks: {
 										...proj.tasks,
 										pending: proj.tasks.pending.map((task) =>
-											task.id === tempTaskId ? { ...task, id: data.id } : task,
+											task.id === tempTaskId
+												? { ...task, id: createdTaskId }
+												: task,
 										),
 									},
 								},
 					),
 				);
-			} catch {}
+
+				if (hasDeadline && deadlineDate) {
+					try {
+						await createReminderForTask(
+							userId,
+							createdTaskId,
+							taskName,
+							deadlineDate,
+							currentProject.id,
+						);
+						notifyRemindersUpdated();
+					} catch (reminderError) {
+						console.warn(
+							'[projects] task reminder create failed',
+							reminderError,
+						);
+					}
+				}
+
+				showKronaSuccess('Task created successfully.');
+			} catch (createError) {
+				console.warn('[projects] task create threw', createError);
+				removeOptimisticTask();
+			}
 		})();
+
 		setNewTask('');
 		setNewTaskTime(0);
+		setNewTaskDeadline('');
 		requestAnimationFrame(() => addTaskInputRef.current?.focus());
 	};
 
@@ -1289,7 +1429,7 @@ export default function App() {
 	};
 
 	// Delete task
-	const handleDeleteTask = (type: 'pending' | 'done', idx: number) => {
+	const performDeleteTask = (type: 'pending' | 'done', idx: number) => {
 		const task = projects[selectedProjectIdx]?.tasks[type][idx];
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
@@ -1315,10 +1455,43 @@ export default function App() {
 					/* ignore */
 				}
 				await supabase.from('tasks').delete().eq('id', task.id).eq('user_id', userId);
+				await removeTaskFromTodayDailyChallenges(task.id!);
 				notifyTasksUpdated();
 				notifyRemindersUpdated();
 			})();
 		}
+	};
+
+	const closeDeleteTaskModal = () => {
+		setDeleteTaskModalOpen(false);
+		setTaskPendingDelete(null);
+	};
+
+	const handleConfirmDeleteTask = () => {
+		if (!taskPendingDelete) return;
+		const { type, idx } = taskPendingDelete;
+		closeDeleteTaskModal();
+		performDeleteTask(type, idx);
+	};
+
+	const requestDeleteTask = (type: 'pending' | 'done', idx: number) => {
+		const task = projects[selectedProjectIdx]?.tasks[type][idx];
+		if (!task?.id) return;
+
+		void (async () => {
+			const affected = await findActiveTodayChallengesContainingTask(task.id!);
+			if (affected.length > 0) {
+				setTaskPendingDelete({
+					type,
+					idx,
+					taskName: task.text,
+					challengeCount: affected.length,
+				});
+				setDeleteTaskModalOpen(true);
+				return;
+			}
+			performDeleteTask(type, idx);
+		})();
 	};
 
 	// Mark task as done
@@ -2141,6 +2314,13 @@ export default function App() {
 									>
 										Edit task
 									</Typography>
+									<Box
+										component="form"
+										onSubmit={(e) => {
+											e.preventDefault();
+											handleSaveTaskEdit();
+										}}
+									>
 									<FormControl
 										sx={{ mb: 1.25 }}
 										error={Boolean(taskFormErrors.name)}
@@ -2156,9 +2336,6 @@ export default function App() {
 												if (taskFormErrors.name) {
 													setTaskFormErrors({});
 												}
-											}}
-											onKeyDown={(e) => {
-												if (e.key === 'Enter') handleSaveTaskEdit();
 											}}
 											autoFocus
 											sx={kronaInputSx}
@@ -2252,12 +2429,13 @@ export default function App() {
 										</>
 									)}
 									<Button
+										type="submit"
 										fullWidth
-										onClick={handleSaveTaskEdit}
 										sx={kronaPrimaryButtonSx}
 									>
 										Save changes
 									</Button>
+									</Box>
 								</ModalDialog>
 							</Modal>
 
@@ -2327,6 +2505,14 @@ export default function App() {
 									</Box>
 								</ModalDialog>
 							</Modal>
+
+							<DeleteTaskChallengeWarningModal
+								open={deleteTaskModalOpen}
+								taskName={taskPendingDelete?.taskName ?? 'This task'}
+								challengeCount={taskPendingDelete?.challengeCount ?? 1}
+								onClose={closeDeleteTaskModal}
+								onConfirm={handleConfirmDeleteTask}
+							/>
 
 						</Box>
 
@@ -2609,15 +2795,19 @@ export default function App() {
 								</Box>
 							</Box>
 
-							<Box sx={{ ...kronaToolbarRowSx, mb: 1.5 }}>
+							<Box
+								component="form"
+								onSubmit={(e) => {
+									e.preventDefault();
+									handleAddTask();
+								}}
+								sx={{ ...kronaToolbarRowSx, mb: 1.5 }}
+							>
 								<Input
 									placeholder={kronaPlaceholders.projects.taskName}
 									slotProps={{ input: { ref: addTaskInputRef } }}
 									value={newTask}
 									onChange={(e) => setNewTask(e.target.value)}
-									onKeyDown={(e) => {
-										if (e.key === 'Enter') handleAddTask();
-									}}
 									sx={{
 										...kronaSearchInputSx,
 										flex: 1,
@@ -2635,9 +2825,6 @@ export default function App() {
 									}
 									value={newTaskTime || ''}
 									onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
-									onKeyDown={(e) => {
-										if (e.key === 'Enter') handleAddTask();
-									}}
 									slotProps={{
 										input: {
 											min: 0,
@@ -2646,14 +2833,20 @@ export default function App() {
 									}}
 									sx={{
 										...kronaSearchInputSx,
-										width: { xs: '100%', md: '160px' },
+										width: { xs: '100%', md: '125px' },
 										flexShrink: 0,
 										color: '#fff',
 										'& input': { color: '#fff' },
 										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
 									}}
 								/>
-								<Button onClick={handleAddTask} sx={kronaPrimaryButtonSx}>
+								<KronaDeadlinePickerButton
+									value={newTaskDeadline}
+									onChange={setNewTaskDeadline}
+									placeholder={kronaPlaceholders.projects.deadlineToolbar}
+									width={{ xs: '100%', md: '125px' }}
+								/>
+								<Button type="submit" sx={kronaPrimaryButtonSx}>
 									Add
 								</Button>
 							</Box>
@@ -2718,7 +2911,7 @@ export default function App() {
 																	onOpenEditModal={() =>
 																		handleOpenTaskEditModal('pending', index)
 																	}
-																	onDelete={() => handleDeleteTask('pending', index)}
+																	onDelete={() => requestDeleteTask('pending', index)}
 																	editing={
 																		editingTaskIdx?.type === 'pending' &&
 																		editingTaskIdx.idx === index
@@ -2762,7 +2955,7 @@ export default function App() {
 																	onOpenEditModal={() =>
 																		handleOpenTaskEditModal('done', index)
 																	}
-																	onDelete={() => handleDeleteTask('done', index)}
+																	onDelete={() => requestDeleteTask('done', index)}
 																	editing={
 																		editingTaskIdx?.type === 'done' &&
 																		editingTaskIdx.idx === index
@@ -3012,6 +3205,7 @@ function EditableAssignedHours({
 				cursor: 'pointer',
 				borderRadius: '4px',
 				px: 0.25,
+				boxSizing: 'border-box',
 				'&:hover': {
 					color: '#fff',
 					bgcolor: 'rgba(255,255,255,0.08)',
@@ -3081,16 +3275,14 @@ function TaskItem({
 	return (
 		<Box
 			id={task.id ? `task-${task.id}` : undefined}
+			className="krona-task-list-row"
 			sx={{
+				...kronaTaskListRowSx({ highlighted }),
 				display: 'flex',
 				alignItems: 'center',
-				gap: 1.5,
-				py: 1.5,
-				borderRadius: '8px',
-				px: highlighted ? 1 : 0,
-				bgcolor: highlighted ? 'var(--krona-secondary-bg)' : 'transparent',
-				outline: highlighted ? '1px solid var(--krona-surface-border)' : 'none',
-				transition: 'background 0.2s ease',
+				gap: 1,
+				py: 1,
+				minWidth: 0,
 			}}
 		>
 			<KronaTaskCheckbox checked={completed} onChange={onComplete} />
@@ -3124,36 +3316,54 @@ function TaskItem({
 				/>
 			) : (
 				<Box
-					sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}
+					sx={{
+						flex: 1,
+						display: 'flex',
+						alignItems: 'center',
+						minWidth: 0,
+						overflow: 'hidden',
+					}}
 				>
 					<Typography
 						level="body-md"
 						sx={{
+							flex: '1 1 auto',
+							minWidth: 0,
 							userSelect: 'text',
 							color: '#fff',
 							overflow: 'hidden',
 							textOverflow: 'ellipsis',
 							whiteSpace: 'nowrap',
 							cursor: 'pointer',
+							lineHeight: 1.35,
 						}}
 						onClick={onEdit}
 					>
 						{task.text}
 					</Typography>
 					{(isManualTime || timeDisplay) && (
-						<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								gap: 0.5,
+								flexShrink: 0,
+								ml: 0.75,
+								color: 'rgba(255,255,255,0.64)',
+							}}
+						>
 							<Clock size={14} color="rgba(255,255,255,0.64)" />
 							{isManualTime ? (
 								<>
 									<Typography
 										level="body-sm"
-										sx={{ color: 'rgba(255,255,255,0.64)', fontSize: 13 }}
+										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
 									>
 										{formatDecimalHoursLabel(taskTime.trackedHours ?? 0)}
 									</Typography>
 									<Typography
 										level="body-sm"
-										sx={{ color: 'rgba(255,255,255,0.64)', fontSize: 13 }}
+										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
 									>
 										/
 									</Typography>
@@ -3161,8 +3371,9 @@ function TaskItem({
 										hours={taskTime.manualHours ?? 0}
 										onSave={(hours) => onSaveAssignedTime?.(hours)}
 										idleSx={{
-											color: 'rgba(255,255,255,0.64)',
+											color: 'inherit',
 											fontSize: 13,
+											lineHeight: 1.35,
 										}}
 										inputSx={{
 											'& input': { color: '#fff' },
@@ -3173,8 +3384,10 @@ function TaskItem({
 								<Typography
 									level="body-sm"
 									sx={{
-										color: 'rgba(255,255,255,0.64)',
+										color: 'inherit',
 										fontSize: 13,
+										lineHeight: 1.35,
+										whiteSpace: 'nowrap',
 									}}
 								>
 									{timeDisplay}
@@ -3220,23 +3433,25 @@ function TaskItem({
 					</Dropdown>
 				</Box>
 			) : (
-				<Dropdown>
-					<MenuButton slots={{ root: KronaMoreMenuButton }} />
-					<Menu placement="bottom-end" sx={kronaMenuSx}>
-						<MenuItem
-							onClick={() => {
-								window.requestAnimationFrame(() => onOpenEditModal?.());
-							}}
-						>
-							<Edit size={16} style={{ marginRight: 8 }} />
-							Edit
-						</MenuItem>
-						<MenuItem onClick={onDelete} {...kronaDeleteMenuItemProps}>
-							<Trash2 size={16} style={{ marginRight: 8 }} />
-							Delete
-						</MenuItem>
-					</Menu>
-				</Dropdown>
+				<Box className="krona-task-row-actions" sx={kronaTaskRowActionsSx}>
+					<Dropdown>
+						<MenuButton slots={{ root: KronaMoreMenuButton }} />
+						<Menu placement="bottom-end" sx={kronaMenuSx}>
+							<MenuItem
+								onClick={() => {
+									window.requestAnimationFrame(() => onOpenEditModal?.());
+								}}
+							>
+								<Edit size={16} style={{ marginRight: 8 }} />
+								Edit
+							</MenuItem>
+							<MenuItem onClick={onDelete} {...kronaDeleteMenuItemProps}>
+								<Trash2 size={16} style={{ marginRight: 8 }} />
+								Delete
+							</MenuItem>
+						</Menu>
+					</Dropdown>
+				</Box>
 			)}
 		</Box>
 	);

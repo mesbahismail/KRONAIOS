@@ -13,6 +13,7 @@ import {
 	sortTasksWithPriorityFirst,
 } from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
+import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -278,6 +279,7 @@ export function useDashboardTasks() {
 			} catch {
 				/* task already deleted; orphan reminder cleanup is best-effort */
 			}
+			await removeTaskFromTodayDailyChallenges(taskId);
 			setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			await reloadTasks();
 			notifyTasksUpdated();

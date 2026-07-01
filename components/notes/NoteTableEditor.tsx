@@ -53,7 +53,6 @@ export default function NoteTableEditor({
 				maxHeight: 'none',
 				overflow: 'visible',
 				flexShrink: 0,
-				mb: 2,
 			}}
 		>
 			<Box

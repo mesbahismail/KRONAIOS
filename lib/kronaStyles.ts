@@ -88,10 +88,12 @@ export const kronaTaskCheckboxSx: SxProps = {
 };
 
 export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => ({
-	minWidth: 28,
-	minHeight: 28,
+	minWidth: 24,
+	minHeight: 24,
+	width: 24,
+	height: 24,
 	flexShrink: 0,
-	p: 0.5,
+	p: 0,
 	lineHeight: 0,
 	bgcolor: 'transparent',
 	'&:hover': { bgcolor: 'transparent' },
@@ -179,11 +181,70 @@ export const kronaWidgetListItemSx: SxProps = {
 	border: '1px solid var(--krona-surface-border)',
 	bgcolor: 'var(--krona-widget-bg)',
 	boxShadow: kronaWidgetItemShadow,
-	transition:
-		'background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
-	'&:hover': {
+	position: 'relative',
+	isolation: 'isolate',
+	transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
+	'&::before': {
+		content: '""',
+		position: 'absolute',
+		inset: 0,
+		borderRadius: 'inherit',
+		pointerEvents: 'none',
+		transition: 'background-color 0.2s ease',
+		bgcolor: 'transparent',
+		zIndex: 0,
+	},
+	'&:hover::before': {
 		bgcolor: 'var(--krona-widget-list-item-hover)',
 	},
+};
+
+/** Horizontal bleed for projects task row bg (::before). Matches list container `px: 1.5`. */
+const kronaTaskListRowBgBleedX = 12;
+
+/** Flat task rows (projects page) — bg on ::before so sides can extend without shifting content. */
+export const kronaTaskListRowSx = (options?: {
+	highlighted?: boolean;
+	selected?: boolean;
+}): SxProps => {
+	const highlighted = options?.highlighted ?? false;
+	const selected = options?.selected ?? false;
+
+	const baseBg = selected
+		? 'color-mix(in srgb, #534fff 22%, transparent)'
+		: highlighted
+			? 'var(--krona-secondary-bg)'
+			: 'transparent';
+
+	const hoverBg = selected
+		? 'color-mix(in srgb, #534fff 28%, var(--krona-widget-list-item-hover))'
+		: highlighted
+			? 'var(--krona-secondary-bg)'
+			: 'var(--krona-widget-list-item-hover)';
+
+	return {
+		position: 'relative',
+		boxSizing: 'border-box',
+		width: '100%',
+		borderRadius: '8px',
+		bgcolor: 'transparent',
+		'&::before': {
+			content: '""',
+			position: 'absolute',
+			top: 0,
+			bottom: 0,
+			left: -kronaTaskListRowBgBleedX,
+			right: -kronaTaskListRowBgBleedX,
+			borderRadius: 'inherit',
+			pointerEvents: 'none',
+			zIndex: 0,
+			transition: 'background-color 0.15s ease',
+			bgcolor: baseBg,
+		},
+		'&:hover::before': {
+			bgcolor: hoverBg,
+		},
+	};
 };
 
 /** Fixed-width cards in horizontal widget strips (notes, reminders). */

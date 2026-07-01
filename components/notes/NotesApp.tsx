@@ -29,12 +29,14 @@ import {
 	normalizeNoteBody,
 	noteListPreview,
 	noteTitle,
+	sanitizeNoteBodyForSave,
 	type NoteRow,
 } from '@/lib/notes';
 import NoteBodyPanel, {
 	type NoteBodyPanelHandle,
 } from '@/components/notes/NoteBodyPanel';
-import NoteProjectTasksMenu from '@/components/notes/NoteProjectTasksMenu';
+import NoteProjectsMenu from '@/components/notes/NoteProjectsMenu';
+import NoteTodoListButton from '@/components/notes/NoteTodoListButton';
 import { notifyNotesUpdated } from '@/lib/kronaDataEvents';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
@@ -159,9 +161,10 @@ export default function NotesApp() {
 	const persist = React.useCallback(
 		async (id: string, nextTitle: string, nextBody: string) => {
 			setSaving(true);
+			const bodyToSave = sanitizeNoteBodyForSave(nextBody);
 			const { data, error } = await supabase
 				.from('notes')
-				.update({ title: nextTitle, body: nextBody })
+				.update({ title: nextTitle, body: bodyToSave })
 				.eq('id', id)
 				.select('id, title, body, created_at, updated_at')
 				.single();
@@ -676,14 +679,15 @@ export default function NotesApp() {
 									onPrepare={() => editorRef.current?.saveSelection()}
 									onFormat={(format) => editorRef.current?.applyFormat(format)}
 								/>
-								<Tooltip title="Add tasks folder or project">
+								<Tooltip title="Add project">
 									<Box component="span" sx={{ display: 'inline-flex' }}>
-										<NoteProjectTasksMenu
+										<NoteProjectsMenu
 											body={body}
 											onBodyChange={onBodyChange}
 										/>
 									</Box>
 								</Tooltip>
+								<NoteTodoListButton body={body} onBodyChange={onBodyChange} />
 								<Tooltip title="Turn selection into bullet list">
 									<IconButton
 										size="sm"
@@ -751,7 +755,7 @@ export default function NotesApp() {
 								overscrollBehavior: 'contain',
 								WebkitOverflowScrolling: 'touch',
 								pt: { xs: 2, md: 3 },
-								pb: { xs: 2, md: 3 },
+								pb: 0,
 								px: { xs: 1, md: 2 },
 								display: 'flex',
 								flexDirection: 'column',
