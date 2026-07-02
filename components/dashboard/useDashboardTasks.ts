@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
-import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	clearTaskPrioritized,
@@ -309,6 +309,9 @@ export function useDashboardTasks() {
 			skipNextTasksUpdatedReloadRef.current = true;
 			await reloadTasks();
 			notifyTasksUpdated();
+			if (completed) {
+				notifyChallengesSyncNow();
+			}
 			return true;
 		},
 		[reloadTasks, resolveUserId],

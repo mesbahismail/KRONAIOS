@@ -23,7 +23,7 @@ type ChallengesSyncState = {
 
 const ChallengesSyncContext = React.createContext<ChallengesSyncState | null>(null);
 
-const EVENT_REFETCH_DEBOUNCE_MS = 800;
+const EVENT_REFETCH_DEBOUNCE_MS = 150;
 
 let syncPromise: Promise<void> | null = null;
 
@@ -38,6 +38,10 @@ async function syncChallengesOnce(userId: string): Promise<void> {
 			syncPromise = null;
 		});
 	return syncPromise;
+}
+
+async function fetchChallengesForUser(userId: string): Promise<DailyChallenge[]> {
+	return fetchDailyChallenges({ userId });
 }
 
 export function useChallengesSync(): ChallengesSyncState {
@@ -69,16 +73,12 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 		}
 		userIdRef.current = user.id;
 
-		const rows = await fetchDailyChallenges({ userId: user.id });
-		setChallenges(rows);
-		setLoading(false);
-
-		if (options?.fetchOnly) return;
-
-		void (async () => {
+		if (!options?.fetchOnly) {
 			await syncChallengesOnce(user.id);
-			setChallenges(await fetchDailyChallenges({ userId: user.id }));
-		})();
+		}
+
+		setChallenges(await fetchChallengesForUser(user.id));
+		setLoading(false);
 	}, []);
 
 	React.useEffect(() => {
@@ -99,7 +99,19 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 			}, EVENT_REFETCH_DEBOUNCE_MS);
 		};
 
+		const onTasksOrSessionsUpdatedImmediate = () => {
+			if (reloadDebounceRef.current) {
+				clearTimeout(reloadDebounceRef.current);
+				reloadDebounceRef.current = null;
+			}
+			void reload();
+		};
+
 		window.addEventListener('krona:tasks-updated', onTasksOrSessionsUpdated);
+		window.addEventListener(
+			'krona:challenges-sync-now',
+			onTasksOrSessionsUpdatedImmediate,
+		);
 		window.addEventListener('krona:sessions-updated', onTasksOrSessionsUpdated);
 		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
 		return () => {
@@ -107,6 +119,10 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 				clearTimeout(reloadDebounceRef.current);
 			}
 			window.removeEventListener('krona:tasks-updated', onTasksOrSessionsUpdated);
+			window.removeEventListener(
+				'krona:challenges-sync-now',
+				onTasksOrSessionsUpdatedImmediate,
+			);
 			window.removeEventListener('krona:sessions-updated', onTasksOrSessionsUpdated);
 			window.removeEventListener('krona:challenges-updated', onChallengesUpdated);
 		};

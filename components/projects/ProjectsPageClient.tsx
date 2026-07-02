@@ -50,7 +50,7 @@ import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask } from '@/lib/createTaskReminder';
 import { supabase } from '@/lib/supabaseClient';
-import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow } from '@/lib/kronaDataEvents';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import dayjs from 'dayjs';
 import {
@@ -90,6 +90,7 @@ import {
 	kronaSearchInputSx,
 	kronaTaskPriorityStarButtonSx,
 	kronaTaskListRowSx,
+	kronaTaskListItemNameSx,
 	kronaTaskRowActionsSx,
 	kronaToolbarRowSx,
 } from '@/lib/kronaStyles';
@@ -1522,6 +1523,7 @@ export default function App() {
 					.eq('id', task.id)
 					.eq('user_id', userId);
 				notifyTasksUpdated();
+				notifyChallengesSyncNow();
 			})();
 		}
 	};
@@ -1594,6 +1596,7 @@ export default function App() {
 					.eq('id', task.id)
 					.eq('user_id', userId);
 				notifyTasksUpdated();
+				notifyChallengesSyncNow();
 			})();
 		}
 	};
@@ -3338,22 +3341,12 @@ function TaskItem({
 						display: 'flex',
 						alignItems: 'center',
 						minWidth: 0,
-						overflow: 'hidden',
+						gap: 0.75,
 					}}
 				>
 					<Typography
 						level="body-md"
-						sx={{
-							flex: '1 1 auto',
-							minWidth: 0,
-							userSelect: 'text',
-							color: '#fff',
-							overflow: 'hidden',
-							textOverflow: 'ellipsis',
-							whiteSpace: 'nowrap',
-							cursor: 'pointer',
-							lineHeight: 1.35,
-						}}
+						sx={kronaTaskListItemNameSx}
 						onClick={onEdit}
 					>
 						{task.text}
@@ -3363,9 +3356,9 @@ function TaskItem({
 							sx={{
 								display: 'flex',
 								alignItems: 'center',
+								alignSelf: 'center',
 								gap: 0.5,
 								flexShrink: 0,
-								ml: 0.75,
 								color: 'rgba(255,255,255,0.64)',
 							}}
 						>

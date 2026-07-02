@@ -107,6 +107,21 @@ export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => 
 			}),
 });
 
+/** Task name in projects list — wraps to a second line instead of truncating. */
+export const kronaTaskListItemNameSx: SxProps = {
+	flex: '1 1 auto',
+	minWidth: 0,
+	userSelect: 'text',
+	color: '#fff',
+	whiteSpace: 'normal',
+	wordBreak: 'break-word',
+	overflowWrap: 'anywhere',
+	lineHeight: 1.35,
+	maxHeight: 'calc(1.35em * 2)',
+	overflow: 'hidden',
+	cursor: 'pointer',
+};
+
 /** Star + ⋯ grouped at the end of a task row — zero gap; compact sizes in globals.css. */
 export const kronaTaskRowActionsSx: SxProps = {
 	display: 'flex',
@@ -202,15 +217,18 @@ export const kronaWidgetListItemSx: SxProps = {
 /** Horizontal bleed for projects task row bg (::before). Matches list container `px: 1.5`. */
 const kronaTaskListRowBgBleedX = 12;
 
-/** Timer-selected task row accent (border 64% / fill 12%). */
+/** Timer-selected task — border + fill only (matches dashboard timer task chip). */
 export const kronaTimerSelectedTaskBorder =
-	'1px solid color-mix(in srgb, var(--primary) 64%, transparent)';
+	'1px solid color-mix(in srgb, #534fff 36%, transparent)';
 
 export const kronaTimerSelectedTaskBg =
-	'color-mix(in srgb, var(--primary) 12%, transparent)';
+	'color-mix(in srgb, #534fff 12%, var(--krona-widget-bg))';
 
-export const kronaTimerSelectedTaskHoverBg =
-	'color-mix(in srgb, var(--primary) 16%, var(--krona-widget-list-item-hover))';
+/** Border + background only — same as the active task chip in the timer widget. */
+export const kronaTimerSelectedTaskAccentSx: SxProps = {
+	border: kronaTimerSelectedTaskBorder,
+	bgcolor: kronaTimerSelectedTaskBg,
+};
 
 /** Flat task rows (projects page) — bg on ::before so sides can extend without shifting content. */
 export const kronaTaskListRowSx = (options?: {
@@ -227,7 +245,7 @@ export const kronaTaskListRowSx = (options?: {
 			: 'transparent';
 
 	const hoverBg = selected
-		? kronaTimerSelectedTaskHoverBg
+		? kronaTimerSelectedTaskBg
 		: highlighted
 			? 'var(--krona-secondary-bg)'
 			: 'var(--krona-widget-list-item-hover)';
@@ -238,7 +256,7 @@ export const kronaTaskListRowSx = (options?: {
 		width: '100%',
 		borderRadius: '8px',
 		bgcolor: 'transparent',
-		border: selected ? kronaTimerSelectedTaskBorder : '1px solid transparent',
+		border: '1px solid transparent',
 		'&::before': {
 			content: '""',
 			position: 'absolute',
@@ -249,8 +267,10 @@ export const kronaTaskListRowSx = (options?: {
 			borderRadius: 'inherit',
 			pointerEvents: 'none',
 			zIndex: 0,
+			boxSizing: 'border-box',
 			transition: 'background-color 0.15s ease',
 			bgcolor: baseBg,
+			border: selected ? kronaTimerSelectedTaskBorder : '1px solid transparent',
 		},
 		'&:hover::before': {
 			bgcolor: hoverBg,
@@ -552,8 +572,7 @@ export const kronaActiveTaskChipSx: SxProps = {
 	alignItems: 'center',
 	gap: 0.75,
 	borderRadius: '999px',
-	border: '1px solid color-mix(in srgb, #534fff 50%, transparent)',
-	bgcolor: 'color-mix(in srgb, #534fff 22%, var(--krona-widget-bg))',
+	...kronaTimerSelectedTaskAccentSx,
 	px: 1.25,
 	py: 0.75,
 	maxWidth: '100%',

@@ -22,10 +22,10 @@ export default function DashboardTimerWidget({
 	selectedTaskLabel?: string | null;
 }) {
 	const {
-		mode,
+		viewMode,
 		setMode,
-		remaining,
-		running,
+		displayRemaining,
+		displayRunning,
 		start,
 		pause,
 		skip,
@@ -34,24 +34,24 @@ export default function DashboardTimerWidget({
 	} = usePomodoroTimer();
 
 	const onStart = () => {
-		logEventSync('timer_start', { mode });
+		logEventSync('timer_start', { mode: viewMode });
 		start();
 	};
 	const onPause = () => {
-		logEventSync('timer_pause', { mode, remaining });
+		logEventSync('timer_pause', { mode: viewMode, remaining: displayRemaining });
 		pause();
 	};
 	const onSkip = () => {
-		logEventSync('timer_skip', { from: mode, remaining });
+		logEventSync('timer_skip', { from: viewMode, remaining: displayRemaining });
 		skip();
 	};
 	const onReset = () => {
-		logEventSync('timer_reset', { mode });
+		logEventSync('timer_reset', { mode: viewMode });
 		reset();
 	};
 
 	const statusLine = (() => {
-		switch (mode) {
+		switch (viewMode) {
 			case 'work':
 				return <>💪 Working hard!</>;
 			case 'break':
@@ -78,7 +78,7 @@ export default function DashboardTimerWidget({
 				{(['work', 'break', 'longBreak'] as const).map((m) => {
 					const label =
 						m === 'work' ? 'Work' : m === 'break' ? 'Short break' : 'Long break';
-					const active = mode === m;
+					const active = viewMode === m;
 					return (
 						<Box
 							key={m}
@@ -128,11 +128,11 @@ export default function DashboardTimerWidget({
 						{statusLine}
 					</Typography>
 					<Typography level="h1" sx={kronaTimerCounterSx}>
-						{format(remaining)}
+						{format(displayRemaining)}
 					</Typography>
 				</Box>
 
-				{selectedTaskLabel && mode === 'work' && (
+				{selectedTaskLabel && viewMode === 'work' && (
 					<Box
 						sx={{
 							...kronaActiveTaskChipSx,
@@ -166,10 +166,10 @@ export default function DashboardTimerWidget({
 					</IconButton>
 					<IconButton
 						className="krona-timer-control--primary"
-						onClick={running ? onPause : onStart}
+						onClick={displayRunning ? onPause : onStart}
 						sx={kronaTimerPlayButtonSx}
 					>
-						{!running ? (
+						{!displayRunning ? (
 							<Play size={28} fill="#fff" color="#fff" />
 						) : (
 							<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">

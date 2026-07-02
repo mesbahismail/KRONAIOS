@@ -103,14 +103,14 @@ export default function KronaPageNavDropdown({
 				}}
 				sx={{
 					...kronaMenuSx,
-					minWidth: 180,
+					minWidth: 200,
 					'& .MuiMenu-listbox': {
-						px: 1,
+						px: 1.25,
 						py: 0.75,
 					},
 				}}
 			>
-				{KRONA_PAGE_SWITCHER_ITEMS.map(({ path, label }) => {
+				{KRONA_PAGE_SWITCHER_ITEMS.map(({ path, label, icon: NavIcon }) => {
 					const isActive = pathname === path;
 					return (
 						<MenuItem
@@ -125,11 +125,35 @@ export default function KronaPageNavDropdown({
 								fontWeight: 600,
 								fontFamily: 'Poppins, sans-serif',
 								color: 'var(--krona-text)',
+								borderRadius: '10px',
+								gap: 1.25,
 								py: 1,
-								px: 0.5,
+								px: 1.25,
 								justifyContent: 'flex-start',
+								'&:hover': {
+									bgcolor: 'rgba(255, 255, 255, 0.16)',
+								},
+								'&.Mui-selected': {
+									bgcolor: 'rgba(255, 255, 255, 0.16)',
+									'&:hover': {
+										bgcolor: 'rgba(255, 255, 255, 0.16)',
+									},
+								},
 							}}
 						>
+							<Box
+								component="span"
+								sx={{
+									display: 'inline-flex',
+									alignItems: 'center',
+									justifyContent: 'center',
+									width: 22,
+									flexShrink: 0,
+									opacity: 0.92,
+								}}
+							>
+								<NavIcon size={18} strokeWidth={2} aria-hidden />
+							</Box>
 							{label}
 						</MenuItem>
 					);

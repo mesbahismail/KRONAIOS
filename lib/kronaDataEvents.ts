@@ -5,6 +5,12 @@ export function notifyTasksUpdated() {
 	window.dispatchEvent(new Event('krona:tasks-updated'));
 }
 
+/** Recompute daily challenge progress immediately (after task status changes). */
+export function notifyChallengesSyncNow() {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(new Event('krona:challenges-sync-now'));
+}
+
 export function notifyRemindersUpdated() {
 	if (typeof window === 'undefined') return;
 	window.dispatchEvent(new Event('krona:reminders-updated'));

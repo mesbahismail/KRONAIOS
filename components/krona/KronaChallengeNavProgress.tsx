@@ -52,7 +52,8 @@ export default function KronaChallengeNavProgress() {
 
 		const taskIds = challengeTaskIdsKey.split(',');
 		let cancelled = false;
-		void (async () => {
+
+		const loadTaskNav = async () => {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user || cancelled) return;
@@ -73,10 +74,18 @@ export default function KronaChallengeNavProgress() {
 					]),
 				),
 			);
-		})();
+		};
+
+		void loadTaskNav();
+
+		const onTasksUpdated = () => {
+			void loadTaskNav();
+		};
+		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 
 		return () => {
 			cancelled = true;
+			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 		};
 	}, [challengeTaskIdsKey]);
 

@@ -38,9 +38,15 @@ export type PomodoroStatsState = {
 
 export type PomodoroTimerState = {
 	mode: 'work' | 'break' | 'longBreak';
+	/** Selected tab in the timer widget. */
+	viewMode: 'work' | 'break' | 'longBreak';
 	setMode: (mode: 'work' | 'break' | 'longBreak') => void;
 	remaining: number;
 	running: boolean;
+	/** Remaining seconds shown in the widget for the selected tab. */
+	displayRemaining: number;
+	/** Whether the widget play/pause control reflects a running session on the selected tab. */
+	displayRunning: boolean;
 	start: () => void;
 	pause: () => void;
 	skip: () => void;
@@ -159,6 +165,7 @@ export const PomodoroProvider = ({
 		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
 
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
+	const [viewMode, setViewModeState] = useState<'work' | 'break' | 'longBreak'>('work');
 	const [remaining, setRemaining] = useState<number>(DEFAULT_WORK_SECONDS);
 	const [running, setRunning] = useState<boolean>(false);
 	const [todayKey, setTodayKey] = useState<string | null>(null);
@@ -173,6 +180,7 @@ export const PomodoroProvider = ({
 
 	const runningRef = useRef(running);
 	const modeRef = useRef(mode);
+	const viewModeRef = useRef(viewMode);
 	const durationsRef = useRef(durationsSeconds);
 	const remainingRef = useRef(remaining);
 	const workCycleCountRef = useRef(workCycleCount);
@@ -192,10 +200,11 @@ export const PomodoroProvider = ({
 	useLayoutEffect(() => {
 		runningRef.current = running;
 		modeRef.current = mode;
+		viewModeRef.current = viewMode;
 		durationsRef.current = durationsSeconds;
 		remainingRef.current = remaining;
 		workCycleCountRef.current = workCycleCount;
-	}, [running, mode, durationsSeconds, remaining, workCycleCount]);
+	}, [running, mode, viewMode, durationsSeconds, remaining, workCycleCount]);
 
 	const activeStartAtRef = useRef<number | null>(null);
 	const periodEndAtRef = useRef<number | null>(null);
@@ -284,6 +293,57 @@ export const PomodoroProvider = ({
 		}
 		activeStartAtRef.current = null;
 	};
+
+	const flushActiveRest = () => {
+		const currentMode = modeRef.current;
+		if (currentMode !== 'break' && currentMode !== 'longBreak') return;
+		const maxDuration = secondsForMode(currentMode, durationsRef.current);
+		const elapsed = Math.max(0, maxDuration - remainingRef.current);
+		if (elapsed > 0 && !isVacationModeActive()) {
+			const timestamp = Date.now();
+			const newRest = { timestamp, duration: elapsed };
+			setRestSessions((s) => [newRest, ...s].slice(0, 500));
+			window.dispatchEvent(new Event('krona:sessions-updated'));
+			logEventSync('session_completed', {
+				kind: 'rest',
+				duration_seconds: elapsed,
+			});
+			void (async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					await persistSessionToDb(user.id, {
+						timestamp,
+						duration: elapsed,
+						sessionKind: 'rest',
+					});
+				} catch {}
+			})();
+		}
+	};
+
+	const commitActiveSession = useCallback(() => {
+		if (periodEndAtRef.current != null) {
+			const next = Math.max(
+				0,
+				Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
+			);
+			setRemaining(next);
+			remainingRef.current = next;
+			periodEndAtRef.current = null;
+		}
+		if (!runningRef.current) return;
+
+		if (modeRef.current === 'work') {
+			flushActiveWork();
+			setWorkCycleCount((wc) => wc + 1);
+		} else {
+			flushActiveRest();
+		}
+		setRunning(false);
+	}, []);
 
 	const hydrateSessionsFromDb = useCallback(async () => {
 		try {
@@ -427,6 +487,7 @@ export const PomodoroProvider = ({
 				}
 
 				setModeState(restoredMode);
+				setViewModeState(restoredMode);
 				setRemaining(clampedRemaining);
 				setRunning(shouldRun);
 				if (shouldRun && restoredMode === 'work') {
@@ -615,38 +676,18 @@ export const PomodoroProvider = ({
 	}, [remaining]); // flushActiveWork reads refs; keep stable transition logic
 
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {
+		if (runningRef.current) return;
 		const seconds = secondsForMode(m, durationsRef.current);
 		periodEndAtRef.current = null;
 		setRemaining(seconds);
 		setModeState(m);
+		setViewModeState(m);
 		setRunning(false);
 	}, []);
 
-	const setMode = useCallback(
-		(newMode: 'work' | 'break' | 'longBreak') => {
-			setRunning(false);
-			if (
-				modeRef.current === 'work' &&
-				(newMode === 'break' || newMode === 'longBreak')
-			) {
-				flushActiveWork();
-				const seconds = secondsForMode(newMode, durationsRef.current);
-				setRemaining(seconds);
-				setModeState(newMode);
-				setRunning(false);
-				return;
-			}
-			const seconds = secondsForMode(newMode, durationsRef.current);
-			setRemaining(seconds);
-			setModeState(newMode);
-			setRunning(false);
-			periodEndAtRef.current = null;
-			if (newMode !== 'work') {
-				activeStartAtRef.current = null;
-			}
-		},
-		[],
-	);
+	const setMode = useCallback((newMode: 'work' | 'break' | 'longBreak') => {
+		setViewModeState(newMode);
+	}, []);
 
 	const setDurations = useCallback(
 		(next: {
@@ -696,27 +737,43 @@ export const PomodoroProvider = ({
 
 	const start = useCallback(() => {
 		primeTimerAlertAudio();
-		if (remainingRef.current <= 0) {
-			const m = modeRef.current;
-			const seconds = secondsForMode(m, durationsRef.current);
+		const targetMode = viewModeRef.current;
+
+		if (runningRef.current && modeRef.current === targetMode) return;
+
+		if (runningRef.current && modeRef.current !== targetMode) {
+			commitActiveSession();
+		}
+
+		let seconds = remainingRef.current;
+		if (modeRef.current !== targetMode) {
+			seconds = secondsForMode(targetMode, durationsRef.current);
+			setModeState(targetMode);
 			setRemaining(seconds);
-			setModeState(m);
+			remainingRef.current = seconds;
+			activeStartAtRef.current = null;
+		} else if (seconds <= 0) {
+			seconds = secondsForMode(targetMode, durationsRef.current);
+			setRemaining(seconds);
 			remainingRef.current = seconds;
 		}
+
 		periodEndAtRef.current = Date.now() + remainingRef.current * 1000;
 		setRunning(true);
-		if (modeRef.current === 'work' && !activeStartAtRef.current) {
+		if (targetMode === 'work' && !activeStartAtRef.current) {
 			activeStartAtRef.current = Date.now();
 		}
-	}, []);
+	}, [commitActiveSession]);
 
 	const pause = useCallback(() => {
+		if (!runningRef.current) return;
 		if (periodEndAtRef.current != null) {
 			const next = Math.max(
 				0,
 				Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
 			);
 			setRemaining(next);
+			remainingRef.current = next;
 			periodEndAtRef.current = null;
 		}
 		if (modeRef.current === 'work') {
@@ -744,6 +801,7 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const reset = useCallback(() => {
+		if (viewModeRef.current !== modeRef.current) return;
 		periodEndAtRef.current = null;
 		if (modeRef.current === 'work') {
 			flushActiveWork();
@@ -751,7 +809,7 @@ export const PomodoroProvider = ({
 		const m = modeRef.current;
 		const seconds = secondsForMode(m, durationsRef.current);
 		setRemaining(seconds);
-		setModeState(m);
+		remainingRef.current = seconds;
 		setRunning(false);
 	}, []);
 
@@ -812,6 +870,12 @@ export const PomodoroProvider = ({
 		[durationsSeconds.work, durationsSeconds.break, durationsSeconds.longBreak],
 	);
 
+	const displayRunning = running && viewMode === mode;
+	const displayRemaining = useMemo(() => {
+		if (viewMode === mode) return remaining;
+		return secondsForMode(viewMode, durationsSeconds);
+	}, [viewMode, mode, remaining, durationsSeconds]);
+
 	const statsValue = useMemo<PomodoroStatsState>(
 		() => ({
 			todayTotal,
@@ -824,9 +888,12 @@ export const PomodoroProvider = ({
 	const timerValue = useMemo<PomodoroTimerState>(
 		() => ({
 			mode,
+			viewMode,
 			setMode,
 			remaining,
 			running,
+			displayRemaining,
+			displayRunning,
 			start,
 			pause,
 			skip,
@@ -839,8 +906,11 @@ export const PomodoroProvider = ({
 		}),
 		[
 			mode,
+			viewMode,
 			remaining,
 			running,
+			displayRemaining,
+			displayRunning,
 			durationsPlain,
 			setMode,
 			start,
