@@ -11,13 +11,14 @@ import Tooltip from '@mui/joy/Tooltip';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import VacationModeBanner from '@/components/VacationModeBanner';
-import { usePomodoroStats } from '@/components/PomodoroContext';
+import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 import { useVacationMode } from '@/components/VacationModeContext';
 import {
 	kronaSkeletonSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
 	kronaWidgetCardSx,
+	kronaWidgetListScrollSx,
 	kronaWidgetMetricValueSx,
 } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
@@ -27,9 +28,9 @@ import { countTasksFinishedInRange } from '@/lib/performanceMetrics';
 import {
 	applyInProgressWorkToDayTotals,
 	buildSessionDayTotals,
+	buildTopTasksFromSessionRows,
 	dailyWorkRowsFromSessionTotals,
 	fetchMergedSessionsInRange,
-	mergeSessionRows,
 	readInProgressWorkSeconds,
 	sessionCompletedAt,
 	type SessionDayTotals,
@@ -79,45 +80,58 @@ type PerformanceMetrics = {
 	taskBreakdown: Array<{ taskId: string; name: string; hours: number }>;
 };
 
-function buildWeekDayTotalsFromStats(
-	last7Days: Array<{ key: string; work: number; rest: number }>,
+function filterDayTotalsToPeriod(
+	byDate: Map<string, SessionDayTotals>,
+	start: dayjs.Dayjs,
+	end: dayjs.Dayjs,
 ): Map<string, SessionDayTotals> {
-	const byDate = new Map<string, SessionDayTotals>();
-	for (const day of last7Days) {
-		byDate.set(day.key, {
-			workSeconds: day.work,
-			restSeconds: day.rest,
-		});
+	const filtered = new Map<string, SessionDayTotals>();
+	for (const [key, totals] of byDate) {
+		const day = dayjs(key);
+		if (day.isBefore(start, 'day') || day.isAfter(end, 'day')) continue;
+		filtered.set(key, totals);
 	}
-	return byDate;
+	return filtered;
 }
 
-function mergeSessionDayTotals(
-	primary: Map<string, SessionDayTotals>,
-	secondary: Map<string, SessionDayTotals>,
-): Map<string, SessionDayTotals> {
-	const merged = new Map(primary);
-	for (const [key, totals] of secondary) {
-		const existing = merged.get(key) ?? { workSeconds: 0, restSeconds: 0 };
-		merged.set(key, {
-			workSeconds: Math.max(existing.workSeconds, totals.workSeconds),
-			restSeconds: Math.max(existing.restSeconds, totals.restSeconds),
-		});
-	}
-	return merged;
+function previousPeriodBounds(
+	currentStart: dayjs.Dayjs,
+	currentEnd: dayjs.Dayjs,
+): { start: dayjs.Dayjs; end: dayjs.Dayjs } {
+	const durationMs = currentEnd.valueOf() - currentStart.valueOf();
+	return {
+		start: dayjs(currentStart.valueOf() - durationMs),
+		end: currentStart,
+	};
 }
 
-function pomodoroEntriesToSessionRows(
-	entries: Array<{ timestamp: number; duration: number }>,
-	kind: 'work' | 'rest',
+function sessionRowsInRange(
+	rows: SessionRow[],
+	rangeStartMs: number,
+	rangeEndMs: number,
 ): SessionRow[] {
-	return entries
-		.filter((entry) => entry.duration > 0)
-		.map((entry) => ({
-			duration_seconds: entry.duration,
-			session_kind: kind,
-			started_at: new Date(entry.timestamp - entry.duration * 1000).toISOString(),
-		}));
+	return rows.filter((row) => {
+		const completed = sessionCompletedAt(row).getTime();
+		return completed >= rangeStartMs && completed < rangeEndMs;
+	});
+}
+
+function sumWorkRestSeconds(rows: SessionRow[]) {
+	let workSeconds = 0;
+	let restSeconds = 0;
+	for (const row of rows) {
+		const duration = Number(row.duration_seconds || 0);
+		if (row.session_kind === 'work') workSeconds += duration;
+		else restSeconds += duration;
+	}
+	return { workSeconds, restSeconds };
+}
+
+/** % change vs the prior period of equal length (e.g. last week vs week before). */
+function pctDeltaVsPrevious(current: number, previous: number): number {
+	if (previous > 0) return ((current - previous) / previous) * 100;
+	if (current > 0) return 100;
+	return 0;
 }
 
 function periodStart(now: dayjs.Dayjs, period: PeriodKey): dayjs.Dayjs {
@@ -138,8 +152,6 @@ async function fetchMetricsForPeriod(
 	period: PeriodKey,
 	options: {
 		vacationActive: boolean;
-		last7Days: Array<{ key: string; work: number; rest: number }>;
-		pomodoroWorkSessions: Array<{ timestamp: number; duration: number }>;
 	},
 ): Promise<PerformanceMetrics> {
 	if (options.vacationActive) {
@@ -153,42 +165,47 @@ async function fetchMetricsForPeriod(
 
 	const now = dayjs();
 	const start = periodStart(now, period);
-	const startIso = start.toISOString();
 	const startMs = start.valueOf();
+	const prevBounds = previousPeriodBounds(start, now);
+	const fetchStartIso = prevBounds.start.toISOString();
 	const userId = userRes.user.id;
 
-	const [sessionRows, taskSessionRes, taskRes] = await Promise.all([
-		fetchMergedSessionsInRange(userId, startIso, { awaitBackfill: false }),
-		supabase
-			.from('sessions')
-			.select('task_id, duration_seconds, tasks(name)')
-			.eq('user_id', userId)
-			.eq('session_kind', 'work')
-			.not('task_id', 'is', null)
-			.gte('started_at', startIso),
+	const [allSessionRows, taskRes] = await Promise.all([
+		fetchMergedSessionsInRange(userId, fetchStartIso, { awaitBackfill: false }),
 		supabase
 			.from('tasks')
 			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at')
 			.eq('user_id', userId)
-			.gte('updated_at', startIso),
+			.gte('updated_at', fetchStartIso),
 	]);
 
-	const effectiveSessionRows: SessionRow[] = mergeSessionRows(
-		sessionRows,
-		pomodoroEntriesToSessionRows(options.pomodoroWorkSessions, 'work'),
+	const sessionRows = sessionRowsInRange(
+		allSessionRows,
+		startMs,
+		now.valueOf() + 1,
+	);
+	const previousSessionRows = sessionRowsInRange(
+		allSessionRows,
+		prevBounds.start.valueOf(),
+		startMs,
 	);
 
-	const sessionByDate = buildSessionDayTotals(effectiveSessionRows);
-	const byDate =
-		period === 'week'
-			? mergeSessionDayTotals(
-					sessionByDate,
-					buildWeekDayTotalsFromStats(options.last7Days),
-				)
-			: sessionByDate;
+	const sessionByDate = buildSessionDayTotals(sessionRows);
+	const byDate = filterDayTotalsToPeriod(sessionByDate, start, now);
 	applyInProgressWorkToDayTotals(byDate);
 
+	const previousEnd = start.subtract(1, 'millisecond');
+	const prevByDate = filterDayTotalsToPeriod(
+		buildSessionDayTotals(previousSessionRows),
+		prevBounds.start,
+		previousEnd,
+	);
+	const prevDailyRows = dailyWorkRowsFromSessionTotals(userId, prevByDate);
+	const { workSeconds: prevWorkSeconds, restSeconds: prevRestSeconds } =
+		sumWorkRestSeconds(previousSessionRows);
+
 	const tasksFinished = countTasksFinishedInRange(taskRes.data ?? [], startMs);
+	const topTasks = await buildTopTasksFromSessionRows(userId, sessionRows, 15);
 
 	const dailyRows = dailyWorkRowsFromSessionTotals(userId, byDate);
 	const effectiveWorkRows = dailyRows.map((r) => ({
@@ -202,9 +219,12 @@ async function fetchMetricsForPeriod(
 	const avgDailyWorkHours = avg(
 		effectiveWorkRows.map((r) => Number(r.hours_worked_daily || 0)),
 	);
+	const prevAvgDailyWorkHours = avg(
+		prevDailyRows.map((r) => Number(r.hours_worked_daily || 0)),
+	);
 
 	const focusBuckets = Array.from({ length: 24 }, () => 0);
-	effectiveSessionRows.forEach((row) => {
+	sessionRows.forEach((row) => {
 		if (row.session_kind !== 'work') return;
 		const hour = dayjs(sessionCompletedAt(row)).hour();
 		focusBuckets[hour] += Number(row.duration_seconds || 0);
@@ -235,61 +255,11 @@ async function fetchMetricsForPeriod(
 	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
 	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
 	const chartDays = buildChartDays(period, byDate, now);
-
-	const periodMs = now.diff(start);
-	const mid = start.add(periodMs / 2, 'millisecond');
-	let firstWork = 0;
-	let secondWork = 0;
-	let firstRest = 0;
-	let secondRest = 0;
-	effectiveSessionRows.forEach((row) => {
-		const at = dayjs(sessionCompletedAt(row));
-		const dur = Number(row.duration_seconds || 0);
-		const inSecond = at.isAfter(mid) || at.isSame(mid);
-		if (row.session_kind === 'work') {
-			if (inSecond) secondWork += dur;
-			else firstWork += dur;
-		} else {
-			if (inSecond) secondRest += dur;
-			else firstRest += dur;
-		}
-	});
-	const pctDelta = (current: number, previous: number) =>
-		previous > 0 ? ((current - previous) / previous) * 100 : 0;
-	const firstAvgDaily = avg(
-		effectiveWorkRows
-			.filter((r) => dayjs(r.work_date).isBefore(mid, 'day'))
-			.map((r) => Number(r.hours_worked_daily || 0)),
-	);
-	const secondAvgDaily = avg(
-		effectiveWorkRows
-			.filter(
-				(r) =>
-					dayjs(r.work_date).isAfter(mid, 'day') ||
-					dayjs(r.work_date).isSame(mid, 'day'),
-			)
-			.map((r) => Number(r.hours_worked_daily || 0)),
-	);
-	const byTask = new Map<string, { name: string; seconds: number }>();
-	(taskSessionRes.data || []).forEach((row) => {
-		const taskId = row.task_id as string;
-		if (!taskId) return;
-		const linked = row.tasks as { name?: string } | { name?: string }[] | null;
-		const taskName = Array.isArray(linked) ? linked[0]?.name : linked?.name;
-		const existing = byTask.get(taskId) ?? {
-			name: taskName || 'Task',
-			seconds: 0,
-		};
-		existing.seconds += Number(row.duration_seconds || 0);
-		byTask.set(taskId, existing);
-	});
-	const taskBreakdown = [...byTask.entries()]
-		.map(([taskId, entry]) => ({
-			taskId,
-			name: entry.name,
-			hours: Number(formatDecimalHours(entry.seconds / 3600)),
-		}))
-		.sort((a, b) => b.hours - a.hours);
+	const taskBreakdown = topTasks.map((entry) => ({
+		taskId: entry.taskId,
+		name: entry.name,
+		hours: Number(formatDecimalHours(entry.seconds / 3600)),
+	}));
 
 	return {
 		totalWorkHours,
@@ -304,9 +274,9 @@ async function fetchMetricsForPeriod(
 							[...byDate.values()].filter((d) => d.workSeconds > 0).length,
 						),
 		bestFocusPeriod,
-		trendWork: pctDelta(secondWork, firstWork),
-		trendRest: pctDelta(secondRest, firstRest),
-		trendAvgDaily: pctDelta(secondAvgDaily, firstAvgDaily),
+		trendWork: pctDeltaVsPrevious(totalWorkSeconds, prevWorkSeconds),
+		trendRest: pctDeltaVsPrevious(totalRestSeconds, prevRestSeconds),
+		trendAvgDaily: pctDeltaVsPrevious(avgDailyWorkHours, prevAvgDailyWorkHours),
 		chartDays,
 		taskBreakdown,
 	};
@@ -424,14 +394,14 @@ function TrendBadge({ delta }: { delta: number }) {
 }
 
 function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
-	const barAreaHeight = 200;
 	return (
 		<Box
 			sx={{
 				...kronaWidgetCardSx,
 				p: 3,
-				flex: '1 1 auto',
-				minHeight: 300,
+				flex: 1,
+				minHeight: 0,
+				height: '100%',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -445,8 +415,8 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 					display: 'flex',
 					alignItems: 'flex-end',
 					gap: { xs: 0.5, sm: 1 },
-					height: barAreaHeight,
 					flex: 1,
+					minHeight: 0,
 				}}
 			>
 				{Array.from({ length: barCount }, (_, i) => (
@@ -455,12 +425,12 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 						sx={{
 							flex: 1,
 							minWidth: 0,
+							height: '100%',
 							display: 'flex',
 							flexDirection: 'column',
 							alignItems: 'center',
 							justifyContent: 'flex-end',
 							gap: 0.75,
-							height: barAreaHeight,
 						}}
 					>
 						<Skeleton
@@ -469,7 +439,8 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 								...kronaSkeletonSx,
 								width: '100%',
 								maxWidth: 48,
-								height: 24 + (i % 5) * 18,
+								height: `${24 + (i % 5) * 12}%`,
+								maxHeight: '88%',
 								borderRadius: '8px',
 							}}
 						/>
@@ -486,7 +457,7 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 
 function PerformanceMetricSkeleton() {
 	return (
-		<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: '100%' }}>
+		<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: '100%', minHeight: 0 }}>
 			<Skeleton
 				variant="rectangular"
 				sx={{ ...kronaSkeletonSx, width: '62%', height: 14, borderRadius: 6 }}
@@ -511,15 +482,15 @@ function WorkHoursChart({
 	periodLabel: string;
 	scrollable: boolean;
 }) {
-	const barAreaHeight = 200;
 	const max = Math.max(...days.map((d) => d.workHours + d.restHours), 0.25);
 	return (
 		<Box
 			sx={{
 				...kronaWidgetCardSx,
 				p: 3,
-				flex: '1 1 auto',
-				minHeight: 300,
+				flex: 1,
+				minHeight: 0,
+				height: '100%',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -532,27 +503,23 @@ function WorkHoursChart({
 					display: 'flex',
 					alignItems: 'flex-end',
 					gap: { xs: 0.5, sm: 1 },
-					height: barAreaHeight,
-					flexShrink: 0,
+					flex: 1,
+					minHeight: 0,
 					overflowX: scrollable ? 'auto' : 'visible',
 					pb: scrollable ? 0.5 : 0,
 				}}
 			>
 				{days.map((d, i) => {
-					const labelHeight = 22;
-					const usableHeight = barAreaHeight - labelHeight - 6;
 					const totalHours = d.workHours + d.restHours;
-					const totalBarHeight =
-						totalHours > 0
-							? Math.max(8, (totalHours / max) * usableHeight)
-							: 4;
+					const totalBarPercent =
+						totalHours > 0 ? Math.max(8, (totalHours / max) * 100) : 4;
 					const workHeight =
 						totalHours > 0
-							? Math.max(d.workHours > 0 ? 3 : 0, (d.workHours / totalHours) * totalBarHeight)
+							? Math.max(d.workHours > 0 ? 3 : 0, (d.workHours / totalHours) * 100)
 							: 0;
 					const restHeight =
 						totalHours > 0
-							? Math.max(d.restHours > 0 ? 3 : 0, (d.restHours / totalHours) * totalBarHeight)
+							? Math.max(d.restHours > 0 ? 3 : 0, (d.restHours / totalHours) * 100)
 							: 0;
 					const tooltipTitle =
 						totalHours > 0
@@ -566,12 +533,12 @@ function WorkHoursChart({
 								flex: scrollable ? '0 0 auto' : 1,
 								minWidth: scrollable ? 36 : 0,
 								width: scrollable ? 40 : undefined,
+								height: '100%',
 								display: 'flex',
 								flexDirection: 'column',
 								alignItems: 'center',
 								justifyContent: 'flex-end',
 								gap: 0.75,
-								height: barAreaHeight,
 							}}
 						>
 							<Tooltip title={tooltipTitle} placement="top" variant="soft">
@@ -580,7 +547,9 @@ function WorkHoursChart({
 									sx={{
 										width: '100%',
 										maxWidth: 48,
-										height: totalBarHeight,
+										height: `${totalBarPercent}%`,
+										maxHeight: 'calc(100% - 28px)',
+										minHeight: totalHours > 0 ? 8 : 4,
 										display: 'flex',
 										flexDirection: 'column',
 										justifyContent: 'flex-end',
@@ -596,7 +565,7 @@ function WorkHoursChart({
 										<Box
 											sx={{
 												width: '100%',
-												height: restHeight,
+												height: `${restHeight}%`,
 												background: REST_BAR_GRADIENT,
 												borderRadius:
 													workHeight > 0 ? '8px 8px 0 0' : '8px',
@@ -607,7 +576,7 @@ function WorkHoursChart({
 										<Box
 											sx={{
 												width: '100%',
-												height: workHeight,
+												height: `${workHeight}%`,
 												borderRadius:
 													restHeight > 0 ? '0 0 8px 8px' : '8px',
 												background: 'var(--krona-accent-gradient)',
@@ -648,7 +617,6 @@ function WorkHoursChart({
 
 export default function App() {
 	const { active: vacationActive, loading: vacationLoading } = useVacationMode();
-	const { last7Days, sessions: pomodoroWorkSessions } = usePomodoroStats();
 	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
 	const [metricsCache, setMetricsCache] = React.useState<
 		Partial<Record<PeriodKey, PerformanceMetrics>>
@@ -660,16 +628,12 @@ export default function App() {
 	const metricsCacheRef = React.useRef(metricsCache);
 	const loadIdRef = React.useRef<Partial<Record<PeriodKey, number>>>({});
 	const inFlightRef = React.useRef<Partial<Record<PeriodKey, boolean>>>({});
-	const last7DaysRef = React.useRef(last7Days);
-	const pomodoroWorkSessionsRef = React.useRef(pomodoroWorkSessions);
 	const vacationActiveRef = React.useRef(vacationActive);
 
 	React.useLayoutEffect(() => {
 		metricsCacheRef.current = metricsCache;
-		last7DaysRef.current = last7Days;
-		pomodoroWorkSessionsRef.current = pomodoroWorkSessions;
 		vacationActiveRef.current = vacationActive;
-	}, [metricsCache, last7Days, pomodoroWorkSessions, vacationActive]);
+	}, [metricsCache, vacationActive]);
 
 	const periods = [
 		{ key: 'week' as const, label: 'Last week' },
@@ -697,8 +661,6 @@ export default function App() {
 			try {
 				const result = await fetchMetricsForPeriod(period, {
 					vacationActive: vacationActiveRef.current,
-					last7Days: last7DaysRef.current,
-					pomodoroWorkSessions: pomodoroWorkSessionsRef.current,
 				});
 				if (loadId !== loadIdRef.current[period]) return;
 				setMetricsCache((prev) => ({ ...prev, [period]: result }));
@@ -820,21 +782,32 @@ export default function App() {
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 2,
-								overflowY: 'auto',
+								overflow: 'hidden',
 							}}
 						>
 							<VacationModeBanner />
-							{showSkeleton ? (
-								<PerformanceChartSkeleton barCount={chartBarCount(selectedPeriod)} />
-							) : (
-								<WorkHoursChart
-									days={chartDays}
-									periodLabel={
-										periods.find((p) => p.key === selectedPeriod)?.label ?? ''
-									}
-									scrollable={selectedPeriod === 'quarter'}
-								/>
-							)}
+							<Box
+								sx={{
+									flex: '1 1 0',
+									minHeight: 0,
+									display: 'flex',
+									flexDirection: 'column',
+								}}
+							>
+								{showSkeleton ? (
+									<PerformanceChartSkeleton
+										barCount={chartBarCount(selectedPeriod)}
+									/>
+								) : (
+									<WorkHoursChart
+										days={chartDays}
+										periodLabel={
+											periods.find((p) => p.key === selectedPeriod)?.label ?? ''
+										}
+										scrollable={selectedPeriod === 'quarter'}
+									/>
+								)}
+							</Box>
 
 							<Box
 								sx={{
@@ -844,8 +817,12 @@ export default function App() {
 										sm: 'repeat(2, 1fr)',
 										lg: 'repeat(3, 1fr)',
 									},
+									gridTemplateRows: {
+										lg: 'repeat(2, 1fr)',
+									},
+									gridAutoRows: '1fr',
 									gap: 2,
-									flex: '0 0 auto',
+									flex: '1 1 0',
 									minHeight: 0,
 								}}
 							>
@@ -859,7 +836,9 @@ export default function App() {
 												...kronaWidgetCardSx,
 												p: 2.5,
 												height: '100%',
-												minHeight: 120,
+												minHeight: 0,
+												display: 'flex',
+												flexDirection: 'column',
 											}}
 										>
 											<Skeleton
@@ -918,7 +897,12 @@ export default function App() {
 								].map((card) => (
 									<Sheet
 										key={card.label}
-										sx={{ ...kronaWidgetCardSx, p: 2.5, height: '100%' }}
+										sx={{
+											...kronaWidgetCardSx,
+											p: 2.5,
+											height: '100%',
+											minHeight: 0,
+										}}
 									>
 										<Typography
 											level="body-sm"
@@ -952,16 +936,16 @@ export default function App() {
 										...kronaWidgetCardSx,
 										p: 2.5,
 										height: '100%',
+										minHeight: 0,
 										display: 'flex',
 										flexDirection: 'column',
-										minHeight: 120,
 									}}
 								>
 									<Typography
 										level="body-sm"
 										sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
 									>
-										Time by task
+										Top tasks
 									</Typography>
 									{metrics.taskBreakdown.length === 0 ? (
 										<Typography
@@ -971,16 +955,8 @@ export default function App() {
 											No task time yet
 										</Typography>
 									) : (
-										<Box
-											sx={{
-												mt: 1,
-												display: 'flex',
-												flexDirection: 'column',
-												gap: 0.75,
-												flex: 1,
-												minHeight: 0,
-												overflowY: 'auto',
-											}}
+										<DashboardWidgetScrollArea
+											sx={{ ...kronaWidgetListScrollSx, mt: 1, gap: 0.75 }}
 										>
 											{metrics.taskBreakdown.map((task) => (
 												<Box
@@ -1016,7 +992,7 @@ export default function App() {
 													</Typography>
 												</Box>
 											))}
-										</Box>
+										</DashboardWidgetScrollArea>
 									)}
 								</Sheet>
 									</>

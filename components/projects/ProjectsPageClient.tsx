@@ -3339,9 +3339,10 @@ function TaskItem({
 					sx={{
 						flex: 1,
 						display: 'flex',
-						alignItems: 'center',
+						flexDirection: 'column',
+						justifyContent: 'center',
 						minWidth: 0,
-						gap: 0.75,
+						gap: 0.25,
 					}}
 				>
 					<Typography
@@ -3356,7 +3357,6 @@ function TaskItem({
 							sx={{
 								display: 'flex',
 								alignItems: 'center',
-								alignSelf: 'center',
 								gap: 0.5,
 								flexShrink: 0,
 								color: 'rgba(255,255,255,0.64)',

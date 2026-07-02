@@ -109,8 +109,8 @@ export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => 
 
 /** Task name in projects list — wraps to a second line instead of truncating. */
 export const kronaTaskListItemNameSx: SxProps = {
-	flex: '1 1 auto',
 	minWidth: 0,
+	width: '100%',
 	userSelect: 'text',
 	color: '#fff',
 	whiteSpace: 'normal',

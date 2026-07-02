@@ -135,7 +135,19 @@ type TaskOption = {
 	projectId: string | null;
 	projectName: string | null;
 	isDone: boolean;
+	createdAt: string;
 };
+
+function taskMatchesQuery(task: TaskOption, query: string): boolean {
+	const q = query.trim().toLowerCase();
+	if (!q) return true;
+	const label = taskOptionLabel(task).toLowerCase();
+	return (
+		label.includes(q) ||
+		task.name.toLowerCase().includes(q) ||
+		(task.projectName?.toLowerCase().includes(q) ?? false)
+	);
+}
 
 const emptyForm = {
 	challenge_type: 'tasks' as ChallengeType,
@@ -174,6 +186,8 @@ export default function ChallengesApp() {
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
+	const [taskSearchOpen, setTaskSearchOpen] = React.useState(false);
+	const taskSearchRef = React.useRef<HTMLDivElement>(null);
 
 	const loadTasksForPicker = React.useCallback(async () => {
 		setTasksLoading(true);
@@ -187,9 +201,9 @@ export default function ChallengesApp() {
 
 			const { data, error } = await supabase
 				.from('tasks')
-				.select('id, name, status, project_id, projects(name)')
+				.select('id, name, status, project_id, created_at, projects(name)')
 				.eq('user_id', user.id)
-				.order('name');
+				.order('created_at', { ascending: false });
 
 			if (error) {
 				console.warn('[challenges] task picker load failed', error.message);
@@ -205,14 +219,8 @@ export default function ChallengesApp() {
 						? String((row.projects as { name: string }).name)
 						: null,
 				isDone: row.status === 'done',
+				createdAt: String(row.created_at ?? ''),
 			}));
-
-			next.sort((a, b) => {
-				const projectA = (a.projectName ?? 'Unassigned').toLowerCase();
-				const projectB = (b.projectName ?? 'Unassigned').toLowerCase();
-				if (projectA !== projectB) return projectA.localeCompare(projectB);
-				return a.name.localeCompare(b.name);
-			});
 
 			setTasks(next);
 		} finally {
@@ -236,6 +244,17 @@ export default function ChallengesApp() {
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 		return () => window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 	}, [loadTasksForPicker]);
+
+	React.useEffect(() => {
+		if (!taskSearchOpen) return;
+		const onPointerDown = (event: MouseEvent) => {
+			if (!taskSearchRef.current?.contains(event.target as Node)) {
+				setTaskSearchOpen(false);
+			}
+		};
+		document.addEventListener('mousedown', onPointerDown);
+		return () => document.removeEventListener('mousedown', onPointerDown);
+	}, [taskSearchOpen]);
 
 	const todayKey = dayjs().format('YYYY-MM-DD');
 	const todayChallenges = getTodayChallenges(challenges, todayKey);
@@ -294,6 +313,7 @@ export default function ChallengesApp() {
 		setForm(emptyForm);
 		setFormError(null);
 		setTaskPickerSearch('');
+		setTaskSearchOpen(false);
 		setEditingChallenge(null);
 	};
 
@@ -677,19 +697,62 @@ export default function ChallengesApp() {
 	};
 
 	const filteredTasksForPicker = React.useMemo(() => {
-		const query = taskPickerSearch.trim().toLowerCase();
 		const selectedIds = new Set(form.task_ids);
-		const matchesSearch = (task: (typeof tasks)[number]) => {
-			if (!query) return true;
-			const label = taskOptionLabel(task).toLowerCase();
-			return label.includes(query) || task.name.toLowerCase().includes(query);
-		};
-		const filtered = query ? tasks.filter(matchesSearch) : tasks;
-		const selectedMissing = tasks.filter(
-			(task) => selectedIds.has(task.id) && !filtered.some((t) => t.id === task.id),
-		);
-		return [...selectedMissing, ...filtered];
-	}, [tasks, taskPickerSearch, form.task_ids]);
+		return tasks.filter((task) => !task.isDone || selectedIds.has(task.id));
+	}, [tasks, form.task_ids]);
+
+	const searchTaskMatches = React.useMemo(() => {
+		const query = taskPickerSearch.trim();
+		if (!query) return [];
+		return tasks.filter((task) => !task.isDone && taskMatchesQuery(task, query));
+	}, [tasks, taskPickerSearch]);
+
+	const selectableTaskCount = React.useMemo(
+		() => tasks.filter((task) => !task.isDone).length,
+		[tasks],
+	);
+
+	const toggleTaskInForm = React.useCallback((taskId: string) => {
+		setForm((prev) => ({
+			...prev,
+			task_ids: prev.task_ids.includes(taskId)
+				? prev.task_ids.filter((id) => id !== taskId)
+				: [...prev.task_ids, taskId],
+		}));
+	}, []);
+
+	const renderTaskPickerRow = (task: TaskOption, checked: boolean) => (
+		<>
+			<Box
+				aria-hidden
+				sx={{
+					width: 18,
+					height: 18,
+					flexShrink: 0,
+					borderRadius: '4px',
+					border: '1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
+					background: checked ? 'var(--krona-accent-gradient)' : 'transparent',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					pointerEvents: 'none',
+				}}
+			>
+				{checked ? <Check size={12} strokeWidth={3} color="#fff" /> : null}
+			</Box>
+			<Typography
+				level="body-sm"
+				sx={{
+					color: 'var(--krona-text)',
+					minWidth: 0,
+					flex: 1,
+					textAlign: 'left',
+				}}
+			>
+				{taskOptionLabel(task)}
+			</Typography>
+		</>
+	);
 
 	const renderRewardPanel = () => (
 		<Box
@@ -1104,17 +1167,75 @@ export default function ChallengesApp() {
 
 					{form.challenge_type === 'tasks' ? (
 						<Box sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
-							<FormControl sx={{ mb: 1 }}>
+							<FormControl sx={{ mb: 1, position: 'relative' }} ref={taskSearchRef}>
 								<FormLabel>Search tasks</FormLabel>
 								<Input
 									placeholder={kronaPlaceholders.search.tasks}
 									value={taskPickerSearch}
-									onChange={(e) => setTaskPickerSearch(e.target.value)}
+									onChange={(e) => {
+										setTaskPickerSearch(e.target.value);
+										setTaskSearchOpen(true);
+									}}
+									onFocus={() => {
+										if (taskPickerSearch.trim()) setTaskSearchOpen(true);
+									}}
 									onMouseDown={(e) => e.stopPropagation()}
 									onClick={(e) => e.stopPropagation()}
 									onKeyDown={(e) => e.stopPropagation()}
 									sx={kronaInputSx}
 								/>
+								{taskSearchOpen && taskPickerSearch.trim() ? (
+									<Box
+										sx={{
+											...challengeTaskListboxSx,
+											position: 'absolute',
+											top: '100%',
+											left: 0,
+											right: 0,
+											mt: 0.5,
+											zIndex: CHALLENGE_SELECT_LISTBOX_Z_INDEX + 1,
+										}}
+									>
+										{searchTaskMatches.length === 0 ? (
+											<Typography
+												level="body-sm"
+												sx={{
+													color: 'var(--krona-text-muted)',
+													px: 1.5,
+													py: 1.25,
+												}}
+											>
+												No tasks match your search.
+											</Typography>
+										) : (
+											searchTaskMatches.map((task) => {
+												const checked = form.task_ids.includes(task.id);
+												return (
+													<Box
+														key={task.id}
+														component="button"
+														type="button"
+														onMouseDown={(e) => e.preventDefault()}
+														onClick={() => toggleTaskInForm(task.id)}
+														sx={{
+															...kronaMenuItemSx,
+															display: 'flex',
+															alignItems: 'center',
+															gap: 1.25,
+															py: 1,
+															width: '100%',
+															border: 'none',
+															cursor: 'pointer',
+															textAlign: 'left',
+														}}
+													>
+														{renderTaskPickerRow(task, checked)}
+													</Box>
+												);
+											})
+										)}
+									</Box>
+								) : null}
 							</FormControl>
 							<FormControl>
 								<FormLabel>Tasks to complete</FormLabel>
@@ -1157,51 +1278,20 @@ export default function ChallengesApp() {
 												py: 1,
 											}}
 										>
-											<Box
-												aria-hidden
-												sx={{
-													width: 18,
-													height: 18,
-													flexShrink: 0,
-													borderRadius: '4px',
-													border:
-														'1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
-													background: checked
-														? 'var(--krona-accent-gradient)'
-														: 'transparent',
-													display: 'flex',
-													alignItems: 'center',
-													justifyContent: 'center',
-													pointerEvents: 'none',
-												}}
-											>
-												{checked ? (
-													<Check size={12} strokeWidth={3} color="#fff" />
-												) : null}
-											</Box>
-											<Typography
-												level="body-sm"
-												sx={{
-													color: 'var(--krona-text)',
-													minWidth: 0,
-													flex: 1,
-												}}
-											>
-												{taskOptionLabel(task)}
-											</Typography>
+											{renderTaskPickerRow(task, checked)}
 										</Option>
 									);
 								})}
 							</Select>
-							{taskPickerSearch.trim() && filteredTasksForPicker.length === 0 ? (
-								<FormHelperText>No tasks match your search.</FormHelperText>
-							) : tasksLoading ? (
+							{tasksLoading ? (
 								<FormHelperText>Loading tasks…</FormHelperText>
 							) : tasks.length === 0 ? (
 								<FormHelperText>No tasks yet. Create tasks in Projects first.</FormHelperText>
+							) : selectableTaskCount === 0 ? (
+								<FormHelperText>No pending tasks. Reopen completed tasks in Projects to add them.</FormHelperText>
 							) : (
 								<FormHelperText>
-									{tasks.length} task{tasks.length === 1 ? '' : 's'} available — pick
+									{selectableTaskCount} task{selectableTaskCount === 1 ? '' : 's'} available — pick
 									which ones count toward this challenge.
 								</FormHelperText>
 							)}

@@ -310,6 +310,109 @@ export function dailyWorkRowsFromSessionTotals(
 	}));
 }
 
+export type TaskBreakdownEntry = {
+	taskId: string;
+	name: string;
+	seconds: number;
+};
+
+/** Aggregate work seconds per task for a range; paginates past the default row cap. */
+export async function fetchTopTasksInRange(
+	userId: string,
+	startIso: string,
+	limit = 3,
+): Promise<TaskBreakdownEntry[]> {
+	const startMs = new Date(startIso).getTime();
+	const prefetchStartIso = new Date(startMs - 24 * 60 * 60 * 1000).toISOString();
+	const pageSize = 1000;
+	let offset = 0;
+	const byTask = new Map<string, { name: string; seconds: number }>();
+
+	while (true) {
+		const { data, error } = await supabase
+			.from('sessions')
+			.select('task_id, duration_seconds, started_at, tasks(name)')
+			.eq('user_id', userId)
+			.eq('session_kind', 'work')
+			.not('task_id', 'is', null)
+			.gte('started_at', prefetchStartIso)
+			.range(offset, offset + pageSize - 1);
+
+		if (error) {
+			console.warn('[sessionSync] top tasks query failed:', error.message);
+			break;
+		}
+		if (!data?.length) break;
+
+		for (const row of data) {
+			const taskId = row.task_id as string;
+			if (!taskId) continue;
+			const completedAt = sessionCompletedAt({
+				started_at: row.started_at,
+				duration_seconds: Number(row.duration_seconds || 0),
+				session_kind: 'work',
+			});
+			if (!sessionCompletedAfterMs(completedAt.getTime(), startMs)) continue;
+
+			const linked = row.tasks as { name?: string } | { name?: string }[] | null;
+			const taskName = Array.isArray(linked) ? linked[0]?.name : linked?.name;
+			const existing = byTask.get(taskId) ?? {
+				name: taskName || 'Task',
+				seconds: 0,
+			};
+			existing.seconds += Number(row.duration_seconds || 0);
+			if (taskName) existing.name = taskName;
+			byTask.set(taskId, existing);
+		}
+
+		if (data.length < pageSize) break;
+		offset += pageSize;
+	}
+
+	return [...byTask.entries()]
+		.map(([taskId, entry]) => ({
+			taskId,
+			name: entry.name,
+			seconds: entry.seconds,
+		}))
+		.sort((a, b) => b.seconds - a.seconds)
+		.slice(0, limit);
+}
+
+/** Top tasks for a period from the same session rows used for work/rest totals. */
+export async function buildTopTasksFromSessionRows(
+	userId: string,
+	sessionRows: SessionRow[],
+	limit = 15,
+): Promise<TaskBreakdownEntry[]> {
+	const byTask = new Map<string, number>();
+	for (const row of sessionRows) {
+		if (row.session_kind !== 'work' || !row.task_id) continue;
+		const taskId = row.task_id;
+		byTask.set(taskId, (byTask.get(taskId) ?? 0) + Number(row.duration_seconds || 0));
+	}
+
+	const sorted = [...byTask.entries()]
+		.sort((a, b) => b[1] - a[1])
+		.slice(0, limit);
+	if (sorted.length === 0) return [];
+
+	const taskIds = sorted.map(([taskId]) => taskId);
+	const { data: tasks } = await supabase
+		.from('tasks')
+		.select('id, name')
+		.eq('user_id', userId)
+		.in('id', taskIds);
+
+	const nameById = new Map((tasks ?? []).map((task) => [task.id as string, task.name as string]));
+
+	return sorted.map(([taskId, seconds]) => ({
+		taskId,
+		name: nameById.get(taskId) || 'Task',
+		seconds,
+	}));
+}
+
 /** Local timer history + Supabase sessions for analytics (same source as homepage widgets). */
 export async function fetchMergedSessionsInRange(
 	userId: string,
@@ -335,20 +438,41 @@ export async function fetchMergedSessionsInRange(
 	const startMs = new Date(startIso).getTime();
 	// Include sessions that may have started before the range but finished within it.
 	const prefetchStartIso = new Date(startMs - 24 * 60 * 60 * 1000).toISOString();
+	const pageSize = 1000;
+	let offset = 0;
+	const dbRows: SessionRow[] = [];
 
-	const { data: sessionRows, error } = await supabase
-		.from('sessions')
-		.select('duration_seconds,session_kind,started_at,task_id')
-		.eq('user_id', userId)
-		.gte('started_at', prefetchStartIso);
+	while (true) {
+		const { data: sessionRows, error } = await supabase
+			.from('sessions')
+			.select('duration_seconds,session_kind,started_at,task_id')
+			.eq('user_id', userId)
+			.gte('started_at', prefetchStartIso)
+			.range(offset, offset + pageSize - 1);
 
-	if (error) {
-		console.warn('[sessionSync] sessions query failed:', error.message);
+		if (error) {
+			console.warn('[sessionSync] sessions query failed:', error.message);
+			break;
+		}
+		if (!sessionRows?.length) break;
+
+		for (const row of sessionRows) {
+			if (
+				!sessionCompletedAfterMs(sessionCompletedAt(row).getTime(), startMs)
+			) {
+				continue;
+			}
+			dbRows.push({
+				duration_seconds: Number(row.duration_seconds || 0),
+				session_kind: row.session_kind as 'work' | 'rest',
+				started_at: row.started_at,
+				task_id: row.task_id ?? null,
+			});
+		}
+
+		if (sessionRows.length < pageSize) break;
+		offset += pageSize;
 	}
-
-	const dbRows = (sessionRows ?? []).filter((row) =>
-		sessionCompletedAfterMs(sessionCompletedAt(row).getTime(), startMs),
-	);
 
 	return mergeSessionRows(localSessionsInRange(startIso), dbRows);
 }
