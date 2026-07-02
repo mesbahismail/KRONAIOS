@@ -4,6 +4,7 @@ import {
 	fetchUserAccessContextForUser,
 	userHasAppAccess,
 } from '@/lib/access';
+import { attachRefreshedAccessCache } from '@/lib/accessCacheResponse';
 import { syncSubscriptionFromLemonSqueezy } from '@/lib/lemonsqueezySync';
 import { getAccessBlockReason } from '@/lib/subscription';
 import { createClient } from '@/utils/supabase/server';
@@ -37,10 +38,12 @@ export async function GET() {
 
 	const blockReason = getAccessBlockReason(access.subscription);
 
-	return NextResponse.json({
+	const response = NextResponse.json({
 		hasAccess: userHasAppAccess(access),
 		role: access.role,
 		admin: userIsAdmin({ email: access.email, role: access.role }),
 		blockReason: blockReason === 'none' ? null : blockReason,
 	});
+	await attachRefreshedAccessCache(response, user.id, access);
+	return response;
 }

@@ -37,21 +37,25 @@ export default function SubscribeLockedActions({
 	const handleRefresh = async () => {
 		setRefreshing(true);
 		try {
-			await fetch('/api/subscription/sync', {
+			const syncRes = await fetch('/api/subscription/sync', {
 				method: 'POST',
 				credentials: 'same-origin',
 			});
+			const syncData = (await syncRes.json()) as {
+				hasAccess?: boolean;
+				synced?: boolean;
+				syncConfigured?: boolean;
+			};
 			const next = await loadDetails();
 			setDetails(next);
-			const statusRes = await fetch('/api/subscription/status', {
-				cache: 'no-store',
-				credentials: 'same-origin',
-			});
-			if (statusRes.ok) {
-				const status = (await statusRes.json()) as { hasAccess?: boolean };
-				if (status.hasAccess) {
-					window.location.href = '/';
-				}
+			if (syncData.hasAccess) {
+				window.location.href = '/';
+				return;
+			}
+			if (syncData.syncConfigured === false) {
+				console.warn(
+					'[subscribe] Lemon Squeezy API is not configured on this deployment',
+				);
 			}
 		} finally {
 			setRefreshing(false);

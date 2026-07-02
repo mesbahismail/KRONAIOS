@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import SubscribeLockedActions from '@/components/subscribe/SubscribeLockedActions';
@@ -22,6 +23,11 @@ import {
 	userHasAppAccess,
 } from '@/lib/access';
 import { syncSubscriptionFromLemonSqueezy } from '@/lib/lemonsqueezySync';
+import {
+	applyAccessCacheCookie,
+	PROFILE_COMPLETE_COOKIE,
+	readProfileCompleteCookie,
+} from '@/lib/middlewareAccessCache';
 import { createClient } from '@/utils/supabase/server';
 
 function lockedCopy(
@@ -119,6 +125,18 @@ export default async function SubscribePage({
 		userIsAdmin({ email: refreshedAccess.email, role: refreshedAccess.role }) ||
 		userHasAppAccess(refreshedAccess)
 	) {
+		const cookieStore = await cookies();
+		applyAccessCacheCookie(cookieStore, user.id, {
+			hasAccess: true,
+			isAdmin: userIsAdmin({
+				email: refreshedAccess.email,
+				role: refreshedAccess.role,
+			}),
+			profileComplete: readProfileCompleteCookie(
+				cookieStore.get(PROFILE_COMPLETE_COOKIE)?.value,
+				user.id,
+			),
+		});
 		redirect('/');
 	}
 

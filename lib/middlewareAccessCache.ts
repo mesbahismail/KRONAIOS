@@ -1,10 +1,57 @@
 /** Short-lived access cache to avoid DB lookups on every navigation (middleware). */
 
+import type { NextResponse } from 'next/server';
+import type { ResponseCookies } from 'next/dist/compiled/@edge-runtime/cookies';
+
 export const ACCESS_CACHE_COOKIE = 'krona_access_ctx';
 export const PROFILE_COMPLETE_COOKIE = 'krona_profile_complete';
 
 /** Cache TTL for subscription/access flags (ms). */
 export const ACCESS_CACHE_TTL_MS = 2 * 60 * 1000;
+
+export const ACCESS_CACHE_MAX_AGE_SEC = Math.ceil(ACCESS_CACHE_TTL_MS / 1000);
+
+export type AccessCacheFlags = {
+	hasAccess: boolean;
+	isAdmin: boolean;
+	profileComplete: boolean;
+};
+
+export function accessCacheCookieOptions() {
+	return {
+		httpOnly: true,
+		sameSite: 'lax' as const,
+		path: '/',
+		maxAge: ACCESS_CACHE_MAX_AGE_SEC,
+	};
+}
+
+export function buildAccessCacheValue(
+	userId: string,
+	flags: AccessCacheFlags,
+): string {
+	return encodeAccessCache({ uid: userId, ...flags });
+}
+
+export function applyAccessCacheCookie(
+	cookies: Pick<ResponseCookies, 'set'>,
+	userId: string,
+	flags: AccessCacheFlags,
+) {
+	cookies.set(
+		ACCESS_CACHE_COOKIE,
+		buildAccessCacheValue(userId, flags),
+		accessCacheCookieOptions(),
+	);
+}
+
+export function applyAccessCacheToResponse(
+	response: NextResponse,
+	userId: string,
+	flags: AccessCacheFlags,
+) {
+	applyAccessCacheCookie(response.cookies, userId, flags);
+}
 
 export type AccessCachePayload = {
 	uid: string;

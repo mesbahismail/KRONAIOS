@@ -6,13 +6,12 @@ import {
 } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
 import {
-	ACCESS_CACHE_COOKIE,
-	ACCESS_CACHE_TTL_MS,
-	decodeAccessCache,
-	encodeAccessCache,
+	applyAccessCacheCookie,
 	encodeProfileCompleteCookie,
 	PROFILE_COMPLETE_COOKIE,
 	readProfileCompleteCookie,
+	ACCESS_CACHE_COOKIE,
+	decodeAccessCache,
 } from '@/lib/middlewareAccessCache';
 import { hasBirthday } from '@/lib/profileBirthday';
 import { getAccessBlockReason, isPostCheckoutReturn } from '@/lib/subscription';
@@ -41,12 +40,7 @@ function attachAccessCacheCookies(
 	userId: string,
 	flags: { hasAccess: boolean; isAdmin: boolean; profileComplete: boolean },
 ) {
-	response.cookies.set(ACCESS_CACHE_COOKIE, encodeAccessCache({ uid: userId, ...flags }), {
-		httpOnly: true,
-		sameSite: 'lax',
-		path: '/',
-		maxAge: Math.ceil(ACCESS_CACHE_TTL_MS / 1000),
-	});
+	applyAccessCacheCookie(response.cookies, userId, flags);
 	if (flags.profileComplete) {
 		response.cookies.set(PROFILE_COMPLETE_COOKIE, encodeProfileCompleteCookie(userId), {
 			httpOnly: true,
@@ -128,6 +122,10 @@ export async function updateSession(request: NextRequest) {
 		} = await supabase.auth.getUser();
 
 		const pathname = request.nextUrl.pathname;
+		const postCheckoutReturn = isPostCheckoutReturn(
+			pathname,
+			request.nextUrl.search,
+		);
 
 		// Supabase may redirect to Site URL (/) with ?code= when callback path is misconfigured.
 		if (
@@ -175,8 +173,10 @@ export async function updateSession(request: NextRequest) {
 				request.cookies.get(PROFILE_COMPLETE_COOKIE)?.value,
 				user.id,
 			);
+			const skipAccessCache =
+				pathname.startsWith('/subscribe') || postCheckoutReturn;
 
-			if (cachedAccess && cachedAccess.uid === user.id) {
+			if (!skipAccessCache && cachedAccess && cachedAccess.uid === user.id) {
 				hasAccess = cachedAccess.hasAccess;
 				isAdmin = cachedAccess.isAdmin;
 				profileComplete = cachedAccess.profileComplete || cachedProfileComplete;
@@ -218,11 +218,6 @@ export async function updateSession(request: NextRequest) {
 			pathname.startsWith('/settings') &&
 			(request.nextUrl.searchParams.get('tab') === 'subscription' ||
 				request.nextUrl.searchParams.get('tab') === 'plans');
-
-		const postCheckoutReturn = isPostCheckoutReturn(
-			pathname,
-			request.nextUrl.search,
-		);
 
 		// Admins skip subscribe, profile, and post-checkout flows entirely.
 		if (user && isAdmin) {

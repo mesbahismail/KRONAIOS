@@ -49,7 +49,13 @@ export type LemonSubscriptionDetails = {
 };
 
 async function listAccessibleSubscriptions(email: string) {
-	if (!isLemonSqueezyApiConfigured() || !ensureLemonSqueezySdk()) {
+	if (!isLemonSqueezyApiConfigured()) {
+		console.warn(
+			'[lemonsqueezy sync] LEMONSQUEEZY_API_KEY or LEMONSQUEEZY_STORE_ID is not set',
+		);
+		return null;
+	}
+	if (!ensureLemonSqueezySdk()) {
 		return null;
 	}
 
@@ -60,7 +66,11 @@ async function listAccessibleSubscriptions(email: string) {
 		filter: { storeId, userEmail: email.trim() },
 	});
 
-	if (error || !data?.data?.length) return null;
+	if (error) {
+		console.error('[lemonsqueezy sync] listSubscriptions failed:', error.message);
+		return null;
+	}
+	if (!data?.data?.length) return null;
 
 	const candidates = (data.data as LemonSubscriptionResource[]).filter((sub) =>
 		ACCESSIBLE_LEMON_STATUSES.has(sub.attributes?.status ?? ''),
