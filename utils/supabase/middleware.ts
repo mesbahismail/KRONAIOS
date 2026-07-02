@@ -14,7 +14,12 @@ import {
 	decodeAccessCache,
 } from '@/lib/middlewareAccessCache';
 import { hasBirthday } from '@/lib/profileBirthday';
-import { getAccessBlockReason, isPostCheckoutReturn } from '@/lib/subscription';
+import {
+	DASHBOARD_UPGRADE_SUCCESS_URL,
+	getAccessBlockReason,
+	isBillingSuccessPath,
+	isPostCheckoutReturn,
+} from '@/lib/subscription';
 import {
 	isPremiumAppPath,
 	premiumFeatureKeyFromPath,
@@ -72,6 +77,7 @@ const PUBLIC_PATH_PREFIXES = [
 
 const SUBSCRIPTION_EXEMPT_PREFIXES = [
 	'/subscribe',
+	'/billing',
 	'/complete-profile',
 	'/signin',
 	'/auth',
@@ -174,7 +180,9 @@ export async function updateSession(request: NextRequest) {
 				user.id,
 			);
 			const skipAccessCache =
-				pathname.startsWith('/subscribe') || postCheckoutReturn;
+				pathname.startsWith('/subscribe') ||
+				isBillingSuccessPath(pathname) ||
+				postCheckoutReturn;
 
 			if (!skipAccessCache && cachedAccess && cachedAccess.uid === user.id) {
 				hasAccess = cachedAccess.hasAccess;
@@ -246,7 +254,7 @@ export async function updateSession(request: NextRequest) {
 		// Subscribed users should not sit on the post-checkout URL.
 		if (user && postCheckoutReturn && hasAccess) {
 			const redirect = NextResponse.redirect(
-				new URL('/', request.nextUrl.origin),
+				new URL(DASHBOARD_UPGRADE_SUCCESS_URL, request.nextUrl.origin),
 			);
 			copyCookies(supabaseResponse, redirect);
 			return redirect;
@@ -270,6 +278,7 @@ export async function updateSession(request: NextRequest) {
 					'/signin',
 					'/auth',
 					'/subscribe',
+					'/billing',
 				]);
 
 				if (!birthdayMissing) {

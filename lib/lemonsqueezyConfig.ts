@@ -43,16 +43,27 @@ export function lemonSqueezyVariantIdLooksLikeBuySlug(): boolean {
 	);
 }
 
-export function getAppOrigin(): string {
+function normalizePublicOrigin(raw: string): string {
+	const normalized = raw.replace(/\/+$/, '');
+	return normalized.includes('http') ? normalized : `https://${normalized}`;
+}
+
+/** Public app origin for checkout redirects and customer-facing links. */
+export function getPublicAppUrl(): string {
+	const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+	if (appUrl) return normalizePublicOrigin(appUrl);
+
 	const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-	if (site) {
-		return site.replace(/\/+$/, '').includes('http')
-			? site.replace(/\/+$/, '')
-			: `https://${site.replace(/\/+$/, '')}`;
-	}
+	if (site) return normalizePublicOrigin(site);
+
 	const vercel = process.env.VERCEL_URL?.trim();
 	if (vercel) return `https://${vercel.replace(/\/+$/, '')}`;
+
 	return 'http://localhost:3000';
+}
+
+export function getAppOrigin(): string {
+	return getPublicAppUrl();
 }
 
 export function isLemonSqueezyApiConfigured(): boolean {

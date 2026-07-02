@@ -129,19 +129,36 @@ export function mapLemonSubscriptionStatus(
 	}
 }
 
-import { LEMON_CHECKOUT_BUY_SLUG } from '@/lib/lemonsqueezyConfig';
+import { getPublicAppUrl, LEMON_CHECKOUT_BUY_SLUG } from '@/lib/lemonsqueezyConfig';
 
 export const DEFAULT_CHECKOUT_URL = `https://krona.lemonsqueezy.com/checkout/buy/${LEMON_CHECKOUT_BUY_SLUG}`;
 
-/** Query flag used after Lemon Squeezy redirect while the webhook activates access. */
+/** Lemon Squeezy redirect target after checkout. */
+export const BILLING_SUCCESS_PATH = '/billing/success';
+
+/** Legacy query flag on `/` (redirects to billing success). */
 export const POST_CHECKOUT_QUERY = 'checkout=success';
 
-export function getPostCheckoutRedirectUrl(appOrigin: string): string {
-	return new URL(`/?${POST_CHECKOUT_QUERY}`, appOrigin).toString();
+export const DASHBOARD_UPGRADE_SUCCESS_URL = '/dashboard?upgrade=success';
+
+export function getPostCheckoutRedirectUrl(appOrigin?: string): string {
+	const origin = appOrigin ?? getPublicAppUrl();
+	return new URL(BILLING_SUCCESS_PATH, origin).toString();
+}
+
+export function isBillingSuccessPath(pathname: string): boolean {
+	return (
+		pathname === BILLING_SUCCESS_PATH ||
+		pathname.startsWith(`${BILLING_SUCCESS_PATH}/`)
+	);
 }
 
 export function isPostCheckoutReturn(pathname: string, search: string): boolean {
-	return pathname === '/' && new URLSearchParams(search).get('checkout') === 'success';
+	if (isBillingSuccessPath(pathname)) return true;
+	return (
+		pathname === '/' &&
+		new URLSearchParams(search).get('checkout') === 'success'
+	);
 }
 
 export function buildCheckoutUrl(options: {

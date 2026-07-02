@@ -1,8 +1,5 @@
-import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import DashboardHome from '@/components/dashboard/DashboardHome';
-import PostCheckoutActivator from '@/components/subscribe/PostCheckoutActivator';
-import { readRequestAccessFlags } from '@/lib/serverAccessFromRequest';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function HomePage({
@@ -11,6 +8,10 @@ export default async function HomePage({
 	searchParams: Promise<{ checkout?: string; code?: string; next?: string }>;
 }) {
 	const params = await searchParams;
+
+	if (params.checkout === 'success') {
+		redirect('/billing/success');
+	}
 
 	if (params.code) {
 		const qp = new URLSearchParams({ code: params.code });
@@ -24,28 +25,11 @@ export default async function HomePage({
 	} = await supabase.auth.getUser();
 
 	if (!user) {
-		if (params.checkout === 'success') {
-			redirect('/signin');
-		}
 		redirect('/landing');
-	}
-
-	const accessFlags = await readRequestAccessFlags();
-	const hasAccess = accessFlags?.hasAccess ?? false;
-	const isAdmin = accessFlags?.isAdmin ?? false;
-	const isPostCheckout = params.checkout === 'success';
-
-	if (isPostCheckout && (hasAccess || isAdmin)) {
-		redirect('/');
 	}
 
 	return (
 		<div className="flex min-h-[100dvh] w-full flex-col md:h-[100dvh] md:max-h-[100dvh] md:min-h-0 md:overflow-hidden">
-			{isPostCheckout && !hasAccess && !isAdmin ? (
-				<Suspense fallback={null}>
-					<PostCheckoutActivator />
-				</Suspense>
-			) : null}
 			<DashboardHome />
 		</div>
 	);

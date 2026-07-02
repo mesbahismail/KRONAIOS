@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DASHBOARD_UPGRADE_SUCCESS_URL } from '@/lib/subscription';
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_ATTEMPTS = 45;
@@ -31,23 +32,20 @@ async function syncSubscriptionAccess(): Promise<AccessStatus | 'unauthorized'> 
 	};
 }
 
-export default function PostCheckoutActivator() {
+export default function BillingSuccessActivator() {
 	const router = useRouter();
-	const searchParams = useSearchParams();
-	const isActivating = searchParams.get('checkout') === 'success';
-
-	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>('checking');
+	const [phase, setPhase] = useState<'checking' | 'waiting' | 'timedOut'>(
+		'checking',
+	);
 
 	const finishWithAccess = useCallback(() => {
-		router.replace('/');
+		router.replace(DASHBOARD_UPGRADE_SUCCESS_URL);
 		router.refresh();
 	}, [router]);
 
 	const handleTimedOut = useCallback(() => setPhase('timedOut'), []);
 
 	useEffect(() => {
-		if (!isActivating) return;
-
 		let cancelled = false;
 		let attempts = 0;
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,7 +57,7 @@ export default function PostCheckoutActivator() {
 			if (cancelled) return;
 
 			if (status === 'unauthorized') {
-				router.replace('/signin');
+				router.replace('/signin?next=/billing/success');
 				return;
 			}
 			if (status.hasAccess) {
@@ -73,7 +71,7 @@ export default function PostCheckoutActivator() {
 				return;
 			}
 
-			setPhase((p) => (p === 'checking' ? 'waiting' : p));
+			setPhase((current) => (current === 'checking' ? 'waiting' : current));
 			timer = setTimeout(poll, POLL_INTERVAL_MS);
 		}
 
@@ -85,40 +83,43 @@ export default function PostCheckoutActivator() {
 			cancelled = true;
 			if (timer) clearTimeout(timer);
 		};
-	}, [isActivating, finishWithAccess, handleTimedOut, router]);
-
-	if (!isActivating) return null;
+	}, [finishWithAccess, handleTimedOut, router]);
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 px-6 backdrop-blur-sm">
-			<div className="w-full max-w-md text-center">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					{phase === 'timedOut' ? 'Almost there' : 'Payment successful'}
-				</h1>
-				<p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-					{phase === 'timedOut'
-						? 'Your subscription is still syncing. Try again in a moment or use Refresh access on the subscribe page.'
-						: 'Thanks for subscribing. Opening your dashboard…'}
+		<div className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col justify-center px-6 py-12">
+			<h1 className="text-2xl font-semibold tracking-tight">
+				{phase === 'timedOut' ? 'Almost there' : 'Payment successful'}
+			</h1>
+			<p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+				{phase === 'timedOut'
+					? 'Your subscription is still syncing. You can wait a moment and try again, or go to your dashboard.'
+					: "Payment successful. We're activating your Krona Pro workspace."}
+			</p>
+
+			{phase !== 'timedOut' ? (
+				<p
+					className="mt-6 text-sm text-muted-foreground"
+					role="status"
+					aria-live="polite"
+				>
+					{phase === 'checking'
+						? 'Confirming your subscription…'
+						: "This can take a few seconds. Please don't close this page."}
 				</p>
+			) : null}
 
-				{phase !== 'timedOut' && (
-					<p className="mt-6 text-sm text-muted-foreground" role="status" aria-live="polite">
-						{phase === 'checking'
-							? 'Confirming your subscription…'
-							: 'Setting up your account…'}
-					</p>
-				)}
+			{phase === 'timedOut' ? (
+				<div className="mt-8 flex flex-col gap-3">
+					<Button className="w-full" onClick={() => router.refresh()}>
+						Check again
+					</Button>
+				</div>
+			) : null}
 
-				{phase === 'timedOut' && (
-					<div className="mt-8 flex flex-col gap-3">
-						<Button className="w-full" onClick={() => router.refresh()}>
-							Check again
-						</Button>
-						<Button asChild variant="outline" className="w-full">
-							<Link href="/subscribe">Back to subscribe</Link>
-						</Button>
-					</div>
-				)}
+			<div className="mt-8">
+				<Button asChild variant="outline" className="w-full" size="lg">
+					<Link href="/dashboard">Go to dashboard</Link>
+				</Button>
 			</div>
 		</div>
 	);
