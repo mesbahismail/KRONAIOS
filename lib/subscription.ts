@@ -40,6 +40,15 @@ export type AccessBlockReason =
 	| 'payment_required'
 	| 'subscription_ended';
 
+/** Cancelled while still in the free trial — no first payment; premium ends immediately. */
+export function isCancelledDuringTrial(
+	sub: SubscriptionAccessFields | null | undefined,
+	nowMs = Date.now(),
+): boolean {
+	if (!sub || sub.status !== 'cancelled') return false;
+	return periodStillValid(sub.trial_ends_at, nowMs);
+}
+
 /** Why a signed-in user cannot use the app (for subscribe page + middleware). */
 export function getAccessBlockReason(
 	sub: SubscriptionAccessFields | null | undefined,
@@ -73,6 +82,9 @@ export function getAccessBlockReason(
 	}
 
 	if (sub.status === 'cancelled') {
+		if (isCancelledDuringTrial(sub, nowMs)) {
+			return 'subscription_ended';
+		}
 		const periodEnd = sub.ends_at ?? sub.current_period_end;
 		if (!periodStillValid(periodEnd, nowMs)) {
 			return 'subscription_ended';

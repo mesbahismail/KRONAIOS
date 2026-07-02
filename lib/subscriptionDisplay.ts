@@ -1,4 +1,7 @@
-import type { SubscriptionStatus } from '@/lib/subscription';
+import {
+	isCancelledDuringTrial,
+	type SubscriptionStatus,
+} from '@/lib/subscription';
 
 export function subscriptionStatusLabel(status: SubscriptionStatus): string {
 	switch (status) {
@@ -54,7 +57,23 @@ export function resolveBillingDate(sub: {
 	current_period_end?: string | null;
 	ends_at?: string | null;
 }): { label: string; date: string | null } {
-	if (sub.status === 'cancelled' || sub.status === 'expired') {
+	if (sub.status === 'cancelled') {
+		if (
+			isCancelledDuringTrial({
+				status: sub.status,
+				trial_ends_at: sub.trial_ends_at ?? null,
+				current_period_end: sub.current_period_end ?? null,
+				ends_at: sub.ends_at ?? null,
+			})
+		) {
+			return { label: 'Trial cancelled', date: null };
+		}
+		return {
+			label: 'Access until',
+			date: sub.ends_at ?? sub.current_period_end ?? null,
+		};
+	}
+	if (sub.status === 'expired') {
 		return {
 			label: 'Access until',
 			date: sub.ends_at ?? sub.current_period_end ?? null,

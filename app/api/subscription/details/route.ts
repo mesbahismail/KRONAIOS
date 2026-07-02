@@ -136,6 +136,7 @@ export async function GET() {
 					day: 'numeric',
 				})
 			: '—',
+		trialEndsAt: sub?.trial_ends_at ?? null,
 		paymentMethod: formatPaymentMethodLabel({
 			cardBrand: lemonDetails?.cardBrand,
 			cardLastFour: lemonDetails?.cardLastFour,

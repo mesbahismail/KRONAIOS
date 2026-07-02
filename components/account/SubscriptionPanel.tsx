@@ -11,7 +11,10 @@ import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 } from '@/lib/kronaStyles';
-import type { SubscriptionStatus } from '@/lib/subscription';
+import {
+	isCancelledDuringTrial,
+	type SubscriptionStatus,
+} from '@/lib/subscription';
 import { subscriptionStatusChipColor } from '@/lib/subscriptionDisplay';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import { useStartCheckout } from '@/hooks/useStartCheckout';
@@ -24,6 +27,7 @@ type SubscriptionDetails = {
 	statusLabel: string;
 	nextPaymentLabel: string;
 	nextPaymentDateFormatted: string;
+	trialEndsAt: string | null;
 	paymentMethod: string;
 	portalUrl: string | null;
 	updatePaymentUrl: string | null;
@@ -131,6 +135,12 @@ export default function SubscriptionPanel() {
 
 	const status = details.status;
 	const isCancelled = status === 'cancelled';
+	const cancelledDuringTrial = isCancelledDuringTrial({
+		status,
+		trial_ends_at: details.trialEndsAt,
+		current_period_end: null,
+		ends_at: null,
+	});
 	const isExpired = status === 'expired';
 	const isInactive = status === 'inactive';
 	const isActiveLike = ['trialing', 'active', 'past_due', 'paused'].includes(
@@ -307,9 +317,11 @@ export default function SubscriptionPanel() {
 						sx={{ color: 'var(--krona-text-muted)', mb: 1.25 }}
 					>
 						{isCancelled
-							? details.nextPaymentDateFormatted !== '—'
-								? `Your subscription is cancelled. You still have access until ${details.nextPaymentDateFormatted}. Resubscribe to keep premium features after that.`
-								: 'Your subscription is cancelled. Resubscribe to restore premium access.'
+							? cancelledDuringTrial
+								? 'Your free trial was cancelled. Premium access has ended. Resubscribe to unlock routines, challenges, performance, and notes again.'
+								: details.nextPaymentDateFormatted !== '—'
+									? `Your subscription is cancelled. You still have access until ${details.nextPaymentDateFormatted}. Resubscribe to keep premium features after that.`
+									: 'Your subscription is cancelled. Resubscribe to restore premium access.'
 							: isExpired
 								? 'Your subscription has ended. Resubscribe to unlock premium features again.'
 								: 'Start your free trial to unlock routines, challenges, performance, and notes.'}
