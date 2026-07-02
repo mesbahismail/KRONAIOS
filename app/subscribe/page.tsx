@@ -3,10 +3,9 @@ import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import SubscribeLockedActions from '@/components/subscribe/SubscribeLockedActions';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { getAppOrigin } from '@/lib/lemonsqueezyConfig';
+import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
 import {
 	accessBlockReasonLabel,
-	buildCheckoutUrl,
 	getAccessBlockReason,
 	type AccessBlockReason,
 } from '@/lib/subscription';
@@ -22,6 +21,7 @@ import {
 	fetchUserAccessContextForUser,
 	userHasAppAccess,
 } from '@/lib/access';
+import { syncSubscriptionFromLemonSqueezy } from '@/lib/lemonsqueezySync';
 import { createClient } from '@/utils/supabase/server';
 
 function lockedCopy(
@@ -102,8 +102,22 @@ export default async function SubscribePage({
 	const access = await fetchUserAccessContextForUser(supabase, user);
 
 	if (
-		userIsAdmin({ email: access.email, role: access.role }) ||
-		userHasAppAccess(access)
+		!userIsAdmin({ email: access.email, role: access.role }) &&
+		!userHasAppAccess(access) &&
+		user.email
+	) {
+		try {
+			await syncSubscriptionFromLemonSqueezy(user.id, user.email);
+		} catch (err) {
+			console.error('[subscribe] sync failed:', err);
+		}
+	}
+
+	const refreshedAccess = await fetchUserAccessContextForUser(supabase, user);
+
+	if (
+		userIsAdmin({ email: refreshedAccess.email, role: refreshedAccess.role }) ||
+		userHasAppAccess(refreshedAccess)
 	) {
 		redirect('/');
 	}
@@ -120,7 +134,7 @@ export default async function SubscribePage({
 		redirect('/complete-profile');
 	}
 
-	const computedReason = getAccessBlockReason(access.subscription);
+	const computedReason = getAccessBlockReason(refreshedAccess.subscription);
 	const reasonParam = params.reason as AccessBlockReason | undefined;
 	const reason =
 		reasonParam &&
@@ -137,10 +151,9 @@ export default async function SubscribePage({
 	const feature =
 		featureParam && isPremiumFeatureKey(featureParam) ? featureParam : null;
 
-	const checkoutUrl = buildCheckoutUrl({
+	const checkoutUrl = await createSubscriptionCheckoutUrl({
 		userId: user.id,
 		email: user.email,
-		appOrigin: getAppOrigin(),
 	});
 
 	const copy = lockedCopy(reason, feature);

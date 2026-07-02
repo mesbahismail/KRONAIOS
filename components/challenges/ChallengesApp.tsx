@@ -23,7 +23,7 @@ import {
 	Sheet,
 	Typography,
 } from '@mui/joy';
-import { Check, Clock, Edit, ListChecks, Plus, Trash2, Trophy, X, ArrowUpRight } from 'lucide-react';
+import { Check, Clock, Edit, ListChecks, Lock, Plus, Trash2, Trophy, X, ArrowUpRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import VacationModeBanner from '@/components/VacationModeBanner';
@@ -828,6 +828,15 @@ export default function ChallengesApp() {
 					overflow: 'hidden',
 				}}
 			>
+			<Box
+				sx={{
+					position: 'relative',
+					maxHeight: '100%',
+					maxWidth: '100%',
+					display: 'inline-flex',
+					lineHeight: 0,
+				}}
+			>
 				<Box
 					component="img"
 					src={rewardDisplay?.imageSrc ?? TROPHY_REWARD_IMAGE}
@@ -840,12 +849,46 @@ export default function ChallengesApp() {
 						aspectRatio: '1 / 1',
 						borderRadius: '20px',
 						objectFit: 'cover',
+						display: 'block',
 						border: goalsWon ? '2px solid rgba(251, 191, 36, 0.5)' : 'none',
 						boxShadow: goalsWon
 							? '0 12px 60px rgba(0, 0, 0, 0.28), 0 0 60px rgba(251, 191, 36, 0.18)'
 							: '0 12px 60px rgba(0, 0, 0, 0.22)',
+						filter: goalsWon ? 'none' : 'blur(12px)',
+						transform: goalsWon ? 'none' : 'scale(1.04)',
 					}}
 				/>
+				{!goalsWon ? (
+					<>
+						<Box
+							sx={{
+								position: 'absolute',
+								inset: 0,
+								borderRadius: '20px',
+								bgcolor: 'rgba(0, 0, 0, 0.16)',
+								pointerEvents: 'none',
+							}}
+						/>
+						<Box
+							sx={{
+								position: 'absolute',
+								inset: 0,
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								pointerEvents: 'none',
+							}}
+						>
+							<Lock
+								size={120}
+								strokeWidth={1.75}
+								color="rgba(255, 255, 255, 0.92)"
+								aria-hidden
+							/>
+						</Box>
+					</>
+				) : null}
+			</Box>
 			</Box>
 
 			<Box
@@ -960,22 +1003,26 @@ export default function ChallengesApp() {
 			) : (
 			<Box
 				sx={{
+					flex: 1,
+					minHeight: 0,
+					overflowY: 'auto',
+					overflowX: 'hidden',
+				}}
+			>
+			<Box
+				sx={{
 					display: 'grid',
 					gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 40%) minmax(0, 1fr)' },
 					gap: { xs: 3, lg: 4 },
-					alignItems: { xs: 'start', lg: 'stretch' },
-					flex: 1,
-					minHeight: 0,
-					overflow: 'hidden',
+					alignItems: 'start',
 				}}
 			>
 				<Box
 					sx={{
 						minWidth: 0,
-						minHeight: 0,
-						overflowY: 'auto',
+						alignSelf: 'start',
 						overflowX: 'hidden',
-						pr: { lg: 0.5 },
+						pb: 0,
 					}}
 				>
 					<Box sx={{ mb: 2 }}>
@@ -1027,14 +1074,16 @@ export default function ChallengesApp() {
 					sx={{
 						display: 'flex',
 						flexDirection: 'column',
-						minHeight: 0,
-						height: '100%',
+						minHeight: { lg: '100%' },
+						height: { xs: 'auto', lg: '100%' },
 						minWidth: 0,
 						overflow: 'hidden',
+						alignSelf: 'stretch',
 					}}
 				>
 					{renderRewardPanel()}
 				</Box>
+			</Box>
 			</Box>
 			)}
 

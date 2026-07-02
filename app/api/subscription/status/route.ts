@@ -4,6 +4,7 @@ import {
 	fetchUserAccessContextForUser,
 	userHasAppAccess,
 } from '@/lib/access';
+import { syncSubscriptionFromLemonSqueezy } from '@/lib/lemonsqueezySync';
 import { getAccessBlockReason } from '@/lib/subscription';
 import { createClient } from '@/utils/supabase/server';
 
@@ -19,7 +20,20 @@ export async function GET() {
 		return NextResponse.json({ hasAccess: false }, { status: 401 });
 	}
 
-	const access = await fetchUserAccessContextForUser(supabase, user);
+	let access = await fetchUserAccessContextForUser(supabase, user);
+
+	if (
+		!userIsAdmin({ email: access.email, role: access.role }) &&
+		!userHasAppAccess(access) &&
+		user.email
+	) {
+		try {
+			await syncSubscriptionFromLemonSqueezy(user.id, user.email);
+		} catch (err) {
+			console.error('[subscription/status] sync failed:', err);
+		}
+		access = await fetchUserAccessContextForUser(supabase, user);
+	}
 
 	const blockReason = getAccessBlockReason(access.subscription);
 

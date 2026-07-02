@@ -3,9 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getLemonSqueezyWebhookSecret } from '@/lib/lemonsqueezyConfig';
 import {
 	LEMON_SUBSCRIPTION_EVENTS,
+	parseCustomerEmailFromWebhook,
 	parseUserIdFromWebhook,
 	subscriptionRowFromWebhook,
 } from '@/lib/lemonsqueezyWebhook';
+import { resolveUserIdByEmail } from '@/lib/subscriptionUserResolve';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 export const runtime = 'nodejs';
@@ -54,22 +56,41 @@ export async function POST(request: NextRequest) {
 		return NextResponse.json({ ok: true, skipped: true });
 	}
 
-	const userId = parseUserIdFromWebhook(
-		payload as Parameters<typeof parseUserIdFromWebhook>[0],
-	);
+	const typedPayload = payload as Parameters<typeof parseUserIdFromWebhook>[0];
 	const row = subscriptionRowFromWebhook(
 		payload as Parameters<typeof subscriptionRowFromWebhook>[0],
 	);
 
-	if (!userId || !row) {
-		console.warn('[lemonsqueezy webhook] missing user_id or subscription data', {
-			eventName,
-		});
-		return NextResponse.json({ ok: true, warning: 'no_user_or_subscription' });
+	if (!row) {
+		console.warn('[lemonsqueezy webhook] missing subscription data', { eventName });
+		return NextResponse.json({ ok: true, warning: 'no_subscription_data' });
 	}
+
+	let userId = parseUserIdFromWebhook(typedPayload);
 
 	try {
 		const admin = createAdminClient();
+
+		if (!userId) {
+			const email = parseCustomerEmailFromWebhook(typedPayload);
+			if (email) {
+				userId = await resolveUserIdByEmail(admin, email);
+				if (userId) {
+					console.info('[lemonsqueezy webhook] resolved user via email fallback', {
+						eventName,
+						email,
+					});
+				}
+			}
+		}
+
+		if (!userId) {
+			console.warn('[lemonsqueezy webhook] missing user_id or subscription data', {
+				eventName,
+			});
+			return NextResponse.json({ ok: true, warning: 'no_user_or_subscription' });
+		}
+
 		const { error } = await admin.from('user_subscriptions').upsert(
 			{
 				user_id: userId,

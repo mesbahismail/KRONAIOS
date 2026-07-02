@@ -107,6 +107,12 @@ export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => 
 			}),
 });
 
+/** Projects task row: checkbox → name/details (+50% vs base flex gap 1). */
+export const kronaTaskListCheckboxContentGap = 0.5;
+
+/** Projects task row: task name → time/deadline (+30% vs previous 0.25). */
+export const kronaTaskListNameDetailsGap = 0.325;
+
 /** Task name in projects list — wraps to a second line instead of truncating. */
 export const kronaTaskListItemNameSx: SxProps = {
 	minWidth: 0,

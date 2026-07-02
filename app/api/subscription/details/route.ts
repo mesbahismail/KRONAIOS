@@ -4,13 +4,12 @@ import {
 	fetchUserAccessContextForUser,
 	userHasAppAccess,
 } from '@/lib/access';
-import { getAppOrigin } from '@/lib/lemonsqueezyConfig';
+import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
 import {
 	fetchLemonSubscriptionDetails,
 	syncSubscriptionFromLemonSqueezy,
 } from '@/lib/lemonsqueezySync';
 import {
-	buildCheckoutUrl,
 	getAccessBlockReason,
 	type SubscriptionStatus,
 	type UserSubscriptionRow,
@@ -65,7 +64,9 @@ export async function GET() {
 
 	if (
 		user.email &&
-		(!subscription?.lemon_subscription_id || !subscription?.portal_url)
+		(subscription?.status === 'inactive' ||
+			!subscription?.lemon_subscription_id ||
+			!subscription?.portal_url)
 	) {
 		try {
 			await syncSubscriptionFromLemonSqueezy(user.id, user.email);
@@ -105,10 +106,9 @@ export async function GET() {
 		(lemonDetails?.portalUrl ? null : sub?.portal_url) ??
 		null;
 
-	const checkoutUrl = buildCheckoutUrl({
+	const checkoutUrl = await createSubscriptionCheckoutUrl({
 		userId: user.id,
 		email: user.email,
-		appOrigin: getAppOrigin(),
 	});
 
 	const blockReason = getAccessBlockReason({
@@ -118,9 +118,11 @@ export async function GET() {
 		ends_at: sub?.ends_at ?? null,
 	});
 
+	const refreshedAccess = await fetchUserAccessContextForUser(supabase, user);
+
 	return NextResponse.json({
 		isAdmin: false,
-		hasAccess: userHasAppAccess(access),
+		hasAccess: userHasAppAccess(refreshedAccess),
 		blockReason: blockReason === 'none' ? null : blockReason,
 		planName: 'Krona',
 		status,

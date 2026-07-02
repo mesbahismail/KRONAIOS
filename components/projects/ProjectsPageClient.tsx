@@ -90,17 +90,28 @@ import {
 	kronaSearchInputSx,
 	kronaTaskPriorityStarButtonSx,
 	kronaTaskListRowSx,
+	kronaTaskListCheckboxContentGap,
 	kronaTaskListItemNameSx,
+	kronaTaskListNameDetailsGap,
 	kronaTaskRowActionsSx,
 	kronaToolbarRowSx,
 } from '@/lib/kronaStyles';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import KronaDeadlinePickerButton from '@/components/krona/KronaDeadlinePickerButton';
-import DeleteTaskChallengeWarningModal from '@/components/tasks/DeleteTaskChallengeWarningModal';
-import {
-	findActiveTodayChallengesContainingTask,
-	removeTaskFromTodayDailyChallenges,
-} from '@/lib/challenges';
+import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
+import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
+import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
+
+type DeletedTaskUndoSnapshot = {
+	userId: string;
+	projectIdx: number;
+	projectId: string;
+	type: 'pending' | 'done';
+	idx: number;
+	task: Task;
+	wasPrioritized: boolean;
+	wasSelectedForTimer: boolean;
+};
 
 const theme = extendTheme({
 	colorSchemes: {
@@ -383,15 +394,6 @@ export default function App() {
 	const [projectPendingDeleteIdx, setProjectPendingDeleteIdx] =
 		React.useState<number | null>(null);
 
-	// Delete task confirmation (when task is in today's daily challenge)
-	const [deleteTaskModalOpen, setDeleteTaskModalOpen] = React.useState(false);
-	const [taskPendingDelete, setTaskPendingDelete] = React.useState<{
-		type: 'pending' | 'done';
-		idx: number;
-		taskName: string;
-		challengeCount: number;
-	} | null>(null);
-
 	// Undo assigned-time edit state
 	const [showAssignedTimeUndoToast, setShowAssignedTimeUndoToast] =
 		React.useState(false);
@@ -412,6 +414,8 @@ export default function App() {
 		  }
 		| null
 	>(null);
+
+	const committedTaskDeleteIdsRef = React.useRef<Set<string>>(new Set());
 
 	React.useEffect(() => {
 		const reload = () => {
@@ -1432,69 +1436,102 @@ export default function App() {
 	};
 
 	// Delete task
-	const performDeleteTask = (type: 'pending' | 'done', idx: number) => {
-		const task = projects[selectedProjectIdx]?.tasks[type][idx];
+	const removeTaskFromProjectState = (
+		projectIdx: number,
+		type: 'pending' | 'done',
+		idx: number,
+	) => {
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
-				if (pIdx !== selectedProjectIdx) return proj;
+				if (pIdx !== projectIdx) return proj;
 				const tasks = { ...proj.tasks };
 				tasks[type] = tasks[type].filter((_, i) => i !== idx);
 				return { ...proj, tasks };
 			}),
 		);
-		if (task?.id && userId) {
-			clearTaskPrioritized(task.id);
-			try {
-				if (window.localStorage.getItem(SELECTED_TASK_ID_KEY) === task.id) {
-					persistSelectedTimerTask(null, null);
-				}
-			} catch {
-				/* ignore */
+	};
+
+	const restoreTaskInProjectState = React.useCallback((snapshot: DeletedTaskUndoSnapshot) => {
+		setProjects((prev) =>
+			prev.map((proj, pIdx) => {
+				if (pIdx !== snapshot.projectIdx) return proj;
+				const list = [...proj.tasks[snapshot.type]];
+				const insertAt = Math.min(snapshot.idx, list.length);
+				list.splice(insertAt, 0, snapshot.task);
+				return {
+					...proj,
+					tasks: {
+						...proj.tasks,
+						[snapshot.type]: list,
+					},
+				};
+			}),
+		);
+	}, []);
+
+	const {
+		open: showDeleteTaskUndoToast,
+		stage: stageTaskDeleteSnapshot,
+		revert: handleRevertTaskDelete,
+		handleClose: handleDeleteTaskToastClose,
+	} = useTaskDeleteUndo<DeletedTaskUndoSnapshot>({
+		onCommit: async (snapshot) => {
+			if (!snapshot.task.id) return;
+			await commitTaskDeleteToServer(
+				{
+					userId: snapshot.userId,
+					taskId: snapshot.task.id,
+					wasPrioritized: snapshot.wasPrioritized,
+					wasSelectedForTimer: snapshot.wasSelectedForTimer,
+				},
+				committedTaskDeleteIdsRef.current,
+			);
+		},
+		onRevert: (snapshot) => {
+			if (snapshot.task.id) {
+				committedTaskDeleteIdsRef.current.delete(snapshot.task.id);
 			}
-			void (async () => {
+			restoreTaskInProjectState(snapshot);
+			if (snapshot.wasPrioritized && snapshot.task.id) {
+				setTaskPrioritized(snapshot.task.id, true);
+			}
+			if (snapshot.wasSelectedForTimer && snapshot.task.id) {
 				try {
-					await deleteRemindersForTask(userId, task.id!);
+					persistSelectedTimerTask(snapshot.task.id, snapshot.task.text);
 				} catch {
 					/* ignore */
 				}
-				await supabase.from('tasks').delete().eq('id', task.id).eq('user_id', userId);
-				await removeTaskFromTodayDailyChallenges(task.id!);
-				notifyTasksUpdated();
-				notifyRemindersUpdated();
-			})();
-		}
-	};
-
-	const closeDeleteTaskModal = () => {
-		setDeleteTaskModalOpen(false);
-		setTaskPendingDelete(null);
-	};
-
-	const handleConfirmDeleteTask = () => {
-		if (!taskPendingDelete) return;
-		const { type, idx } = taskPendingDelete;
-		closeDeleteTaskModal();
-		performDeleteTask(type, idx);
-	};
+			}
+		},
+	});
 
 	const requestDeleteTask = (type: 'pending' | 'done', idx: number) => {
-		const task = projects[selectedProjectIdx]?.tasks[type][idx];
-		if (!task?.id) return;
+		const project = projects[selectedProjectIdx];
+		const task = project?.tasks[type][idx];
+		if (!task?.id || !userId || !project?.id) return;
 
-		void (async () => {
-			const affected = await findActiveTodayChallengesContainingTask(task.id!);
-			if (affected.length > 0) {
-				setTaskPendingDelete({
-					type,
-					idx,
-					taskName: task.text,
-					challengeCount: affected.length,
-				});
-				setDeleteTaskModalOpen(true);
-				return;
-			}
-			performDeleteTask(type, idx);
-		})();
+		let wasSelectedForTimer = false;
+		try {
+			wasSelectedForTimer =
+				window.localStorage.getItem(SELECTED_TASK_ID_KEY) === task.id;
+		} catch {
+			/* ignore */
+		}
+
+		const snapshot: DeletedTaskUndoSnapshot = {
+			userId,
+			projectIdx: selectedProjectIdx,
+			projectId: project.id,
+			type,
+			idx,
+			task: { ...task, time: task.time ? { ...task.time } : task.time },
+			wasPrioritized: Boolean(task.prioritized),
+			wasSelectedForTimer,
+		};
+
+		void stageTaskDeleteSnapshot(snapshot, () => {
+			removeTaskFromProjectState(selectedProjectIdx, type, idx);
+		});
 	};
 
 	// Mark task as done
@@ -2511,14 +2548,6 @@ export default function App() {
 								</ModalDialog>
 							</Modal>
 
-							<DeleteTaskChallengeWarningModal
-								open={deleteTaskModalOpen}
-								taskName={taskPendingDelete?.taskName ?? 'This task'}
-								challengeCount={taskPendingDelete?.challengeCount ?? 1}
-								onClose={closeDeleteTaskModal}
-								onConfirm={handleConfirmDeleteTask}
-							/>
-
 						</Box>
 
 						{/* Resizable Vertical Divider */}
@@ -3060,6 +3089,13 @@ export default function App() {
 						</Button>
 					</Box>
 				</Snackbar>
+
+				<TaskDeleteUndoToast
+					open={showDeleteTaskUndoToast}
+					onClose={handleDeleteTaskToastClose}
+					onRevert={handleRevertTaskDelete}
+					bottomOffset={showAssignedTimeUndoToast ? 88 : 24}
+				/>
 			</Box>
 		</CssVarsProvider>
 	);
@@ -3342,7 +3378,8 @@ function TaskItem({
 						flexDirection: 'column',
 						justifyContent: 'center',
 						minWidth: 0,
-						gap: 0.25,
+						ml: kronaTaskListCheckboxContentGap,
+						gap: kronaTaskListNameDetailsGap,
 					}}
 				>
 					<Typography

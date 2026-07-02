@@ -14,8 +14,6 @@ import {
 	type DailyChallenge,
 } from '@/lib/challenges';
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
-import { taskDeepLink } from '@/lib/reminderSync';
-import { supabase } from '@/lib/supabaseClient';
 import { kronaMenuSx, kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 
 const MENU_OFFSET_PX = 28;
@@ -26,86 +24,9 @@ export default function KronaChallengeNavProgress() {
 	const anchorRef = React.useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = React.useState(false);
 	const { challenges, progress, loading } = useChallengesSync();
-	const [taskNavById, setTaskNavById] = React.useState(
-		new Map<string, { projectId: string | null; status: string | null }>(),
-	);
-
-	const challengeTaskIds = React.useMemo(() => {
-		const ids = new Set<string>();
-		for (const challenge of challenges) {
-			if (challenge.challenge_type !== 'tasks') continue;
-			for (const taskId of challenge.task_ids) ids.add(taskId);
-		}
-		return [...ids];
-	}, [challenges]);
-
-	const challengeTaskIdsKey = React.useMemo(
-		() => challengeTaskIds.slice().sort().join(','),
-		[challengeTaskIds],
-	);
-
-	React.useEffect(() => {
-		if (!challengeTaskIdsKey) {
-			setTaskNavById(new Map());
-			return;
-		}
-
-		const taskIds = challengeTaskIdsKey.split(',');
-		let cancelled = false;
-
-		const loadTaskNav = async () => {
-			const { data: userRes } = await supabase.auth.getUser();
-			const user = userRes.user;
-			if (!user || cancelled) return;
-
-			const { data, error } = await supabase
-				.from('tasks')
-				.select('id, project_id, status')
-				.eq('user_id', user.id)
-				.in('id', taskIds);
-
-			if (cancelled || error) return;
-
-			setTaskNavById(
-				new Map(
-					(data ?? []).map((row) => [
-						row.id,
-						{ projectId: row.project_id ?? null, status: row.status ?? null },
-					]),
-				),
-			);
-		};
-
-		void loadTaskNav();
-
-		const onTasksUpdated = () => {
-			void loadTaskNav();
-		};
-		window.addEventListener('krona:tasks-updated', onTasksUpdated);
-
-		return () => {
-			cancelled = true;
-			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
-		};
-	}, [challengeTaskIdsKey]);
 
 	const primary = challenges[0];
 	const gift = primary ? challengeGift(primary) : undefined;
-
-	const goalHref = React.useCallback(
-		(challenge: DailyChallenge) => {
-			if (challenge.challenge_type !== 'tasks' || challenge.task_ids.length === 0) {
-				return '/challenges';
-			}
-
-			const taskId =
-				challenge.task_ids.find((id) => taskNavById.get(id)?.status !== 'done') ??
-				challenge.task_ids[0];
-			const projectId = taskNavById.get(taskId)?.projectId ?? null;
-			return taskDeepLink(projectId, taskId) ?? '/challenges';
-		},
-		[taskNavById],
-	);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -125,11 +46,6 @@ export default function KronaChallengeNavProgress() {
 	const goToChallenges = () => {
 		setOpen(false);
 		router.push('/challenges');
-	};
-
-	const goToGoal = (challenge: DailyChallenge) => {
-		setOpen(false);
-		router.push(goalHref(challenge));
 	};
 
 	return (
@@ -256,7 +172,7 @@ export default function KronaChallengeNavProgress() {
 						return (
 							<MenuItem
 								key={challenge.id}
-								onClick={() => goToGoal(challenge)}
+								onClick={goToChallenges}
 								sx={{
 									flexDirection: 'column',
 									alignItems: 'stretch',

@@ -11,6 +11,8 @@ type LemonWebhookPayload = {
 		type?: string;
 		attributes?: {
 			status?: string;
+			user_email?: string;
+			user_name?: string;
 			customer_id?: number | string;
 			order_id?: number | string;
 			subscription_id?: number | string;
@@ -37,6 +39,14 @@ export function parseUserIdFromWebhook(
 	if (raw == null) return null;
 	const id = String(raw).trim();
 	return id.length > 0 ? id : null;
+}
+
+/** Customer email from subscription (or related) webhook payload attributes. */
+export function parseCustomerEmailFromWebhook(
+	payload: LemonWebhookPayload,
+): string | null {
+	const email = payload.data?.attributes?.user_email?.trim();
+	return email && email.length > 0 ? email : null;
 }
 
 function subscriptionRowFromAttributes(

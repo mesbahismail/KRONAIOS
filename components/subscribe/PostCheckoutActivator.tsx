@@ -10,27 +10,6 @@ const MAX_ATTEMPTS = 45;
 
 type AccessStatus = { hasAccess: boolean; role?: string };
 
-async function fetchAccessStatus(): Promise<AccessStatus | 'unauthorized'> {
-	const res = await fetch('/api/subscription/status', {
-		method: 'GET',
-		cache: 'no-store',
-		credentials: 'same-origin',
-	});
-	if (res.status === 401) return 'unauthorized';
-	if (!res.ok) return { hasAccess: false };
-
-	const data = (await res.json()) as {
-		hasAccess?: boolean;
-		role?: string;
-		admin?: boolean;
-	};
-	const isAdmin = data.admin === true || data.role === 'admin';
-	return {
-		hasAccess: Boolean(data.hasAccess) || isAdmin,
-		role: data.role,
-	};
-}
-
 async function syncSubscriptionAccess(): Promise<AccessStatus | 'unauthorized'> {
 	const res = await fetch('/api/subscription/sync', {
 		method: 'POST',
@@ -76,10 +55,7 @@ export default function PostCheckoutActivator() {
 		async function poll() {
 			if (cancelled) return;
 
-			const status =
-				attempts === 0
-					? await fetchAccessStatus()
-					: await syncSubscriptionAccess();
+			const status = await syncSubscriptionAccess();
 			if (cancelled) return;
 
 			if (status === 'unauthorized') {

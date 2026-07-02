@@ -81,11 +81,13 @@ import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
-import DeleteTaskChallengeWarningModal from '@/components/tasks/DeleteTaskChallengeWarningModal';
-import { findActiveTodayChallengesContainingTask } from '@/lib/challenges';
+import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
+import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
+import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
 import { projectsDeepLink } from '@/lib/reminderSync';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
-import { isTaskPrioritized } from '@/lib/taskPriority';
+import { isTaskPrioritized, setTaskPrioritized } from '@/lib/taskPriority';
+import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
@@ -116,7 +118,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setSortBy,
 		createTask,
 		updateTask,
-		deleteTask,
 		setTaskCompleted,
 		toggleTaskPriority,
 		projects,
@@ -145,17 +146,70 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [selectedFolderProjectId, setSelectedFolderProjectId] = React.useState<
 		string | null
 	>(null);
-	const [deleteTaskModalOpen, setDeleteTaskModalOpen] = React.useState(false);
-	const [taskPendingDelete, setTaskPendingDelete] = React.useState<{
-		id: string;
-		name: string;
-		challengeCount: number;
-	} | null>(null);
+	const [hiddenDeletedTaskIds, setHiddenDeletedTaskIds] = React.useState<Set<string>>(
+		() => new Set(),
+	);
+	const committedTaskDeleteIdsRef = React.useRef<Set<string>>(new Set());
+
+	type DashboardDeleteSnapshot = {
+		task: DashboardTask;
+		userId: string;
+		wasPrioritized: boolean;
+		wasSelectedForTimer: boolean;
+	};
+
+	const {
+		open: showDeleteTaskUndoToast,
+		stage: stageTaskDeleteSnapshot,
+		revert: handleRevertTaskDelete,
+		handleClose: handleDeleteTaskToastClose,
+	} = useTaskDeleteUndo<DashboardDeleteSnapshot>({
+		onCommit: async (snapshot) => {
+			await commitTaskDeleteToServer(
+				{
+					userId: snapshot.userId,
+					taskId: snapshot.task.id,
+					wasPrioritized: snapshot.wasPrioritized,
+					wasSelectedForTimer: snapshot.wasSelectedForTimer,
+				},
+				committedTaskDeleteIdsRef.current,
+			);
+			setHiddenDeletedTaskIds((prev) => {
+				const next = new Set(prev);
+				next.delete(snapshot.task.id);
+				return next;
+			});
+			setSelectedTaskId((prev) => (prev === snapshot.task.id ? null : prev));
+		},
+		onRevert: (snapshot) => {
+			committedTaskDeleteIdsRef.current.delete(snapshot.task.id);
+			setHiddenDeletedTaskIds((prev) => {
+				const next = new Set(prev);
+				next.delete(snapshot.task.id);
+				return next;
+			});
+			if (snapshot.wasPrioritized) {
+				setTaskPrioritized(snapshot.task.id, true);
+			}
+			if (snapshot.wasSelectedForTimer) {
+				try {
+					persistSelectedTimerTask(snapshot.task.id, snapshot.task.name);
+				} catch {
+					/* ignore */
+				}
+			}
+		},
+	});
+
+	const visibleSortedTasks = React.useMemo(
+		() => sortedTasks.filter((task) => !hiddenDeletedTaskIds.has(task.id)),
+		[sortedTasks, hiddenDeletedTaskIds],
+	);
 
 	const folderEntries = React.useMemo(() => {
 		const search = taskSearch.trim().toLowerCase();
 		const entries = projects.map((p) => {
-			const projectTasks = sortedTasks.filter((t) => t.projectId === p.id);
+			const projectTasks = visibleSortedTasks.filter((t) => t.projectId === p.id);
 			return {
 				id: p.id,
 				name: p.name,
@@ -164,7 +218,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					.length,
 			};
 		});
-		const unassignedTasks = sortedTasks.filter((t) => !t.projectId);
+		const unassignedTasks = visibleSortedTasks.filter((t) => !t.projectId);
 		if (unassignedTasks.length > 0) {
 			entries.push({
 				id: UNASSIGNED_FOLDER_ID,
@@ -177,17 +231,17 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		entries.sort((a, b) => a.name.localeCompare(b.name));
 		if (!search) return entries;
 		return entries.filter((entry) => entry.name.toLowerCase().includes(search));
-	}, [projects, sortedTasks, taskSearch]);
+	}, [projects, visibleSortedTasks, taskSearch]);
 
 	const scopedTasks = React.useMemo(() => {
 		if (!folderBrowseOpen || selectedFolderProjectId === null) {
-			return sortedTasks;
+			return visibleSortedTasks;
 		}
 		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) {
-			return sortedTasks.filter((t) => !t.projectId);
+			return visibleSortedTasks.filter((t) => !t.projectId);
 		}
-		return sortedTasks.filter((t) => t.projectId === selectedFolderProjectId);
-	}, [folderBrowseOpen, selectedFolderProjectId, sortedTasks]);
+		return visibleSortedTasks.filter((t) => t.projectId === selectedFolderProjectId);
+	}, [folderBrowseOpen, selectedFolderProjectId, visibleSortedTasks]);
 
 	const filteredTasks = React.useMemo(
 		() =>
@@ -318,7 +372,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		</Box>
 	);
 
-	const renderTaskRow = (task: (typeof sortedTasks)[number]) => {
+	const renderTaskRow = (task: (typeof visibleSortedTasks)[number]) => {
 		const isDone = isDashboardTaskDone(task.status);
 		const isPrioritized = isTaskPrioritized(task.id, task.prioritized);
 		const isActiveForTimer = !isDone && task.id === selectedTaskId;
@@ -506,35 +560,34 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		resetTaskForm();
 	};
 
-	const closeDeleteTaskModal = () => {
-		setDeleteTaskModalOpen(false);
-		setTaskPendingDelete(null);
-	};
-
 	const requestDeleteTask = (task: DashboardTask) => {
 		void (async () => {
-			const affected = await findActiveTodayChallengesContainingTask(task.id);
-			if (affected.length > 0) {
-				setTaskPendingDelete({
-					id: task.id,
-					name: task.name,
-					challengeCount: affected.length,
-				});
-				setDeleteTaskModalOpen(true);
-				return;
+			const { data: userRes } = await supabase.auth.getUser();
+			const userId = userRes.user?.id;
+			if (!userId) return;
+
+			let wasSelectedForTimer = false;
+			try {
+				wasSelectedForTimer =
+					window.localStorage.getItem('krona:selectedTaskId') === task.id;
+			} catch {
+				/* ignore */
 			}
-			await deleteTask(task.id);
+
+			const snapshot: DashboardDeleteSnapshot = {
+				task,
+				userId,
+				wasPrioritized: Boolean(task.prioritized),
+				wasSelectedForTimer,
+			};
+
+			await stageTaskDeleteSnapshot(snapshot, () => {
+				setHiddenDeletedTaskIds((prev) => new Set(prev).add(task.id));
+			});
 		})();
 	};
 
-	const handleConfirmDeleteTask = () => {
-		if (!taskPendingDelete) return;
-		const taskId = taskPendingDelete.id;
-		closeDeleteTaskModal();
-		void deleteTask(taskId);
-	};
-
-	const openEditTask = (task: (typeof sortedTasks)[number]) => {
+	const openEditTask = (task: (typeof visibleSortedTasks)[number]) => {
 		setEditingTaskId(task.id);
 		setNewTaskName(task.name);
 		setNewTaskProjectId(task.projectId);
@@ -1014,12 +1067,10 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				</ModalDialog>
 			</Modal>
 
-			<DeleteTaskChallengeWarningModal
-				open={deleteTaskModalOpen}
-				taskName={taskPendingDelete?.name ?? 'This task'}
-				challengeCount={taskPendingDelete?.challengeCount ?? 1}
-				onClose={closeDeleteTaskModal}
-				onConfirm={handleConfirmDeleteTask}
+			<TaskDeleteUndoToast
+				open={showDeleteTaskUndoToast}
+				onClose={handleDeleteTaskToastClose}
+				onRevert={handleRevertTaskDelete}
 			/>
 
 			<DashboardWidgetShell
