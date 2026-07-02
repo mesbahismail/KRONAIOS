@@ -15,6 +15,8 @@ import {
 	Typography,
 } from '@mui/joy';
 import { X } from 'lucide-react';
+import dayjs from 'dayjs';
+import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaInputSx,
@@ -115,16 +117,14 @@ export default function NewProjectModal({
 				</FormControl>
 				<FormControl sx={{ mb: 1.25 }}>
 					<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
-					<Input
-						type="date"
+					<KronaDatePickerButton
+						width="100%"
 						placeholder={kronaPlaceholders.projects.deadline}
-						value={deadline ? deadline.toISOString().slice(0, 10) : ''}
-						onChange={(e) => {
-							const value = e.target.value;
+						value={deadline ? dayjs(deadline).format('YYYY-MM-DD') : ''}
+						onChange={(value) => {
 							setDeadline(value ? new Date(value) : null);
 							if (!value) setReminder(false);
 						}}
-						sx={kronaInputSx}
 					/>
 				</FormControl>
 				<Box

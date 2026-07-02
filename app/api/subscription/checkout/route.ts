@@ -20,13 +20,12 @@ export async function POST() {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	if (!isLemonSqueezyApiConfigured() || !getLemonSqueezyApiVariantId()) {
-		return NextResponse.json(
-			{
-				error:
-					'Checkout is not configured. Set LEMONSQUEEZY_API_KEY, LEMONSQUEEZY_STORE_ID, and LEMONSQUEEZY_VARIANT_ID on the server.',
-			},
-			{ status: 503 },
+	const apiConfigured =
+		isLemonSqueezyApiConfigured() && Boolean(getLemonSqueezyApiVariantId());
+
+	if (!apiConfigured) {
+		console.warn(
+			'[subscription/checkout] Lemon Squeezy API not fully configured — using checkout share link fallback. Set LEMONSQUEEZY_API_KEY, LEMONSQUEEZY_STORE_ID, and numeric LEMONSQUEEZY_VARIANT_ID for API checkouts.',
 		);
 	}
 
@@ -34,17 +33,20 @@ export async function POST() {
 		const url = await createSubscriptionCheckoutUrl({
 			userId: user.id,
 			email: user.email,
-			requireApi: true,
 		});
 
 		return NextResponse.json({
 			url,
 			redirectUrl: getPostCheckoutRedirectUrl(),
+			checkoutMethod: apiConfigured ? 'api' : 'share',
 		});
 	} catch (err) {
 		console.error('[subscription/checkout]', err);
 		return NextResponse.json(
-			{ error: 'Failed to create checkout session.' },
+			{
+				error:
+					'Could not open checkout right now. Please try again in a moment.',
+			},
 			{ status: 500 },
 		);
 	}

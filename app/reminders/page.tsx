@@ -36,6 +36,7 @@ import {
 import Top from '@/components/Top';
 import Background from '@/components/Background';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
+import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -348,17 +349,16 @@ function AddEditReminderModal({
 				) : null}
 				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.date)}>
 					<FormLabel sx={{ color: 'var(--krona-text)' }}>Date</FormLabel>
-					<Input
-						type="date"
+					<KronaDatePickerButton
+						width="100%"
 						placeholder={kronaPlaceholders.reminders.date}
 						value={date}
-						onChange={(e) => {
-							setDate(e.target.value);
+						onChange={(value) => {
+							setDate(value);
 							if (formErrors.date) {
 								setFormErrors((prev) => ({ ...prev, date: undefined }));
 							}
 						}}
-						sx={kronaInputSx}
 					/>
 					{formErrors.date ? (
 						<FormHelperText>{formErrors.date}</FormHelperText>

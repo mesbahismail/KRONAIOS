@@ -1,10 +1,11 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import {
 	completeProfileAction,
 	type CompleteProfileState,
 } from '@/app/complete-profile/actions';
+import KronaDatePickerInput from '@/components/krona/KronaDatePickerInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +22,7 @@ export default function CompleteProfileForm({
 	lastName,
 	birthDefault,
 }: CompleteProfileFormProps) {
+	const [birthDate, setBirthDate] = useState(birthDefault);
 	const [state, formAction, pending] = useActionState<
 		CompleteProfileState,
 		FormData
@@ -60,13 +62,13 @@ export default function CompleteProfileForm({
 
 			<div className="space-y-2">
 				<Label htmlFor="birth_date">Birth date</Label>
-				<Input
+				<KronaDatePickerInput
 					id="birth_date"
 					name="birth_date"
 					required
-					type="date"
+					value={birthDate}
+					onChange={setBirthDate}
 					placeholder={kronaPlaceholders.auth.birthDate}
-					defaultValue={birthDefault}
 					disabled={pending}
 				/>
 			</div>

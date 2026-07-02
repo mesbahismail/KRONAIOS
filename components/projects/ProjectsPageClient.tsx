@@ -97,7 +97,7 @@ import {
 	kronaToolbarRowSx,
 } from '@/lib/kronaStyles';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
-import KronaDeadlinePickerButton from '@/components/krona/KronaDeadlinePickerButton';
+import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
@@ -2156,16 +2156,15 @@ export default function App() {
 											<FormLabel sx={{ color: 'var(--krona-text)' }}>
 												Deadline
 											</FormLabel>
-											<Input
-												type="date"
+											<KronaDatePickerButton
+												width="100%"
 												placeholder={kronaPlaceholders.projects.deadline}
 												value={
 													newProjectDeadline
-														? newProjectDeadline.toISOString().slice(0, 10)
+														? dayjs(newProjectDeadline).format('YYYY-MM-DD')
 														: ''
 												}
-												onChange={(e) => {
-													const value = e.target.value;
+												onChange={(value) => {
 													setNewProjectDeadline(
 														value ? new Date(value) : null,
 													);
@@ -2173,7 +2172,6 @@ export default function App() {
 														setNewProjectReminder(false);
 													}
 												}}
-												sx={kronaInputSx}
 											/>
 										</FormControl>
 										<Box
@@ -2279,16 +2277,15 @@ export default function App() {
 										<FormLabel sx={{ color: 'var(--krona-text)' }}>
 											Deadline
 										</FormLabel>
-										<Input
-											type="date"
+										<KronaDatePickerButton
+											width="100%"
 											placeholder={kronaPlaceholders.projects.deadline}
 											value={
 												editingProjectDeadline
-													? editingProjectDeadline.toISOString().slice(0, 10)
+													? dayjs(editingProjectDeadline).format('YYYY-MM-DD')
 													: ''
 											}
-											onChange={(e) => {
-												const value = e.target.value;
+											onChange={(value) => {
 												setEditingProjectDeadline(
 													value ? new Date(value) : null,
 												);
@@ -2296,7 +2293,6 @@ export default function App() {
 													setEditingProjectReminder(false);
 												}
 											}}
-											sx={kronaInputSx}
 										/>
 									</FormControl>
 									<Box
@@ -2437,20 +2433,19 @@ export default function App() {
 												<FormLabel sx={{ color: 'var(--krona-text)' }}>
 													Deadline
 												</FormLabel>
-												<Input
-													type="date"
+												<KronaDatePickerButton
+													width="100%"
 													placeholder={kronaPlaceholders.projects.deadline}
 													value={
 														taskTimeDeadline
-															? taskTimeDeadline.toISOString().slice(0, 10)
+															? dayjs(taskTimeDeadline).format('YYYY-MM-DD')
 															: ''
 													}
-													onChange={(e) =>
+													onChange={(value) =>
 														setTaskTimeDeadline(
-															e.target.value ? new Date(e.target.value) : null,
+															value ? new Date(value) : null,
 														)
 													}
-													sx={kronaInputSx}
 												/>
 											</FormControl>
 											<FormControl sx={{ mb: 1.25 }}>
@@ -2874,7 +2869,7 @@ export default function App() {
 										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
 									}}
 								/>
-								<KronaDeadlinePickerButton
+								<KronaDatePickerButton
 									value={newTaskDeadline}
 									onChange={setNewTaskDeadline}
 									placeholder={kronaPlaceholders.projects.deadlineToolbar}

@@ -69,6 +69,7 @@ import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
 	formatDecimalHours,
 } from '@/lib/taskTime';
+import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
 import {
@@ -1011,12 +1012,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						<>
 							<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.deadline)}>
 								<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
-								<Input
-									type="date"
+								<KronaDatePickerButton
+									width="100%"
 									placeholder={kronaPlaceholders.dashboard.deadline}
 									value={newTaskDeadline}
-									onChange={(e) => {
-										const value = e.target.value;
+									onChange={(value) => {
 										setNewTaskDeadline(value);
 										if (!value) {
 											setNewTaskReminder(false);
@@ -1028,7 +1028,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 											}));
 										}
 									}}
-									sx={kronaInputSx}
 								/>
 								{taskFormErrors.deadline ? (
 									<FormHelperText>{taskFormErrors.deadline}</FormHelperText>

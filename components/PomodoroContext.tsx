@@ -47,7 +47,7 @@ export type PomodoroTimerState = {
 	displayRemaining: number;
 	/** Whether the widget play/pause control reflects a running session on the selected tab. */
 	displayRunning: boolean;
-	start: () => void;
+	start: (modeOverride?: 'work' | 'break' | 'longBreak') => void;
 	pause: () => void;
 	skip: () => void;
 	reset: () => void;
@@ -625,6 +625,7 @@ export const PomodoroProvider = ({
 			const nextMode = (wc + 1) % 4 === 0 ? 'longBreak' : 'break';
 			setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
+			setViewModeState(nextMode);
 			const nextRemaining = secondsForMode(nextMode, currentDurations);
 			setRemaining(nextRemaining);
 			if (shouldAutoAdvance) {
@@ -663,6 +664,7 @@ export const PomodoroProvider = ({
 				})();
 			}
 			setModeState('work');
+			setViewModeState('work');
 			setRemaining(currentDurations.work);
 			if (shouldAutoAdvance) {
 				activeStartAtRef.current = Date.now();
@@ -735,9 +737,9 @@ export const PomodoroProvider = ({
 		[],
 	);
 
-	const start = useCallback(() => {
+	const start = useCallback((modeOverride?: 'work' | 'break' | 'longBreak') => {
 		primeTimerAlertAudio();
-		const targetMode = viewModeRef.current;
+		const targetMode = modeOverride ?? viewModeRef.current;
 
 		if (runningRef.current && modeRef.current === targetMode) return;
 
@@ -756,6 +758,10 @@ export const PomodoroProvider = ({
 			seconds = secondsForMode(targetMode, durationsRef.current);
 			setRemaining(seconds);
 			remainingRef.current = seconds;
+		}
+
+		if (modeOverride != null) {
+			setViewModeState(targetMode);
 		}
 
 		periodEndAtRef.current = Date.now() + remainingRef.current * 1000;
@@ -789,11 +795,13 @@ export const PomodoroProvider = ({
 			const n = (workCycleCountRef.current + 1) % 4;
 			const nextMode = n === 0 ? 'longBreak' : 'break';
 			setModeState(nextMode);
+			setViewModeState(nextMode);
 			setRemaining(
 				n === 0 ? durationsRef.current.longBreak : durationsRef.current.break,
 			);
 		} else {
 			setModeState('work');
+			setViewModeState('work');
 			setRemaining(durationsRef.current.work);
 			activeStartAtRef.current = null;
 		}

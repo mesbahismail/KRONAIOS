@@ -166,9 +166,11 @@ export function buildCheckoutUrl(options: {
 	email?: string | null;
 	appOrigin: string;
 }): string {
+	const publicCheckout = process.env.NEXT_PUBLIC_LEMONSQUEEZY_CHECKOUT_URL?.trim();
 	const base =
-		process.env.NEXT_PUBLIC_LEMONSQUEEZY_CHECKOUT_URL?.trim() ||
-		DEFAULT_CHECKOUT_URL;
+		publicCheckout && publicCheckout.includes(LEMON_CHECKOUT_BUY_SLUG)
+			? publicCheckout
+			: DEFAULT_CHECKOUT_URL;
 	const url = new URL(base);
 	url.searchParams.set('checkout[custom][user_id]', options.userId);
 	if (options.email) {

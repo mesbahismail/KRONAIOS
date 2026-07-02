@@ -108,7 +108,12 @@ export default function NavBarTimer() {
 				</Tooltip>
 			) : (
 				<Tooltip title="Start">
-					<IconButton size="sm" variant="plain" onClick={start} sx={kronaNavTimerControlSx}>
+					<IconButton
+						size="sm"
+						variant="plain"
+						onClick={() => start(mode)}
+						sx={kronaNavTimerControlSx}
+					>
 						<Play size={18} />
 					</IconButton>
 				</Tooltip>
