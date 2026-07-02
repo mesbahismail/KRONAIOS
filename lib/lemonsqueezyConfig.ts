@@ -23,10 +23,7 @@ export function getLemonSqueezyWebhookSecret(): string | null {
 	return (prefixed ? prefixed[1] : raw).trim() || null;
 }
 
-/** Checkout /buy/ slug in share links — not valid for the Checkouts API. */
-export const LEMON_CHECKOUT_BUY_SLUG =
-	'20ab77eb-06f4-4de3-8b51-b9fca10c01e5';
-
+export const LEMON_CHECKOUT_BUY_SLUG = '8048262e-0da2-41ed-9650-20cc11ee1200';
 /**
  * Numeric variant ID for the Checkouts API (Product → variant → Copy ID).
  * Do not use the /checkout/buy/{uuid} slug here.
