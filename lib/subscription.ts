@@ -178,5 +178,7 @@ export function buildCheckoutUrl(options: {
 		'checkout[redirect_url]',
 		getPostCheckoutRedirectUrl(options.appOrigin),
 	);
+	// Note: redirect_url on share links is not reliably honored by Lemon Squeezy.
+	// Prefer createCheckout() via /api/subscription/checkout for post-purchase redirect.
 	return url.toString();
 }

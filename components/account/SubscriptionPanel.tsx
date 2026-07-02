@@ -14,6 +14,7 @@ import {
 import type { SubscriptionStatus } from '@/lib/subscription';
 import { subscriptionStatusChipColor } from '@/lib/subscriptionDisplay';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import { useStartCheckout } from '@/hooks/useStartCheckout';
 
 type SubscriptionDetails = {
 	isAdmin: boolean;
@@ -61,6 +62,11 @@ export default function SubscriptionPanel() {
 	const [loading, setLoading] = React.useState(true);
 	const [refreshing, setRefreshing] = React.useState(false);
 	const [details, setDetails] = React.useState<SubscriptionDetails | null>(null);
+	const {
+		startCheckout,
+		loading: checkoutLoading,
+		error: checkoutError,
+	} = useStartCheckout({ signInNext: '/settings?tab=subscription' });
 
 	const loadDetails = React.useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
@@ -252,14 +258,24 @@ export default function SubscriptionPanel() {
 							</Button>
 						) : null}
 					</Box>
-				) : details.checkoutUrl ? (
-					<Button
-						component="a"
-						href={details.checkoutUrl}
-						sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
-					>
-						Start 7-day free trial
-					</Button>
+				) : !hasPaidSubscription ? (
+					<>
+						<Button
+							onClick={() => void startCheckout()}
+							disabled={checkoutLoading}
+							sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
+						>
+							{checkoutLoading ? 'Opening checkout…' : 'Start 7-day free trial'}
+						</Button>
+						{checkoutError ? (
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--joy-palette-danger-500)', mt: 1 }}
+							>
+								{checkoutError}
+							</Typography>
+						) : null}
+					</>
 				) : null}
 			</Box>
 

@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import SignOutLink from '@/components/auth/SignOutLink';
 import SubscribeLockedActions from '@/components/subscribe/SubscribeLockedActions';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
-import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
 import {
 	accessBlockReasonLabel,
 	getAccessBlockReason,
@@ -169,11 +168,6 @@ export default async function SubscribePage({
 	const feature =
 		featureParam && isPremiumFeatureKey(featureParam) ? featureParam : null;
 
-	const checkoutUrl = await createSubscriptionCheckoutUrl({
-		userId: user.id,
-		email: user.email,
-	});
-
 	const copy = lockedCopy(reason, feature);
 
 	return (
@@ -206,7 +200,7 @@ export default async function SubscribePage({
 				</Link>
 			</p>
 
-			<SubscribeLockedActions reason={reason} checkoutUrl={checkoutUrl} />
+			<SubscribeLockedActions reason={reason} />
 
 			<p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
 				Billing is securely handled by{' '}

@@ -3,23 +3,26 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useStartCheckout } from '@/hooks/useStartCheckout';
 import type { AccessBlockReason } from '@/lib/subscription';
 
 type SubscriptionDetails = {
 	updatePaymentUrl: string | null;
 	portalUrl: string | null;
-	checkoutUrl: string | null;
 };
 
 export default function SubscribeLockedActions({
 	reason,
-	checkoutUrl,
 }: {
 	reason: AccessBlockReason;
-	checkoutUrl: string;
 }) {
 	const [details, setDetails] = useState<SubscriptionDetails | null>(null);
 	const [refreshing, setRefreshing] = useState(false);
+	const {
+		startCheckout,
+		loading: checkoutLoading,
+		error: checkoutError,
+	} = useStartCheckout({ signInNext: '/subscribe' });
 
 	const loadDetails = useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
@@ -49,7 +52,7 @@ export default function SubscribeLockedActions({
 			const next = await loadDetails();
 			setDetails(next);
 			if (syncData.hasAccess) {
-				window.location.href = '/';
+				window.location.href = '/dashboard?upgrade=success';
 				return;
 			}
 			if (syncData.syncConfigured === false) {
@@ -64,11 +67,11 @@ export default function SubscribeLockedActions({
 
 	const paymentUrl = details?.updatePaymentUrl ?? details?.portalUrl ?? null;
 	const portalUrl = details?.portalUrl ?? paymentUrl;
-	const renewUrl = details?.checkoutUrl ?? checkoutUrl;
 	const needsPayment =
 		reason === 'payment_required' || reason === 'trial_expired';
 	const needsRenewal =
 		reason === 'subscription_ended' || reason === 'trial_expired';
+	const showCheckout = reason === 'no_subscription' || needsRenewal;
 
 	return (
 		<div className="mt-8 flex flex-col gap-3">
@@ -88,16 +91,24 @@ export default function SubscribeLockedActions({
 				</Button>
 			) : null}
 
-			{needsRenewal ? (
-				<Button asChild className="w-full" size="lg">
-					<a href={renewUrl}>Subscribe to Krona</a>
+			{showCheckout ? (
+				<Button
+					type="button"
+					className="w-full"
+					size="lg"
+					disabled={checkoutLoading}
+					onClick={() => void startCheckout()}
+				>
+					{checkoutLoading
+						? 'Opening checkout…'
+						: reason === 'no_subscription'
+							? 'Start 7-day free trial'
+							: 'Subscribe to Krona'}
 				</Button>
 			) : null}
 
-			{reason === 'no_subscription' ? (
-				<Button asChild className="w-full" size="lg">
-					<a href={checkoutUrl}>Start 7-day free trial</a>
-				</Button>
+			{checkoutError ? (
+				<p className="text-center text-xs text-destructive">{checkoutError}</p>
 			) : null}
 
 			<Button
