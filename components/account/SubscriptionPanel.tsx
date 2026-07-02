@@ -126,11 +126,24 @@ export default function SubscriptionPanel() {
 		);
 	}
 
-	const hasPaidSubscription =
-		details.isAdmin ||
-		(details.status !== 'inactive' && details.status !== 'expired');
 	const manageUrl = details.portalUrl;
 	const paymentUrl = details.updatePaymentUrl ?? details.portalUrl;
+
+	const status = details.status;
+	const isCancelled = status === 'cancelled';
+	const isExpired = status === 'expired';
+	const isInactive = status === 'inactive';
+	const isActiveLike = ['trialing', 'active', 'past_due', 'paused'].includes(
+		status,
+	);
+
+	const showBillingPortalActions =
+		details.isAdmin || isActiveLike || (isCancelled && Boolean(manageUrl));
+	const showCancelWidget =
+		isActiveLike && !details.isAdmin && Boolean(manageUrl);
+	const showResubscribePrompt =
+		!details.isAdmin && (isCancelled || isExpired || isInactive);
+	const showStartTrialInCard = isInactive || isExpired;
 
 	return (
 		<>
@@ -224,7 +237,7 @@ export default function SubscriptionPanel() {
 				/>
 				<DetailRow label="Payment method" value={details.paymentMethod} />
 
-				{hasPaidSubscription ? (
+				{showBillingPortalActions ? (
 					<Box
 						sx={{
 							display: 'flex',
@@ -233,7 +246,7 @@ export default function SubscriptionPanel() {
 							mt: 2,
 						}}
 					>
-						{paymentUrl ? (
+						{isActiveLike && paymentUrl ? (
 							<Button
 								component="a"
 								href={paymentUrl}
@@ -258,7 +271,7 @@ export default function SubscriptionPanel() {
 							</Button>
 						) : null}
 					</Box>
-				) : !hasPaidSubscription ? (
+				) : showStartTrialInCard ? (
 					<>
 						<Button
 							onClick={() => void startCheckout()}
@@ -279,7 +292,51 @@ export default function SubscriptionPanel() {
 				) : null}
 			</Box>
 
-			{hasPaidSubscription && manageUrl ? (
+			{showResubscribePrompt ? (
+				<Box
+					sx={{
+						p: 2,
+						borderRadius: '16px',
+						border: '1px solid rgba(99, 102, 241, 0.28)',
+						bgcolor: 'rgba(99, 102, 241, 0.1)',
+						mb: 2,
+					}}
+				>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 1.25 }}
+					>
+						{isCancelled
+							? details.nextPaymentDateFormatted !== '—'
+								? `Your subscription is cancelled. You still have access until ${details.nextPaymentDateFormatted}. Resubscribe to keep premium features after that.`
+								: 'Your subscription is cancelled. Resubscribe to restore premium access.'
+							: isExpired
+								? 'Your subscription has ended. Resubscribe to unlock premium features again.'
+								: 'Start your free trial to unlock routines, challenges, performance, and notes.'}
+					</Typography>
+					<Button
+						onClick={() => void startCheckout()}
+						disabled={checkoutLoading}
+						sx={kronaPrimaryButtonSx}
+					>
+						{checkoutLoading
+							? 'Opening checkout…'
+							: isInactive
+								? 'Start 7-day free trial'
+								: 'Resubscribe to Krona'}
+					</Button>
+					{checkoutError ? (
+						<Typography
+							level="body-xs"
+							sx={{ color: 'var(--joy-palette-danger-500)', mt: 1 }}
+						>
+							{checkoutError}
+						</Typography>
+					) : null}
+				</Box>
+			) : null}
+
+			{showCancelWidget ? (
 				<Box
 					sx={{
 						p: 2,
@@ -297,7 +354,7 @@ export default function SubscriptionPanel() {
 					</Typography>
 					<Button
 						component="a"
-						href={manageUrl}
+						href={manageUrl!}
 						target="_blank"
 						rel="noopener noreferrer"
 						variant="soft"
