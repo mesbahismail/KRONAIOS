@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Box from '@mui/joy/Box';
 import Button from '@mui/joy/Button';
 import Chip from '@mui/joy/Chip';
@@ -63,6 +64,8 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 }
 
 export default function SubscriptionPanel() {
+	const router = useRouter();
+	const searchParams = useSearchParams();
 	const [loading, setLoading] = React.useState(true);
 	const [refreshing, setRefreshing] = React.useState(false);
 	const [details, setDetails] = React.useState<SubscriptionDetails | null>(null);
@@ -83,30 +86,56 @@ export default function SubscriptionPanel() {
 		return (await res.json()) as SubscriptionDetails;
 	}, []);
 
+	const refreshDetails = React.useCallback(
+		async (options?: { syncFirst?: boolean; showToast?: boolean }) => {
+			const { syncFirst = false, showToast = false } = options ?? {};
+			if (syncFirst) {
+				await fetch('/api/subscription/sync', {
+					method: 'POST',
+					credentials: 'same-origin',
+				});
+			}
+			const next = await loadDetails();
+			setDetails(next);
+			if (showToast) {
+				showKronaSuccess('Subscription refreshed.');
+			}
+			return next;
+		},
+		[loadDetails],
+	);
+
 	React.useEffect(() => {
 		void (async () => {
 			try {
-				setDetails(await loadDetails());
+				const upgradeSuccess = searchParams.get('upgrade') === 'success';
+				await refreshDetails({ syncFirst: upgradeSuccess });
+				if (upgradeSuccess) {
+					router.replace('/settings?tab=subscription', { scroll: false });
+				}
 			} catch {
 				showKronaError('Could not load your subscription.');
 			} finally {
 				setLoading(false);
 			}
 		})();
-	}, [loadDetails]);
+	}, [refreshDetails, router, searchParams]);
+
+	React.useEffect(() => {
+		const onVisible = () => {
+			if (document.visibilityState !== 'visible') return;
+			void refreshDetails().catch(() => {
+				// Keep the last known details if a background refresh fails.
+			});
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		return () => document.removeEventListener('visibilitychange', onVisible);
+	}, [refreshDetails]);
 
 	const handleRefresh = async () => {
 		setRefreshing(true);
 		try {
-			const syncRes = await fetch('/api/subscription/sync', {
-				method: 'POST',
-				credentials: 'same-origin',
-			});
-			if (!syncRes.ok && syncRes.status !== 401) {
-				throw new Error('Sync failed');
-			}
-			setDetails(await loadDetails());
-			showKronaSuccess('Subscription refreshed.');
+			await refreshDetails({ syncFirst: true, showToast: true });
 		} catch {
 			showKronaError('Could not refresh subscription. Try again in a moment.');
 		} finally {

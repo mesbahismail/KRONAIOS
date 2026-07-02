@@ -62,14 +62,20 @@ export async function GET() {
 		.eq('user_id', user.id)
 		.maybeSingle();
 
-	if (
-		user.email &&
-		(subscription?.status === 'inactive' ||
-			!subscription?.lemon_subscription_id ||
-			!subscription?.portal_url)
-	) {
+	const needsSyncFromLemon =
+		Boolean(user.email) &&
+		(!subscription ||
+			!subscription.lemon_subscription_id ||
+			!subscription.portal_url ||
+			subscription.status === 'inactive' ||
+			subscription.status === 'cancelled' ||
+			subscription.status === 'expired' ||
+			subscription.status === 'past_due' ||
+			!userHasAppAccess(access));
+
+	if (needsSyncFromLemon) {
 		try {
-			await syncSubscriptionFromLemonSqueezy(user.id, user.email);
+			await syncSubscriptionFromLemonSqueezy(user.id, user.email!);
 		} catch (err) {
 			console.error('[subscription/details] sync failed:', err);
 		}
@@ -91,12 +97,28 @@ export async function GET() {
 	}
 
 	const sub = subscription as UserSubscriptionRow | null;
-	const status = (sub?.status ?? 'inactive') as SubscriptionStatus;
+	let status = (sub?.status ?? 'inactive') as SubscriptionStatus;
+	let trialEndsAt = sub?.trial_ends_at ?? null;
+	let currentPeriodEnd = sub?.current_period_end ?? null;
+	let endsAt = sub?.ends_at ?? null;
+
+	// If Lemon Squeezy already shows a newer active subscription, prefer it for display.
+	if (
+		lemonDetails &&
+		['trialing', 'active', 'paused', 'past_due'].includes(lemonDetails.status) &&
+		['cancelled', 'inactive', 'expired'].includes(status)
+	) {
+		status = lemonDetails.status;
+		trialEndsAt = lemonDetails.trialEndsAt;
+		currentPeriodEnd = lemonDetails.currentPeriodEnd;
+		endsAt = lemonDetails.endsAt;
+	}
+
 	const billing = resolveBillingDate({
 		status,
-		trial_ends_at: sub?.trial_ends_at,
-		current_period_end: sub?.current_period_end,
-		ends_at: sub?.ends_at,
+		trial_ends_at: trialEndsAt,
+		current_period_end: currentPeriodEnd,
+		ends_at: endsAt,
 	});
 
 	const portalUrl =
@@ -113,9 +135,9 @@ export async function GET() {
 
 	const blockReason = getAccessBlockReason({
 		status,
-		trial_ends_at: sub?.trial_ends_at ?? null,
-		current_period_end: sub?.current_period_end ?? null,
-		ends_at: sub?.ends_at ?? null,
+		trial_ends_at: trialEndsAt,
+		current_period_end: currentPeriodEnd,
+		ends_at: endsAt,
 	});
 
 	const refreshedAccess = await fetchUserAccessContextForUser(supabase, user);
@@ -136,7 +158,7 @@ export async function GET() {
 					day: 'numeric',
 				})
 			: '—',
-		trialEndsAt: sub?.trial_ends_at ?? null,
+		trialEndsAt,
 		paymentMethod: formatPaymentMethodLabel({
 			cardBrand: lemonDetails?.cardBrand,
 			cardLastFour: lemonDetails?.cardLastFour,

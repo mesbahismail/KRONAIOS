@@ -791,7 +791,20 @@ export default function App() {
 							)}
 
 							{/* My Subscription Tab */}
-							{tab === 1 && <SubscriptionPanel />}
+							{tab === 1 && (
+								<Suspense
+									fallback={
+										<Typography
+											level="body-sm"
+											sx={{ color: 'var(--krona-text-muted)' }}
+										>
+											Loading subscription…
+										</Typography>
+									}
+								>
+									<SubscriptionPanel />
+								</Suspense>
+							)}
 							{/* Account Tab */}
 							{tab === 2 && (
 								<>

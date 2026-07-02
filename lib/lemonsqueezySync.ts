@@ -78,7 +78,13 @@ async function listAccessibleSubscriptions(email: string) {
 
 	if (!candidates.length) return null;
 
-	candidates.sort((a, b) => {
+	// After resubscribe, customers may have an old cancelled sub plus a new active/trial one.
+	const activeLike = candidates.filter(
+		(sub) => sub.attributes?.status !== 'cancelled',
+	);
+	const pool = activeLike.length > 0 ? activeLike : candidates;
+
+	pool.sort((a, b) => {
 		const byStatus =
 			subscriptionPriority(a.attributes?.status) -
 			subscriptionPriority(b.attributes?.status);
@@ -88,7 +94,7 @@ async function listAccessibleSubscriptions(email: string) {
 		return bCreated.localeCompare(aCreated);
 	});
 
-	return candidates[0];
+	return pool[0];
 }
 
 function detailsFromLemonSubscription(
