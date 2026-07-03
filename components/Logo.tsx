@@ -91,7 +91,7 @@ const Logo: React.FC<LogoProps> = ({
 					gradientUnits="userSpaceOnUse"
 				>
 					<stop offset="0%" stopColor="#6320DE" />
-					<stop offset="34%" stopColor="#534FFF" />
+					<stop offset="34%" stopColor="#495DFD" />
 					<stop offset="68%" stopColor="#15A1F1" />
 					<stop offset="100%" stopColor="#00BDD3" />
 				</linearGradient>

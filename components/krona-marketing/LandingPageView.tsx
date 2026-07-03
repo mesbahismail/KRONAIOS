@@ -9,12 +9,13 @@ import LandingFeatures from './LandingFeatures';
 import LandingFAQ from './LandingFAQ';
 import { LandingCTA } from './LandingCTA';
 import LandingFooter from './LandingFooter';
+import LandingStickyCta from './LandingStickyCta';
 
 export default function LandingPageView() {
 	return (
 		<>
 			<LandingTopChrome />
-			<main>
+			<main className="krona-landing-main">
 				<LandingHero />
 				<LandingReviews />
 				<LandingTrustMetrics />
@@ -23,6 +24,7 @@ export default function LandingPageView() {
 				<LandingCTA />
 			</main>
 			<LandingFooter />
+			<LandingStickyCta />
 		</>
 	);
 }

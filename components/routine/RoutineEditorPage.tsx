@@ -683,7 +683,7 @@ export default function RoutineEditorPage() {
 									color: '#fff',
 									'&:hover': { color: 'rgba(255,255,255,0.82)' },
 									'&:focus-visible': {
-										outline: '2px solid rgba(83, 79, 255, 0.55)',
+										outline: '2px solid rgba(73, 93, 253, 0.55)',
 										outlineOffset: 2,
 									},
 								}}
@@ -785,12 +785,12 @@ export default function RoutineEditorPage() {
 									py: 1.5,
 									borderRadius: '16px',
 									border: isDragOver
-										? '1px solid rgba(83, 79, 255, 0.65)'
+										? '1px solid rgba(73, 93, 253, 0.65)'
 										: '1px solid rgba(255,255,255,0.14)',
 									bgcolor: 'rgba(255,255,255,0.06)',
 									opacity: isDragging ? 0.55 : 1,
 									boxShadow: isDragOver
-										? '0 0 0 1px rgba(83, 79, 255, 0.35)'
+										? '0 0 0 1px rgba(73, 93, 253, 0.35)'
 										: 'none',
 									transition: 'border-color 0.15s, box-shadow 0.15s, opacity 0.15s',
 								}}

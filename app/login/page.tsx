@@ -157,7 +157,8 @@ export default function LoginPage() {
 					borderRadius: 'var(--km-radius-xl, 28px)',
 					border: '1px solid var(--km-border)',
 					boxShadow: 'none',
-					p: 4,
+					px: { xs: '16px', sm: 4 },
+					py: { xs: 4, sm: 4 },
 				}}
 			>
 					{submitted ? (
@@ -171,14 +172,14 @@ export default function LoginPage() {
 							<Box
 								sx={{
 									p: 3,
-									border: '2px solid #534fff',
+									border: '2px solid #495dfd',
 									borderRadius: '50%',
 									display: 'flex',
 									justifyContent: 'center',
 									alignItems: 'center',
 								}}
 							>
-								<TbCheck size={36} style={{ color: '#534fff' }} />
+								<TbCheck size={36} style={{ color: '#495dfd' }} />
 							</Box>
 							<Stack direction="column" spacing={1.5}>
 								<Typography
@@ -195,7 +196,7 @@ export default function LoginPage() {
 								</Typography>
 								<Typography level="body-md" sx={{ color: 'var(--km-text)' }}>
 									We&apos;ve sent a login link to{' '}
-									<strong style={{ color: '#534fff' }}>{email}</strong>. Please
+									<strong style={{ color: '#495dfd' }}>{email}</strong>. Please
 									check your inbox and click the link to access your account.
 								</Typography>
 								<Typography level="body-sm" sx={{ color: 'var(--km-text-muted)', mt: 2 }}>
@@ -204,7 +205,7 @@ export default function LoginPage() {
 										onClick={() => setSubmitted(false)}
 										sx={{
 											cursor: 'pointer',
-											color: '#534fff',
+											color: '#495dfd',
 											fontWeight: 500,
 											'&:hover': { textDecoration: 'none', opacity: 0.8 },
 										}}
@@ -321,7 +322,7 @@ export default function LoginPage() {
 								<Link
 									component={NextLink}
 									href="/signin/forgot_password"
-									sx={{ cursor: 'pointer', color: '#534fff', fontWeight: 500 }}
+									sx={{ cursor: 'pointer', color: '#495dfd', fontWeight: 500 }}
 								>
 									Forgot password?
 								</Link>

@@ -30,48 +30,48 @@ export function resolveDashboardWidgetNavHint(
 }
 
 export type DashboardWidgetPlacement = {
-	gridColumn: { xs: string; md: string };
-	gridRow: { md: string };
-	order: { xs: number; md: 'unset' | number };
+	gridColumn: { xs: string; tablet: string; lg: string };
+	gridRow?: { lg: string };
+	order: { xs: number; tablet: number; lg: 'unset' | number };
 };
 
 export type DashboardLayoutState = Record<DashboardWidgetId, DashboardWidgetPlacement>;
 
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutState = {
 	tasks: {
-		gridColumn: { xs: '1', md: '1' },
-		gridRow: { md: '1 / 3' },
-		order: { xs: 1, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },
+		gridRow: { lg: '1 / 3' },
+		order: { xs: 1, tablet: 1, lg: 'unset' },
 	},
 	timer: {
-		gridColumn: { xs: '1', md: '2' },
-		gridRow: { md: '1 / 3' },
-		order: { xs: 2, md: 'unset' },
-	},
-	notes: {
-		gridColumn: { xs: '1', md: '1' },
-		gridRow: { md: '3' },
-		order: { xs: 4, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '2' },
+		gridRow: { lg: '1 / 3' },
+		order: { xs: 2, tablet: 2, lg: 'unset' },
 	},
 	routine: {
-		gridColumn: { xs: '1', md: '3' },
-		gridRow: { md: '1' },
-		order: { xs: 3, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
+		gridRow: { lg: '1' },
+		order: { xs: 3, tablet: 3, lg: 'unset' },
+	},
+	notes: {
+		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },
+		gridRow: { lg: '3' },
+		order: { xs: 4, tablet: 4, lg: 'unset' },
 	},
 	'work-hours': {
-		gridColumn: { xs: '1', md: '2' },
-		gridRow: { md: '3' },
-		order: { xs: 5, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '2' },
+		gridRow: { lg: '3' },
+		order: { xs: 5, tablet: 5, lg: 'unset' },
 	},
 	reminders: {
-		gridColumn: { xs: '1', md: '3' },
-		gridRow: { md: '2' },
-		order: { xs: 6, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
+		gridRow: { lg: '2' },
+		order: { xs: 6, tablet: 6, lg: 'unset' },
 	},
 	performance: {
-		gridColumn: { xs: '1', md: '3' },
-		gridRow: { md: '3' },
-		order: { xs: 7, md: 'unset' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
+		gridRow: { lg: '3' },
+		order: { xs: 7, tablet: 7, lg: 'unset' },
 	},
 };
 
@@ -81,24 +81,46 @@ function isWidgetId(value: string): value is DashboardWidgetId {
 	return (DASHBOARD_WIDGET_IDS as readonly string[]).includes(value);
 }
 
+type LegacyPlacement = {
+	gridColumn?: { xs?: string; tablet?: string; md?: string; lg?: string };
+	gridRow?: { md?: string; lg?: string };
+	order?: { xs?: number; tablet?: number; md?: number | 'unset'; lg?: number | 'unset' };
+};
+
+function normalizePlacement(
+	raw: LegacyPlacement | undefined,
+	fallback: DashboardWidgetPlacement,
+): DashboardWidgetPlacement {
+	if (!raw || typeof raw !== 'object') return fallback;
+
+	const gc = raw.gridColumn ?? {};
+	const gr = raw.gridRow ?? {};
+	const ord = raw.order ?? {};
+
+	return {
+		gridColumn: {
+			xs: gc.xs ?? fallback.gridColumn.xs,
+			tablet: gc.tablet ?? fallback.gridColumn.tablet,
+			lg: gc.lg ?? gc.md ?? fallback.gridColumn.lg,
+		},
+		gridRow: gr.lg || gr.md ? { lg: gr.lg ?? gr.md! } : fallback.gridRow,
+		order: {
+			xs: ord.xs ?? fallback.order.xs,
+			tablet: ord.tablet ?? ord.xs ?? fallback.order.tablet,
+			lg: ord.lg ?? ord.md ?? fallback.order.lg,
+		},
+	};
+}
+
 export function loadDashboardLayout(): DashboardLayoutState {
 	if (typeof window === 'undefined') return { ...DEFAULT_DASHBOARD_LAYOUT };
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return { ...DEFAULT_DASHBOARD_LAYOUT };
-		const parsed = JSON.parse(raw) as Partial<DashboardLayoutState>;
+		const parsed = JSON.parse(raw) as Partial<Record<DashboardWidgetId, LegacyPlacement>>;
 		const next = { ...DEFAULT_DASHBOARD_LAYOUT };
 		for (const id of DASHBOARD_WIDGET_IDS) {
-			const placement = parsed[id];
-			if (
-				placement &&
-				typeof placement === 'object' &&
-				placement.gridColumn &&
-				placement.gridRow &&
-				placement.order
-			) {
-				next[id] = placement;
-			}
+			next[id] = normalizePlacement(parsed[id], DEFAULT_DASHBOARD_LAYOUT[id]);
 		}
 		return next;
 	} catch {
@@ -152,4 +174,3 @@ export function canSwapWidgets(
 	if (a === b) return false;
 	return WIDGET_SIZE_CLASS[a] === WIDGET_SIZE_CLASS[b];
 }
-

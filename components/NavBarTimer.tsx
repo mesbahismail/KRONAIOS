@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
-import { Clock, Play, Pause, SkipForward, RotateCcw } from 'lucide-react';
+import { Clock, Play, Pause, SkipForward, RotateCcw, Repeat2 } from 'lucide-react';
 import { kronaNavTimerControlSx, kronaNavTimerTaskBadgeSx } from '@/lib/kronaStyles';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 
@@ -11,6 +11,12 @@ function modeLabel(mode: 'work' | 'break' | 'longBreak') {
 	if (mode === 'work') return '💪 Work';
 	if (mode === 'break') return '🔋 Short Break';
 	return '☕ Long Break';
+}
+
+function modeEmoji(mode: 'work' | 'break' | 'longBreak') {
+	if (mode === 'work') return '💪';
+	if (mode === 'break') return '🔋';
+	return '☕';
 }
 
 function TimerTaskBadge({
@@ -26,12 +32,13 @@ function TimerTaskBadge({
 			title={taskName}
 			aria-label={`Task: ${taskName}`}
 		>
-			<Clock size={15} strokeWidth={2.25} color="#fff" aria-hidden />
+			<Clock size={16} strokeWidth={2.25} color="#fff" aria-hidden />
 			<Typography
 				level="body-sm"
 				sx={{
 					fontWeight: 600,
 					fontSize: 13,
+					lineHeight: 1.25,
 					color: '#fff',
 					overflow: 'hidden',
 					textOverflow: 'ellipsis',
@@ -46,11 +53,114 @@ function TimerTaskBadge({
 }
 
 /** Focus timer + controls shown in the center of the app nav bar on every page. */
-export default function NavBarTimer() {
+export default function NavBarTimer({
+	compact = false,
+}: {
+	compact?: boolean;
+}) {
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		usePomodoroTimer();
 	const { taskName } = useSelectedTimerTask();
 	const showTaskBadge = mode === 'work' && Boolean(taskName);
+
+	if (compact) {
+		return (
+			<Box
+				role="group"
+				aria-label="Focus timer"
+				sx={{
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					gap: 0.75,
+					width: '100%',
+					minWidth: 0,
+				}}
+			>
+				<Typography
+					component="span"
+					aria-hidden
+					sx={{
+						fontSize: 14,
+						lineHeight: 1,
+						flexShrink: 0,
+					}}
+				>
+					{modeEmoji(mode)}
+				</Typography>
+				<Typography
+					level="body-md"
+					sx={{
+						fontFamily: 'Poppins, sans-serif',
+						fontSize: 15,
+						fontWeight: 600,
+						color: 'var(--krona-text)',
+						minWidth: 48,
+						textAlign: 'center',
+						flexShrink: 0,
+						fontVariantNumeric: 'tabular-nums',
+					}}
+				>
+					{format(remaining)}
+				</Typography>
+				<Box
+					sx={{
+						display: 'inline-flex',
+						alignItems: 'center',
+						flexShrink: 0,
+						gap: 0.5,
+						ml: 0.25,
+					}}
+				>
+					{running ? (
+						<Tooltip title="Pause">
+							<IconButton
+								size="sm"
+								variant="plain"
+								onClick={pause}
+								sx={kronaNavTimerControlSx}
+							>
+								<Pause size={16} />
+							</IconButton>
+						</Tooltip>
+					) : (
+						<Tooltip title="Start">
+							<IconButton
+								size="sm"
+								variant="plain"
+								onClick={() => start(mode)}
+								sx={kronaNavTimerControlSx}
+							>
+								<Play size={16} />
+							</IconButton>
+						</Tooltip>
+					)}
+					<Tooltip title="Skip">
+						<IconButton
+							size="sm"
+							variant="plain"
+							onClick={skip}
+							sx={kronaNavTimerControlSx}
+							aria-label="Skip"
+						>
+							<SkipForward size={16} />
+						</IconButton>
+					</Tooltip>
+					<Tooltip title="Replay">
+						<IconButton
+							size="sm"
+							variant="plain"
+							onClick={reset}
+							sx={kronaNavTimerControlSx}
+							aria-label="Replay"
+						>
+							<Repeat2 size={16} />
+						</IconButton>
+					</Tooltip>
+				</Box>
+			</Box>
+		);
+	}
 
 	return (
 		<Box

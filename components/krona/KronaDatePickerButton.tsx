@@ -6,6 +6,7 @@ import type { SxProps } from '@mui/joy/styles/types';
 import dayjs from 'dayjs';
 import { Calendar as CalendarIcon, X } from 'lucide-react';
 import KronaCalendar from '@/components/krona/KronaCalendar';
+import { kronaAccentColorMix } from '@/lib/kronaAccent';
 import { kronaCalendarPopoverSx } from '@/lib/kronaCalendarStyles';
 import { kronaSearchInputSx } from '@/lib/kronaStyles';
 
@@ -104,8 +105,8 @@ export default function KronaDatePickerButton({
 		},
 		...(hasDate
 			? {
-					borderColor: 'color-mix(in srgb, #534fff 55%, transparent)',
-					bgcolor: 'color-mix(in srgb, #534fff 16%, transparent)',
+					borderColor: kronaAccentColorMix(55),
+					bgcolor: kronaAccentColorMix(16),
 				}
 			: {}),
 	};

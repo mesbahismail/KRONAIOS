@@ -50,7 +50,7 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 					boxSizing: 'border-box',
 					pt: 'var(--krona-top-gap, 24px)',
 					pb: { xs: 4, md: 6 },
-					px: { xs: 2, sm: 3 },
+					px: { xs: '16px', sm: 3 },
 					display: 'flex',
 					flexDirection: 'column',
 					alignItems: 'center',

@@ -5,6 +5,12 @@ import { Poppins, Source_Code_Pro } from 'next/font/google';
 import type { InputOwnerState } from '@mui/joy/Input';
 
 // Type declarations
+declare module '@mui/joy/styles' {
+	interface BreakpointOverrides {
+		tablet: true;
+	}
+}
+
 declare module '@mui/joy/Button' {
 	interface ButtonPropsColorOverrides {
 		secondary: true;
@@ -42,6 +48,16 @@ const sourceCodePro = Source_Code_Pro({
 const KRONA_TITLE_FONT_WEIGHT = 600;
 
 const theme = extendTheme({
+	breakpoints: {
+		values: {
+			xs: 0,
+			sm: 600,
+			tablet: 800,
+			md: 900,
+			lg: 1200,
+			xl: 1536,
+		},
+	},
 	fontFamily: {
 		body: poppins.style.fontFamily,
 		display: poppins.style.fontFamily,

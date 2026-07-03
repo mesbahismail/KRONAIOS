@@ -110,7 +110,7 @@ export default function DashboardTodayProgressWidget() {
 			id="work-hours"
 			sx={{
 				minHeight: 0,
-				height: { md: '100%' },
+				height: { lg: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
 				justifyContent: 'center',

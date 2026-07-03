@@ -29,7 +29,7 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "group/calendar rounded-3xl border border-[color-mix(in_srgb,#534fff_36%,transparent)] bg-[#0f1129] p-6 text-white [--cell-size:--spacing(9)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
+        "group/calendar rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[#0f1129] p-6 text-white [--cell-size:--spacing(9)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
         String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
         String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
         className
@@ -53,12 +53,12 @@ function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none text-[#534fff] hover:bg-[color-mix(in_srgb,#534fff_14%,transparent)]",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none text-[var(--krona-accent)] hover:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)]",
           defaultClassNames.button_previous
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none text-[#534fff] hover:bg-[color-mix(in_srgb,#534fff_14%,transparent)]",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none text-[var(--krona-accent)] hover:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)]",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -110,7 +110,7 @@ function Calendar({
         range_middle: cn("rounded-none", defaultClassNames.range_middle),
         range_end: cn("rounded-r-md bg-accent", defaultClassNames.range_end),
         today: cn(
-          "rounded-[10px] border border-[color-mix(in_srgb,#534fff_45%,transparent)] data-[selected=true]:rounded-none",
+          "rounded-[10px] border border-[color-mix(in_srgb,var(--krona-accent)_45%,transparent)] data-[selected=true]:rounded-none",
           defaultClassNames.today
         ),
         outside: cn(
@@ -201,7 +201,7 @@ function CalendarDayButton({
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
       className={cn(
-        "flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-medium text-white hover:bg-[color-mix(in_srgb,#534fff_12%,transparent)] data-[selected-single=true]:border data-[selected-single=true]:border-[#534fff] data-[selected-single=true]:bg-[color-mix(in_srgb,#534fff_14%,transparent)] data-[selected-single=true]:text-white data-[range-middle=true]:bg-[color-mix(in_srgb,#534fff_14%,transparent)] data-[range-middle=true]:text-white data-[range-start=true]:border data-[range-start=true]:border-[#534fff] data-[range-start=true]:bg-[color-mix(in_srgb,#534fff_14%,transparent)] data-[range-start=true]:text-white data-[range-end=true]:border data-[range-end=true]:border-[#534fff] data-[range-end=true]:bg-[color-mix(in_srgb,#534fff_14%,transparent)] data-[range-end=true]:text-white group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-[color-mix(in_srgb,#534fff_35%,transparent)] data-[range-end=true]:rounded-[10px] data-[range-end=true]:rounded-r-[10px] data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-[10px] data-[range-start=true]:rounded-l-[10px] [&>span]:text-xs [&>span]:opacity-70",
+        "flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-medium text-white hover:bg-[color-mix(in_srgb,var(--krona-accent)_12%,transparent)] data-[selected-single=true]:border data-[selected-single=true]:border-[var(--krona-accent)] data-[selected-single=true]:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)] data-[selected-single=true]:text-white data-[range-middle=true]:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)] data-[range-middle=true]:text-white data-[range-start=true]:border data-[range-start=true]:border-[var(--krona-accent)] data-[range-start=true]:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)] data-[range-start=true]:text-white data-[range-end=true]:border data-[range-end=true]:border-[var(--krona-accent)] data-[range-end=true]:bg-[color-mix(in_srgb,var(--krona-accent)_14%,transparent)] data-[range-end=true]:text-white group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-[color-mix(in_srgb,var(--krona-accent)_35%,transparent)] data-[range-end=true]:rounded-[10px] data-[range-end=true]:rounded-r-[10px] data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-[10px] data-[range-start=true]:rounded-l-[10px] [&>span]:text-xs [&>span]:opacity-70",
         defaultClassNames.day,
         className
       )}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchFeedbackUserContext } from '@/lib/feedbackUserContext';
+import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
 import { sendFeedbackEmail } from '@/lib/sendFeedbackEmail';
 import { isResendConfigured } from '@/lib/resendConfig';
 import { createClient } from '@/utils/supabase/server';
@@ -31,6 +32,17 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
+	const rate = checkRateLimit(`feedback:${user.id}:${clientIpFromRequest(request)}`, {
+		limit: 10,
+		windowMs: 60 * 60 * 1000,
+	});
+	if (!rate.allowed) {
+		return NextResponse.json(
+			{ error: 'Too many feedback submissions. Please try again later.' },
+			{ status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+		);
+	}
+
 	let body: FeedbackBody;
 	try {
 		body = (await request.json()) as FeedbackBody;
@@ -41,6 +53,9 @@ export async function POST(request: Request) {
 	const message = typeof body.message === 'string' ? body.message.trim() : '';
 	if (!message) {
 		return NextResponse.json({ error: 'Message is required' }, { status: 400 });
+	}
+	if (message.length > 5000) {
+		return NextResponse.json({ error: 'Message is too long' }, { status: 400 });
 	}
 
 	const { data, error } = await supabase

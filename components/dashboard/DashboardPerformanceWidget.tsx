@@ -56,7 +56,7 @@ export default function DashboardPerformanceWidget() {
 			id="performance"
 			sx={{
 				minHeight: 0,
-				height: { md: '100%' },
+				height: { lg: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
 			}}

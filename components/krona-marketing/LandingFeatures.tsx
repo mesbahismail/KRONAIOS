@@ -3,34 +3,34 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 import { FeatureVisual } from './mockups';
 
 const FEATURES = [
 	{
-		emoji: '⏱️',
-		title: 'PromoFocus Timer',
-		body: 'Lock in, block distractions, and build laser focus sessions.\nWork in deep cycles — rest smart, not guilty.',
+		title: 'Focus Timer',
+		body: 'Run structured focus sessions built for deep work—not just a countdown on your desk.\nSet work and break intervals, stay on task, and build a sustainable rhythm that protects your best hours.',
 	},
 	{
-		emoji: '📋',
 		title: 'Tasks & Projects',
-		body: 'Keep your work organized, clear, and moving.\nFrom quick to-dos to big projects — all tracked, all synced.',
+		body: 'Keep client work, personal to-dos, and long-term projects in one organized workspace.\nPrioritize what moves the needle, track progress at a glance, and never lose sight of what is due next.',
 	},
 	{
-		emoji: '📅',
 		title: 'Healthy Schedule',
-		body: 'Design your ideal workday.\nKrona tracks your rhythm, keeps you accountable, and helps you build lasting habits.',
+		body: 'Design a workday that matches how you actually operate—not an ideal you cannot maintain.\nPlan routines, protect focus blocks, and build habits that keep you consistent week after week.',
 	},
 	{
-		emoji: '📝',
-		title: 'Sticky Notes',
-		body: 'Your digital desk. Write, drag, and stick what matters most — fast and easy.',
+		title: 'Notes',
+		body: 'Capture ideas, meeting notes, and project context without breaking your flow.\nWrite, organize, and find what you need quickly—right alongside the tasks and projects they support.',
 	},
 	{
-		emoji: '📈',
+		title: 'Daily Challenges',
+		body: 'Create a challenge for the day, set a customized reward, and track your progress as you go.\nTurn intention into momentum—whether you are shipping client work, hitting focus targets, or building better habits.',
+	},
+	{
 		title: 'Performance Tracking',
-		body: 'See your growth in real time — weekly, monthly, quarterly, yearly.\nUnderstand your consistency and progress like never before.',
+		body: 'Turn your work patterns into clear, actionable insight across weeks, months, and quarters.\nSee where your time goes, measure consistency, and make smarter decisions as your workload grows.',
 	},
 ];
 
@@ -46,44 +46,39 @@ export default function LandingFeatures() {
 					transition={{ duration: 0.5 }}
 				>
 					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
-						What Makes Krona Different
-					</h2>
-					<p className="mt-4 text-lg text-[var(--km-text-muted)]">
 						Built for Freelancers, Remote Workers & Indie Creators
-					</p>
+					</h2>
 				</motion.div>
 
-				<div className="mt-20 space-y-24 lg:space-y-32">
+				<div className="mt-20 space-y-[7.8rem] lg:space-y-[10.4rem]">
 					{FEATURES.map((f, i) => {
 						const reverse = i % 2 === 1;
 						return (
 							<motion.div
 								key={f.title}
-								className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16"
+								className={`krona-landing-feature ${reverse ? 'krona-landing-feature--reverse' : ''}`}
 								initial={{ opacity: 0, y: 28 }}
 								whileInView={{ opacity: 1, y: 0 }}
 								viewport={{ once: true, margin: '-80px' }}
 								transition={{ duration: 0.55, delay: 0.05 }}
 							>
-								<div className={reverse ? 'lg:order-2' : ''}>
-									<h3 className="flex items-center gap-2.5 text-2xl font-bold text-[var(--km-text)] sm:text-3xl">
-										<span className="text-[1.75rem] leading-none sm:text-[2rem]" aria-hidden>
-											{f.emoji}
-										</span>
-										{f.title}
-									</h3>
-									<p className="mt-4 whitespace-pre-line text-base leading-relaxed text-[var(--km-text-muted)] sm:text-lg">
+								<h3 className="krona-landing-feature-title text-2xl font-bold text-[var(--km-text)] sm:text-3xl">
+									{f.title}
+								</h3>
+								<div className="krona-landing-feature-visual min-w-0">
+									<FeatureVisual variant={i} />
+								</div>
+								<div className="krona-landing-feature-body min-w-0">
+									<p className="whitespace-pre-line text-base leading-relaxed text-[var(--km-text-muted)] sm:text-lg lg:mt-4">
 										{f.body}
 									</p>
 									<Link
 										href="/signin/signup"
-										className="krona-btn-gradient mt-8 px-7 py-3 text-sm"
+										className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
 									>
 										Start free trial
+										<ArrowRight size={16} aria-hidden />
 									</Link>
-								</div>
-								<div className={reverse ? 'lg:order-1' : ''}>
-									<FeatureVisual variant={i} />
 								</div>
 							</motion.div>
 						);

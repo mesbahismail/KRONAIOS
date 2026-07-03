@@ -1,4 +1,5 @@
 import type { SxProps } from '@mui/joy/styles/types';
+import { kronaAccentColorMix } from '@/lib/kronaAccent';
 
 /** Semibold — unified weight for page, section, and widget titles. */
 export const KRONA_TITLE_FONT_WEIGHT = 600;
@@ -225,10 +226,10 @@ const kronaTaskListRowBgBleedX = 12;
 
 /** Timer-selected task — border + fill only (matches dashboard timer task chip). */
 export const kronaTimerSelectedTaskBorder =
-	'1px solid color-mix(in srgb, #534fff 36%, transparent)';
+	`1px solid ${kronaAccentColorMix(36)}`;
 
 export const kronaTimerSelectedTaskBg =
-	'color-mix(in srgb, #534fff 12%, var(--krona-widget-bg))';
+	kronaAccentColorMix(12, 'var(--krona-widget-bg)');
 
 /** Border + background only — same as the active task chip in the timer widget. */
 export const kronaTimerSelectedTaskAccentSx: SxProps = {
@@ -319,7 +320,7 @@ export const kronaWidgetViewAllCardSx: SxProps = {
 /** Widget chrome padding (top reduced for tighter dashboard layout). */
 export const kronaWidgetPaddingSx: SxProps = {
 	pt: '16px',
-	px: '24px',
+	px: { xs: '12px', md: '24px' },
 	pb: '24px',
 	boxSizing: 'border-box',
 };
@@ -397,13 +398,16 @@ export const SETTINGS_PAGE_MAX_WIDTH = 960;
 /** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
 export const kronaSettingsNavListSx: SxProps = {
 	'--ListItem-paddingY': '6px',
-	gap: 1,
-	pl: { xs: 2, md: 2.5 },
-	pr: 1,
+	gap: { xs: 0.5, md: 1 },
+	pl: { xs: 0, md: 2.5 },
+	pr: { xs: 0, md: 1 },
 	bgcolor: 'transparent',
 	border: 'none',
 	boxShadow: 'none',
-	height: '100%',
+	height: { md: '100%' },
+	display: { xs: 'flex', md: 'block' },
+	flexDirection: { xs: 'row', md: 'column' },
+	width: '100%',
 };
 
 /** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
@@ -582,7 +586,13 @@ export const kronaActiveTaskChipSx: SxProps = {
 	px: 1.25,
 	py: 0.75,
 	maxWidth: '100%',
+	minWidth: 0,
 	color: '#fff',
+	'& svg': {
+		flexShrink: 0,
+		width: 16,
+		height: 16,
+	},
 };
 
 /** Task name badge in the top nav timer (max 30% of top bar width). */
@@ -593,13 +603,17 @@ export const kronaNavTimerTaskBadgeSx: SxProps = {
 	minWidth: 0,
 	maxWidth: 'calc(var(--krona-top-width, 100vw) * 0.3)',
 	borderRadius: '999px',
-	border: '1px solid color-mix(in srgb, #534fff 45%, transparent)',
-	bgcolor: 'color-mix(in srgb, #534fff 18%, var(--krona-widget-bg))',
+	border: `1px solid ${kronaAccentColorMix(45)}`,
+	bgcolor: kronaAccentColorMix(18, 'var(--krona-widget-bg)'),
 	px: 1,
 	py: 0.35,
 	color: '#fff',
 	flexShrink: 1,
-	'& svg': { flexShrink: 0 },
+	'& svg': {
+		flexShrink: 0,
+		width: 16,
+		height: 16,
+	},
 };
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
@@ -607,12 +621,25 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	width: '100%',
 	borderRadius: '999px',
 	fontWeight: 600,
-	py: 1.5,
-	pl: 2.5,
-	pr: 2,
+	flexDirection: { xs: 'column', md: 'row' },
+	alignItems: { xs: 'center', md: 'flex-start' },
+	justifyContent: { xs: 'center', md: 'flex-start' },
+	textAlign: { xs: 'center', md: 'left' },
+	py: { xs: 1, md: 1.5 },
+	px: { xs: 0.375, md: 2.5 },
+	pl: { xs: 0.375, md: 2.5 },
+	pr: { xs: 0.375, md: 2 },
+	gap: { xs: 0.375, md: 0 },
+	fontSize: { xs: 10, md: 'var(--krona-control-font-size)' },
+	lineHeight: { xs: 1.15, md: 1.25 },
+	minHeight: { xs: 64, md: 'auto' },
 	'& .MuiListItemDecorator-root': {
-		minWidth: 28,
-		marginInlineEnd: 0.75,
+		minWidth: { xs: 'auto', md: 28 },
+		marginInlineEnd: { xs: 0, md: 0.75 },
+	},
+	'& .MuiListItemContent-root': {
+		whiteSpace: { xs: 'normal', md: 'nowrap' },
+		wordBreak: { xs: 'break-word', md: 'normal' },
 	},
 	boxShadow: 'none !important',
 	outline: 'none',
@@ -763,10 +790,10 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 /** Active / selected state for secondary toggle icon buttons (folder filter, repeatable, etc.). */
 export const kronaToggleIconButtonActiveSx: SxProps = {
 	color: '#fff',
-	borderColor: 'color-mix(in srgb, #534fff 55%, transparent)',
-	bgcolor: 'color-mix(in srgb, #534fff 28%, transparent)',
+	borderColor: kronaAccentColorMix(55),
+	bgcolor: kronaAccentColorMix(28),
 	'&:hover': {
-		bgcolor: 'color-mix(in srgb, #534fff 36%, transparent)',
+		bgcolor: kronaAccentColorMix(36),
 	},
 };
 

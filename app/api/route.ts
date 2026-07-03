@@ -1,13 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: NextRequest) {
+	const ip = clientIpFromRequest(request);
+	const rate = checkRateLimit(`waitlist:${ip}`, {
+		limit: 10,
+		windowMs: 60 * 60 * 1000,
+	});
+	if (!rate.allowed) {
+		return NextResponse.json(
+			{ error: 'Too many requests. Please try again later.' },
+			{
+				status: 429,
+				headers: { 'Retry-After': String(rate.retryAfterSec) },
+			},
+		);
+	}
+
 	try {
 		const { email, name } = await request.json();
 
-		// Validate input
 		if (!email || !name) {
 			return NextResponse.json(
 				{ error: 'Email and name are required' },
+				{ status: 400 },
+			);
+		}
+
+		const normalizedEmail =
+			typeof email === 'string' ? email.trim().toLowerCase() : '';
+		const normalizedName = typeof name === 'string' ? name.trim() : '';
+
+		if (!EMAIL_RE.test(normalizedEmail) || normalizedEmail.length > 254) {
+			return NextResponse.json(
+				{ error: 'Invalid email address' },
+				{ status: 400 },
+			);
+		}
+
+		if (!normalizedName || normalizedName.length > 120) {
+			return NextResponse.json(
+				{ error: 'Invalid name' },
 				{ status: 400 },
 			);
 		}
@@ -16,31 +51,24 @@ export async function POST(request: NextRequest) {
 		const groupId = process.env.MAILERLITE_GROUP_ID;
 
 		if (!apiKey) {
-			console.error('MailerLite API key is not configured');
-			return NextResponse.json(
-				{ error: 'Server configuration error' },
-				{ status: 500 },
-			);
+			return NextResponse.json({ error: 'Not found' }, { status: 404 });
 		}
 
-		// Prepare the request body
 		const requestBody: {
 			email: string;
 			fields: { name: string };
 			groups?: string[];
 		} = {
-			email: email,
+			email: normalizedEmail,
 			fields: {
-				name: name,
+				name: normalizedName,
 			},
 		};
 
-		// Only add groups if groupId is defined and is a valid number
 		if (groupId) {
 			requestBody.groups = [String(groupId)];
 		}
 
-		// Add subscriber to MailerLite
 		const response = await fetch(
 			'https://connect.mailerlite.com/api/subscribers',
 			{
@@ -57,7 +85,6 @@ export async function POST(request: NextRequest) {
 		const data = await response.json();
 
 		if (!response.ok) {
-			// Handle duplicate email
 			if (data.message && data.message.includes('already exists')) {
 				return NextResponse.json(
 					{ error: 'This email is already on the waitlist!' },

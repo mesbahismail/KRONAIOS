@@ -48,8 +48,8 @@ const theme = extendTheme({
 					200: '#c7d7fe',
 					300: '#a5b8fc',
 					400: '#8491f8',
-					500: '#6366f1',
-					600: '#534FFF',
+					500: '#495DFD',
+					600: '#495DFD',
 					700: '#4338ca',
 					800: '#3730a3',
 					900: '#312e81',
@@ -64,6 +64,17 @@ const theme = extendTheme({
 });
 
 type PeriodKey = 'week' | 'month' | 'quarter' | 'year';
+
+const PERIOD_TABS: { key: PeriodKey; label: string }[] = [
+	{ key: 'week', label: 'Week' },
+	{ key: 'month', label: 'Month' },
+	{ key: 'quarter', label: 'Quarter' },
+	{ key: 'year', label: 'Year' },
+];
+
+function periodTabLabel(period: PeriodKey): string {
+	return PERIOD_TABS.find((p) => p.key === period)?.label ?? 'Week';
+}
 
 type ChartDay = { label: string; workHours: number; restHours: number };
 
@@ -635,12 +646,7 @@ export default function App() {
 		vacationActiveRef.current = vacationActive;
 	}, [metricsCache, vacationActive]);
 
-	const periods = [
-		{ key: 'week' as const, label: 'Last week' },
-		{ key: 'month' as const, label: 'Last month' },
-		{ key: 'quarter' as const, label: 'Last quarter' },
-		{ key: 'year' as const, label: 'Last year' },
-	];
+	const periods = PERIOD_TABS;
 
 	const loadPeriod = React.useCallback(
 		async (period: PeriodKey) => {
@@ -711,7 +717,7 @@ export default function App() {
 					minHeight: '100vh',
 					bgcolor: 'background.body',
 					position: 'relative',
-					overflow: 'hidden',
+					overflow: { xs: 'auto', md: 'hidden' },
 				}}
 			>
 				{/* Background Video */}
@@ -737,11 +743,17 @@ export default function App() {
 							flex: 1,
 							display: 'flex',
 							flexDirection: 'column',
-							minHeight: 0,
-							height: 'calc(100vh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px))',
+							minHeight: { xs: 'auto', md: 0 },
+							height: {
+								xs: 'auto',
+								md: 'calc(100vh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px))',
+							},
 							px: { xs: 2, md: 0 },
 							pt: { xs: 2, md: 0 },
-							pb: 2,
+							pb: {
+								xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px) + 16px)',
+								md: 2,
+							},
 							boxSizing: 'border-box',
 						}}
 					>
@@ -778,18 +790,18 @@ export default function App() {
 						<Box
 							sx={{
 								flex: 1,
-								minHeight: 0,
+								minHeight: { xs: 'auto', md: 0 },
 								display: 'flex',
 								flexDirection: 'column',
 								gap: 2,
-								overflow: 'hidden',
+								overflow: { xs: 'visible', md: 'hidden' },
 							}}
 						>
 							<VacationModeBanner />
 							<Box
 								sx={{
-									flex: '1 1 0',
-									minHeight: 0,
+									flex: { xs: '0 0 auto', md: '1 1 0' },
+									minHeight: { xs: 280, md: 0 },
 									display: 'flex',
 									flexDirection: 'column',
 								}}
@@ -801,9 +813,7 @@ export default function App() {
 								) : (
 									<WorkHoursChart
 										days={chartDays}
-										periodLabel={
-											periods.find((p) => p.key === selectedPeriod)?.label ?? ''
-										}
+										periodLabel={periodTabLabel(selectedPeriod)}
 										scrollable={selectedPeriod === 'quarter'}
 									/>
 								)}
@@ -820,10 +830,10 @@ export default function App() {
 									gridTemplateRows: {
 										lg: 'repeat(2, 1fr)',
 									},
-									gridAutoRows: '1fr',
+									gridAutoRows: { xs: 'auto', lg: '1fr' },
 									gap: 2,
-									flex: '1 1 0',
-									minHeight: 0,
+									flex: { xs: '0 0 auto', md: '1 1 0' },
+									minHeight: { xs: 'auto', md: 0 },
 								}}
 							>
 								{showSkeleton || !metrics ? (
@@ -899,14 +909,23 @@ export default function App() {
 										key={card.label}
 										sx={{
 											...kronaWidgetCardSx,
-											p: 2.5,
-											height: '100%',
-											minHeight: 0,
+											p: { xs: 1.75, md: 2.5 },
+											height: { xs: 'auto', md: '100%' },
+											minHeight: { xs: 'auto', md: 0 },
+											display: 'flex',
+											flexDirection: { xs: 'row', md: 'column' },
+											alignItems: { xs: 'center', md: 'stretch' },
+											justifyContent: { xs: 'space-between', md: 'flex-start' },
+											gap: { xs: 1.5, md: 0 },
 										}}
 									>
 										<Typography
 											level="body-sm"
-											sx={{ color: 'var(--krona-text-muted)' }}
+											sx={{
+												color: 'var(--krona-text-muted)',
+												flex: { xs: '1 1 auto', md: '0 0 auto' },
+												minWidth: 0,
+											}}
 										>
 											{card.label}
 										</Typography>
@@ -914,15 +933,17 @@ export default function App() {
 											sx={{
 												display: 'flex',
 												alignItems: 'baseline',
-												mt: 0.75,
+												mt: { xs: 0, md: 0.75 },
 												flexWrap: 'wrap',
+												flexShrink: 0,
+												justifyContent: { xs: 'flex-end', md: 'flex-start' },
 											}}
 										>
 											<Typography
 												component="span"
 												sx={{
 													...kronaWidgetMetricValueSx,
-													fontSize: { xs: 28, md: 34 },
+													fontSize: { xs: 22, sm: 28, md: 34 },
 												}}
 											>
 												{card.value}
@@ -934,9 +955,9 @@ export default function App() {
 								<Sheet
 									sx={{
 										...kronaWidgetCardSx,
-										p: 2.5,
-										height: '100%',
-										minHeight: 0,
+										p: { xs: 1.75, md: 2.5 },
+										height: { xs: 'auto', md: '100%' },
+										minHeight: { xs: 'auto', md: 0 },
 										display: 'flex',
 										flexDirection: 'column',
 									}}

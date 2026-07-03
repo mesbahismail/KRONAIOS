@@ -49,6 +49,11 @@
 	--krona-nav-gap: 32px;
 	--krona-top-gap: 24px;
 	--krona-top-height: 60px;
+	--krona-mobile-tab-height: 81px;
+	--krona-mobile-max: 899px;
+	--krona-tablet-min: 800px;
+	--krona-tablet-max: 1199px;
+	--krona-desktop-min: 1200px;
 	--krona-floating-offset: 0px;
 	--krona-control-height: 32px;
 	--krona-control-font-size: 14px;
@@ -76,6 +81,20 @@
 	--krona-input-border: rgba(26, 16, 46, 0.48);
 	--krona-secondary-bg: rgba(26, 16, 46, 0.08);
 	--krona-secondary-border: rgba(26, 16, 46, 0.14);
+	--krona-accent: #495dfd;
+	--krona-accent-08: color-mix(in srgb, var(--krona-accent) 8%, transparent);
+	--krona-accent-10: color-mix(in srgb, var(--krona-accent) 10%, transparent);
+	--krona-accent-12: color-mix(in srgb, var(--krona-accent) 12%, transparent);
+	--krona-accent-14: color-mix(in srgb, var(--krona-accent) 14%, transparent);
+	--krona-accent-16: color-mix(in srgb, var(--krona-accent) 16%, transparent);
+	--krona-accent-18: color-mix(in srgb, var(--krona-accent) 18%, transparent);
+	--krona-accent-22: color-mix(in srgb, var(--krona-accent) 22%, transparent);
+	--krona-accent-28: color-mix(in srgb, var(--krona-accent) 28%, transparent);
+	--krona-accent-35: color-mix(in srgb, var(--krona-accent) 35%, transparent);
+	--krona-accent-36: color-mix(in srgb, var(--krona-accent) 36%, transparent);
+	--krona-accent-45: color-mix(in srgb, var(--krona-accent) 45%, transparent);
+	--krona-accent-55: color-mix(in srgb, var(--krona-accent) 55%, transparent);
+	--krona-accent-70: color-mix(in srgb, var(--krona-accent) 70%, transparent);
 	--krona-accent-gradient: linear-gradient(
 		45deg,
 		#6320de 0%,
@@ -100,7 +119,7 @@
 	--card-foreground: #111111;
 	--popover: #ffffff;
 	--popover-foreground: #111111;
-	--primary: #534fff;
+	--primary: var(--krona-accent);
 	--primary-foreground: #ffffff;
 	--secondary: #f0f0f0;
 	--secondary-foreground: #111111;
@@ -111,7 +130,7 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: rgba(0, 0, 0, 0.12);
 	--input: rgba(0, 0, 0, 0.08);
-	--ring: rgba(83, 79, 255, 0.4);
+	--ring: rgba(73, 93, 253, 0.4);
 	--chart-1: oklch(0.646 0.222 41.116);
 	--chart-2: oklch(0.6 0.118 184.704);
 	--chart-3: oklch(0.398 0.07 227.392);
@@ -190,8 +209,24 @@
 	transition: margin-left 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (max-width: 899px) {
+	.krona-main-content {
+		padding-bottom: calc(
+			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px)
+		);
+	}
+}
+
 .krona-main-content.krona-notes-page {
 	padding-bottom: 0 !important;
+}
+
+@media (max-width: 899px) {
+	.krona-main-content.krona-notes-page {
+		padding-bottom: calc(
+			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px)
+		) !important;
+	}
 }
 
 @media (min-width: 900px) {
@@ -352,7 +387,7 @@ body {
 		caret-color: var(--krona-text) !important;
 	}
 	.krona-note-prose[class*='MuiTextarea-root'] textarea::selection {
-		background: rgba(99, 102, 241, 0.35) !important;
+		background: rgba(73, 93, 253, 0.35) !important;
 		color: transparent !important;
 		-webkit-text-fill-color: transparent !important;
 	}
@@ -453,7 +488,7 @@ body {
 		pointer-events: none;
 	}
 	.krona-note-prose-editable .suggestion {
-		background: rgba(83, 79, 255, 0.14);
+		background: rgba(73, 93, 253, 0.14);
 		border-radius: 4px;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
@@ -793,4 +828,27 @@ textarea:not(:placeholder-shown)::placeholder,
 
 .krona-note-slash-menu__item.is-active {
 	background: var(--krona-secondary-bg) !important;
+}
+
+/* Slash command menu — portal above editor with blurred backdrop */
+.krona-note-slash-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 12000;
+	background: rgba(8, 10, 18, 0.42);
+	backdrop-filter: blur(10px) saturate(140%);
+	-webkit-backdrop-filter: blur(10px) saturate(140%);
+	pointer-events: none;
+}
+
+.krona-note-slash-popup {
+	z-index: 12001 !important;
+	pointer-events: auto;
+}
+
+.krona-note-slash-popup .krona-note-slash-menu {
+	position: relative;
+	z-index: 1;
+	backdrop-filter: blur(24px) saturate(180%);
+	-webkit-backdrop-filter: blur(24px) saturate(180%);
 }

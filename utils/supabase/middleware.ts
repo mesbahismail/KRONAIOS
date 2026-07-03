@@ -350,6 +350,14 @@ export async function updateSession(request: NextRequest) {
 		return supabaseResponse;
 	} catch (err) {
 		console.error('[middleware] updateSession failed:', err);
+		const pathname = request.nextUrl.pathname;
+		const isPublicPath =
+			pathname === '/' || pathStartsWith(pathname, PUBLIC_PATH_PREFIXES);
+		if (!isPublicPath && !pathname.startsWith('/api')) {
+			return NextResponse.redirect(
+				new URL('/signin', request.nextUrl.origin),
+			);
+		}
 		return NextResponse.next({ request });
 	}
 }

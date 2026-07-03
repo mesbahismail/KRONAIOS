@@ -1,17 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
 	getAuthRedirectOrigin,
 	getErrorRedirect,
 } from '@/utils/helpers';
-
-function sanitizeNext(next: string | null): string {
-	if (!next || !next.startsWith('/') || next.startsWith('//')) {
-		return '/';
-	}
-	return next;
-}
 
 function buildRedirectUrl(requestUrl: URL, next: string): string {
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
@@ -23,7 +17,7 @@ export async function GET(request: NextRequest) {
 	const code = requestUrl.searchParams.get('code');
 	const oauthError = requestUrl.searchParams.get('error');
 	const oauthErrorDesc = requestUrl.searchParams.get('error_description');
-	const next = sanitizeNext(requestUrl.searchParams.get('next'));
+	const next = sanitizeRedirectPath(requestUrl.searchParams.get('next'));
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
 
 	if (oauthError) {

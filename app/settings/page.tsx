@@ -66,8 +66,8 @@ const joyTheme = extendTheme({
 					200: '#c7d7fe',
 					300: '#a5b8fc',
 					400: '#8491f8',
-					500: '#6366f1',
-					600: '#534FFF',
+					500: '#495DFD',
+					600: '#495DFD',
 					700: '#4338ca',
 					800: '#3730a3',
 					900: '#312e81',
@@ -82,10 +82,18 @@ const joyTheme = extendTheme({
 });
 
 const SETTINGS_TABS = [
-	{ label: 'Notifications', icon: <Bell size={18} /> },
-	{ label: 'My Subscription', icon: <CreditCard size={18} /> },
-	{ label: 'Account Settings', icon: <User size={18} /> },
-	{ label: 'Timer', icon: <Clock3 size={18} /> },
+	{ label: 'Notifications', mobileLabel: 'Notifications', icon: <Bell size={18} /> },
+	{
+		label: 'My Subscription',
+		mobileLabel: 'Subscription',
+		icon: <CreditCard size={18} />,
+	},
+	{
+		label: 'Account Settings',
+		mobileLabel: 'Account',
+		icon: <User size={18} />,
+	},
+	{ label: 'Timer', mobileLabel: 'Timer', icon: <Clock3 size={18} /> },
 ];
 
 const SETTINGS_TIMER_TAB_INDEX = 3;
@@ -572,20 +580,43 @@ export default function App() {
 								{SETTINGS_TABS.map((tabItem, idx) => (
 									<ListItem
 										key={tabItem.label}
-										sx={{ p: 0, borderRadius: '999px', overflow: 'hidden' }}
+										sx={{
+											p: 0,
+											borderRadius: '999px',
+											overflow: 'hidden',
+											flex: { xs: '1 1 25%', md: 'unset' },
+											width: { xs: '25%', md: '100%' },
+											maxWidth: { xs: '25%', md: 'none' },
+											minWidth: 0,
+										}}
 									>
 										<ListItemButton
 											selected={tab === idx}
 											onClick={() => requestTabChange(idx)}
 											sx={{
 												...kronaSettingsTabButtonSx(tab === idx),
-												py: 1.65,
-												fontSize: 'calc(var(--krona-control-font-size) * 1.1)',
+												fontSize: {
+													xs: 10,
+													md: 'calc(var(--krona-control-font-size) * 1.1)',
+												},
 												'--ListItemButton-radius': '999px',
 											}}
 										>
 											<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
-											<ListItemContent>{tabItem.label}</ListItemContent>
+											<ListItemContent>
+												<Box
+													component="span"
+													sx={{ display: { xs: 'none', md: 'inline' } }}
+												>
+													{tabItem.label}
+												</Box>
+												<Box
+													component="span"
+													sx={{ display: { xs: 'inline', md: 'none' } }}
+												>
+													{tabItem.mobileLabel}
+												</Box>
+											</ListItemContent>
 										</ListItemButton>
 									</ListItem>
 								))}
@@ -617,9 +648,9 @@ export default function App() {
 									<Box
 										sx={{
 											p: 2,
-											bgcolor: 'rgba(99, 102, 241, 0.15)',
+											bgcolor: 'var(--krona-accent-16)',
 											borderRadius: '20px',
-											border: '1px solid rgba(99, 102, 241, 0.3)',
+											border: '1px solid var(--krona-accent-28)',
 											display: 'flex',
 											justifyContent: 'space-between',
 											alignItems: 'center',
@@ -748,9 +779,9 @@ export default function App() {
 									<Box
 										sx={{
 											p: 2,
-											bgcolor: 'rgba(99, 102, 241, 0.15)',
+											bgcolor: 'var(--krona-accent-16)',
 											borderRadius: '20px', // Fully round
-											border: '1px solid rgba(99, 102, 241, 0.3)',
+											border: '1px solid var(--krona-accent-28)',
 											display: 'flex',
 											justifyContent: 'space-between',
 											alignItems: 'center',

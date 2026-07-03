@@ -42,8 +42,8 @@ const theme = extendTheme({
 					200: '#c7d7fe',
 					300: '#a5b8fc',
 					400: '#8491f8',
-					500: '#6366f1',
-					600: '#534FFF',
+					500: '#495DFD',
+					600: '#495DFD',
 					700: '#4338ca',
 					800: '#3730a3',
 					900: '#312e81',
@@ -295,14 +295,14 @@ export default function RoutinePage() {
 											alignItems: 'center',
 											gap: 0.35,
 											border: selected
-												? '2px solid rgba(99, 102, 241, 0.95)'
+												? '2px solid rgba(73, 93, 253, 0.95)'
 												: '1px solid rgba(255,255,255,0.14)',
 											background: selected
 												? 'rgba(255,255,255,0.1)'
 												: 'rgba(255,255,255,0.05)',
 											color: selected ? '#fff' : 'rgba(255,255,255,0.55)',
 											boxShadow: selected
-												? '0 0 0 1px rgba(83, 79, 255, 0.5), 0 0 22px rgba(83, 79, 255, 0.28)'
+												? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
 												: 'none',
 											transition: 'border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s',
 											'&:hover': {
@@ -479,13 +479,13 @@ export default function RoutinePage() {
 												justifyContent: 'space-between',
 												gap: 2,
 												border: isActive
-													? '2px solid rgba(99, 102, 241, 0.95)'
+													? '2px solid rgba(73, 93, 253, 0.95)'
 													: '1px solid rgba(255,255,255,0.14)',
 												bgcolor: isActive
 													? 'rgba(255,255,255,0.1)'
 													: 'rgba(255,255,255,0.04)',
 												boxShadow: isActive
-													? '0 0 0 1px rgba(83, 79, 255, 0.5), 0 0 22px rgba(83, 79, 255, 0.28)'
+													? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
 													: 'none',
 												transition:
 													'border-color 0.2s, background 0.2s, box-shadow 0.2s',

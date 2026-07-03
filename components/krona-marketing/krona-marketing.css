@@ -92,6 +92,39 @@
 .krona-landing-reviews-marquee {
 	contain: layout paint style;
 	isolation: isolate;
+	-webkit-mask-image: linear-gradient(
+		to right,
+		transparent 0,
+		#000 3rem,
+		#000 calc(100% - 3rem),
+		transparent 100%
+	);
+	mask-image: linear-gradient(
+		to right,
+		transparent 0,
+		#000 3rem,
+		#000 calc(100% - 3rem),
+		transparent 100%
+	);
+}
+
+@media (min-width: 640px) {
+	.krona-landing-reviews-marquee {
+		-webkit-mask-image: linear-gradient(
+			to right,
+			transparent 0,
+			#000 5rem,
+			#000 calc(100% - 5rem),
+			transparent 100%
+		);
+		mask-image: linear-gradient(
+			to right,
+			transparent 0,
+			#000 5rem,
+			#000 calc(100% - 5rem),
+			transparent 100%
+		);
+	}
 }
 
 .krona-landing-reviews-marquee .krona-marquee {
@@ -328,9 +361,9 @@
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: #534fff;
-	background: color-mix(in srgb, #534fff 12%, transparent);
-	border: 1px solid color-mix(in srgb, #534fff 22%, transparent);
+	color: var(--krona-accent);
+	background: var(--krona-accent-12);
+	border: 1px solid var(--krona-accent-22);
 }
 
 /* Landing buttons & review surfaces — pill shape, 8% white fill, 12% white border */
@@ -386,17 +419,51 @@
 	box-shadow: 0 2px 12px rgba(18, 21, 31, 0.04);
 }
 
-/* Hero: two columns — copy left, mockup right */
+/* Hero: mobile stacks copy → mockup → copy; desktop is two columns */
 .krona-landing-hero-split {
 	display: grid;
 	align-items: center;
-	gap: 3rem;
+	gap: 2rem;
+}
+
+.krona-landing-hero-copy-top,
+.krona-landing-hero-copy-bottom {
+	text-align: left;
+}
+
+@media (max-width: 1023px) {
+	.krona-landing-hero-copy-bottom p {
+		margin-top: 0;
+	}
 }
 
 @media (min-width: 1024px) {
 	.krona-landing-hero-split {
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-		gap: 4rem;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 2.35fr);
+		grid-template-rows: auto auto;
+		gap: 3rem 5.5rem;
+	}
+
+	.krona-landing-hero-copy-top {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.krona-landing-hero-copy-bottom {
+		grid-column: 1;
+		grid-row: 2;
+	}
+
+	.krona-landing-hero-mockup-col {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+}
+
+@media (min-width: 1280px) {
+	.krona-landing-hero-split {
+		gap: 3rem 7rem;
 	}
 }
 
@@ -409,6 +476,111 @@
 	min-width: 0;
 }
 
+@media (min-width: 1024px) {
+	.krona-landing-hero-mockup-col {
+		padding-left: 1.5rem;
+	}
+}
+
+@media (min-width: 1280px) {
+	.krona-landing-hero-mockup-col {
+		padding-left: 2rem;
+	}
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-hero-mockup-col .krona-web-mockup--hero {
+		max-width: 92%;
+		margin-left: auto;
+	}
+}
+
+/* Features: mobile image → title → body; desktop alternating two columns */
+.krona-landing-feature {
+	display: grid;
+	align-items: center;
+	gap: 2rem;
+}
+
+@media (max-width: 1023px) {
+	.krona-landing-feature-visual {
+		order: 1;
+		width: 100%;
+	}
+
+	.krona-landing-feature-title {
+		order: 2;
+	}
+
+	.krona-landing-feature-body {
+		order: 3;
+	}
+
+	.krona-web-mockup--feature {
+		height: auto;
+		overflow: visible;
+	}
+
+	.krona-web-mockup--feature-img {
+		display: block;
+		height: auto !important;
+		width: 100% !important;
+		max-width: 100%;
+		object-fit: contain;
+		object-position: top center;
+	}
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-feature {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: auto auto;
+		gap: 2.5rem 4rem;
+	}
+
+	.krona-landing-feature-title {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.krona-landing-feature-body {
+		grid-column: 1;
+		grid-row: 2;
+	}
+
+	.krona-landing-feature-visual {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+
+	.krona-landing-feature--reverse .krona-landing-feature-title {
+		grid-column: 2;
+		grid-row: 1;
+	}
+
+	.krona-landing-feature--reverse .krona-landing-feature-body {
+		grid-column: 2;
+		grid-row: 2;
+	}
+
+	.krona-landing-feature--reverse .krona-landing-feature-visual {
+		grid-column: 1;
+		grid-row: 1 / span 2;
+	}
+
+	.krona-web-mockup--feature {
+		height: 300px;
+		overflow: hidden;
+	}
+
+	.krona-web-mockup--feature-img {
+		height: 100%;
+		width: 100%;
+		object-fit: cover;
+		object-position: top center;
+	}
+}
+
 /* Landing app screenshots / feature mockup frames */
 .krona-web-mockup {
 	box-sizing: border-box;
@@ -419,6 +591,56 @@
 
 .krona-web-mockup--hero {
 	box-shadow: 0 20px 60px rgba(99, 32, 222, 0.12), 0 8px 24px rgba(18, 21, 31, 0.08);
+}
+
+.krona-landing-hero-rating {
+	max-width: 36rem;
+}
+
+.krona-landing-all-in-one-grid {
+	display: grid;
+	width: 100%;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	list-style: none;
+	padding: 0;
+	margin-inline: 0;
+	margin-bottom: 0;
+	margin-top: 3.5rem;
+}
+
+@media (min-width: 640px) {
+	.krona-landing-all-in-one-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1rem;
+		margin-top: 4.5rem;
+	}
+}
+
+.krona-landing-all-in-one-item {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-width: 0;
+	padding: 0.85rem 1rem;
+	border-radius: 14px;
+	background: rgba(255, 255, 255, 0.1);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	text-align: left;
+	box-sizing: border-box;
+}
+
+.krona-landing-all-in-one-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	flex-shrink: 0;
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.14);
+	color: #fff;
 }
 
 .krona-landing-metrics-grid {
@@ -485,17 +707,125 @@
 	box-shadow: 0 4px 24px rgba(18, 21, 31, 0.04);
 }
 
-/* Max content 1400px; 80px horizontal inset below 1560px viewport */
+/* Max content 1400px; 16px side padding on mobile; wider inset on desktop */
 .krona-landing-container {
 	box-sizing: border-box;
 	width: 100%;
 	max-width: 1400px;
 	margin-inline: auto;
-	padding-inline: 80px;
+	padding-inline: 16px;
+}
+
+@media (min-width: 768px) {
+	.krona-landing-container {
+		padding-inline: 48px;
+	}
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-container {
+		padding-inline: 80px;
+	}
 }
 
 @media (min-width: 1560px) {
 	.krona-landing-container {
 		padding-inline: 0;
+	}
+}
+
+/* Mobile: full-width CTAs */
+@media (max-width: 1023px) {
+	.krona-landing-cta-full {
+		display: flex !important;
+		width: 100%;
+		box-sizing: border-box;
+	}
+}
+
+/* Mobile nav menu */
+.krona-landing-mobile-menu-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	flex-shrink: 0;
+	border-radius: 10px;
+	border: 1px solid var(--km-glass-stroke);
+	background: var(--km-glass-fill);
+	color: var(--km-text);
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.krona-landing-mobile-menu-btn:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+.krona-landing-mobile-menu {
+	overflow: hidden;
+	max-height: 0;
+	opacity: 0;
+	visibility: hidden;
+	border-bottom: 1px solid transparent;
+	background: var(--km-glass);
+	backdrop-filter: blur(24px) saturate(180%);
+	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	transition:
+		max-height 0.35s ease,
+		opacity 0.25s ease,
+		visibility 0.35s ease,
+		border-color 0.25s ease;
+}
+
+.krona-landing-mobile-menu--open {
+	max-height: 28rem;
+	opacity: 1;
+	visibility: visible;
+	border-bottom-color: var(--km-nav-border);
+}
+
+.krona-marketing[data-krona-theme='light'] .krona-landing-mobile-menu {
+	background: rgba(255, 255, 255, 0.92);
+}
+
+/* Sticky bottom CTA on scroll (mobile) */
+.krona-landing-sticky-cta {
+	position: fixed;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	z-index: 45;
+	box-sizing: border-box;
+	padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+	pointer-events: none;
+	opacity: 0;
+	transform: translateY(100%);
+	transition:
+		opacity 0.3s ease,
+		transform 0.3s ease;
+	background: linear-gradient(
+		to top,
+		var(--km-bg) 70%,
+		transparent
+	);
+}
+
+.krona-landing-sticky-cta--visible {
+	pointer-events: auto;
+	opacity: 1;
+	transform: translateY(0);
+}
+
+.krona-landing-main {
+	padding-bottom: 0;
+}
+
+@media (max-width: 1023px) {
+	.krona-landing-main {
+		padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 	}
 }

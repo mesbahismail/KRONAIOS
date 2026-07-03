@@ -1,0 +1,243 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { Box, IconButton, Sheet, Typography } from '@mui/joy';
+import {
+	isKronaMobileMorePath,
+	KRONA_MOBILE_BOTTOM_TABS,
+	KRONA_MOBILE_MORE_ITEMS,
+	KRONA_MOBILE_MORE_TAB,
+	shouldShowMobileAppTabBar,
+} from '@/lib/kronaAppNav';
+import { kronaActionDrawerSx, kronaNavBarSx } from '@/lib/kronaStyles';
+
+function isTabActive(pathname: string, path: string): boolean {
+	if (path === '/') return pathname === '/';
+	return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+const mobileTabLabelSx = (active: boolean) => ({
+	fontSize: 11,
+	fontWeight: active ? 700 : 600,
+	lineHeight: 1.1,
+	textAlign: 'center' as const,
+	color: active ? 'var(--krona-accent)' : 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
+});
+
+const mobileTabItemSx = (active: boolean) => ({
+	display: 'flex',
+	flexDirection: 'column' as const,
+	alignItems: 'center',
+	justifyContent: 'center',
+	gap: 0.75,
+	minHeight: 57,
+	borderRadius: '12px',
+	textDecoration: 'none',
+	color: active ? 'var(--krona-accent)' : 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
+	background: active
+		? 'color-mix(in srgb, var(--krona-accent) 14%, transparent)'
+		: 'transparent',
+	transition: 'background-color 0.15s ease, color 0.15s ease',
+});
+
+export default function MobileAppTabBar() {
+	const pathname = usePathname();
+	const router = useRouter();
+	const [moreOpen, setMoreOpen] = React.useState(false);
+
+	React.useEffect(() => {
+		setMoreOpen(false);
+	}, [pathname]);
+
+	if (!shouldShowMobileAppTabBar(pathname)) {
+		return null;
+	}
+
+	const moreActive = isKronaMobileMorePath(pathname);
+
+	return (
+		<>
+			<Box
+				component="nav"
+				aria-label="App navigation"
+				sx={{
+					display: { xs: 'flex', md: 'none' },
+					position: 'fixed',
+					left: 0,
+					right: 0,
+					bottom: 0,
+					zIndex: 1250,
+					boxSizing: 'border-box',
+					px: '16px',
+					pt: '12px',
+					pb: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+					borderRadius: '16px 16px 0 0',
+					overflow: 'hidden',
+					...kronaNavBarSx,
+					borderTop: '1px solid var(--krona-surface-border)',
+					borderBottom: 'none',
+					background: 'var(--krona-widget-bg)',
+				}}
+			>
+				<Box
+					sx={{
+						display: 'grid',
+						gridTemplateColumns: `repeat(${KRONA_MOBILE_BOTTOM_TABS.length + 1}, minmax(0, 1fr))`,
+						gap: 0.25,
+						width: '100%',
+					}}
+				>
+					{KRONA_MOBILE_BOTTOM_TABS.map(({ path, label, icon: Icon }) => {
+						const active = isTabActive(pathname, path);
+						return (
+							<Box
+								key={path}
+								component={Link}
+								href={path}
+								aria-current={active ? 'page' : undefined}
+								sx={mobileTabItemSx(active)}
+							>
+								<Icon size={22} strokeWidth={active ? 2.25 : 2} aria-hidden />
+								<Typography level="body-xs" sx={mobileTabLabelSx(active)}>
+									{label}
+								</Typography>
+							</Box>
+						);
+					})}
+
+					<Box
+						component="button"
+						type="button"
+						aria-expanded={moreOpen}
+						aria-haspopup="dialog"
+						onClick={() => setMoreOpen(true)}
+						sx={{
+							...mobileTabItemSx(moreActive || moreOpen),
+							border: 'none',
+							cursor: 'pointer',
+							fontFamily: 'inherit',
+						}}
+					>
+						<KRONA_MOBILE_MORE_TAB.icon
+							size={22}
+							strokeWidth={moreActive || moreOpen ? 2.25 : 2}
+							aria-hidden
+						/>
+						<Typography
+							level="body-xs"
+							sx={mobileTabLabelSx(moreActive || moreOpen)}
+						>
+							{KRONA_MOBILE_MORE_TAB.label}
+						</Typography>
+					</Box>
+				</Box>
+			</Box>
+
+			{moreOpen ? (
+				<Box
+					role="presentation"
+					onClick={() => setMoreOpen(false)}
+					sx={{
+						position: 'fixed',
+						inset: 0,
+						zIndex: 1260,
+						bgcolor: 'rgba(0,0,0,0.45)',
+						display: { xs: 'block', md: 'none' },
+					}}
+				/>
+			) : null}
+
+			<Sheet
+				role="dialog"
+				aria-label="More navigation"
+				aria-hidden={!moreOpen}
+				sx={{
+					position: 'fixed',
+					left: 0,
+					right: 0,
+					bottom: 0,
+					zIndex: 1270,
+					borderRadius: '20px 20px 0 0',
+					pb: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+					pt: 1.5,
+					px: 2,
+					transform: moreOpen ? 'translateY(0)' : 'translateY(100%)',
+					transition: 'transform 0.28s ease',
+					display: { xs: 'block', md: 'none' },
+					...kronaActionDrawerSx,
+				}}
+			>
+				<Box
+					sx={{
+						width: 40,
+						height: 4,
+						borderRadius: 999,
+						bgcolor: 'var(--krona-surface-border)',
+						mx: 'auto',
+						mb: 1.5,
+					}}
+				/>
+				<Typography level="title-sm" sx={{ mb: 1.5, px: 0.5, fontWeight: 700 }}>
+					More
+				</Typography>
+				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+					{KRONA_MOBILE_MORE_ITEMS.map(({ path, label, icon: Icon }) => {
+						const active = isTabActive(pathname, path);
+						return (
+							<Box
+								key={path}
+								component="button"
+								type="button"
+								onClick={() => {
+									setMoreOpen(false);
+									router.push(path);
+								}}
+								sx={{
+									display: 'flex',
+									alignItems: 'center',
+									gap: 1.25,
+									width: '100%',
+									border: 'none',
+									borderRadius: '12px',
+									px: 1.5,
+									py: 1.25,
+									cursor: 'pointer',
+									fontFamily: 'inherit',
+									textAlign: 'left',
+									color: active ? '#fff' : 'var(--krona-text)',
+									background: active
+										? 'var(--krona-accent-gradient)'
+										: 'transparent',
+									'&:hover': {
+										background: active
+											? 'var(--krona-accent-gradient-hover)'
+											: 'var(--krona-secondary-bg)',
+									},
+								}}
+							>
+								<Icon size={18} aria-hidden />
+								<Typography level="body-sm" sx={{ fontWeight: 600 }}>
+									{label}
+								</Typography>
+							</Box>
+						);
+					})}
+				</Box>
+				<IconButton
+					aria-label="Close menu"
+					onClick={() => setMoreOpen(false)}
+					sx={{
+						position: 'absolute',
+						top: 12,
+						right: 12,
+						color: 'var(--krona-text-muted)',
+					}}
+				>
+					✕
+				</IconButton>
+			</Sheet>
+		</>
+	);
+}

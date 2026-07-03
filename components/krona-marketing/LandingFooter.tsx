@@ -47,12 +47,6 @@ export default function LandingFooter() {
 					>
 						Privacy Policy
 					</Link>
-					<Link
-						href="/refund"
-						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"
-					>
-						Refund Policy
-					</Link>
 				</nav>
 
 				<p className="text-xs text-[var(--km-text-muted)]">

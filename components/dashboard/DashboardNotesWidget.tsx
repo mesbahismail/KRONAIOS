@@ -71,7 +71,7 @@ export default function DashboardNotesWidget() {
 			id="notes"
 			sx={{
 				minHeight: 0,
-				height: { md: '100%' },
+				height: { lg: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -91,7 +91,9 @@ export default function DashboardNotesWidget() {
 			/>
 
 			{loading ? (
-				<NotesListSkeleton />
+				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<NotesListSkeleton />
+				</Box>
 			) : notes.length > 0 ? (
 				<KronaHorizontalScrollStrip
 					sx={{
@@ -160,9 +162,11 @@ export default function DashboardNotesWidget() {
 					</NextLink>
 				</KronaHorizontalScrollStrip>
 			) : (
-				<DashboardWidgetEmpty icon={FileText}>
-					Capture ideas, specs, and meeting notes in one place.
-				</DashboardWidgetEmpty>
+				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<DashboardWidgetEmpty icon={FileText}>
+						Capture ideas, specs, and meeting notes in one place.
+					</DashboardWidgetEmpty>
+				</Box>
 			)}
 		</DashboardWidgetShell>
 	);

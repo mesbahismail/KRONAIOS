@@ -80,11 +80,11 @@ const NoteSlashMenu = React.forwardRef<NoteSlashMenuHandle, NoteSlashMenuProps>(
 				className="krona-note-slash-menu"
 				sx={{
 					...kronaDropdownSurfaceSx,
+					position: 'relative',
 					minWidth: 260,
 					maxWidth: 320,
 					boxShadow: '0 16px 48px rgba(0, 0, 0, 0.28)',
 					fontFamily: 'Poppins, sans-serif',
-					zIndex: 12000,
 				}}
 			>
 				<Box

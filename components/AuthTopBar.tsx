@@ -23,7 +23,7 @@ export default function AuthTopBar() {
 				display: 'grid',
 				gridTemplateColumns: '1fr auto 1fr',
 				alignItems: 'center',
-				px: { xs: 2, sm: '36px' },
+				px: { xs: '16px', sm: '36px' },
 				py: 0,
 				height: 'var(--krona-top-height, 60px)',
 				minHeight: 'var(--krona-top-height, 60px)',

@@ -20,6 +20,21 @@ import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const LOGOUT_RED = '#f87171';
+const MOBILE_NAV_MQ = '(max-width: 899px)';
+
+function useMobileNavLayout() {
+	const [isMobileNav, setIsMobileNav] = React.useState(false);
+
+	React.useEffect(() => {
+		const mq = window.matchMedia(MOBILE_NAV_MQ);
+		const sync = () => setIsMobileNav(mq.matches);
+		sync();
+		mq.addEventListener('change', sync);
+		return () => mq.removeEventListener('change', sync);
+	}, []);
+
+	return isMobileNav;
+}
 
 export default function UserAccountControls({
 	tourId = 'dashboard-account',
@@ -27,6 +42,7 @@ export default function UserAccountControls({
 	tourId?: string;
 }) {
 	const router = useRouter();
+	const isMobileNav = useMobileNavLayout();
 	const { active: vacationActive, loading: vacationLoading, setActive: setVacationActive } =
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
@@ -119,16 +135,52 @@ export default function UserAccountControls({
 					anchorEl={anchorEl}
 					open={open}
 					onClose={() => close()}
-					placement="bottom-end"
+					placement={isMobileNav ? 'bottom' : 'bottom-end'}
 					modifiers={[
 						{
 							name: 'offset',
-							options: { offset: [0, 20] },
+							options: { offset: [0, isMobileNav ? 8 : 20] },
 						},
+						...(isMobileNav
+							? [
+									{
+										name: 'kronaMobileAccountMenu',
+										enabled: true,
+										phase: 'beforeWrite' as const,
+										fn({
+											state,
+										}: {
+											state: {
+												styles: { popper: Record<string, string> };
+											};
+										}) {
+											const topHeight = parseInt(
+												getComputedStyle(
+													document.documentElement,
+												).getPropertyValue('--krona-top-height') || '60',
+												10,
+											);
+											state.styles.popper.position = 'fixed';
+											state.styles.popper.left = '16px';
+											state.styles.popper.right = '16px';
+											state.styles.popper.width = 'calc(100vw - 32px)';
+											state.styles.popper.maxWidth = 'none';
+											state.styles.popper.top = `${topHeight + 8}px`;
+											state.styles.popper.transform = 'none';
+										},
+									},
+								]
+							: []),
 					]}
 					sx={{
 						...kronaMenuSx,
-						minWidth: 220,
+						minWidth: isMobileNav ? 'calc(100vw - 32px)' : 220,
+						...(isMobileNav
+							? {
+									width: 'calc(100vw - 32px)',
+									maxWidth: 'calc(100vw - 32px)',
+								}
+							: {}),
 						'--List-padding': '8px',
 					}}
 				>

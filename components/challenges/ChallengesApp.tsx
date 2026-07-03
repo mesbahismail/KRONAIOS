@@ -1483,11 +1483,11 @@ export default function ChallengesApp() {
 										gap: 1,
 										borderColor:
 											rewardGiftKey === gift.key
-												? 'rgba(99, 102, 241, 0.6)'
+												? 'rgba(73, 93, 253, 0.6)'
 												: 'var(--krona-surface-border)',
 										bgcolor:
 											rewardGiftKey === gift.key
-												? 'rgba(99, 102, 241, 0.12)'
+												? 'rgba(73, 93, 253, 0.12)'
 												: 'var(--krona-widget-bg)',
 									}}
 								>

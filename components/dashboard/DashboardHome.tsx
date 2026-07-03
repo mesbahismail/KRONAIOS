@@ -40,6 +40,7 @@ import DashboardPerformanceWidget from '@/components/dashboard/DashboardPerforma
 import DashboardTodayProgressWidget from '@/components/dashboard/DashboardTodayProgressWidget';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { kronaAccentColorMix } from '@/lib/kronaAccent';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaWidgetCardSx,
@@ -78,6 +79,8 @@ import {
 	type DashboardTask,
 } from '@/components/dashboard/useDashboardTasks';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
+import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
+import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
@@ -342,7 +345,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						height: 32,
 						borderRadius: '10px',
 						flexShrink: 0,
-						bgcolor: 'color-mix(in srgb, #534fff 22%, transparent)',
+						bgcolor: kronaAccentColorMix(22),
 						color: '#fff',
 					}}
 				>
@@ -692,13 +695,51 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		}
 	};
 
+	const timerShellRef = React.useRef<HTMLDivElement>(null);
+	const [mobileTasksHeight, setMobileTasksHeight] = React.useState<number | null>(null);
+
+	React.useLayoutEffect(() => {
+		if (typeof window === 'undefined') return;
+		const mq = window.matchMedia(`(max-width: ${KRONA_TABLET_MAX_PX}px)`);
+		const measure = () => {
+			if (!mq.matches) {
+				setMobileTasksHeight(null);
+				return;
+			}
+			const height = timerShellRef.current?.offsetHeight;
+			if (height && height > 0) {
+				setMobileTasksHeight(height);
+			}
+		};
+
+		measure();
+		const observer = new ResizeObserver(() => measure());
+		const node = timerShellRef.current;
+		if (node) observer.observe(node);
+		mq.addEventListener('change', measure);
+		window.addEventListener('orientationchange', measure);
+
+		return () => {
+			observer.disconnect();
+			mq.removeEventListener('change', measure);
+			window.removeEventListener('orientationchange', measure);
+		};
+	}, [selectedTask?.name, mode, running]);
+
 	return (
 		<>
 			<DashboardWidgetShell
 				id="tasks"
 				sx={{
 					minHeight: 0,
-					height: { md: '100%' },
+					height: {
+						xs: mobileTasksHeight ?? 'auto',
+						lg: '100%',
+					},
+					maxHeight: {
+						xs: mobileTasksHeight ?? 'none',
+						lg: 'none',
+					},
 					display: 'flex',
 					flexDirection: 'column',
 				}}
@@ -1073,10 +1114,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			/>
 
 			<DashboardWidgetShell
+				ref={timerShellRef}
 				id="timer"
 				sx={{
 					minHeight: 0,
-					height: { md: '100%' },
+					height: { lg: '100%' },
 					display: 'flex',
 					flexDirection: 'column',
 					flex: 1,
@@ -1129,7 +1171,7 @@ function DashboardHomeContent() {
 
 	React.useEffect(() => {
 		if (typeof window === 'undefined') return;
-		const mq = window.matchMedia('(min-width: 900px)');
+		const mq = window.matchMedia(`(min-width: ${KRONA_DESKTOP_MIN_PX}px)`);
 		const html = document.documentElement;
 		const body = document.body;
 		const apply = () => {
@@ -1154,10 +1196,11 @@ function DashboardHomeContent() {
 		<Box
 			sx={{
 				position: 'relative',
-				height: { xs: 'auto', md: '100%' },
-				maxHeight: { xs: 'none', md: '100%' },
-				minHeight: { xs: '100dvh', md: 0 },
-				overflow: { xs: 'auto', md: 'hidden' },
+				height: { xs: 'auto', lg: '100%' },
+				maxHeight: { xs: 'none', lg: '100%' },
+				minHeight: { xs: 'auto', lg: 0 },
+				overflow: { xs: 'visible', lg: 'hidden' },
+				overscrollBehaviorY: { xs: 'none', lg: 'auto' },
 				color: 'var(--krona-text)',
 				display: 'flex',
 				flexDirection: 'column',
@@ -1172,15 +1215,18 @@ function DashboardHomeContent() {
 			<Box
 				sx={{
 					pt: 'calc(var(--krona-top-height, 60px) + 24px)',
-					pb: 3,
+					pb: {
+						xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px))',
+						md: 3,
+					},
 					px: 3,
 					width: '100%',
 					boxSizing: 'border-box',
-					flex: 1,
-					minHeight: 0,
+					flex: { xs: '0 0 auto', lg: 1 },
+					minHeight: { xs: 'auto', lg: 0 },
 					display: 'flex',
 					flexDirection: 'column',
-					overflow: 'hidden',
+					overflow: { xs: 'visible', lg: 'hidden' },
 				}}
 			>
 				<VacationModeBanner />
@@ -1189,34 +1235,36 @@ function DashboardHomeContent() {
 						display: 'grid',
 						gap: 2,
 						width: '100%',
-						flex: 1,
-						minHeight: 0,
-						maxHeight: '100%',
-						height: { md: '100%' },
-						overflowY: { xs: 'visible', md: 'hidden' },
-						pb: { xs: 4, md: 0 },
+						flex: { xs: '0 0 auto', lg: 1 },
+						minHeight: { xs: 'auto', lg: 0 },
+						maxHeight: { xs: 'none', lg: '100%' },
+						height: { lg: '100%' },
+						overflowY: { xs: 'visible', lg: 'hidden' },
 						overflowX: 'hidden',
 						gridTemplateColumns: {
 							xs: '1fr',
-							md: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
+							tablet: 'repeat(2, minmax(0, 1fr))',
+							lg: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
 						},
 						gridTemplateRows: {
 							xs: 'none',
-							md: 'repeat(3, minmax(0, 1fr))',
+							lg: 'repeat(3, minmax(0, 1fr))',
 						},
 					}}
 				>
 					<DashboardLayoutProvider>
-						<DashboardTasksAndTimer />
-						<DashboardNotesWidget />
+						<DashboardMobileSecondaryWidgetHeightsProvider>
+							<DashboardTasksAndTimer />
+							<DashboardNotesWidget />
 
-						<DashboardRoutineWidget />
+							<DashboardRoutineWidget />
 
-						<DashboardTodayProgressWidget />
+							<DashboardTodayProgressWidget />
 
-						<DashboardRemindersWidget />
+							<DashboardRemindersWidget />
 
-						<DashboardPerformanceWidget />
+							<DashboardPerformanceWidget />
+						</DashboardMobileSecondaryWidgetHeightsProvider>
 					</DashboardLayoutProvider>
 				</Box>
 			</Box>

@@ -26,7 +26,7 @@ export function LandingCTA() {
 				</p>
 				<Link
 					href="/signin/signup"
-					className="krona-btn-gradient relative mt-8 px-10 py-4 text-base"
+					className="krona-btn-gradient krona-landing-cta-full relative mt-8 inline-flex justify-center px-10 py-4 text-base"
 				>
 					Start free trial
 				</Link>

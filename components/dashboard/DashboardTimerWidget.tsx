@@ -140,15 +140,18 @@ export default function DashboardTimerWidget({
 						}}
 						title={selectedTaskLabel}
 					>
-						<Clock size={15} strokeWidth={2.25} color="#fff" aria-hidden />
+						<Clock size={16} strokeWidth={2.25} color="#fff" aria-hidden />
 						<Typography
 							level="body-sm"
 							sx={{
 								fontWeight: 600,
+								fontSize: 13,
+								lineHeight: 1.25,
 								color: '#fff',
 								overflow: 'hidden',
 								textOverflow: 'ellipsis',
 								whiteSpace: 'nowrap',
+								minWidth: 0,
 							}}
 						>
 							{selectedTaskLabel}

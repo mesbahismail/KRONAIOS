@@ -11,8 +11,8 @@ import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
 
 const theme = extendTheme({
 	colorSchemes: {
-		light: { palette: { primary: { 500: '#534FFF', 600: '#534FFF' } } },
-		dark: { palette: { primary: { 500: '#534FFF', 600: '#534FFF' } } },
+		light: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
+		dark: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
 	},
 	fontFamily: {
 		display: 'Poppins, sans-serif',

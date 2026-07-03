@@ -26,14 +26,30 @@ export type NoteSlashCommandActionsRef = {
 function createSlashSuggestionRenderer() {
 	let component: ReactRenderer<NoteSlashMenuHandle> | null = null;
 	let unmountPopup: (() => void) | null = null;
+	let backdropEl: HTMLDivElement | null = null;
+
+	const removeBackdrop = () => {
+		backdropEl?.remove();
+		backdropEl = null;
+	};
 
 	return {
 		onStart(props: SuggestionProps<NoteSlashCommandItem>) {
+			backdropEl = document.createElement('div');
+			backdropEl.className = 'krona-note-slash-backdrop';
+			backdropEl.setAttribute('aria-hidden', 'true');
+			document.body.appendChild(backdropEl);
+
 			component = new ReactRenderer(NoteSlashMenu, {
 				props,
 				editor: props.editor,
 			});
-			unmountPopup = props.mount(component.element);
+
+			const menuRoot = component.element;
+			menuRoot.classList.add('krona-note-slash-popup');
+			menuRoot.style.zIndex = '12001';
+
+			unmountPopup = props.mount(menuRoot);
 		},
 		onUpdate(props: SuggestionProps<NoteSlashCommandItem>) {
 			component?.updateProps(props);
@@ -48,6 +64,7 @@ function createSlashSuggestionRenderer() {
 		onExit() {
 			unmountPopup?.();
 			unmountPopup = null;
+			removeBackdrop();
 			component?.destroy();
 			component = null;
 		},
@@ -65,6 +82,10 @@ function createSlashSuggestionOptions(
 		startOfLine: true,
 		allowedPrefixes: null,
 		initialItems: getCommands(),
+		container: 'body',
+		floatingUi: {
+			strategy: 'fixed',
+		},
 		command: ({ editor, range, props }) => {
 			props.command({ editor, range });
 			exitSuggestion(editor.view, slashPluginKey);

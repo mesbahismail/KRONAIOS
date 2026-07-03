@@ -82,8 +82,8 @@ export default function RoutineActivityEmojiPicker({
 								borderRadius: '10px',
 								...(option === emoji
 									? {
-											bgcolor: 'rgba(83, 79, 255, 0.18)',
-											border: '1px solid rgba(83, 79, 255, 0.45)',
+											bgcolor: 'rgba(73, 93, 253, 0.18)',
+											border: '1px solid rgba(73, 93, 253, 0.45)',
 										}
 									: {}),
 							}}

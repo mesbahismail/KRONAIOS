@@ -34,7 +34,6 @@ import {
 	Folder,
 	Undo2,
 	Clock,
-	ChevronLeft,
 	MoveHorizontal,
 	Sparkles,
 	X,
@@ -46,7 +45,7 @@ import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
-import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
+import { useRouter } from 'next/navigation';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask } from '@/lib/createTaskReminder';
 import { supabase } from '@/lib/supabaseClient';
@@ -86,6 +85,7 @@ import {
 	kronaModalDialogSx,
 	kronaNumberInputHideSpinnersSx,
 	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
 	kronaSecondaryButtonSx,
 	kronaSearchInputSx,
 	kronaTaskPriorityStarButtonSx,
@@ -123,8 +123,8 @@ const theme = extendTheme({
 					200: '#c7d7fe',
 					300: '#a5b8fc',
 					400: '#8491f8',
-					500: '#6366f1',
-					600: '#534FFF',
+					500: '#495DFD',
+					600: '#495DFD',
 					700: '#4338ca',
 					800: '#3730a3',
 					900: '#312e81',
@@ -325,10 +325,12 @@ const initialProjects: Project[] = [
 ];
 
 export default function App() {
+	const router = useRouter();
 	const [projects, setProjects] = React.useState<Project[]>([]);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [selectedProjectIdx, setSelectedProjectIdx] = React.useState(0);
 	const [addProjectOpen, setAddProjectOpen] = React.useState(false);
+	const [addTaskModalOpen, setAddTaskModalOpen] = React.useState(false);
 	// Mobile detail view toggle: list -> details
 	const [mobileDetails, setMobileDetails] = React.useState(false);
 	const [editProjectOpen, setEditProjectOpen] = React.useState(false);
@@ -874,7 +876,16 @@ export default function App() {
 	};
 
 	// Add new task to selected project
-	const handleAddTask = () => {
+	const openAddTaskModal = () => {
+		setNewTask('');
+		setNewTaskTime(0);
+		setNewTaskDeadline('');
+		setAddTaskModalOpen(true);
+	};
+
+	const closeAddTaskModal = () => setAddTaskModalOpen(false);
+
+	const handleAddTask = (options?: { fromModal?: boolean }) => {
 		const taskName = newTask.trim();
 		if (!taskName) return;
 		const currentProject = projects[selectedProjectIdx];
@@ -1036,6 +1047,10 @@ export default function App() {
 		setNewTask('');
 		setNewTaskTime(0);
 		setNewTaskDeadline('');
+		if (options?.fromModal) {
+			closeAddTaskModal();
+			return;
+		}
 		requestAnimationFrame(() => addTaskInputRef.current?.focus());
 	};
 
@@ -1762,7 +1777,16 @@ export default function App() {
 						minWidth: 0,
 					}}
 				>
-					<Top title="Projects" />
+					<Top
+						title="Projects"
+						onBack={() => {
+							if (mobileDetails) setMobileDetails(false);
+							else router.push('/');
+						}}
+						backAriaLabel={
+							mobileDetails ? 'Back to projects list' : 'Back to dashboard'
+						}
+					/>
 
 					<Box
 						sx={{
@@ -2476,6 +2500,95 @@ export default function App() {
 								</ModalDialog>
 							</Modal>
 
+							{/* Add task modal (mobile) */}
+							<Modal open={addTaskModalOpen} onClose={closeAddTaskModal}>
+								<ModalDialog
+									sx={{
+										...kronaModalDialogSx,
+										position: 'relative',
+										px: { xs: '20px', sm: '24px' },
+										py: '18px',
+									}}
+								>
+									<IconButton
+										size="sm"
+										aria-label="Close"
+										onClick={closeAddTaskModal}
+										sx={kronaModalCloseButtonSx}
+									>
+										<X size={18} />
+									</IconButton>
+									<Typography
+										level="h4"
+										sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
+									>
+										Add task
+									</Typography>
+									<Box
+										component="form"
+										onSubmit={(e) => {
+											e.preventDefault();
+											handleAddTask({ fromModal: true });
+										}}
+										sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
+									>
+										<FormControl>
+											<FormLabel sx={{ color: 'var(--krona-text)' }}>
+												Task name
+											</FormLabel>
+											<Input
+												placeholder={kronaPlaceholders.projects.taskName}
+												value={newTask}
+												onChange={(e) => setNewTask(e.target.value)}
+												autoFocus
+												sx={kronaInputSx}
+											/>
+										</FormControl>
+										<FormControl>
+											<FormLabel sx={{ color: 'var(--krona-text)' }}>
+												Hours
+											</FormLabel>
+											<Input
+												placeholder={kronaPlaceholders.projects.hours}
+												type="number"
+												startDecorator={
+													<Clock
+														size={16}
+														color="var(--krona-text-muted)"
+														aria-hidden
+													/>
+												}
+												value={newTaskTime || ''}
+												onChange={(e) =>
+													setNewTaskTime(Number(e.target.value) || 0)
+												}
+												slotProps={{
+													input: {
+														min: 0,
+														step: 0.5,
+													},
+												}}
+												sx={kronaInputSx}
+											/>
+										</FormControl>
+										<FormControl>
+											<FormLabel sx={{ color: 'var(--krona-text)' }}>
+												Deadline
+											</FormLabel>
+											<KronaDatePickerButton
+												value={newTaskDeadline}
+												onChange={setNewTaskDeadline}
+												placeholder={kronaPlaceholders.projects.deadlineToolbar}
+												width="100%"
+											/>
+										</FormControl>
+										<Button type="submit" fullWidth sx={kronaPrimaryButtonSx}>
+											Add task
+										</Button>
+									</Box>
+								</ModalDialog>
+							</Modal>
+
 							{/* Delete project confirmation */}
 							<Modal
 								open={deleteProjectModalOpen}
@@ -2632,76 +2745,84 @@ export default function App() {
 								sx={{
 									display: 'flex',
 									justifyContent: 'space-between',
-									alignItems: 'center',
+									alignItems: { xs: 'flex-start', md: 'center' },
 									px: 1.5,
 									gap: 2,
-									flexWrap: { xs: 'wrap', md: 'nowrap' },
+									flexWrap: { xs: 'nowrap', md: 'wrap' },
 								}}
 							>
-								{/* Back button for mobile to go to projects list */}
 								<Box
 									sx={{
-										display: { xs: 'flex', md: 'none' },
-										alignItems: 'center',
-										gap: 1,
+										display: { xs: 'flex', md: 'contents' },
+										flexDirection: 'column',
+										alignItems: 'flex-start',
+										gap: { xs: 1, md: 0 },
+										flex: { xs: 1, md: 'unset' },
+										minWidth: 0,
 									}}
 								>
-									<IconButton
-										size="sm"
-										variant="plain"
-										color="neutral"
-										onClick={() => setMobileDetails(false)}
-										sx={{ color: '#fff' }}
-									>
-										<ChevronLeft size={20} />
-									</IconButton>
-									<KronaPageNavDropdown title="Projects" />
-								</Box>
-								{editingHeaderTitle ? (
-									<Input
-										placeholder={kronaPlaceholders.projects.headerTitle}
-										slotProps={{ input: { ref: headerTitleInputRef } }}
-										value={headerTitleDraft}
-										onChange={(e) => setHeaderTitleDraft(e.target.value)}
-										onBlur={commitHeaderTitleEdit}
-										onKeyDown={(e) => {
-											if (e.key === 'Enter') {
-												e.preventDefault();
-												commitHeaderTitleEdit();
-											}
-											if (e.key === 'Escape') {
-												e.preventDefault();
-												setEditingHeaderTitle(false);
-											}
-										}}
+									{editingHeaderTitle ? (
+										<Input
+											placeholder={kronaPlaceholders.projects.headerTitle}
+											slotProps={{ input: { ref: headerTitleInputRef } }}
+											value={headerTitleDraft}
+											onChange={(e) => setHeaderTitleDraft(e.target.value)}
+											onBlur={commitHeaderTitleEdit}
+											onKeyDown={(e) => {
+												if (e.key === 'Enter') {
+													e.preventDefault();
+													commitHeaderTitleEdit();
+												}
+												if (e.key === 'Escape') {
+													e.preventDefault();
+													setEditingHeaderTitle(false);
+												}
+											}}
+											sx={{
+												...kronaInputSx,
+												flex: 1,
+												minWidth: 120,
+												maxWidth: { xs: '100%', md: 360 },
+												width: { xs: '100%', md: 'auto' },
+												color: '#fff',
+												'& input': {
+													color: '#fff',
+													fontWeight: 600,
+													fontSize: '1.25rem',
+												},
+											}}
+										/>
+									) : (
+										<Typography
+											level="h3"
+											onClick={startHeaderTitleEdit}
+											sx={{
+												fontWeight: 600,
+												color: '#fff',
+												cursor: 'text',
+												borderRadius: '8px',
+												px: 0.5,
+												mx: -0.5,
+												width: { xs: '100%', md: 'auto' },
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: { xs: 'nowrap', md: 'normal' },
+												'&:hover': { bgcolor: 'rgba(255,255,255,0.06)' },
+											}}
+										>
+											{selectedProjectIdx !== null &&
+												projects[selectedProjectIdx]?.name}
+										</Typography>
+									)}
+									<Box
 										sx={{
-											...kronaInputSx,
-											flex: 1,
-											minWidth: 120,
-											maxWidth: 360,
-											color: '#fff',
-											'& input': { color: '#fff', fontWeight: 600, fontSize: '1.25rem' },
-										}}
-									/>
-								) : (
-									<Typography
-										level="h3"
-										onClick={startHeaderTitleEdit}
-										sx={{
-											fontWeight: 600,
-											color: '#fff',
-											cursor: 'text',
-											borderRadius: '8px',
-											px: 0.5,
-											mx: -0.5,
-											'&:hover': { bgcolor: 'rgba(255,255,255,0.06)' },
+											display: 'flex',
+											alignItems: 'center',
+											gap: 1.875,
+											flexWrap: 'wrap',
+											width: { xs: '100%', md: 'auto' },
 										}}
 									>
-										{selectedProjectIdx !== null &&
-											projects[selectedProjectIdx]?.name}
-									</Typography>
-								)}
-								<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.875, flexWrap: 'wrap' }}>
 									{selectedProject && (
 										<Box
 											sx={{
@@ -2822,6 +2943,22 @@ export default function App() {
 										</Typography>
 									</Box>
 								</Box>
+								</Box>
+								<IconButton
+									aria-label="Add task"
+									onClick={openAddTaskModal}
+									sx={{
+										...kronaPrimaryIconButtonSx,
+										display: { xs: 'inline-flex', md: 'none' },
+										width: 44,
+										height: 44,
+										minWidth: 44,
+										flexShrink: 0,
+										mt: 0.25,
+									}}
+								>
+									<Plus size={22} />
+								</IconButton>
 							</Box>
 
 							<Box
@@ -2830,7 +2967,11 @@ export default function App() {
 									e.preventDefault();
 									handleAddTask();
 								}}
-								sx={{ ...kronaToolbarRowSx, mb: 1.5 }}
+								sx={{
+									...kronaToolbarRowSx,
+									mb: 1.5,
+									display: { xs: 'none', md: 'flex' },
+								}}
 							>
 								<Input
 									placeholder={kronaPlaceholders.projects.taskName}

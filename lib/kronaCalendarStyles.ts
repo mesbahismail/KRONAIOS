@@ -1,12 +1,13 @@
 import type { SxProps } from '@mui/joy/styles/types';
+import { KRONA_ACCENT, kronaAccentColorMix } from '@/lib/kronaAccent';
 import { kronaMenuSx } from '@/lib/kronaStyles';
 
-export const KRONA_CALENDAR_ACCENT = '#534fff';
+export const KRONA_CALENDAR_ACCENT = KRONA_ACCENT;
 
 export const kronaCalendarPopoverSx: SxProps = {
 	...kronaMenuSx,
 	borderRadius: '24px',
-	border: '1px solid color-mix(in srgb, #534fff 36%, transparent)',
+	border: `1px solid ${kronaAccentColorMix(36)}`,
 	bgcolor: '#0f1129',
 	p: 3,
 	minWidth: 0,
@@ -17,8 +18,7 @@ export const kronaCalendarPopoverSx: SxProps = {
 export const kronaCalendarDayPickerSx: SxProps = {
 	'& .rdp-root': {
 		'--rdp-accent-color': KRONA_CALENDAR_ACCENT,
-		'--rdp-accent-background-color':
-			'color-mix(in srgb, #534fff 16%, transparent)',
+		'--rdp-accent-background-color': kronaAccentColorMix(16),
 		color: '#fff',
 	},
 	'& .rdp-months': { justifyContent: 'center' },
@@ -49,7 +49,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		height: 32,
 		cursor: 'pointer',
 		'&:hover': {
-			bgcolor: 'color-mix(in srgb, #534fff 14%, transparent)',
+			bgcolor: kronaAccentColorMix(14),
 		},
 	},
 	'& .rdp-weekdays, & .rdp-week': {
@@ -81,19 +81,19 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		fontWeight: 500,
 		cursor: 'pointer',
 		'&:hover': {
-			bgcolor: 'color-mix(in srgb, #534fff 12%, transparent)',
+			bgcolor: kronaAccentColorMix(12),
 		},
 	},
 	'& .rdp-selected .rdp-day_button': {
 		border: `1px solid ${KRONA_CALENDAR_ACCENT}`,
-		bgcolor: 'color-mix(in srgb, #534fff 14%, transparent)',
+		bgcolor: kronaAccentColorMix(14),
 		color: '#fff',
 		'&:hover': {
-			bgcolor: 'color-mix(in srgb, #534fff 22%, transparent)',
+			bgcolor: kronaAccentColorMix(22),
 		},
 	},
 	'& .rdp-today:not(.rdp-selected) .rdp-day_button': {
-		border: '1px solid color-mix(in srgb, #534fff 45%, transparent)',
+		border: `1px solid ${kronaAccentColorMix(45)}`,
 	},
 	'& .rdp-outside .rdp-day_button': {
 		color: 'rgba(255,255,255,0.36)',
@@ -107,4 +107,4 @@ export const kronaCalendarDayPickerSx: SxProps = {
 
 /** Tailwind classes for shadcn Popover calendar surfaces. */
 export const kronaCalendarPopoverClassName =
-	'rounded-3xl border border-[color-mix(in_srgb,#534fff_36%,transparent)] bg-[#0f1129] p-6 text-white shadow-[0_24px_48px_rgba(0,0,0,0.32)]';
+	'rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[#0f1129] p-6 text-white shadow-[0_24px_48px_rgba(0,0,0,0.32)]';

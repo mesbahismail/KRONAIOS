@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CssVarsProvider, extendTheme } from '@mui/joy/styles';
 import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
@@ -9,10 +10,12 @@ import Background from '@/components/Background';
 import Top from '@/components/Top';
 import NotesApp from '@/components/notes/NotesApp';
 
+const MOBILE_NAV_MQ = '(max-width: 899px)';
+
 const theme = extendTheme({
 	colorSchemes: {
-		light: { palette: { primary: { 500: '#534FFF', 600: '#534FFF' } } },
-		dark: { palette: { primary: { 500: '#534FFF', 600: '#534FFF' } } },
+		light: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
+		dark: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
 	},
 	fontFamily: {
 		display: 'Poppins, sans-serif',
@@ -21,6 +24,27 @@ const theme = extendTheme({
 });
 
 function NotesPageContent() {
+	const router = useRouter();
+	const searchParams = useSearchParams();
+	const noteId = searchParams.get('id');
+	const [isMobileNav, setIsMobileNav] = useState(false);
+
+	useEffect(() => {
+		const mq = window.matchMedia(MOBILE_NAV_MQ);
+		const sync = () => setIsMobileNav(mq.matches);
+		sync();
+		mq.addEventListener('change', sync);
+		return () => mq.removeEventListener('change', sync);
+	}, []);
+
+	const handleTopBack = () => {
+		if (isMobileNav && noteId) {
+			router.replace('/notes', { scroll: false });
+			return;
+		}
+		router.push('/');
+	};
+
 	return (
 		<Box
 			sx={{
@@ -29,6 +53,11 @@ function NotesPageContent() {
 				maxHeight: '100dvh',
 				position: 'relative',
 				overflow: 'hidden',
+				boxSizing: 'border-box',
+				pb: {
+					xs: 'calc(var(--krona-mobile-tab-height, 72px) + env(safe-area-inset-bottom, 0px))',
+					md: 0,
+				},
 			}}
 		>
 			<Background />
@@ -45,7 +74,13 @@ function NotesPageContent() {
 					overflow: 'hidden',
 				}}
 			>
-				<Top title="Notes" />
+				<Top
+					title="Notes"
+					onBack={handleTopBack}
+					backAriaLabel={
+						isMobileNav && noteId ? 'Back to notes list' : 'Back to dashboard'
+					}
+				/>
 				<Box
 					sx={{
 						flex: 1,

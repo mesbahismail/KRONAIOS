@@ -52,12 +52,12 @@ export default function KronaDatePickerInput({
 					variant="outline"
 					disabled={disabled}
 					className={cn(
-						'h-10 w-full justify-start gap-2 border-[color-mix(in_srgb,#534fff_36%,transparent)] bg-transparent px-3 font-normal text-[var(--krona-text)] hover:bg-[color-mix(in_srgb,#534fff_10%,transparent)]',
+						'h-10 w-full justify-start gap-2 border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-transparent px-3 font-normal text-[var(--krona-text)] hover:bg-[color-mix(in_srgb,var(--krona-accent)_10%,transparent)]',
 						!value && 'text-[var(--krona-text-muted)]',
 						className,
 					)}
 				>
-					<CalendarIcon size={16} className="text-[#534fff]" aria-hidden />
+					<CalendarIcon size={16} className="text-[var(--krona-accent)]" aria-hidden />
 					{label || placeholder}
 				</Button>
 			</PopoverTrigger>

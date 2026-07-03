@@ -77,6 +77,10 @@ const FEATURE_SCREEN_BY_VARIANT: Record<number, { src: string; alt: string }> = 
 		alt: 'Krona notes workspace',
 	},
 	4: {
+		src: APP_SCREENS.dashboard,
+		alt: 'Krona daily challenges with custom rewards and progress tracking',
+	},
+	5: {
 		src: APP_SCREENS.performance,
 		alt: 'Krona performance and analytics',
 	},
@@ -91,8 +95,8 @@ export function FeatureVisual({ variant }: FeatureVisualProps) {
 		<AppScreenMockup
 			src={screen.src}
 			alt={screen.alt}
-			frameClassName="h-[260px] sm:h-[300px]"
-			imageClassName="h-full w-full object-cover object-top"
+			frameClassName="krona-web-mockup--feature"
+			imageClassName="krona-web-mockup--feature-img h-auto w-full"
 			sizes="(max-width: 1024px) 100vw, (max-width: 1400px) 45vw, 560px"
 		/>
 	);

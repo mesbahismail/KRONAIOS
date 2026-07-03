@@ -78,7 +78,7 @@ export default function ThemeToggle() {
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'center',
-					color: '#6320de',
+					color: 'var(--krona-accent)',
 					boxShadow: 'none',
 					flexShrink: 0,
 				}}

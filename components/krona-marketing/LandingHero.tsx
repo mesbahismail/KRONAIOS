@@ -3,13 +3,10 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, CircleCheck, Play } from 'lucide-react';
+import { ArrowRight, CircleCheck, Star } from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 import { HeroDashboardMockup } from './mockups';
-import { ThemeToggleButton } from './MarketingThemeShell';
-import LandingDemoModal from './LandingDemoModal';
 
-const motionViewport = { once: true, margin: '-40px' as const };
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
 const TRUST_ITEMS = [
@@ -19,8 +16,6 @@ const TRUST_ITEMS = [
 ] as const;
 
 export default function LandingHero() {
-	const [demoOpen, setDemoOpen] = React.useState(false);
-
 	return (
 		<section className="relative overflow-hidden">
 			<div
@@ -33,62 +28,40 @@ export default function LandingHero() {
 			/>
 
 			<div className={`${landingContainerClass} relative py-12 sm:py-16 lg:py-20`}>
-				<div className="mb-6 flex justify-end md:hidden">
-					<ThemeToggleButton />
-				</div>
-
 				<div className="krona-landing-hero-split">
 					<motion.div
-						className="krona-landing-hero-copy-col min-w-0"
+						className="krona-landing-hero-copy-top min-w-0"
 						initial={{ opacity: 0, y: 24 }}
 						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.55, ease: motionEase }}
 					>
-						<span className="krona-landing-badge">All-in-one workspace</span>
-
-						<h1 className="mt-5 text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-[2.5rem] xl:text-[2.75rem]">
-							Run your freelance business{' '}
-							<span className="krona-gradient-text">in one place</span>
-						</h1>
-
-						<p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--km-text-muted)] sm:text-[1.0625rem]">
-							Krona helps freelancers and creators manage tasks, invoices, notes, and work
-							sessions from one clean dashboard.
-						</p>
-
-						<div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
-							<Link
-								href="/signin/signup"
-								className="krona-btn-gradient inline-flex items-center gap-2 px-7 py-3.5 text-base"
+						<div className="krona-landing-hero-rating flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+							<div
+								className="flex items-center gap-0.5"
+								aria-label="Rated 5 out of 5 stars"
 							>
-								Start 7 Days Free Trial
-								<ArrowRight size={18} aria-hidden />
-							</Link>
-							<button
-								type="button"
-								onClick={() => setDemoOpen(true)}
-								className="krona-landing-btn inline-flex items-center gap-2 px-6 py-3.5 text-base"
-							>
-								<Play size={18} aria-hidden className="fill-current opacity-80" />
-								Watch Demo
-							</button>
-						</div>
-
-						<ul className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
-							{TRUST_ITEMS.map((item) => (
-								<li
-									key={item}
-									className="flex items-center gap-2 text-sm text-[var(--km-text-muted)]"
-								>
-									<CircleCheck
+								{Array.from({ length: 5 }).map((_, index) => (
+									<Star
+										key={index}
 										size={16}
-										className="shrink-0 text-[#534fff]"
+										className="fill-[var(--km-star)] text-[var(--km-star)]"
 										aria-hidden
 									/>
-									{item}
-								</li>
-							))}
-						</ul>
+								))}
+							</div>
+							<p className="text-sm text-[var(--km-text-muted)]">
+								&ldquo;One tab instead of four—finally.&rdquo;
+							</p>
+						</div>
+
+						<h1 className="mt-5 text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-[2.5rem] xl:text-[2.75rem]">
+							Get more done everyday
+						</h1>
+
+						<p className="mt-4 max-w-xl text-[18px] font-semibold leading-relaxed text-white sm:text-[19px]">
+							Krona is a powerful tool that helps you organize your work, focus
+							better, and get more done.
+						</p>
 					</motion.div>
 
 					<motion.div
@@ -99,9 +72,47 @@ export default function LandingHero() {
 					>
 						<HeroDashboardMockup />
 					</motion.div>
+
+					<motion.div
+						className="krona-landing-hero-copy-bottom min-w-0"
+						initial={{ opacity: 0, y: 24 }}
+						animate={{ opacity: 1, y: 0 }}
+						transition={{ duration: 0.55, delay: 0.04, ease: motionEase }}
+					>
+						<p className="max-w-xl text-base leading-relaxed text-[var(--km-text-muted)] sm:text-[1.0625rem] lg:mt-3">
+							Plan projects, manage tasks, capture notes, track work sessions,
+							monitor deadlines, and stay focused—without switching between multiple
+							apps.
+						</p>
+
+						<div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+							<Link
+								href="/signin/signup"
+								className="krona-btn-gradient krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
+							>
+								Start 7 Days Free Trial
+								<ArrowRight size={18} aria-hidden />
+							</Link>
+						</div>
+
+						<ul className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+							{TRUST_ITEMS.map((item) => (
+								<li
+									key={item}
+									className="flex items-center gap-2 text-sm text-[var(--km-text-muted)]"
+								>
+									<CircleCheck
+										size={16}
+										className="shrink-0 text-[var(--krona-accent)]"
+										aria-hidden
+									/>
+									{item}
+								</li>
+							))}
+						</ul>
+					</motion.div>
 				</div>
 			</div>
-			<LandingDemoModal open={demoOpen} onClose={() => setDemoOpen(false)} />
 		</section>
 	);
 }

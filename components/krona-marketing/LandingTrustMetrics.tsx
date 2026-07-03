@@ -1,13 +1,28 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import {
+	Bell,
+	Clock,
+	FileText,
+	LineChart,
+	ListTodo,
+	StickyNote,
+	Timer,
+	Trophy,
+} from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 
-const METRICS = [
-	{ id: 'users', label: '10K+', sub: 'Freelancers use Krona' },
-	{ id: 'invoices', label: '$2M+', sub: 'Invoices managed' },
-	{ id: 'tasks', label: '500K+', sub: 'Tasks completed' },
-];
+const ALL_IN_ONE_ITEMS = [
+	{ label: 'Tasks & Projects', Icon: ListTodo },
+	{ label: 'Focus Sessions', Icon: Timer },
+	{ label: 'Notes & Ideas', Icon: StickyNote },
+	{ label: 'Time Tracking', Icon: Clock },
+	{ label: 'Invoices', Icon: FileText },
+	{ label: 'Productivity Insights', Icon: LineChart },
+	{ label: 'Reminders', Icon: Bell },
+	{ label: 'Challenges', Icon: Trophy },
+] as const;
 
 export default function LandingTrustMetrics() {
 	return (
@@ -30,24 +45,25 @@ export default function LandingTrustMetrics() {
 						transition={{ duration: 0.45 }}
 					>
 						<h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-							Trusted by freelancers & creators worldwide
+							Everything You Need. Nothing You Don&apos;t.
 						</h2>
-						<p className="mt-3 text-white/85">
-							Join thousands who run their business on Krona
-						</p>
 					</motion.div>
 
-					<div className="krona-landing-metrics-grid relative mt-10 text-white">
-						{METRICS.map((metric, index) => (
-							<div key={metric.id} className="krona-landing-metric-cell">
-								<p className="krona-landing-metric-value">{metric.label}</p>
-								<p className="mt-2 text-sm text-white/80 sm:text-base">{metric.sub}</p>
-								{index < METRICS.length - 1 ? (
-									<span className="krona-landing-metric-divider hidden lg:block" aria-hidden />
-								) : null}
-							</div>
+					<ul className="krona-landing-all-in-one-grid relative w-full text-white">
+						{ALL_IN_ONE_ITEMS.map(({ label, Icon }) => (
+							<li key={label} className="krona-landing-all-in-one-item">
+								<span
+									className="krona-landing-all-in-one-icon"
+									aria-hidden
+								>
+									<Icon size={20} strokeWidth={2.25} />
+								</span>
+								<span className="min-w-0 text-sm font-semibold leading-snug sm:text-base">
+									{label}
+								</span>
+							</li>
 						))}
-					</div>
+					</ul>
 				</motion.div>
 			</div>
 		</section>

@@ -80,6 +80,8 @@ export default function DashboardWidgetScrollArea({
 					minHeight: 0,
 					overflowY: 'auto',
 					overflowX: 'hidden',
+					overscrollBehavior: 'contain',
+					WebkitOverflowScrolling: 'touch',
 					...sx,
 				} as SxProps
 			}

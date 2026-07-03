@@ -36,7 +36,9 @@ import {
 import Top from '@/components/Top';
 import Background from '@/components/Background';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
-import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
+import KronaDatePickerButton, {
+	parseKronaDateValue,
+} from '@/components/krona/KronaDatePickerButton';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -54,6 +56,7 @@ import {
 	sortRemindersForDisplay,
 } from '@/lib/reminderOrder';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { showKronaError } from '@/lib/kronaToast';
 import {
 	kronaDropdownControlSx,
 	kronaInputSx,
@@ -65,6 +68,8 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
+	kronaTabBarSx,
+	kronaTabButtonSx,
 	kronaWidgetListItemSx,
 } from '@/lib/kronaStyles';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
@@ -81,8 +86,8 @@ const theme = extendTheme({
 					200: '#c7d7fe',
 					300: '#a5b8fc',
 					400: '#8491f8',
-					500: '#6366f1',
-					600: '#534FFF',
+					500: '#495DFD',
+					600: '#495DFD',
 					700: '#4338ca',
 					800: '#3730a3',
 					900: '#312e81',
@@ -195,6 +200,18 @@ function getDurationLeft(date: string) {
 	return `${days} days`;
 }
 
+function reminderDueDateFromPicker(value: string): string | null {
+	const parsed = parseKronaDateValue(value);
+	if (!parsed) return null;
+	return dayjs(parsed).startOf('day').add(9, 'hour').toISOString();
+}
+
+function reminderPickerDateFromIso(iso: string | undefined): string {
+	if (!iso) return '';
+	const parsed = dayjs(iso);
+	return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
+}
+
 // Modal for adding or editing a reminder
 function AddEditReminderModal({
 	open,
@@ -209,9 +226,7 @@ function AddEditReminderModal({
 }) {
 	const [name, setName] = React.useState(initial?.name || '');
 	const [type, setType] = React.useState(initial?.type || 'Personal');
-	const [date, setDate] = React.useState(
-		initial?.date ? initial.date.slice(0, 10) : '',
-	);
+	const [date, setDate] = React.useState(reminderPickerDateFromIso(initial?.date));
 	const [occurrence, setOccurrence] = React.useState(
 		initial?.occurrence || 'One time',
 	);
@@ -223,7 +238,7 @@ function AddEditReminderModal({
 	React.useEffect(() => {
 		setName(initial?.name || '');
 		setType(initial?.type || 'Personal');
-		setDate(initial?.date ? initial.date.slice(0, 10) : '');
+		setDate(reminderPickerDateFromIso(initial?.date));
 		setOccurrence(initial?.occurrence || 'One time');
 		setFormErrors({});
 	}, [open, initial]);
@@ -252,11 +267,17 @@ function AddEditReminderModal({
 		setFormErrors(errors);
 		if (Object.keys(errors).length > 0) return;
 
+		const dueDate = reminderDueDateFromPicker(date);
+		if (!dueDate) {
+			setFormErrors({ date: 'Enter a valid date.' });
+			return;
+		}
+
 		onSave({
 			...initial,
 			name: name.trim(),
 			type: linked ? initial?.type || 'Personal' : type,
-			date: new Date(date).toISOString(),
+			date: dueDate,
 			created: initial?.created || new Date().toISOString(),
 			occurrence: linked ? initial?.occurrence || 'One time' : occurrence,
 		});
@@ -372,11 +393,12 @@ function AddEditReminderModal({
 	);
 }
 
-const REMINDERS_SIDEBAR_WIDTH = 320;
+type RemindersViewTab = 'list' | 'calendar';
 
 export default function RemindersPage() {
 	const router = useRouter();
 	const { days: vacationDays } = useVacationMode();
+	const [viewTab, setViewTab] = React.useState<RemindersViewTab>('list');
 	const [openAddModal, setOpenAddModal] = React.useState(false);
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
@@ -552,58 +574,48 @@ export default function RemindersPage() {
 	const handleSaveReminder = (reminder: Reminder) => {
 		if (editIdx !== null) {
 			const existing = displayReminders[editIdx];
-			if (existing?.id && userId) {
-				if (isLinkedReminder(existing)) {
-					void (async () => {
-						try {
+			if (!existing) {
+				setEditIdx(null);
+				return;
+			}
+
+			void (async () => {
+				if (existing.id && userId) {
+					try {
+						if (isLinkedReminder(existing)) {
 							await updateLinkedReminderFromRemindersPage(userId, {
-								id: existing.id!,
+								id: existing.id,
 								name: reminder.name,
 								dueDate: reminder.date,
 								taskId: existing.taskId,
 								projectId: existing.projectId,
 							});
-						} catch {
-							void reloadReminders();
+						} else {
+							const { error } = await supabase
+								.from('reminders')
+								.update({
+									name: reminder.name,
+									type: reminder.type,
+									date_created: reminder.created.slice(0, 10),
+									due_date: reminder.date,
+									occurrence: toDbOccurrence(reminder.occurrence),
+								})
+								.eq('id', existing.id)
+								.eq('user_id', userId);
+							if (error) throw error;
+							notifyRemindersUpdated();
 						}
-					})();
-				} else {
-					void supabase
-						.from('reminders')
-						.update({
-							name: reminder.name,
-							type: reminder.type,
-							date_created: reminder.created.slice(0, 10),
-							due_date: reminder.date,
-							occurrence: toDbOccurrence(reminder.occurrence),
-						})
-						.eq('id', existing.id)
-						.eq('user_id', userId);
+						await reloadReminders();
+					} catch (err) {
+						console.error('[reminders] save failed:', err);
+						showKronaError('Could not save reminder changes.');
+						void reloadReminders();
+					}
 				}
-			}
-			setRemindersList((list) => {
-				const newList = [...list];
-				const idxInOriginal = remindersList.findIndex((r) =>
-					existing?.id ? r.id === existing.id : r.created === existing.created,
-				);
-				if (idxInOriginal !== -1) {
-					newList[idxInOriginal] = {
-						...reminder,
-						id: existing?.id,
-						taskId: existing?.taskId,
-						projectId: existing?.projectId,
-						type: isLinkedReminder(existing)
-							? existing.type
-							: reminder.type,
-						occurrence: isLinkedReminder(existing)
-							? existing.occurrence
-							: reminder.occurrence,
-					};
-				}
-				return newList;
-			});
-			setEditIdx(null);
-			notifyRemindersUpdated();
+
+				setEditIdx(null);
+			})();
+			return;
 		} else {
 			const withTimes = recalculateReminderTimes(
 				sortRemindersForDisplay([
@@ -936,254 +948,284 @@ export default function RemindersPage() {
 						sx={{
 							flex: 1,
 							display: 'flex',
-							flexDirection: { xs: 'column', md: 'row' },
+							flexDirection: 'column',
 							minHeight: 0,
 							minWidth: 0,
 							overflow: 'hidden',
 							px: { xs: 2, md: 0 },
-							pb: { xs: 2, md: 0 },
+							pb: { xs: 2, md: 2 },
 						}}
 					>
+						<VacationModeBanner />
 						<Box
 							sx={{
-								width: { xs: '100%', md: REMINDERS_SIDEBAR_WIDTH },
-								maxWidth: { xs: '100%', md: REMINDERS_SIDEBAR_WIDTH },
-								flex: {
-									xs: '0 0 auto',
-									md: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
-								},
+								py: 1.5,
 								display: 'flex',
-								flexDirection: 'column',
-								minHeight: { xs: 'auto', md: 0 },
-								maxHeight: { xs: '42vh', md: 'none' },
-								minWidth: 0,
-								overflow: 'hidden',
-								pr: { xs: 0, md: 3 },
-								borderRight: { md: '1px solid var(--krona-surface-border)' },
+								alignItems: 'center',
+								gap: 1,
+								flexShrink: 0,
 							}}
 						>
-							<Box
-								sx={{
-									py: 1.5,
-									display: 'flex',
-									alignItems: 'center',
-									gap: 1,
-									flexShrink: 0,
+							<Input
+								startDecorator={<Search size={16} aria-hidden />}
+								placeholder={kronaPlaceholders.search.reminders}
+								slotProps={{
+									input: {
+										placeholder: kronaPlaceholders.search.reminders,
+										'aria-label': kronaPlaceholders.search.reminders,
+									},
 								}}
+								value={search}
+								onChange={(e) => setSearch(e.target.value)}
+								sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
+							/>
+							<IconButton
+								size="sm"
+								aria-label="Add reminder"
+								onClick={() => {
+									setEditIdx(null);
+									setOpenAddModal(true);
+								}}
+								sx={kronaPrimaryIconButtonSx}
 							>
-								<Input
-									startDecorator={<Search size={16} aria-hidden />}
-									placeholder={kronaPlaceholders.search.reminders}
-									slotProps={{
-										input: {
-											placeholder: kronaPlaceholders.search.reminders,
-											'aria-label': kronaPlaceholders.search.reminders,
-										},
-									}}
-									value={search}
-									onChange={(e) => setSearch(e.target.value)}
-									sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
-								/>
-								<IconButton
-									size="sm"
-									aria-label="Add reminder"
-									onClick={() => {
-										setEditIdx(null);
-										setOpenAddModal(true);
-									}}
-									sx={kronaPrimaryIconButtonSx}
-								>
-									<Plus size={16} />
-								</IconButton>
-							</Box>
+								<Plus size={16} />
+							</IconButton>
+						</Box>
 
+						<Box sx={{ mb: 1.5, flexShrink: 0 }}>
 							<Box
-								sx={{
-									flex: 1,
-									overflowY: 'auto',
-									overflowX: 'hidden',
-									py: 1,
-									minHeight: 0,
-								}}
+								sx={kronaTabBarSx}
+								role="tablist"
+								aria-label="Reminders view"
 							>
-								{displayReminders.length === 0 ? (
-									<Box
-										sx={{
-											display: 'flex',
-											flexDirection: 'column',
-											alignItems: 'center',
-											textAlign: 'center',
-											gap: 1.5,
-											px: 2,
-											py: 4,
-										}}
-									>
-										<Bell
-											size={40}
-											strokeWidth={1.25}
-											color="var(--krona-text)"
-											style={{ opacity: 0.48 }}
-											aria-hidden
-										/>
-										<Typography
-											level="title-sm"
-											sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-										>
-											{search.trim() ? 'No matching reminders' : 'No reminders yet'}
-										</Typography>
-										<Typography
-											level="body-sm"
-											sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
-										>
-											{search.trim()
-												? 'Try a different search term.'
-												: 'Add a reminder to see it here and on the calendar.'}
-										</Typography>
-									</Box>
-								) : (
-									displayReminders.map((rem, idx) => {
-										const selected = rem.id === selectedId;
-										const linked = isLinkedReminder(rem);
-										return (
-											<Box
-												key={rem.id ?? `${rem.name}-${idx}`}
-												onClick={() => {
-													setSelectedId(rem.id ?? null);
-													setCalendarFocus(dayjs(rem.date));
-												}}
-												sx={{
-													display: 'block',
-													width: '100%',
-													textAlign: 'left',
-													cursor: 'pointer',
-													bgcolor: 'transparent',
-													color: 'inherit',
-													mb: 0.75,
-												}}
-											>
-												<Box
-													sx={{
-														...kronaWidgetListItemSx,
-														position: 'relative',
-														display: 'flex',
-														alignItems: 'flex-start',
-														gap: 1.25,
-														p: 2,
-														pt: 2.25,
-														bgcolor: selected
-															? 'var(--krona-secondary-bg)'
-															: 'var(--krona-widget-bg)',
-													}}
-												>
-													<ReminderTypeIcon type={rem.type} size={18} />
-													<Box sx={{ flex: 1, minWidth: 0 }}>
-														<Typography
-															level="title-sm"
-															sx={{
-																color: 'var(--krona-text)',
-																fontWeight: 600,
-																overflow: 'hidden',
-																textOverflow: 'ellipsis',
-																whiteSpace: 'nowrap',
-															}}
-														>
-															{rem.name}
-														</Typography>
-														<Typography
-															level="body-xs"
-															sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-														>
-															{formatReminderDateTime(rem.date)} ·{' '}
-															{getDurationLeft(rem.date)}
-														</Typography>
-														<Typography
-															level="body-xs"
-															sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
-														>
-															{linked
-																? linkedReminderLabel(rem)
-																: rem.occurrence}
-														</Typography>
-													</Box>
-													<Dropdown>
-														<MenuButton
-															slots={{ root: KronaMoreMenuButton }}
-															slotProps={{
-																root: {
-																	onClick: (e: React.MouseEvent) =>
-																		e.stopPropagation(),
-																},
-															}}
-														/>
-														<Menu
-															placement="bottom-end"
-															sx={{ ...kronaMenuSx, zIndex: 1500 }}
-														>
-															<MenuItem
-																onClick={(e) => {
-																	e.stopPropagation();
-																	handleEdit(idx);
-																}}
-															>
-																<Edit size={16} style={{ marginRight: 8 }} />
-																Edit
-															</MenuItem>
-															{linked ? (
-																<MenuItem
-																	onClick={(e) => {
-																		e.stopPropagation();
-																		openLinkedReminder(rem);
-																	}}
-																>
-																	<ExternalLink
-																		size={16}
-																		style={{ marginRight: 8 }}
-																	/>
-																	Open in Projects
-																</MenuItem>
-															) : null}
-															<MenuItem
-																onClick={(e) => {
-																	e.stopPropagation();
-																	handleDelete(idx);
-																}}
-																{...kronaDeleteMenuItemProps}
-															>
-																<Trash2 size={16} style={{ marginRight: 8 }} />
-																Delete
-															</MenuItem>
-														</Menu>
-													</Dropdown>
-												</Box>
-											</Box>
-										);
-									})
-								)}
+								<Box
+									component="button"
+									type="button"
+									role="tab"
+									aria-selected={viewTab === 'list'}
+									onClick={() => setViewTab('list')}
+									sx={{
+										...kronaTabButtonSx(viewTab === 'list'),
+										px: 1.5,
+										fontSize: 13,
+									}}
+								>
+									List
+								</Box>
+								<Box
+									component="button"
+									type="button"
+									role="tab"
+									aria-selected={viewTab === 'calendar'}
+									onClick={() => setViewTab('calendar')}
+									sx={{
+										...kronaTabButtonSx(viewTab === 'calendar'),
+										px: 1.5,
+										fontSize: 13,
+									}}
+								>
+									Calendar
+								</Box>
 							</Box>
 						</Box>
 
 						<Box
 							sx={{
 								flex: 1,
-								minWidth: 0,
 								minHeight: 0,
+								minWidth: 0,
 								display: 'flex',
 								flexDirection: 'column',
 								overflow: 'hidden',
-								pl: { xs: 0, md: '36px' },
-								pt: { xs: 2, md: 1.5 },
-								pb: { xs: 0, md: 1.5 },
-								'@media (max-height: 399px)': {
-									overflow: 'auto',
-								},
 							}}
 						>
-							<VacationModeBanner />
-							<CalendarView
-								reminders={remindersList}
-								focusDate={calendarFocus}
-								vacationDays={vacationDays}
-							/>
+							{viewTab === 'list' ? (
+								<Box
+									role="tabpanel"
+									aria-label="Reminders list"
+									sx={{
+										flex: 1,
+										overflowY: 'auto',
+										overflowX: 'hidden',
+										py: 1,
+										minHeight: 0,
+									}}
+								>
+									{displayReminders.length === 0 ? (
+										<Box
+											sx={{
+												display: 'flex',
+												flexDirection: 'column',
+												alignItems: 'center',
+												textAlign: 'center',
+												gap: 1.5,
+												px: 2,
+												py: 4,
+											}}
+										>
+											<Bell
+												size={40}
+												strokeWidth={1.25}
+												color="var(--krona-text)"
+												style={{ opacity: 0.48 }}
+												aria-hidden
+											/>
+											<Typography
+												level="title-sm"
+												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+											>
+												{search.trim() ? 'No matching reminders' : 'No reminders yet'}
+											</Typography>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
+											>
+												{search.trim()
+													? 'Try a different search term.'
+													: 'Add a reminder to see it in your list.'}
+											</Typography>
+										</Box>
+									) : (
+										displayReminders.map((rem, idx) => {
+											const selected = rem.id === selectedId;
+											const linked = isLinkedReminder(rem);
+											return (
+												<Box
+													key={rem.id ?? `${rem.name}-${idx}`}
+													onClick={() => {
+														setSelectedId(rem.id ?? null);
+														setCalendarFocus(dayjs(rem.date));
+													}}
+													sx={{
+														display: 'block',
+														width: '100%',
+														textAlign: 'left',
+														cursor: 'pointer',
+														bgcolor: 'transparent',
+														color: 'inherit',
+														mb: 0.75,
+													}}
+												>
+													<Box
+														sx={{
+															...kronaWidgetListItemSx,
+															position: 'relative',
+															display: 'flex',
+															alignItems: 'flex-start',
+															gap: 1.25,
+															p: 2,
+															pt: 2.25,
+															bgcolor: selected
+																? 'var(--krona-secondary-bg)'
+																: 'var(--krona-widget-bg)',
+														}}
+													>
+														<ReminderTypeIcon type={rem.type} size={18} />
+														<Box sx={{ flex: 1, minWidth: 0 }}>
+															<Typography
+																level="title-sm"
+																sx={{
+																	color: 'var(--krona-text)',
+																	fontWeight: 600,
+																	overflow: 'hidden',
+																	textOverflow: 'ellipsis',
+																	whiteSpace: 'nowrap',
+																}}
+															>
+																{rem.name}
+															</Typography>
+															<Typography
+																level="body-xs"
+																sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+															>
+																{formatReminderDateTime(rem.date)} ·{' '}
+																{getDurationLeft(rem.date)}
+															</Typography>
+															<Typography
+																level="body-xs"
+																sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
+															>
+																{linked
+																	? linkedReminderLabel(rem)
+																	: rem.occurrence}
+															</Typography>
+														</Box>
+														<Dropdown>
+															<MenuButton
+																slots={{ root: KronaMoreMenuButton }}
+																slotProps={{
+																	root: {
+																		onClick: (e: React.MouseEvent) =>
+																			e.stopPropagation(),
+																	},
+																}}
+															/>
+															<Menu
+																placement="bottom-end"
+																sx={{ ...kronaMenuSx, zIndex: 1500 }}
+															>
+																<MenuItem
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		handleEdit(idx);
+																	}}
+																>
+																	<Edit size={16} style={{ marginRight: 8 }} />
+																	Edit
+																</MenuItem>
+																{linked ? (
+																	<MenuItem
+																		onClick={(e) => {
+																			e.stopPropagation();
+																			openLinkedReminder(rem);
+																		}}
+																	>
+																		<ExternalLink
+																			size={16}
+																			style={{ marginRight: 8 }}
+																		/>
+																		Open in Projects
+																	</MenuItem>
+																) : null}
+																<MenuItem
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		handleDelete(idx);
+																	}}
+																	{...kronaDeleteMenuItemProps}
+																>
+																	<Trash2 size={16} style={{ marginRight: 8 }} />
+																	Delete
+																</MenuItem>
+															</Menu>
+														</Dropdown>
+													</Box>
+												</Box>
+											);
+										})
+									)}
+								</Box>
+							) : (
+								<Box
+									role="tabpanel"
+									aria-label="Reminders calendar"
+									sx={{
+										flex: 1,
+										minHeight: 0,
+										minWidth: 0,
+										display: 'flex',
+										flexDirection: 'column',
+										overflow: 'hidden',
+										pt: 0.5,
+									}}
+								>
+									<CalendarView
+										reminders={displayReminders}
+										focusDate={calendarFocus}
+										vacationDays={vacationDays}
+									/>
+								</Box>
+							)}
 						</Box>
 					</Box>
 

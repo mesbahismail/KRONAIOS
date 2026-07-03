@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '@/lib/rateLimit';
 import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
 import {
 	getLemonSqueezyApiVariantId,
@@ -18,6 +19,17 @@ export async function POST() {
 
 	if (!user) {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+	}
+
+	const rate = checkRateLimit(`checkout:${user.id}`, {
+		limit: 20,
+		windowMs: 60 * 60 * 1000,
+	});
+	if (!rate.allowed) {
+		return NextResponse.json(
+			{ error: 'Too many checkout attempts. Please try again later.' },
+			{ status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+		);
 	}
 
 	const apiConfigured =

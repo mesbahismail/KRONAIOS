@@ -25,6 +25,11 @@ import {
 	useDashboardLayout,
 	useDashboardWidgetPlacement,
 } from '@/components/dashboard/DashboardLayoutContext';
+import {
+	isMobileSecondaryEqualHeightWidget,
+	mergeDashboardWidgetShellRefs,
+	useDashboardMobileSecondaryWidgetHeightsOptional,
+} from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
 
 const EMPTY_DRAG_IMAGE =
 	typeof document !== 'undefined'
@@ -77,20 +82,27 @@ export function DashboardWidgetDragHandle({ id }: { id: DashboardWidgetId }) {
 	);
 }
 
-export function DashboardWidgetShell({
-	id,
-	children,
-	sx,
-}: {
-	id: DashboardWidgetId;
-	children: React.ReactNode;
-	sx?: SxProps;
-}) {
+export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShell(
+	{
+		id,
+		children,
+		sx,
+	}: {
+		id: DashboardWidgetId;
+		children: React.ReactNode;
+		sx?: SxProps;
+	},
+	ref: React.ForwardedRef<HTMLDivElement>,
+) {
 	const placement = useDashboardWidgetPlacement(id);
+	const mobileSecondaryHeights = useDashboardMobileSecondaryWidgetHeightsOptional();
 	const { draggingId, commitDrag, setHoverTargetId, hoverTargetId } =
 		useDashboardLayout();
 	const [dropActive, setDropActive] = React.useState(false);
 	const dragEnterCountRef = React.useRef(0);
+	const mergedRef = mergeDashboardWidgetShellRefs(ref, (node) => {
+		mobileSecondaryHeights?.registerWidget(id, node);
+	});
 
 	const isDragging = draggingId === id;
 	const isValidDropTarget =
@@ -109,6 +121,7 @@ export function DashboardWidgetShell({
 
 	return (
 		<Box
+			ref={mergedRef}
 			className="krona-dashboard-widget"
 			data-tour={`widget-${id}`}
 			data-widget-id={id}
@@ -159,7 +172,7 @@ export function DashboardWidgetShell({
 						: 'grid-column 0.22s ease, grid-row 0.22s ease, opacity 0.15s ease, outline 0.15s ease',
 					opacity: isDragging ? 0.45 : 1,
 					outline: isPreviewTarget
-						? '2px solid color-mix(in srgb, #534fff 70%, transparent)'
+						? '2px solid var(--krona-accent-70)'
 						: isDragging
 							? '2px dashed color-mix(in srgb, var(--krona-text) 28%, transparent)'
 							: 'none',
@@ -172,12 +185,27 @@ export function DashboardWidgetShell({
 						kronaWidgetNavHintRevealSx,
 				},
 				...(sx ? [sx] : []),
+				isMobileSecondaryEqualHeightWidget(id) &&
+				mobileSecondaryHeights?.height
+					? {
+							height: {
+								xs: mobileSecondaryHeights.height,
+							},
+							maxHeight: {
+								xs: mobileSecondaryHeights.height,
+								md: 'none',
+							},
+							minHeight: {
+								xs: mobileSecondaryHeights.height,
+							},
+						}
+					: null,
 			] as SxProps}
 		>
 			{children}
 		</Box>
 	);
-}
+});
 
 function DashboardWidgetTitle({
 	href,

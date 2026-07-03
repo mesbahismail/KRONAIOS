@@ -12,7 +12,7 @@ import { landingContainerClass } from './landingLayout';
 const FAQS = [
 	{
 		q: 'What is Krona?',
-		a: 'Krona is an all-in-one productivity workspace for freelancers and creators — focus sessions, tasks, schedule, invoices, performance, and more in one refined experience.',
+		a: 'Krona is an all-in-one productivity workspace—tasks, projects, focus sessions, notes, deadlines, time tracking, invoices, and performance insights in one place.',
 	},
 	{
 		q: 'Who is Krona for?',
@@ -20,7 +20,7 @@ const FAQS = [
 	},
 	{
 		q: 'Can I track invoices and earnings?',
-		a: 'Yes. Create and monitor invoices, see what’s paid and outstanding, and keep earnings visible next to the rest of your workflow.',
+		a: 'Yes. Create and track invoices, see what is paid or outstanding, and keep deadlines and earnings visible alongside the rest of your workflow.',
 	},
 	{
 		q: 'Does Krona include a focus timer?',

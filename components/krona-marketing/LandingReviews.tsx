@@ -6,38 +6,38 @@ import { landingContainerClass } from './landingLayout';
 const REVIEWS = [
 	{
 		name: 'Dylan R.',
-		role: 'Web Designer',
-		text: 'I replaced 4 different tools with Krona. It saves me at least 6 hours every week.',
+		role: 'Web designer',
+		text: 'I used to bounce between a timer, a task app, and my calendar. Krona keeps the essentials in one place.',
 		initials: 'DR',
 	},
 	{
 		name: 'Sofia M.',
-		role: 'Brand Designer',
-		text: 'Invoices, tasks, clients—everything organized and super easy to use.',
+		role: 'Brand designer',
+		text: 'Client deadlines land in reminders automatically. I stopped double-checking spreadsheets every morning.',
 		initials: 'SM',
 	},
 	{
 		name: 'Mark T.',
-		role: 'Freelance Developer',
-		text: 'The focus timer and dashboard keep me productive all day.',
+		role: 'Freelance developer',
+		text: 'The focus timer sitting next to my task list sounds simple, but it is the combo I actually use daily.',
 		initials: 'MT',
 	},
 	{
-		name: 'Alex Rivera',
-		role: 'Freelance designer',
-		text: 'Finally one place for focus, invoices, and my week. Feels calm instead of chaotic.',
+		name: 'Alex R.',
+		role: 'Product designer',
+		text: 'Notes, tasks, and schedule in one view means less tab-hopping when a client message comes in.',
 		initials: 'AR',
 	},
 	{
-		name: 'Jordan Lee',
+		name: 'Jordan L.',
 		role: 'Remote developer',
-		text: 'The timer + task combo clicked for me. I ship more without burning out.',
+		text: 'I review my weekly stats on Fridays. Nothing flashy—just enough to see if I am slipping.',
 		initials: 'JL',
 	},
 	{
-		name: 'Morgan Chen',
-		role: 'Solopreneur',
-		text: 'Invoices and earnings in one glance. No spreadsheet gymnastics.',
+		name: 'Morgan C.',
+		role: 'Indie creator',
+		text: 'Project deadlines sync to reminders without me setting them twice. Small detail, big difference.',
 		initials: 'MC',
 	},
 ];
@@ -119,20 +119,6 @@ export default function LandingReviews() {
 			</div>
 
 			<div className="krona-landing-reviews-marquee relative mt-10 w-full overflow-hidden">
-				<div
-					className="pointer-events-none absolute left-0 top-0 z-10 h-full w-12 sm:w-20"
-					style={{
-						background: 'linear-gradient(to right, var(--km-bg), transparent)',
-					}}
-					aria-hidden
-				/>
-				<div
-					className="pointer-events-none absolute right-0 top-0 z-10 h-full w-12 sm:w-20"
-					style={{
-						background: 'linear-gradient(to left, var(--km-bg), transparent)',
-					}}
-					aria-hidden
-				/>
 				<div ref={marqueeRef} className="krona-marquee gap-5 px-4 sm:gap-6 sm:px-6">
 					{marqueeRow.map((review, i) => (
 						<ReviewCard key={`${review.name}-${i}`} {...review} />

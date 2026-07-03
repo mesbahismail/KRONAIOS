@@ -28,6 +28,7 @@ export default function DashboardRemindersWidget() {
 			id="reminders"
 			sx={{
 				minHeight: 0,
+				height: { lg: '100%' },
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -52,7 +53,9 @@ export default function DashboardRemindersWidget() {
 			/>
 
 			{loading ? (
-				<ReminderListSkeleton />
+				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<ReminderListSkeleton />
+				</Box>
 			) : reminders.length > 0 ? (
 				<KronaHorizontalScrollStrip
 					sx={{
@@ -141,9 +144,11 @@ export default function DashboardRemindersWidget() {
 					</NextLink>
 				</KronaHorizontalScrollStrip>
 			) : (
-				<DashboardWidgetEmpty icon={Bell}>
-					Stay on top of deadlines and events with reminders.
-				</DashboardWidgetEmpty>
+				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<DashboardWidgetEmpty icon={Bell}>
+						Stay on top of deadlines and events with reminders.
+					</DashboardWidgetEmpty>
+				</Box>
 			)}
 		</DashboardWidgetShell>
 	);

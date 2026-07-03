@@ -239,7 +239,7 @@ export default function SubscriptionPanel() {
 								width: 40,
 								height: 40,
 								borderRadius: '12px',
-								bgcolor: 'rgba(99, 102, 241, 0.16)',
+								bgcolor: 'var(--krona-accent-16)',
 								color: 'var(--krona-text)',
 							}}
 						>
@@ -336,8 +336,8 @@ export default function SubscriptionPanel() {
 					sx={{
 						p: 2,
 						borderRadius: '16px',
-						border: '1px solid rgba(99, 102, 241, 0.28)',
-						bgcolor: 'rgba(99, 102, 241, 0.1)',
+						border: '1px solid var(--krona-accent-28)',
+						bgcolor: 'var(--krona-accent-10)',
 						mb: 2,
 					}}
 				>

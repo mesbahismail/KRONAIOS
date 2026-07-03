@@ -15,7 +15,6 @@ import {
 	Search,
 	Trash2,
 	FileText,
-	ChevronLeft,
 	List,
 	Copy,
 	Table2,
@@ -55,6 +54,14 @@ import {
 } from '@/lib/kronaStyles';
 
 const SIDEBAR_WIDTH = 320;
+const MOBILE_NAV_MQ = '(max-width: 899px)';
+
+function isMobileNotesLayout() {
+	return (
+		typeof window !== 'undefined' &&
+		window.matchMedia(MOBILE_NAV_MQ).matches
+	);
+}
 
 export default function NotesApp() {
 	const router = useRouter();
@@ -144,17 +151,26 @@ export default function NotesApp() {
 		if (loading || wantsNew) return;
 
 		const id = searchParams.get('id');
-		if (id && notes.length > 0) {
+
+		if (!id) {
+			if (activeId) {
+				setActiveId(null);
+				setTitle('');
+				setBody('');
+			}
+			if (!isMobileNotesLayout() && notes[0]) {
+				selectNote(notes[0]);
+			}
+			return;
+		}
+
+		if (notes.length > 0) {
 			const found = notes.find((n) => n.id === id);
 			if (found && found.id !== activeId) {
 				setActiveId(found.id);
 				setTitle(found.title);
 				setBody(normalizeNoteBody(found.body));
 			}
-			return;
-		}
-		if (!activeId && notes[0]) {
-			selectNote(notes[0]);
 		}
 	}, [loading, searchParams, notes, activeId, createNote, selectNote]);
 
@@ -286,18 +302,21 @@ export default function NotesApp() {
 		const rest = notes.filter((n) => n.id !== activeId);
 		setNotes(rest);
 		notifyNotesUpdated();
-		if (rest[0]) selectNote(rest[0]);
-		else {
+		if (rest[0]) {
+			if (isMobileNotesLayout()) {
+				setActiveId(null);
+				setTitle('');
+				setBody('');
+				router.replace('/notes', { scroll: false });
+			} else {
+				selectNote(rest[0]);
+			}
+		} else {
 			setActiveId(null);
 			setTitle('');
 			setBody('');
 			router.replace('/notes', { scroll: false });
 		}
-	};
-
-	const backToList = () => {
-		setActiveId(null);
-		router.replace('/notes', { scroll: false });
 	};
 
 	const filtered = notes.filter((n) => {
@@ -525,20 +544,6 @@ export default function NotesApp() {
 						))
 					)}
 				</Box>
-
-				<Box
-					sx={{
-						px: 2,
-						py: 1,
-						borderTop: '1px solid var(--krona-surface-border)',
-						flexShrink: 0,
-						display: { xs: 'block', md: 'none' },
-					}}
-				>
-					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-						{notes.length} {notes.length === 1 ? 'note' : 'notes'}
-					</Typography>
-				</Box>
 			</Box>
 
 			{/* Editor */}
@@ -590,19 +595,6 @@ export default function NotesApp() {
 									gap: 0.75,
 								}}
 							>
-								<IconButton
-									size="sm"
-									aria-label="Back to notes list"
-									onClick={backToList}
-									sx={{
-										...kronaSecondaryIconButtonSx,
-										display: { xs: 'inline-flex', md: 'none' },
-										flexShrink: 0,
-									}}
-								>
-									<ChevronLeft size={18} />
-								</IconButton>
-
 								<Input
 									className="krona-note-title"
 									placeholder={kronaPlaceholders.notes.untitled}

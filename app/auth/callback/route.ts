@@ -2,17 +2,11 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
+import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
 	getAuthRedirectOrigin,
 	getErrorRedirect,
 } from '@/utils/helpers';
-
-function sanitizeNext(next: string | null): string {
-	if (!next || !next.startsWith('/') || next.startsWith('//')) {
-		return '/';
-	}
-	return next;
-}
 
 function isEmailOtpType(value: string): value is EmailOtpType {
 	return ['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email'].includes(
@@ -32,7 +26,7 @@ export async function GET(request: NextRequest) {
 	const typeParam = requestUrl.searchParams.get('type');
 	const oauthError = requestUrl.searchParams.get('error');
 	const oauthErrorDesc = requestUrl.searchParams.get('error_description');
-	const next = sanitizeNext(requestUrl.searchParams.get('next'));
+	const next = sanitizeRedirectPath(requestUrl.searchParams.get('next'));
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
 
 	if (oauthError) {

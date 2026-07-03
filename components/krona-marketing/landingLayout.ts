@@ -1,4 +1,4 @@
-/** Landing page horizontal layout: 80px side padding below 1560px; max 1400px centered above. */
+/** Landing page horizontal layout: 16px side padding on mobile; max 1400px centered above. */
 export const landingContainerClass = 'krona-landing-container';
 
 const LANDING_WORDMARK_ASPECT = 1128 / 300;
