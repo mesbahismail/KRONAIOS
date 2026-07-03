@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import type { Modifier, ModifierArguments } from '@popperjs/core';
 import {
 	Avatar,
 	Box,
@@ -35,6 +36,31 @@ function useMobileNavLayout() {
 
 	return isMobileNav;
 }
+
+const kronaMobileAccountMenuModifier: Modifier<
+	'kronaMobileAccountMenu',
+	Record<string, unknown>
+> = {
+	name: 'kronaMobileAccountMenu',
+	enabled: true,
+	phase: 'beforeWrite',
+	fn({ state }: ModifierArguments<Record<string, unknown>>) {
+		const popper = state.styles.popper;
+		const topHeight = parseInt(
+			getComputedStyle(document.documentElement).getPropertyValue(
+				'--krona-top-height',
+			) || '60',
+			10,
+		);
+		popper.position = 'fixed';
+		popper.left = '16px';
+		popper.right = '16px';
+		popper.width = 'calc(100vw - 32px)';
+		popper.maxWidth = 'none';
+		popper.top = `${topHeight + 8}px`;
+		popper.transform = 'none';
+	},
+};
 
 export default function UserAccountControls({
 	tourId = 'dashboard-account',
@@ -141,36 +167,7 @@ export default function UserAccountControls({
 							name: 'offset',
 							options: { offset: [0, isMobileNav ? 8 : 20] },
 						},
-						...(isMobileNav
-							? [
-									{
-										name: 'kronaMobileAccountMenu',
-										enabled: true,
-										phase: 'beforeWrite' as const,
-										fn({
-											state,
-										}: {
-											state: {
-												styles: { popper: Record<string, string> };
-											};
-										}) {
-											const topHeight = parseInt(
-												getComputedStyle(
-													document.documentElement,
-												).getPropertyValue('--krona-top-height') || '60',
-												10,
-											);
-											state.styles.popper.position = 'fixed';
-											state.styles.popper.left = '16px';
-											state.styles.popper.right = '16px';
-											state.styles.popper.width = 'calc(100vw - 32px)';
-											state.styles.popper.maxWidth = 'none';
-											state.styles.popper.top = `${topHeight + 8}px`;
-											state.styles.popper.transform = 'none';
-										},
-									},
-								]
-							: []),
+						...(isMobileNav ? [kronaMobileAccountMenuModifier] : []),
 					]}
 					sx={{
 						...kronaMenuSx,
