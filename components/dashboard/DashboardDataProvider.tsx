@@ -9,6 +9,17 @@ import type { DashboardReminderRow } from '@/lib/reminders';
 import type { RoutineItem } from '@/lib/routine';
 import type { DailyChallenge } from '@/lib/challenges';
 import { supabase } from '@/lib/supabaseClient';
+import {
+	applyTaskStatusToDashboardTasks,
+	removeTaskFromProjectList,
+} from '@/lib/crossPageTaskSync';
+import {
+	KRONA_TASK_PENDING_DELETE,
+	KRONA_TASK_STATUS_CHANGED,
+	KRONA_TASKS_UPDATED,
+	type TaskPendingDeleteDetail,
+	type TaskStatusChangedDetail,
+} from '@/lib/kronaDataEvents';
 
 export type DashboardDataKey =
 	| 'all'
@@ -119,19 +130,51 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		const onRemindersUpdated = () => void refetch('all');
 		const onRoutinesUpdated = () => void refetch('all');
 		const onChallengesUpdated = () => void refetch('all');
+		const onTaskPendingDelete = (event: Event) => {
+			const taskId = (event as CustomEvent<TaskPendingDeleteDetail>).detail?.taskId;
+			if (!taskId) return;
+			setBundle((prev) =>
+				prev
+					? {
+							...prev,
+							tasks: prev.tasks.filter((task) => task.id !== taskId),
+						}
+					: prev,
+			);
+		};
+		const onTaskStatusChanged = (event: Event) => {
+			const detail = (event as CustomEvent<TaskStatusChangedDetail>).detail;
+			if (!detail?.taskId) return;
+			setBundle((prev) =>
+				prev
+					? {
+							...prev,
+							tasks: applyTaskStatusToDashboardTasks(
+								prev.tasks,
+								detail.taskId,
+								detail.status,
+							),
+						}
+					: prev,
+			);
+		};
 
-		window.addEventListener('krona:tasks-updated', onTasksUpdated);
+		window.addEventListener(KRONA_TASKS_UPDATED, onTasksUpdated);
 		window.addEventListener('krona:notes-updated', onNotesUpdated);
 		window.addEventListener('krona:reminders-updated', onRemindersUpdated);
 		window.addEventListener('krona:routines-updated', onRoutinesUpdated);
 		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
+		window.addEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
+		window.addEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 
 		return () => {
-			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
+			window.removeEventListener(KRONA_TASKS_UPDATED, onTasksUpdated);
 			window.removeEventListener('krona:notes-updated', onNotesUpdated);
 			window.removeEventListener('krona:reminders-updated', onRemindersUpdated);
 			window.removeEventListener('krona:routines-updated', onRoutinesUpdated);
 			window.removeEventListener('krona:challenges-updated', onChallengesUpdated);
+			window.removeEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
+			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 		};
 	}, [refetch]);
 

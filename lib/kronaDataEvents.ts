@@ -1,8 +1,35 @@
 /** Cross-page data sync events (dashboard widgets, performance, projects). */
 
+export type TaskPendingDeleteDetail = { taskId: string };
+export type TaskStatusChangedDetail = { taskId: string; status: 'done' | 'pending' };
+
+export const KRONA_TASKS_UPDATED = 'krona:tasks-updated';
+export const KRONA_TASK_PENDING_DELETE = 'krona:task-pending-delete';
+export const KRONA_TASK_STATUS_CHANGED = 'krona:task-status-changed';
+
 export function notifyTasksUpdated() {
 	if (typeof window === 'undefined') return;
-	window.dispatchEvent(new Event('krona:tasks-updated'));
+	window.dispatchEvent(new Event(KRONA_TASKS_UPDATED));
+}
+
+/** Optimistic removal while undo toast is open (dashboard ↔ projects). */
+export function notifyTaskPendingDelete(taskId: string) {
+	if (typeof window === 'undefined' || !taskId) return;
+	window.dispatchEvent(
+		new CustomEvent<TaskPendingDeleteDetail>(KRONA_TASK_PENDING_DELETE, {
+			detail: { taskId },
+		}),
+	);
+}
+
+/** Optimistic status move without waiting for a full reload. */
+export function notifyTaskStatusChanged(taskId: string, status: 'done' | 'pending') {
+	if (typeof window === 'undefined' || !taskId) return;
+	window.dispatchEvent(
+		new CustomEvent<TaskStatusChangedDetail>(KRONA_TASK_STATUS_CHANGED, {
+			detail: { taskId, status },
+		}),
+	);
 }
 
 /** Recompute daily challenge progress immediately (after task status changes). */

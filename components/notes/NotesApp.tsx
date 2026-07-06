@@ -106,6 +106,9 @@ export default function NotesApp() {
 
 	React.useEffect(() => {
 		void loadNotes();
+		const onNotesUpdated = () => void loadNotes();
+		window.addEventListener('krona:notes-updated', onNotesUpdated);
+		return () => window.removeEventListener('krona:notes-updated', onNotesUpdated);
 	}, [loadNotes]);
 
 	const selectNote = React.useCallback(

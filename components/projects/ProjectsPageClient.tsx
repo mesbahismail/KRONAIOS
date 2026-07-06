@@ -49,7 +49,22 @@ import { useRouter } from 'next/navigation';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask } from '@/lib/createTaskReminder';
 import { supabase } from '@/lib/supabaseClient';
-import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow } from '@/lib/kronaDataEvents';
+import {
+	KRONA_TASK_PENDING_DELETE,
+	KRONA_TASK_STATUS_CHANGED,
+	KRONA_TASKS_UPDATED,
+	notifyChallengesSyncNow,
+	notifyRemindersUpdated,
+	notifyTaskPendingDelete,
+	notifyTaskStatusChanged,
+	notifyTasksUpdated,
+	type TaskPendingDeleteDetail,
+	type TaskStatusChangedDetail,
+} from '@/lib/kronaDataEvents';
+import {
+	applyTaskStatusToProjectList,
+	removeTaskFromProjectList,
+} from '@/lib/crossPageTaskSync';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import dayjs from 'dayjs';
 import {
@@ -101,6 +116,10 @@ import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
+import {
+	ProjectsDetailSkeleton,
+	ProjectsListSkeleton,
+} from '@/components/projects/ProjectsPageSkeletons';
 
 type DeletedTaskUndoSnapshot = {
 	userId: string;
@@ -327,6 +346,8 @@ const initialProjects: Project[] = [
 export default function App() {
 	const router = useRouter();
 	const [projects, setProjects] = React.useState<Project[]>([]);
+	const [projectsLoading, setProjectsLoading] = React.useState(true);
+	const projectsInitialLoadRef = React.useRef(true);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [selectedProjectIdx, setSelectedProjectIdx] = React.useState(0);
 	const [addProjectOpen, setAddProjectOpen] = React.useState(false);
@@ -422,6 +443,10 @@ export default function App() {
 	React.useEffect(() => {
 		const reload = () => {
 			void (async () => {
+			if (projectsInitialLoadRef.current) {
+				setProjectsLoading(true);
+			}
+			try {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (!user) {
@@ -492,19 +517,44 @@ export default function App() {
 					}),
 				),
 			);
+			} finally {
+				projectsInitialLoadRef.current = false;
+				setProjectsLoading(false);
+			}
 		})();
 		};
 		reload();
 		const onPageShow = (e: PageTransitionEvent) => {
 			if (e.persisted) reload();
 		};
+		const onTaskPendingDelete = (event: Event) => {
+			const taskId = (event as CustomEvent<TaskPendingDeleteDetail>).detail?.taskId;
+			if (!taskId) return;
+			setProjects((prev) => removeTaskFromProjectList(prev, taskId));
+		};
+		const onTaskStatusChanged = (event: Event) => {
+			const detail = (event as CustomEvent<TaskStatusChangedDetail>).detail;
+			if (!detail?.taskId) return;
+			setProjects((prev) =>
+				applyTaskStatusToProjectList(
+					prev,
+					detail.taskId,
+					detail.status,
+					sortPendingTasks,
+				),
+			);
+		};
 		window.addEventListener('focus', reload);
 		window.addEventListener('pageshow', onPageShow);
-		window.addEventListener('krona:tasks-updated', reload);
+		window.addEventListener(KRONA_TASKS_UPDATED, reload);
+		window.addEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
+		window.addEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 		return () => {
 			window.removeEventListener('focus', reload);
 			window.removeEventListener('pageshow', onPageShow);
-			window.removeEventListener('krona:tasks-updated', reload);
+			window.removeEventListener(KRONA_TASKS_UPDATED, reload);
+			window.removeEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
+			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 		};
 	}, []);
 
@@ -1517,6 +1567,7 @@ export default function App() {
 					/* ignore */
 				}
 			}
+			notifyTasksUpdated();
 		},
 	});
 
@@ -1546,6 +1597,7 @@ export default function App() {
 
 		void stageTaskDeleteSnapshot(snapshot, () => {
 			removeTaskFromProjectState(selectedProjectIdx, type, idx);
+			notifyTaskPendingDelete(task.id!);
 		});
 	};
 
@@ -1574,6 +1626,7 @@ export default function App() {
 					.update({ status: 'done' })
 					.eq('id', task.id)
 					.eq('user_id', userId);
+				notifyTaskStatusChanged(task.id!, 'done');
 				notifyTasksUpdated();
 				notifyChallengesSyncNow();
 			})();
@@ -1647,6 +1700,7 @@ export default function App() {
 					.update({ status: 'pending' })
 					.eq('id', task.id)
 					.eq('user_id', userId);
+				notifyTaskStatusChanged(task.id!, 'pending');
 				notifyTasksUpdated();
 				notifyChallengesSyncNow();
 			})();
@@ -1815,7 +1869,9 @@ export default function App() {
 									position: 'relative',
 								}}
 							>
-								{projects.length === 0 ? (
+								{projectsLoading ? (
+									<ProjectsListSkeleton />
+								) : projects.length === 0 ? (
 									<Box
 										sx={{
 											flex: 1,
@@ -2728,8 +2784,11 @@ export default function App() {
 									md: `0 0 ${Math.max(30, Math.min(70, 100 - leftPct))}%`,
 								},
 									display: {
-										xs: projects.length > 0 && mobileDetails ? 'flex' : 'none',
-										md: projects.length > 0 ? 'flex' : 'none',
+										xs:
+											!projectsLoading && projects.length > 0 && mobileDetails
+												? 'flex'
+												: 'none',
+										md: projectsLoading || projects.length > 0 ? 'flex' : 'none',
 									},
 								flexDirection: 'column',
 								gap: 2,
@@ -2740,6 +2799,10 @@ export default function App() {
 								minWidth: 0,
 							}}
 						>
+							{projectsLoading ? (
+								<ProjectsDetailSkeleton />
+							) : (
+							<>
 							{/* Header */}
 							<Box
 								sx={{
@@ -3159,6 +3222,8 @@ export default function App() {
 										</>
 									)}
 							</Box>
+							</>
+							)}
 						</Box>
 					</Box>
 				</Box>

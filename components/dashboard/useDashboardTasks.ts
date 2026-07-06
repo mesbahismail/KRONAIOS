@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
-import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow } from '@/lib/kronaDataEvents';
+import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow, notifyTaskPendingDelete, notifyTaskStatusChanged } from '@/lib/kronaDataEvents';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	clearTaskPrioritized,
@@ -14,6 +14,7 @@ import {
 } from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
+import { applyTaskStatusToDashboardTasks } from '@/lib/crossPageTaskSync';
 
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
@@ -151,13 +152,30 @@ export function useDashboardTasks() {
 			}
 			void reloadTasks();
 		};
+		const onTaskPendingDelete = (event: Event) => {
+			const taskId = (event as CustomEvent<{ taskId: string }>).detail?.taskId;
+			if (!taskId) return;
+			setLocalTasks((prev) => prev.filter((task) => task.id !== taskId));
+		};
+		const onTaskStatusChanged = (event: Event) => {
+			const detail = (event as CustomEvent<{ taskId: string; status: 'done' | 'pending' }>)
+				.detail;
+			if (!detail?.taskId) return;
+			setLocalTasks((prev) =>
+				applyTaskStatusToDashboardTasks(prev, detail.taskId, detail.status),
+			);
+		};
 		window.addEventListener('focus', onFocus);
 		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
+		window.addEventListener('krona:task-pending-delete', onTaskPendingDelete);
+		window.addEventListener('krona:task-status-changed', onTaskStatusChanged);
 		return () => {
 			window.removeEventListener('focus', onFocus);
 			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
+			window.removeEventListener('krona:task-pending-delete', onTaskPendingDelete);
+			window.removeEventListener('krona:task-status-changed', onTaskStatusChanged);
 		};
 	}, [reloadTasks, dashboard]);
 
@@ -308,6 +326,7 @@ export function useDashboardTasks() {
 			}
 			skipNextTasksUpdatedReloadRef.current = true;
 			await reloadTasks();
+			notifyTaskStatusChanged(taskId, completed ? 'done' : 'pending');
 			notifyTasksUpdated();
 			if (completed) {
 				notifyChallengesSyncNow();

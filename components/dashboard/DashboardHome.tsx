@@ -88,6 +88,7 @@ import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
+import { notifyTaskPendingDelete, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { projectsDeepLink } from '@/lib/reminderSync';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import { isTaskPrioritized, setTaskPrioritized } from '@/lib/taskPriority';
@@ -202,6 +203,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					/* ignore */
 				}
 			}
+			notifyTasksUpdated();
 		},
 	});
 
@@ -587,6 +589,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 
 			await stageTaskDeleteSnapshot(snapshot, () => {
 				setHiddenDeletedTaskIds((prev) => new Set(prev).add(task.id));
+				notifyTaskPendingDelete(task.id);
 			});
 		})();
 	};
