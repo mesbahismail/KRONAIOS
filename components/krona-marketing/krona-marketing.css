@@ -244,8 +244,39 @@
 .krona-landing-nav {
 	--km-nav-btn-height: 2.5rem;
 	isolation: isolate;
+	position: relative;
 	background: transparent;
 	border-bottom: 1px solid transparent;
+}
+
+.krona-landing-nav-row {
+	display: grid;
+	min-height: 72px;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	column-gap: 2rem;
+}
+
+.krona-landing-nav-links {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 2rem;
+	justify-self: center;
+}
+
+.krona-landing-nav-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 1.125rem;
+	justify-self: end;
+}
+
+.krona-landing-nav-action-group {
+	display: flex;
+	align-items: center;
+	gap: 1.125rem;
 }
 
 /* Shared wordmark sizing — landing nav + auth top bar */
@@ -290,6 +321,7 @@
 	min-height: var(--km-nav-btn-height);
 	padding-top: 0;
 	padding-bottom: 0;
+	white-space: nowrap;
 }
 
 .krona-landing-nav::before {
@@ -748,6 +780,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	justify-self: end;
 	width: 2.5rem;
 	height: 2.5rem;
 	flex-shrink: 0;
@@ -761,11 +794,30 @@
 		border-color 0.2s ease;
 }
 
+@media (max-width: 1023px) {
+	.krona-landing-nav-row {
+		grid-template-columns: 1fr auto;
+		column-gap: 1rem;
+	}
+
+	.krona-landing-nav-links,
+	.krona-landing-nav-actions {
+		display: none !important;
+	}
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-mobile-menu-btn {
+		display: none !important;
+	}
+}
+
 .krona-landing-mobile-menu-btn:hover {
 	background: rgba(255, 255, 255, 0.12);
 }
 
 .krona-landing-mobile-menu {
+	display: block;
 	overflow: hidden;
 	max-height: 0;
 	opacity: 0;
@@ -779,6 +831,12 @@
 		opacity 0.25s ease,
 		visibility 0.35s ease,
 		border-color 0.25s ease;
+}
+
+@media (min-width: 1024px) {
+	.krona-landing-mobile-menu {
+		display: none !important;
+	}
 }
 
 .krona-landing-mobile-menu--open {

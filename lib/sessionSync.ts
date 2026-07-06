@@ -10,6 +10,7 @@ export type LocalSessionEntry = { timestamp: number; duration: number };
 
 export const POMODORO_SESSIONS_KEY = 'pomodoro_sessions';
 export const POMODORO_REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
+const MAX_SESSION_DURATION_SECONDS = 24 * 60 * 60;
 
 export type SessionRow = {
 	duration_seconds: number;
@@ -195,7 +196,7 @@ export function mergeSessionRows(...sources: SessionRow[][]): SessionRow[] {
 	for (const rows of sources) {
 		for (const row of rows) {
 			const duration = Number(row.duration_seconds || 0);
-			if (duration <= 0) continue;
+			if (duration <= 0 || duration > MAX_SESSION_DURATION_SECONDS) continue;
 			const kind = row.session_kind;
 			const key = sessionDedupeKey(kind, row.started_at, duration);
 			map.set(key, {
@@ -420,11 +421,17 @@ export async function fetchMergedSessionsInRange(
 	options?: {
 		awaitBackfill?: boolean;
 		endIso?: string;
+		includeLocal?: boolean;
 		prefetchHours?: number;
+		skipBackfill?: boolean;
 	},
 ): Promise<SessionRow[]> {
-	const backfill = backfillLocalSessionsToDb(userId);
-	if (options?.awaitBackfill !== false) {
+	const shouldIncludeLocal = options?.includeLocal !== false;
+	const shouldBackfill = shouldIncludeLocal && options?.skipBackfill !== true;
+	const backfill = shouldBackfill
+		? backfillLocalSessionsToDb(userId)
+		: Promise.resolve();
+	if (shouldBackfill && options?.awaitBackfill !== false) {
 		try {
 			await Promise.race([
 				backfill,
@@ -435,7 +442,7 @@ export async function fetchMergedSessionsInRange(
 		} catch {
 			/* continue with local + DB rows already stored */
 		}
-	} else {
+	} else if (shouldBackfill) {
 		void backfill;
 	}
 
@@ -488,7 +495,7 @@ export async function fetchMergedSessionsInRange(
 	}
 
 	return mergeSessionRows(
-		localSessionsInRange(startIso, options?.endIso),
+		shouldIncludeLocal ? localSessionsInRange(startIso, options?.endIso) : [],
 		dbRows,
 	);
 }

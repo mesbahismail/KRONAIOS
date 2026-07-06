@@ -53,9 +53,7 @@ export default function LandingNavbar() {
 		<header
 			className={`krona-landing-nav ${scrolled ? 'krona-landing-nav--scrolled' : ''}`}
 		>
-			<div
-				className={`${landingContainerClass} flex h-[72px] items-center justify-between gap-4`}
-			>
+			<div className={`${landingContainerClass} krona-landing-nav-row`}>
 				<Link href="/landing" className="krona-marketing-wordmark" aria-label="Krona home">
 					<Logo
 						src={landingLogoSrc(theme)}
@@ -65,7 +63,7 @@ export default function LandingNavbar() {
 					/>
 				</Link>
 
-				<nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 lg:flex">
+				<nav className="krona-landing-nav-links">
 					{NAV_ITEMS.map((item) => (
 						<a key={item.href} href={item.href} className={navLink}>
 							{item.label}
@@ -73,9 +71,9 @@ export default function LandingNavbar() {
 					))}
 				</nav>
 
-				<div className="hidden items-center gap-2 sm:gap-9 lg:flex">
-					<ThemeToggleButton className="hidden sm:inline-flex" />
-					<div className="flex items-center gap-1 sm:gap-[18px]">
+				<div className="krona-landing-nav-actions">
+					<ThemeToggleButton />
+					<div className="krona-landing-nav-action-group">
 						<Link
 							href="/signin/password_signin"
 							className="krona-landing-btn krona-landing-nav-btn hidden px-5 text-sm sm:inline-flex"
@@ -102,7 +100,7 @@ export default function LandingNavbar() {
 
 				<button
 					type="button"
-					className="krona-landing-mobile-menu-btn lg:hidden"
+					className="krona-landing-mobile-menu-btn"
 					aria-expanded={menuOpen}
 					aria-controls="krona-landing-mobile-menu"
 					aria-label={menuOpen ? 'Close menu' : 'Open menu'}

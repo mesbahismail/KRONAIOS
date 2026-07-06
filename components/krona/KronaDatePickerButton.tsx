@@ -47,6 +47,12 @@ export default function KronaDatePickerButton({
 	const hasDate = Boolean(selected);
 	const [open, setOpen] = React.useState(false);
 	const anchorRef = React.useRef<HTMLDivElement>(null);
+	const [anchorEl, setAnchorEl] = React.useState<HTMLDivElement | null>(null);
+
+	const setAnchorNode = React.useCallback((node: HTMLDivElement | null) => {
+		anchorRef.current = node;
+		setAnchorEl(node);
+	}, []);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -114,7 +120,7 @@ export default function KronaDatePickerButton({
 	return (
 		<>
 			<Input
-				ref={anchorRef}
+				ref={setAnchorNode}
 				readOnly
 				placeholder={placeholder}
 				value={fieldLabel}
@@ -159,10 +165,11 @@ export default function KronaDatePickerButton({
 				sx={fieldSx}
 			/>
 			<Menu
-				anchorEl={anchorRef.current}
+				anchorEl={anchorEl}
 				open={open}
 				onClose={() => setOpen(false)}
 				placement="bottom-end"
+				className="krona-calendar-menu"
 				sx={kronaCalendarPopoverSx}
 			>
 				<Box

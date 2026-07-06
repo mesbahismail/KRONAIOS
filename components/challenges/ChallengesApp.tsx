@@ -757,7 +757,7 @@ export default function ChallengesApp() {
 	const renderRewardPanel = () => (
 		<Box
 			sx={{
-				p: { xs: 2, md: 2.5 },
+				p: 0,
 				height: '100%',
 				minHeight: 0,
 				flex: 1,
@@ -828,67 +828,70 @@ export default function ChallengesApp() {
 					overflow: 'hidden',
 				}}
 			>
-			<Box
-				sx={{
-					position: 'relative',
-					maxHeight: '100%',
-					maxWidth: '100%',
-					display: 'inline-flex',
-					lineHeight: 0,
-				}}
-			>
 				<Box
-					component="img"
-					src={rewardDisplay?.imageSrc ?? TROPHY_REWARD_IMAGE}
-					alt={rewardDisplay?.title ?? 'Reward'}
 					sx={{
+						position: 'relative',
+						height: { xs: 'auto', lg: '100%' },
+						width: { xs: '100%', lg: 'auto' },
 						maxHeight: '100%',
 						maxWidth: '100%',
-						width: 'auto',
-						height: 'auto',
 						aspectRatio: '1 / 1',
-						borderRadius: '20px',
-						objectFit: 'cover',
-						display: 'block',
+						borderRadius: '24px',
+						overflow: 'hidden',
+						transform: 'translateZ(0)',
+						flexShrink: 1,
+						lineHeight: 0,
 						border: goalsWon ? '2px solid rgba(251, 191, 36, 0.5)' : 'none',
 						boxShadow: goalsWon
 							? '0 12px 60px rgba(0, 0, 0, 0.28), 0 0 60px rgba(251, 191, 36, 0.18)'
 							: '0 12px 60px rgba(0, 0, 0, 0.22)',
-						filter: goalsWon ? 'none' : 'blur(12px)',
-						transform: goalsWon ? 'none' : 'scale(1.04)',
 					}}
-				/>
-				{!goalsWon ? (
-					<>
-						<Box
-							sx={{
-								position: 'absolute',
-								inset: 0,
-								borderRadius: '20px',
-								bgcolor: 'rgba(0, 0, 0, 0.16)',
-								pointerEvents: 'none',
-							}}
-						/>
-						<Box
-							sx={{
-								position: 'absolute',
-								inset: 0,
-								display: 'flex',
-								alignItems: 'center',
-								justifyContent: 'center',
-								pointerEvents: 'none',
-							}}
-						>
-							<Lock
-								size={120}
-								strokeWidth={1.75}
-								color="rgba(255, 255, 255, 0.92)"
-								aria-hidden
+				>
+					<Box
+						component="img"
+						src={rewardDisplay?.imageSrc ?? TROPHY_REWARD_IMAGE}
+						alt={rewardDisplay?.title ?? 'Reward'}
+						sx={{
+							position: 'absolute',
+							inset: 0,
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+							display: 'block',
+							filter: goalsWon ? 'none' : 'blur(12px)',
+							transform: goalsWon ? 'none' : 'scale(1.04)',
+						}}
+					/>
+					{!goalsWon ? (
+						<>
+							<Box
+								sx={{
+									position: 'absolute',
+									inset: 0,
+									bgcolor: 'rgba(0, 0, 0, 0.16)',
+									pointerEvents: 'none',
+								}}
 							/>
-						</Box>
-					</>
-				) : null}
-			</Box>
+							<Box
+								sx={{
+									position: 'absolute',
+									inset: 0,
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'center',
+									pointerEvents: 'none',
+								}}
+							>
+								<Lock
+									size={120}
+									strokeWidth={1.75}
+									color="rgba(255, 255, 255, 0.92)"
+									aria-hidden
+								/>
+							</Box>
+						</>
+					) : null}
+				</Box>
 			</Box>
 
 			<Box
@@ -939,6 +942,7 @@ export default function ChallengesApp() {
 				overflow: 'hidden',
 				px: { xs: 2, md: 3 },
 				py: { xs: 2, md: 3 },
+				boxSizing: 'border-box',
 			}}
 		>
 			<VacationModeBanner />
@@ -1005,7 +1009,7 @@ export default function ChallengesApp() {
 				sx={{
 					flex: 1,
 					minHeight: 0,
-					overflowY: 'auto',
+					overflowY: { xs: 'auto', lg: 'hidden' },
 					overflowX: 'hidden',
 				}}
 			>
@@ -1014,13 +1018,18 @@ export default function ChallengesApp() {
 					display: 'grid',
 					gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 40%) minmax(0, 1fr)' },
 					gap: { xs: 3, lg: 4 },
-					alignItems: 'start',
+					alignItems: { xs: 'start', lg: 'stretch' },
+					height: { xs: 'auto', lg: '100%' },
+					minHeight: 0,
 				}}
 			>
 				<Box
 					sx={{
 						minWidth: 0,
 						alignSelf: 'start',
+						height: { xs: 'auto', lg: '100%' },
+						minHeight: 0,
+						overflowY: { xs: 'visible', lg: 'auto' },
 						overflowX: 'hidden',
 						pb: 0,
 					}}
