@@ -8,6 +8,7 @@ const DEFAULT_ADMIN_EMAILS = [
 	'methenshe@gmail.com',
 	'mesbahismailone@gmail.com',
 	'chaabane.o@gmail.com',
+	'aymanoulad1@gmail.com',
 ] as const;
 
 function normalizeEmail(email: string): string {
