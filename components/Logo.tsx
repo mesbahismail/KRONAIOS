@@ -27,6 +27,7 @@ const Logo: React.FC<LogoProps> = ({
 	src,
 }) => {
 	const [dark, setDark] = React.useState(true);
+	const gradId = React.useId().replace(/:/g, '');
 
 	React.useEffect(() => {
 		if (variant !== 'marketing' || gradient || src) return;
@@ -68,7 +69,6 @@ const Logo: React.FC<LogoProps> = ({
 		);
 	}
 
-	const gradId = React.useId().replace(/:/g, '');
 	const fill = gradient ? `url(#${gradId})` : color;
 
 	return (

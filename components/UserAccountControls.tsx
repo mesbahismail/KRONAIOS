@@ -75,6 +75,7 @@ export default function UserAccountControls({
 	const open = Boolean(anchorEl);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
+	const close = React.useCallback(() => setAnchorEl(null), []);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -87,7 +88,7 @@ export default function UserAccountControls({
 		};
 		document.addEventListener('pointerdown', onPointerDown, true);
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
-	}, [open, anchorEl]);
+	}, [open, anchorEl, close]);
 
 	React.useEffect(() => {
 		(async () => {
@@ -120,8 +121,6 @@ export default function UserAccountControls({
 			}
 		})();
 	}, []);
-
-	const close = () => setAnchorEl(null);
 
 	const goTo = (path: string) => {
 		close();

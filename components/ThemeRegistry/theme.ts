@@ -1,8 +1,5 @@
 import { extendTheme } from '@mui/joy/styles';
-import { accordionSummaryClasses } from '@mui/joy/AccordionSummary';
 import { TbChevronDown } from 'react-icons/tb';
-import { Poppins, Source_Code_Pro } from 'next/font/google';
-import type { InputOwnerState } from '@mui/joy/Input';
 
 // Type declarations
 declare module '@mui/joy/styles' {
@@ -33,17 +30,10 @@ declare module '@mui/joy/Select' {
 	}
 }
 
-// Font initialization
-const poppins = Poppins({
-	subsets: ['latin'],
-	weight: ['300', '400', '500', '600', '700', '800'],
-	display: 'swap',
-});
-
-const sourceCodePro = Source_Code_Pro({
-	subsets: ['latin'],
-	display: 'swap',
-});
+const FONT_SANS =
+	'Poppins, system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+const FONT_MONO =
+	'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace';
 
 const KRONA_TITLE_FONT_WEIGHT = 600;
 
@@ -59,9 +49,9 @@ const theme = extendTheme({
 		},
 	},
 	fontFamily: {
-		body: poppins.style.fontFamily,
-		display: poppins.style.fontFamily,
-		code: sourceCodePro.style.fontFamily,
+		body: FONT_SANS,
+		display: FONT_SANS,
+		code: FONT_MONO,
 	},
 	typography: {
 		h1: { fontWeight: KRONA_TITLE_FONT_WEIGHT },
@@ -79,7 +69,7 @@ const theme = extendTheme({
 			},
 			styleOverrides: {
 				root: ({ ownerState }) => ({
-					fontFamily: poppins.style.fontFamily,
+					fontFamily: FONT_SANS,
 					borderRadius: '999px',
 					minHeight: 'var(--krona-control-height, 32px)',
 					height: 'var(--krona-control-height, 32px)',
@@ -154,7 +144,7 @@ const theme = extendTheme({
 		JoyTabs: {
 			styleOverrides: {
 				root: {
-					fontFamily: poppins.style.fontFamily,
+					fontFamily: FONT_SANS,
 				},
 			},
 		},
@@ -162,7 +152,7 @@ const theme = extendTheme({
 		JoyTab: {
 			styleOverrides: {
 				root: {
-					fontFamily: poppins.style.fontFamily,
+					fontFamily: FONT_SANS,
 					borderRadius: '999px',
 					minHeight: 'var(--krona-control-height, 32px)',
 					height: 'var(--krona-control-height, 32px)',
@@ -211,7 +201,7 @@ const theme = extendTheme({
 					border: '1px solid var(--krona-input-border)',
 					background: 'var(--krona-dropdown-bg)',
 					padding: '0 12px',
-					fontFamily: poppins.style.fontFamily,
+					fontFamily: FONT_SANS,
 					transition: 'border-color 0.2s ease, background-color 0.2s ease',
 					color: 'var(--krona-text)',
 					boxShadow: 'none',
@@ -255,13 +245,13 @@ const theme = extendTheme({
 			},
 		},
 
-		JoyMenuItem: {
-			styleOverrides: {
-				root: {
-					borderRadius: '10px',
-					color: 'var(--krona-text)',
-					fontFamily: poppins.style.fontFamily,
-					fontSize: 'var(--krona-control-font-size, 14px)',
+			JoyMenuItem: {
+				styleOverrides: {
+					root: {
+						borderRadius: '10px',
+						color: 'var(--krona-text)',
+						fontFamily: FONT_SANS,
+						fontSize: 'var(--krona-control-font-size, 14px)',
 					'&:hover': {
 						backgroundColor: 'var(--krona-secondary-bg)',
 					},
@@ -269,25 +259,25 @@ const theme = extendTheme({
 			},
 		},
 
-		JoyList: {
-			styleOverrides: {
-				root: {
-					'--List-padding': '6px',
-					'--List-radius': '16px',
-					backgroundColor: 'transparent',
-					fontFamily: poppins.style.fontFamily,
+			JoyList: {
+				styleOverrides: {
+					root: {
+						'--List-padding': '6px',
+						'--List-radius': '16px',
+						backgroundColor: 'transparent',
+						fontFamily: FONT_SANS,
+					},
 				},
 			},
-		},
 
 		JoyOption: {
 			styleOverrides: {
 				root: {
-					color: 'var(--krona-text)',
-					fontSize: 'var(--krona-control-font-size, 14px)',
-					padding: '8px 12px',
-					borderRadius: '10px',
-					fontFamily: poppins.style.fontFamily,
+						color: 'var(--krona-text)',
+						fontSize: 'var(--krona-control-font-size, 14px)',
+						padding: '8px 12px',
+						borderRadius: '10px',
+						fontFamily: FONT_SANS,
 					'&:hover': {
 						backgroundColor: 'var(--krona-secondary-bg)',
 					},
@@ -301,13 +291,13 @@ const theme = extendTheme({
 
 		JoyRadio: {
 			styleOverrides: {
-				radio: {
-					backgroundColor: 'transparent',
-					color: 'transparent',
-					borderWidth: 2,
-					borderColor: '#444',
-					fontFamily: poppins.style.fontFamily,
-					'&.Mui-checked': {
+					radio: {
+						backgroundColor: 'transparent',
+						color: 'transparent',
+						borderWidth: 2,
+						borderColor: '#444',
+						fontFamily: FONT_SANS,
+						'&.Mui-checked': {
 						borderColor: '#EDB772',
 						color: '#EDB772',
 					},
@@ -333,16 +323,16 @@ const theme = extendTheme({
 			},
 		},
 
-		JoyTextarea: {
+			JoyTextarea: {
 			defaultProps: {
 				color: 'primary',
 				variant: 'outlined',
 			},
-			styleOverrides: {
-				root: ({ ownerState }) => ({
-					borderRadius: '12px',
-					fontSize: '14px',
-					fontFamily: poppins.style.fontFamily,
+				styleOverrides: {
+					root: () => ({
+						borderRadius: '12px',
+						fontSize: '14px',
+						fontFamily: FONT_SANS,
 					transition: 'border-color 0.2s ease, background-color 0.2s ease',
 					'--Textarea-paddingBlock': 'calc(0.5rem - 1px)',
 					'--Textarea-minHeight': '40px',
@@ -363,9 +353,9 @@ const theme = extendTheme({
 						outline: 'none',
 						boxShadow: 'none',
 					},
-				}),
-				textarea: {
-					fontFamily: poppins.style.fontFamily,
+					}),
+					textarea: {
+						fontFamily: FONT_SANS,
 					'&::placeholder': {
 						color: 'var(--krona-placeholder-color, var(--krona-text-muted, #aaa))',
 						opacity: 1,

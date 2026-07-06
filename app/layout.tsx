@@ -1,22 +1,17 @@
 import type { Metadata } from 'next';
-import { Poppins } from 'next/font/google';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import type { CSSProperties, ReactNode } from 'react';
 
 import Providers from '@/app/providers';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
 
-const poppins = Poppins({
-	variable: '--font-geist-sans',
-	weight: ['300', '400', '500', '600', '700', '800'],
-	subsets: ['latin'],
-});
-
-const poppinsMono = Poppins({
-	variable: '--font-geist-mono',
-	weight: ['300', '400', '500', '600', '700', '800'],
-	subsets: ['latin'],
-});
+const fontVariables: CSSProperties & Record<string, string> = {
+	'--font-geist-sans':
+		'Poppins, system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
+	'--font-geist-mono':
+		'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace',
+};
 
 export const metadata: Metadata = {
 	title: 'Krona — Focus, projects & growth for freelancers',
@@ -27,10 +22,10 @@ export const metadata: Metadata = {
 export default function RootLayout({
 	children,
 }: Readonly<{
-	children: React.ReactNode;
+	children: ReactNode;
 }>) {
 	return (
-		<html className="dark" lang="en" suppressHydrationWarning>
+		<html className="dark" lang="en" suppressHydrationWarning style={fontVariables}>
 			<head>
 				<script
 					dangerouslySetInnerHTML={{
@@ -38,10 +33,7 @@ export default function RootLayout({
 					}}
 				/>
 			</head>
-			<body
-				className={`${poppins.variable} ${poppinsMono.variable} antialiased`}
-				suppressHydrationWarning
-			>
+			<body className="antialiased" suppressHydrationWarning>
 				<Providers>
 					<div className="flex min-h-screen flex-col">
 						<main className="flex flex-1 flex-col">
