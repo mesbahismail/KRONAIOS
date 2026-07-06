@@ -224,6 +224,77 @@ function totalSecondsFromTotals(
 	return [...byDate.values()].reduce((sum, day) => sum + day[key], 0);
 }
 
+type WorkRow = {
+	work_date: string;
+	hours_worked_daily: number | null;
+	hours_rested_daily: number | null;
+};
+
+function workRowsToTotals(rows: WorkRow[]): Map<string, SessionDayTotals> {
+	const byDate = new Map<string, SessionDayTotals>();
+	for (const row of rows) {
+		const existing = byDate.get(row.work_date) ?? {
+			workSeconds: 0,
+			restSeconds: 0,
+		};
+		existing.workSeconds += Number(row.hours_worked_daily || 0) * 3600;
+		existing.restSeconds += Number(row.hours_rested_daily || 0) * 3600;
+		byDate.set(row.work_date, existing);
+	}
+	return byDate;
+}
+
+async function fetchWorkRowsInRange(
+	userId: string,
+	startDateKey: string,
+	endDateKey: string,
+): Promise<WorkRow[]> {
+	const { data, error } = await supabase
+		.from('work')
+		.select('work_date, hours_worked_daily, hours_rested_daily')
+		.eq('user_id', userId)
+		.gte('work_date', startDateKey)
+		.lte('work_date', endDateKey);
+
+	if (error) {
+		console.warn('[performance] work query failed:', error.message);
+		return [];
+	}
+
+	return (data ?? []) as WorkRow[];
+}
+
+async function dayTotalsWithWorkFallback(
+	userId: string,
+	start: dayjs.Dayjs,
+	end: dayjs.Dayjs,
+	sessions: SessionRow[],
+	options: { includeInProgress?: boolean } = {},
+): Promise<Map<string, SessionDayTotals>> {
+	const rawByDate = buildSessionDayTotals(sessions);
+	if (options.includeInProgress) {
+		applyInProgressWorkToDayTotals(rawByDate);
+	}
+	const sessionTotals = clampImpossibleDayTotals(rawByDate);
+
+	if (totalSecondsFromTotals(sessionTotals, 'workSeconds') > 0) {
+		return sessionTotals;
+	}
+
+	const workRows = await fetchWorkRowsInRange(
+		userId,
+		start.format('YYYY-MM-DD'),
+		end.format('YYYY-MM-DD'),
+	);
+	if (workRows.length === 0) return sessionTotals;
+
+	const workTotals = workRowsToTotals(workRows);
+	if (options.includeInProgress) {
+		applyInProgressWorkToDayTotals(workTotals);
+	}
+	return clampImpossibleDayTotals(workTotals);
+}
+
 function clampImpossibleDayTotals(
 	byDate: Map<string, SessionDayTotals>,
 ): Map<string, SessionDayTotals> {
@@ -301,16 +372,14 @@ async function fetchCurrentMetricsForPeriod(
 		fetchMergedSessionsInRange(userId, start.toISOString(), {
 			awaitBackfill: false,
 			endIso: now.toISOString(),
-			includeLocal: false,
+			includeLocal: true,
 			prefetchHours: 24,
-			skipBackfill: true,
 		}),
 		fetchMergedSessionsInRange(userId, prevBounds.start.toISOString(), {
 			awaitBackfill: false,
 			endIso: start.toISOString(),
-			includeLocal: false,
+			includeLocal: true,
 			prefetchHours: 24,
-			skipBackfill: true,
 		}),
 		supabase
 			.from('tasks')
@@ -320,12 +389,12 @@ async function fetchCurrentMetricsForPeriod(
 			.lte('updated_at', now.toISOString()),
 	]);
 
-	const rawCurrentByDate = buildSessionDayTotals(currentSessions);
-	applyInProgressWorkToDayTotals(rawCurrentByDate);
-	const currentByDate = clampImpossibleDayTotals(rawCurrentByDate);
-	const previousByDate = clampImpossibleDayTotals(
-		buildSessionDayTotals(previousSessions),
-	);
+	const [currentByDate, previousByDate] = await Promise.all([
+		dayTotalsWithWorkFallback(userId, start, now, currentSessions, {
+			includeInProgress: true,
+		}),
+		dayTotalsWithWorkFallback(userId, prevBounds.start, start, previousSessions),
+	]);
 
 	const totalWorkSeconds = totalSecondsFromTotals(currentByDate, 'workSeconds');
 	const totalRestSeconds = totalSecondsFromTotals(currentByDate, 'restSeconds');
@@ -618,6 +687,9 @@ export default function App() {
 	const selectedPeriodRef = React.useRef(selectedPeriod);
 	const loadIdRef = React.useRef<Partial<Record<PeriodKey, number>>>({});
 	const inFlightRef = React.useRef<Partial<Record<PeriodKey, boolean>>>({});
+	const pendingForceReloadRef = React.useRef<Partial<Record<PeriodKey, boolean>>>(
+		{},
+	);
 	const vacationActiveRef = React.useRef(vacationActive);
 
 	React.useLayoutEffect(() => {
@@ -632,7 +704,12 @@ export default function App() {
 		async (period: PeriodKey, options?: { force?: boolean }) => {
 			if (vacationLoading) return;
 			if (!options?.force && metricsCacheRef.current[period]) return;
-			if (inFlightRef.current[period]) return;
+			if (inFlightRef.current[period]) {
+				if (options?.force) {
+					pendingForceReloadRef.current[period] = true;
+				}
+				return;
+			}
 
 			inFlightRef.current[period] = true;
 			const loadId = (loadIdRef.current[period] ?? 0) + 1;
@@ -664,6 +741,10 @@ export default function App() {
 					next.delete(period);
 					return next;
 				});
+				if (pendingForceReloadRef.current[period]) {
+					pendingForceReloadRef.current[period] = false;
+					void loadPeriod(period, { force: true });
+				}
 			}
 		},
 		[vacationLoading],

@@ -253,14 +253,18 @@ function DashboardWidgetTitle({
 
 	if (!href) return inner;
 
-	const linkBody = (
+	return (
 		<Box
+			component={NextLink}
+			href={href}
 			sx={{
 				display: 'inline-flex',
 				alignItems: 'center',
 				gap: 0,
 				minWidth: 0,
 				maxWidth: '100%',
+				textDecoration: 'none',
+				color: 'inherit',
 			}}
 		>
 			{inner}
@@ -273,12 +277,6 @@ function DashboardWidgetTitle({
 				</Box>
 			) : null}
 		</Box>
-	);
-
-	return (
-		<NextLink href={href} style={{ textDecoration: 'none', minWidth: 0, maxWidth: '100%' }}>
-			{linkBody}
-		</NextLink>
 	);
 }
 

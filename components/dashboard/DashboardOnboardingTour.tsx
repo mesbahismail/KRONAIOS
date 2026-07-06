@@ -9,6 +9,7 @@ import {
 	markOnboardingDone,
 	ONBOARDING_QUERY_PARAM,
 	ONBOARDING_STEPS,
+	readOnboardingDone,
 	shouldLaunchOnboarding,
 	type OnboardingStep,
 } from '@/lib/onboarding';
@@ -116,6 +117,10 @@ export default function DashboardOnboardingTour() {
 
 	React.useEffect(() => {
 		if (!mounted) return;
+		if (readOnboardingDone()) {
+			setActive(false);
+			return;
+		}
 		const params = new URLSearchParams(searchParams.toString());
 		if (shouldLaunchOnboarding(params)) {
 			const t = window.setTimeout(() => {
@@ -124,6 +129,7 @@ export default function DashboardOnboardingTour() {
 			}, 400);
 			return () => window.clearTimeout(t);
 		}
+		setActive(false);
 	}, [mounted, searchParams]);
 
 	React.useEffect(() => {
@@ -171,7 +177,7 @@ export default function DashboardOnboardingTour() {
 				position: 'fixed',
 				inset: 0,
 				zIndex: 1600,
-				pointerEvents: 'auto',
+				pointerEvents: 'none',
 			}}
 			role="dialog"
 			aria-modal="true"
@@ -217,6 +223,7 @@ export default function DashboardOnboardingTour() {
 					p: 2.5,
 					boxShadow: 'none',
 					transition: 'top 0.25s ease, left 0.25s ease',
+					pointerEvents: 'auto',
 				}}
 			>
 				<Typography
