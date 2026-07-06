@@ -122,8 +122,9 @@ function readSelectedTaskId(): string | null {
 	}
 }
 
-/** Push local timer sessions into Supabase when DB writes previously failed. */
-export async function backfillLocalSessionsToDb(userId: string): Promise<void> {
+let inFlightBackfill: { userId: string; promise: Promise<void> } | null = null;
+
+async function backfillLocalSessionsToDbImpl(userId: string): Promise<void> {
 	const workLocal = readLocalSessions(POMODORO_SESSIONS_KEY);
 	const restLocal = readLocalSessions(POMODORO_REST_SESSIONS_KEY);
 	if (workLocal.length === 0 && restLocal.length === 0) return;
@@ -184,6 +185,23 @@ export async function backfillLocalSessionsToDb(userId: string): Promise<void> {
 		notifySessionsUpdated();
 	}
 }
+
+/** Deduped backfill — concurrent callers share one in-flight run per user. */
+export function scheduleBackfillLocalSessionsToDb(userId: string): Promise<void> {
+	if (inFlightBackfill?.userId === userId) {
+		return inFlightBackfill.promise;
+	}
+	const promise = backfillLocalSessionsToDbImpl(userId).finally(() => {
+		if (inFlightBackfill?.promise === promise) {
+			inFlightBackfill = null;
+		}
+	});
+	inFlightBackfill = { userId, promise };
+	return promise;
+}
+
+/** @see scheduleBackfillLocalSessionsToDb */
+export const backfillLocalSessionsToDb = scheduleBackfillLocalSessionsToDb;
 
 export type SessionDayTotals = {
 	workSeconds: number;
@@ -428,22 +446,20 @@ export async function fetchMergedSessionsInRange(
 ): Promise<SessionRow[]> {
 	const shouldIncludeLocal = options?.includeLocal !== false;
 	const shouldBackfill = shouldIncludeLocal && options?.skipBackfill !== true;
-	const backfill = shouldBackfill
-		? backfillLocalSessionsToDb(userId)
-		: Promise.resolve();
-	if (shouldBackfill && options?.awaitBackfill !== false) {
-		try {
-			await Promise.race([
-				backfill,
-				new Promise<void>((_, reject) => {
-					setTimeout(() => reject(new Error('backfill timeout')), 8_000);
-				}),
-			]);
-		} catch {
-			/* continue with local + DB rows already stored */
+	if (shouldBackfill) {
+		const backfill = scheduleBackfillLocalSessionsToDb(userId);
+		if (options?.awaitBackfill === true) {
+			try {
+				await Promise.race([
+					backfill,
+					new Promise<void>((_, reject) => {
+						setTimeout(() => reject(new Error('backfill timeout')), 8_000);
+					}),
+				]);
+			} catch {
+				/* continue with local + DB rows already stored */
+			}
 		}
-	} else if (shouldBackfill) {
-		void backfill;
 	}
 
 	const startMs = new Date(startIso).getTime();

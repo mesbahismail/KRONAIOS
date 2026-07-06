@@ -1,11 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import dayjs from 'dayjs';
-import {
-	aggregateProgressPercent,
-	fetchDailyChallenges,
-	syncDailyChallengeProgress,
-	type DailyChallenge,
-} from '@/lib/challenges';
+import type { DailyChallenge } from '@/lib/challenges';
 import { countTasksFinishedOnDay } from '@/lib/dashboard/countTasksFinishedOnDay';
 import type { DashboardProject, DashboardTask } from '@/components/dashboard/useDashboardTasks';
 import { isTaskPrioritized } from '@/lib/taskPriority';
@@ -21,6 +15,7 @@ import type { RoutineItem } from '@/lib/routine';
 
 const NOTES_LIMIT = 8;
 const REMINDERS_LIMIT = 4;
+const TASKS_LIMIT = 300;
 
 const TASK_SELECT_BASE =
 	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at';
@@ -33,7 +28,8 @@ async function fetchDashboardTaskRows(
 		.from('tasks')
 		.select(`${TASK_SELECT_BASE},prioritized`)
 		.eq('user_id', userId)
-		.order('created_at', { ascending: false });
+		.order('created_at', { ascending: false })
+		.limit(TASKS_LIMIT);
 
 	if (!withPriority.error) {
 		return (withPriority.data as TaskRow[]) || [];
@@ -43,7 +39,8 @@ async function fetchDashboardTaskRows(
 		.from('tasks')
 		.select(TASK_SELECT_BASE)
 		.eq('user_id', userId)
-		.order('created_at', { ascending: false });
+		.order('created_at', { ascending: false })
+		.limit(TASKS_LIMIT);
 
 	if (fallback.error) {
 		console.warn('[dashboard] task load failed', fallback.error.message);
@@ -98,43 +95,33 @@ export type DashboardBundle = {
 export async function loadDashboardBundle(
 	supabase: SupabaseClient,
 	userId: string,
-	options?: { syncChallenges?: boolean },
 ): Promise<DashboardBundle> {
-	const todayKey = dayjs().format('YYYY-MM-DD');
 	const startOfToday = new Date();
 	startOfToday.setHours(0, 0, 0, 0);
 	const startIso = startOfToday.toISOString();
 
-	const [
-		personalRes,
-		projectRes,
-		taskRows,
-		notesRes,
-		remindersRes,
-		routineRows,
-		challengesInitial,
-	] = await Promise.all([
-		supabase.from('personal').select('first_name').eq('user_id', userId).maybeSingle(),
-		supabase.from('projects').select('id,name').eq('user_id', userId),
-		fetchDashboardTaskRows(supabase, userId),
-		supabase
-			.from('notes')
-			.select('id, title, body, created_at, updated_at')
-			.eq('user_id', userId)
-			.order('updated_at', { ascending: false })
-			.limit(NOTES_LIMIT),
-		supabase
-			.from('reminders')
-			.select('id, name, type, due_date, date_created')
-			.eq('user_id', userId)
-			.order('due_date', { ascending: true, nullsFirst: false })
-			.limit(REMINDERS_LIMIT),
-		fetchUserRoutineRows(userId, supabase).catch((error) => {
-			console.warn('[dashboard] routine load failed', error);
-			return [];
-		}),
-		fetchDailyChallenges({ userId, dateKey: todayKey, supabase }),
-	]);
+	const [personalRes, projectRes, taskRows, notesRes, remindersRes, routineRows] =
+		await Promise.all([
+			supabase.from('personal').select('first_name').eq('user_id', userId).maybeSingle(),
+			supabase.from('projects').select('id,name').eq('user_id', userId),
+			fetchDashboardTaskRows(supabase, userId),
+			supabase
+				.from('notes')
+				.select('id, title, body, created_at, updated_at')
+				.eq('user_id', userId)
+				.order('updated_at', { ascending: false })
+				.limit(NOTES_LIMIT),
+			supabase
+				.from('reminders')
+				.select('id, name, type, due_date, date_created')
+				.eq('user_id', userId)
+				.order('due_date', { ascending: true, nullsFirst: false })
+				.limit(REMINDERS_LIMIT),
+			fetchUserRoutineRows(userId, supabase).catch((error) => {
+				console.warn('[dashboard] routine load failed', error);
+				return [];
+			}),
+		]);
 
 	const projects = (projectRes.data || []).map((p) => ({ id: p.id, name: p.name }));
 	const projectMap = new Map(projects.map((p) => [p.id, p.name] as const));
@@ -150,12 +137,6 @@ export async function loadDashboardBundle(
 		routineRows.length > 0
 			? mapDbRowsToRoutineItems(getRoutineRowsForDay(routineRows, dow))
 			: [];
-
-	let challenges = challengesInitial;
-	if (options?.syncChallenges) {
-		await syncDailyChallengeProgress(todayKey, { userId });
-		challenges = await fetchDailyChallenges({ userId, dateKey: todayKey, supabase });
-	}
 
 	const tasksFinishedToday = countTasksFinishedOnDay(
 		taskRows.filter(
@@ -174,8 +155,8 @@ export async function loadDashboardBundle(
 		notes: (notesRes.data as NoteRow[]) || [],
 		reminders,
 		routine,
-		challenges,
-		challengeProgress: aggregateProgressPercent(challenges),
+		challenges: [],
+		challengeProgress: 0,
 		tasksFinishedToday,
 	};
 }

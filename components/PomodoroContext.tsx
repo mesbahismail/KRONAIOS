@@ -14,7 +14,7 @@ import { isSameLocalDay, localDateKey, localDayStart } from '@/lib/localDate';
 import { supabase } from '@/lib/supabaseClient';
 import { addTaskWorkedSeconds } from '@/lib/taskTimeSync';
 import {
-	backfillLocalSessionsToDb,
+	scheduleBackfillLocalSessionsToDb,
 	persistSessionToDb,
 	POMODORO_REST_SESSIONS_KEY,
 	POMODORO_SESSIONS_KEY,
@@ -353,14 +353,13 @@ export const PomodoroProvider = ({
 			if (!user) return;
 			const since = new Date();
 			since.setDate(since.getDate() - 30);
+			void scheduleBackfillLocalSessionsToDb(user.id);
 			const { data: rows } = await supabase
 				.from('sessions')
 				.select('duration_seconds,session_kind,started_at')
 				.eq('user_id', user.id)
 				.gte('started_at', since.toISOString())
 				.order('started_at', { ascending: false });
-
-			await backfillLocalSessionsToDb(user.id);
 
 			const localWork = readLocalSessions(SESSIONS_KEY);
 			const localRest = readLocalSessions(REST_SESSIONS_KEY);
@@ -383,6 +382,9 @@ export const PomodoroProvider = ({
 		}
 	}, []);
 
+	const lastHydrateAtRef = useRef(0);
+	const HYDRATE_FOCUS_MIN_MS = 60_000;
+
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
 		const raw = localStorage.getItem(SESSIONS_KEY);
@@ -402,7 +404,12 @@ export const PomodoroProvider = ({
 			}
 		}
 		void hydrateSessionsFromDb();
-		const onFocus = () => void hydrateSessionsFromDb();
+		lastHydrateAtRef.current = Date.now();
+		const onFocus = () => {
+			if (Date.now() - lastHydrateAtRef.current < HYDRATE_FOCUS_MIN_MS) return;
+			lastHydrateAtRef.current = Date.now();
+			void hydrateSessionsFromDb();
+		};
 		window.addEventListener('focus', onFocus);
 		return () => window.removeEventListener('focus', onFocus);
 	}, [hydrateSessionsFromDb]);

@@ -374,12 +374,14 @@ async function fetchCurrentMetricsForPeriod(
 			endIso: now.toISOString(),
 			includeLocal: true,
 			prefetchHours: 24,
+			skipBackfill: true,
 		}),
 		fetchMergedSessionsInRange(userId, prevBounds.start.toISOString(), {
 			awaitBackfill: false,
 			endIso: start.toISOString(),
 			includeLocal: true,
 			prefetchHours: 24,
+			skipBackfill: true,
 		}),
 		supabase
 			.from('tasks')
@@ -776,11 +778,9 @@ export default function App() {
 
 		window.addEventListener('krona:sessions-updated', refreshSelectedPeriod);
 		window.addEventListener('krona:tasks-updated', refreshSelectedPeriod);
-		window.addEventListener('focus', refreshSelectedPeriod);
 		return () => {
 			window.removeEventListener('krona:sessions-updated', refreshSelectedPeriod);
 			window.removeEventListener('krona:tasks-updated', refreshSelectedPeriod);
-			window.removeEventListener('focus', refreshSelectedPeriod);
 		};
 	}, [vacationLoading, loadPeriod]);
 

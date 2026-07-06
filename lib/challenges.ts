@@ -205,8 +205,13 @@ function computeTaskProgressFromTasks(
 
 async function computeFocusProgress(userId: string, dateKey: string): Promise<number> {
 	const startIso = dayjs(dateKey).startOf('day').toISOString();
+	const endIso = dayjs(dateKey).endOf('day').toISOString();
 	const rows = await fetchMergedSessionsInRange(userId, startIso, {
-		awaitBackfill: true,
+		awaitBackfill: false,
+		endIso,
+		includeLocal: true,
+		prefetchHours: 0,
+		skipBackfill: true,
 	});
 
 	let totalSeconds = 0;

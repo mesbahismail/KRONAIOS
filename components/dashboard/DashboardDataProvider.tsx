@@ -35,9 +35,6 @@ type DashboardDataState = {
 
 const DashboardDataContext = React.createContext<DashboardDataState | null>(null);
 
-const FOCUS_REFETCH_DEBOUNCE_MS = 800;
-let focusRefetchTimer: ReturnType<typeof setTimeout> | null = null;
-
 const EMPTY_PROJECTS: DashboardProject[] = [];
 const EMPTY_TASKS: DashboardTask[] = [];
 const EMPTY_NOTES: NoteRow[] = [];
@@ -117,21 +114,12 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 	}, [refetch]);
 
 	React.useEffect(() => {
-		const scheduleRefetch = () => {
-			if (focusRefetchTimer) clearTimeout(focusRefetchTimer);
-			focusRefetchTimer = setTimeout(() => {
-				focusRefetchTimer = null;
-				void refetch('all');
-			}, FOCUS_REFETCH_DEBOUNCE_MS);
-		};
-
 		const onTasksUpdated = () => void refetch('all');
 		const onNotesUpdated = () => void refetch('all');
 		const onRemindersUpdated = () => void refetch('all');
 		const onRoutinesUpdated = () => void refetch('all');
 		const onChallengesUpdated = () => void refetch('all');
 
-		window.addEventListener('focus', scheduleRefetch);
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
 		window.addEventListener('krona:notes-updated', onNotesUpdated);
 		window.addEventListener('krona:reminders-updated', onRemindersUpdated);
@@ -139,8 +127,6 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
 
 		return () => {
-			if (focusRefetchTimer) clearTimeout(focusRefetchTimer);
-			window.removeEventListener('focus', scheduleRefetch);
 			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 			window.removeEventListener('krona:notes-updated', onNotesUpdated);
 			window.removeEventListener('krona:reminders-updated', onRemindersUpdated);
