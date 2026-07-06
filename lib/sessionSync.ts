@@ -417,7 +417,11 @@ export async function buildTopTasksFromSessionRows(
 export async function fetchMergedSessionsInRange(
 	userId: string,
 	startIso: string,
-	options?: { awaitBackfill?: boolean },
+	options?: {
+		awaitBackfill?: boolean;
+		endIso?: string;
+		prefetchHours?: number;
+	},
 ): Promise<SessionRow[]> {
 	const backfill = backfillLocalSessionsToDb(userId);
 	if (options?.awaitBackfill !== false) {
@@ -436,19 +440,27 @@ export async function fetchMergedSessionsInRange(
 	}
 
 	const startMs = new Date(startIso).getTime();
+	const endMs = options?.endIso ? new Date(options.endIso).getTime() : Date.now();
 	// Include sessions that may have started before the range but finished within it.
-	const prefetchStartIso = new Date(startMs - 24 * 60 * 60 * 1000).toISOString();
+	const prefetchHours = options?.prefetchHours ?? 24;
+	const prefetchStartIso = new Date(
+		startMs - prefetchHours * 60 * 60 * 1000,
+	).toISOString();
 	const pageSize = 1000;
 	let offset = 0;
 	const dbRows: SessionRow[] = [];
 
 	while (true) {
-		const { data: sessionRows, error } = await supabase
+		let query = supabase
 			.from('sessions')
 			.select('duration_seconds,session_kind,started_at,task_id')
 			.eq('user_id', userId)
 			.gte('started_at', prefetchStartIso)
 			.range(offset, offset + pageSize - 1);
+		if (options?.endIso) {
+			query = query.lt('started_at', options.endIso);
+		}
+		const { data: sessionRows, error } = await query;
 
 		if (error) {
 			console.warn('[sessionSync] sessions query failed:', error.message);
@@ -458,7 +470,8 @@ export async function fetchMergedSessionsInRange(
 
 		for (const row of sessionRows) {
 			if (
-				!sessionCompletedAfterMs(sessionCompletedAt(row).getTime(), startMs)
+				!sessionCompletedAfterMs(sessionCompletedAt(row).getTime(), startMs) ||
+				sessionCompletedAt(row).getTime() >= endMs
 			) {
 				continue;
 			}
@@ -474,22 +487,30 @@ export async function fetchMergedSessionsInRange(
 		offset += pageSize;
 	}
 
-	return mergeSessionRows(localSessionsInRange(startIso), dbRows);
+	return mergeSessionRows(
+		localSessionsInRange(startIso, options?.endIso),
+		dbRows,
+	);
 }
 
 /** Local-only sessions for performance fallback when DB is empty. */
-export function localSessionsInRange(startIso: string): SessionRow[] {
+export function localSessionsInRange(
+	startIso: string,
+	endIso?: string,
+): SessionRow[] {
 	const startMs = new Date(startIso).getTime();
+	const endMs = endIso ? new Date(endIso).getTime() : Date.now();
 	const rows: SessionRow[] = [];
 
 	for (const entry of readLocalSessions(POMODORO_SESSIONS_KEY)) {
 		if (entry.duration <= 0) continue;
 		// Match widget bucketing: include when completion time is on/after range start.
-		if (
-			!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs)
-		) {
-			continue;
-		}
+			if (
+				!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs) ||
+				localSessionCompletedAtMs(entry) >= endMs
+			) {
+				continue;
+			}
 		rows.push({
 			duration_seconds: entry.duration,
 			session_kind: 'work',
@@ -499,11 +520,12 @@ export function localSessionsInRange(startIso: string): SessionRow[] {
 
 	for (const entry of readLocalSessions(POMODORO_REST_SESSIONS_KEY)) {
 		if (entry.duration <= 0) continue;
-		if (
-			!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs)
-		) {
-			continue;
-		}
+			if (
+				!sessionCompletedAfterMs(localSessionCompletedAtMs(entry), startMs) ||
+				localSessionCompletedAtMs(entry) >= endMs
+			) {
+				continue;
+			}
 		rows.push({
 			duration_seconds: entry.duration,
 			session_kind: 'rest',
