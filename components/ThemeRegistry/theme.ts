@@ -1,5 +1,6 @@
 import { extendTheme } from '@mui/joy/styles';
 import { TbChevronDown } from 'react-icons/tb';
+import { kronaSelectListboxSx, KRONA_DROPDOWN_POPOVER_Z_INDEX } from '@/lib/kronaStyles';
 
 // Type declarations
 declare module '@mui/joy/styles' {
@@ -178,18 +179,8 @@ const theme = extendTheme({
 						},
 					},
 					listbox: {
-						sx: {
-							borderRadius: '16px',
-							background: 'var(--krona-dropdown-bg)',
-							border: '1px solid rgba(255, 255, 255, 0.16)',
-							backdropFilter: 'blur(24px) saturate(180%)',
-							WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-							boxShadow: 'none',
-							color: 'var(--krona-text)',
-							'--List-padding': '6px',
-							'--List-radius': '16px',
-							'--ListItem-radius': '10px',
-						},
+						sx: kronaSelectListboxSx,
+						modifiers: [{ name: 'offset', options: { offset: [0, 8] } }],
 					},
 				},
 			},
@@ -235,9 +226,10 @@ const theme = extendTheme({
 					border: '1px solid rgba(255, 255, 255, 0.16)',
 					backdropFilter: 'blur(24px) saturate(180%)',
 					WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-					boxShadow: 'none',
+					boxShadow: '0 24px 48px rgba(0, 0, 0, 0.32)',
 					color: 'var(--krona-text)',
 					overflow: 'hidden',
+					zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
 					'--List-padding': '6px',
 					'--List-radius': '16px',
 					'--ListItem-radius': '10px',

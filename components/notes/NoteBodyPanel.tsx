@@ -12,6 +12,7 @@ import {
 	addChecklistItemAtGroup,
 	convertProseSelectionToChecklist,
 	getNoteBodyBlocksForEditor,
+	insertTodoListGroup,
 	reorderNoteBodyBlocks,
 	removeChecklistLine,
 	removeProjectTaskGroupAt,
@@ -30,13 +31,14 @@ import { projectsDeepLink } from '@/lib/reminderSync';
 import { supabase } from '@/lib/supabaseClient';
 import { formatDecimalHoursLabel } from '@/lib/taskTime';
 import {
-	kronaControlTextSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
+	kronaTaskListCheckboxContentGap,
+	kronaTaskListNameDetailsGap,
+	kronaTaskListRowSx,
 	kronaToolbarRowSx,
 	kronaWidgetCardSx,
-	kronaWidgetListItemSx,
 } from '@/lib/kronaStyles';
 
 const noteEmbedCardSx = {
@@ -88,14 +90,14 @@ function TaskRow({
 
 	return (
 		<Box
+			className="krona-task-list-row"
 			sx={{
-				...kronaWidgetListItemSx,
+				...kronaTaskListRowSx(),
 				display: 'flex',
 				alignItems: 'center',
 				gap: 1,
 				minWidth: 0,
-				px: 1,
-				py: 0.375,
+				py: 1,
 			}}
 		>
 			<KronaTaskCheckbox
@@ -103,7 +105,17 @@ function TaskRow({
 				onChange={() => update(toggleChecklistLine(body, item.id))}
 				aria-label={item.checked ? 'Mark incomplete' : 'Mark complete'}
 			/>
-			<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.125 }}>
+			<Box
+				sx={{
+					flex: 1,
+					minWidth: 0,
+					display: 'flex',
+					flexDirection: 'column',
+					justifyContent: 'center',
+					ml: kronaTaskListCheckboxContentGap,
+					gap: kronaTaskListNameDetailsGap,
+				}}
+			>
 				<Input
 					className="krona-note-inline"
 					value={item.text}
@@ -122,21 +134,52 @@ function TaskRow({
 						bgcolor: 'transparent',
 						boxShadow: 'none',
 						py: 0,
-						...kronaControlTextSx,
+						px: 0,
 						'& input': {
-							color: 'var(--krona-text)',
+							minWidth: 0,
+							width: '100%',
+							userSelect: 'text',
+							color: '#fff',
+							whiteSpace: 'normal',
+							wordBreak: 'break-word',
+							overflowWrap: 'anywhere',
+							lineHeight: 1.35,
+							maxHeight: 'calc(1.35em * 2)',
+							overflow: 'hidden',
+							cursor: 'text',
 							textDecoration: item.checked ? 'line-through' : 'none',
 							opacity: item.checked ? 0.65 : 1,
 							py: 0,
+							px: 0,
 						},
 					}}
 				/>
 				{hasHours ? (
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5 }}>
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 0.5,
+							flexShrink: 0,
+							color: 'rgba(255,255,255,0.64)',
+						}}
+					>
 						<Clock size={14} color="rgba(255,255,255,0.64)" aria-hidden />
 						<Typography
 							level="body-sm"
-							sx={{ color: 'rgba(255,255,255,0.64)', fontSize: 13 }}
+							sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+						>
+							{formatDecimalHoursLabel(0)}
+						</Typography>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+						>
+							/
+						</Typography>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
 						>
 							{formatDecimalHoursLabel(item.assignedHours!)}
 						</Typography>
@@ -378,7 +421,7 @@ function TaskGroupCard({
 				</Box>
 			</Box>
 
-			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, p: 1.5, pt: 1.25 }}>
+			<Box sx={{ display: 'flex', flexDirection: 'column', p: 1.5, pt: 1.25 }}>
 				<AddTaskToolbar
 					onAdd={(name, hours) =>
 						update(
@@ -671,6 +714,7 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								onFocusCapture={() => {
 									activeProseBlockIndexRef.current = blockIndex;
 								}}
+								onInsertTodoList={() => onBodyChange(insertTodoListGroup(body))}
 							/>
 						</Box>
 					);

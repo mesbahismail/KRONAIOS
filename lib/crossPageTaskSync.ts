@@ -1,5 +1,4 @@
 import type { DashboardTask } from '@/components/dashboard/useDashboardTasks';
-import { sortTasksWithPriorityFirst } from '@/lib/taskPriority';
 
 type ProjectTask = {
 	id?: string;
@@ -75,10 +74,7 @@ export function applyTaskStatusToDashboardTasks(
 	taskId: string,
 	status: 'done' | 'pending',
 ): DashboardTask[] {
-	const next = tasks.map((task) =>
+	return tasks.map((task) =>
 		task.id === taskId ? { ...task, status } : task,
 	);
-	const pending = next.filter((task) => task.status !== 'done');
-	const done = next.filter((task) => task.status === 'done');
-	return [...sortTasksWithPriorityFirst(pending), ...done];
 }

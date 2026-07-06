@@ -26,6 +26,7 @@ import {
 	type RoutineDbRow,
 } from '@/lib/routineDb';
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
+import { RoutineViewPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
@@ -422,7 +423,9 @@ export default function RoutinePage() {
 									Edit routine
 								</Button>
 							</Box>
-						) : !loading && routine.length === 0 ? (
+						) : loading ? (
+							<RoutineViewPageSkeleton />
+						) : routine.length === 0 ? (
 							<Box
 								sx={{
 									display: 'flex',

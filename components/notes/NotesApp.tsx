@@ -45,6 +45,7 @@ import {
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
 import NoteExportMenu from '@/components/notes/NoteExportMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
+import { NotesPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import {
 	kronaControlTextSx,
 	kronaPrimaryButtonSx,
@@ -340,6 +341,26 @@ export default function NotesApp() {
 	} as const;
 	const editorDisplay = { xs: activeId ? 'flex' : 'none', md: 'flex' } as const;
 
+	if (loading) {
+		return (
+			<Box
+				sx={{
+					flex: 1,
+					display: 'flex',
+					flexDirection: 'row',
+					height: '100%',
+					minHeight: 0,
+					minWidth: 0,
+					width: '100%',
+					maxWidth: '100%',
+					overflow: 'hidden',
+				}}
+			>
+				<NotesPageSkeleton />
+			</Box>
+		);
+	}
+
 	return (
 		<Box
 			sx={{
@@ -426,14 +447,7 @@ export default function NotesApp() {
 						px: 0,
 					}}
 				>
-					{loading ? (
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', px: 2, py: 2 }}
-						>
-							Loading…
-						</Typography>
-					) : grouped.length === 0 ? (
+					{grouped.length === 0 ? (
 						<Box
 							sx={{
 								display: 'flex',

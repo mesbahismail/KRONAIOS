@@ -72,8 +72,15 @@ export function DashboardWidgetDragHandle({ id }: { id: DashboardWidgetId }) {
 			sx={{
 				...kronaSecondaryIconButtonSx,
 				opacity: 0,
+				visibility: 'hidden',
+				pointerEvents: 'none',
 				cursor: 'grab',
-				transition: 'opacity 0.15s ease',
+				transition: 'opacity 0.15s ease, visibility 0.15s ease',
+				'&:focus-visible': {
+					opacity: 1,
+					visibility: 'visible',
+					pointerEvents: 'auto',
+				},
 				'&:active': { cursor: 'grabbing' },
 			}}
 		>
@@ -177,10 +184,11 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 							? '2px dashed color-mix(in srgb, var(--krona-text) 28%, transparent)'
 							: 'none',
 					outlineOffset: -2,
-					'&:hover .krona-widget-drag-handle, &:focus-within .krona-widget-drag-handle':
-						{
-							opacity: 1,
-						},
+					'&:hover .krona-widget-drag-handle': {
+						opacity: 1,
+						visibility: 'visible',
+						pointerEvents: 'auto',
+					},
 					'&:hover .krona-widget-nav-hint, &:focus-within .krona-widget-nav-hint':
 						kronaWidgetNavHintRevealSx,
 				},

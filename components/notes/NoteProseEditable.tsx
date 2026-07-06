@@ -34,6 +34,7 @@ type NoteProseEditableProps = {
 	compact?: boolean;
 	fillHeight?: boolean;
 	onFocusCapture?: () => void;
+	onInsertTodoList?: () => void;
 };
 
 function trimTrailingNewlines(text: string): string {
@@ -46,13 +47,14 @@ function markdownEquivalent(a: string, b: string): boolean {
 
 const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEditableProps>(
 	function NoteProseEditable(
-		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, compact = false, fillHeight = false, onFocusCapture },
+		{ value, onChange, placeholder = kronaPlaceholders.notes.prose, minHeight = 240, compact = false, fillHeight = false, onFocusCapture, onInsertTodoList },
 		ref,
 	) {
 		const lastEmittedRef = React.useRef(value);
 		const selectionRef = React.useRef({ start: 0, end: 0 });
 		const onChangeRef = React.useRef(onChange);
 		const onFocusCaptureRef = React.useRef(onFocusCapture);
+		const onInsertTodoListRef = React.useRef(onInsertTodoList);
 		const slashActionsRef = React.useMemo<NoteSlashCommandActionsRef>(
 			() => ({ current: undefined }),
 			[],
@@ -61,11 +63,15 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 		valueRef.current = value;
 		onChangeRef.current = onChange;
 		onFocusCaptureRef.current = onFocusCapture;
+		onInsertTodoListRef.current = onInsertTodoList;
 		slashActionsRef.current = {
 			onInsertTable: (prose: string, cursor: number) => {
 				const next = insertTableAtProseCursor(prose, cursor, 2, 2);
 				lastEmittedRef.current = next;
 				onChangeRef.current(next);
+			},
+			onInsertTodoList: () => {
+				onInsertTodoListRef.current?.();
 			},
 		};
 

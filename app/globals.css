@@ -111,7 +111,7 @@
 	);
 	--krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
 	--krona-modal-bg: rgba(255, 255, 255, 0.08);
-	--krona-dropdown-bg: var(--krona-modal-bg);
+	--krona-dropdown-bg: #f4f5fa;
 	--radius: 0.625rem;
 	--background: #e8e8e8;
 	--foreground: #111111;
@@ -163,7 +163,7 @@
 	--krona-secondary-bg: rgba(255, 255, 255, 0.16);
 	--krona-secondary-border: rgba(255, 255, 255, 0.2);
 	--krona-modal-bg: rgba(0, 0, 0, 0.08);
-	--krona-dropdown-bg: var(--krona-modal-bg);
+	--krona-dropdown-bg: #0f1129;
 	--background: #0c0f19;
 	--foreground: #ffffff;
 	--card: #181818;
@@ -644,8 +644,22 @@ body {
 		box-shadow: none !important;
 	}
 
-	/* Unified dropdown / option menus — 8% glass, 16px radius */
-	[class*='MuiMenu-root'],
+	/* Unified dropdown / option menus — calendar-matched surface */
+	[class*='MuiMenu-root'] {
+		background: var(--krona-dropdown-bg) !important;
+		border-radius: 16px !important;
+		border: 1px solid rgba(255, 255, 255, 0.16) !important;
+		backdrop-filter: blur(24px) saturate(180%) !important;
+		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
+		color: var(--krona-text) !important;
+		z-index: 1700 !important;
+		overflow: hidden !important;
+		--List-padding: 6px;
+		--List-radius: 16px;
+		--ListItem-radius: 10px;
+	}
+
 	[class*='MuiSelect-listbox'],
 	[class*='MuiAutocomplete-listbox'] {
 		background: var(--krona-dropdown-bg) !important;
@@ -653,9 +667,10 @@ body {
 		border: 1px solid rgba(255, 255, 255, 0.16) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-		box-shadow: none !important;
+		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
 		color: var(--krona-text) !important;
-		overflow: hidden !important;
+		z-index: 1700 !important;
+		overflow: auto !important;
 		--List-padding: 6px;
 		--List-radius: 16px;
 		--ListItem-radius: 10px;
@@ -704,7 +719,7 @@ body {
 		border: 1px solid rgba(255, 255, 255, 0.16) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-		box-shadow: none !important;
+		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
 		color: var(--krona-text) !important;
 	}
 

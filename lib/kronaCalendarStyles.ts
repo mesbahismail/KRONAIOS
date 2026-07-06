@@ -1,18 +1,16 @@
 import type { SxProps } from '@mui/joy/styles/types';
 import { KRONA_ACCENT, kronaAccentColorMix } from '@/lib/kronaAccent';
-import { kronaMenuSx } from '@/lib/kronaStyles';
+import { KRONA_DROPDOWN_POPOVER_Z_INDEX, kronaMenuSx } from '@/lib/kronaStyles';
 
 export const KRONA_CALENDAR_ACCENT = KRONA_ACCENT;
 
 export const kronaCalendarPopoverSx: SxProps = {
 	...kronaMenuSx,
-	zIndex: 1700,
+	zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
 	borderRadius: '24px',
 	border: `1px solid ${kronaAccentColorMix(36)}`,
-	bgcolor: '#0f1129',
 	p: 3,
 	minWidth: 0,
-	boxShadow: '0 24px 48px rgba(0, 0, 0, 0.32)',
 	overflow: 'visible !important',
 };
 
@@ -109,4 +107,4 @@ export const kronaCalendarDayPickerSx: SxProps = {
 
 /** Tailwind classes for shadcn Popover calendar surfaces. */
 export const kronaCalendarPopoverClassName =
-	'z-[1700] overflow-visible rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[#0f1129] p-6 text-white shadow-[0_24px_48px_rgba(0,0,0,0.32)]';
+	'z-[1700] overflow-visible rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[var(--krona-dropdown-bg)] p-6 text-white shadow-[0_24px_48px_rgba(0,0,0,0.32)]';

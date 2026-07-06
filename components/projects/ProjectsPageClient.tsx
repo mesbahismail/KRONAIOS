@@ -43,6 +43,13 @@ import Background from '@/components/Background';
 import Top from '@/components/Top';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
+import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
+import {
+	compareDashboardTasksBySortKey,
+	readDashboardTaskSort,
+	writeDashboardTaskSort,
+	type DashboardTaskSortKey,
+} from '@/lib/dashboardTaskSort';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import { useRouter } from 'next/navigation';
@@ -189,14 +196,53 @@ type Task = {
 	text: string;
 	prioritized?: boolean;
 	time?: TaskTime;
+	createdAt?: Date;
 };
+
+const SORT_EPOCH = new Date(0);
+
+function compareProjectsPageItemsBySortKey(
+	a: { name: string; createdAt?: Date },
+	b: { name: string; createdAt?: Date },
+	sortBy: DashboardTaskSortKey,
+): number {
+	return compareDashboardTasksBySortKey(
+		{ name: a.name, createdAt: a.createdAt ?? SORT_EPOCH },
+		{ name: b.name, createdAt: b.createdAt ?? SORT_EPOCH },
+		sortBy,
+	);
+}
+
+function sortProjectsForDisplay(projects: Project[], sortBy: DashboardTaskSortKey): Project[] {
+	return [...projects].sort((a, b) => compareProjectsPageItemsBySortKey(a, b, sortBy));
+}
+
+function sortPendingTasksForDisplay(tasks: Task[], sortBy: DashboardTaskSortKey): Task[] {
+	return sortTasksWithPriorityFirst(tasks, (a, b) =>
+		compareProjectsPageItemsBySortKey(
+			{ name: a.text, createdAt: a.createdAt },
+			{ name: b.text, createdAt: b.createdAt },
+			sortBy,
+		),
+	);
+}
+
+function sortDoneTasksForDisplay(tasks: Task[], sortBy: DashboardTaskSortKey): Task[] {
+	return [...tasks].sort((a, b) =>
+		compareProjectsPageItemsBySortKey(
+			{ name: a.text, createdAt: a.createdAt },
+			{ name: b.text, createdAt: b.createdAt },
+			sortBy,
+		),
+	);
+}
 
 function sortPendingTasks(tasks: Task[]): Task[] {
 	return sortTasksWithPriorityFirst(tasks);
 }
 
 const TASK_SELECT_BASE =
-	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes';
+	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at';
 
 function mapTaskRow(
 	row: {
@@ -208,11 +254,13 @@ function mapTaskRow(
 		total_time_worked_minutes: number | null;
 		daily_goal_minutes: number | null;
 		prioritized?: boolean | null;
+		created_at?: string | null;
 	},
 ): Task {
 	return {
 		id: row.id,
 		text: row.name,
+		createdAt: row.created_at ? new Date(row.created_at) : undefined,
 		prioritized: isTaskPrioritized(row.id, row.prioritized),
 		time: {
 			mode: row.schedule_mode === 'deadline' ? 'deadline' : 'manual',
@@ -277,6 +325,7 @@ type Project = {
 	name: string;
 	deadline: Date | null;
 	reminder: boolean;
+	createdAt?: Date;
 	tasks: {
 		pending: Task[];
 		done: Task[];
@@ -392,6 +441,9 @@ export default function App() {
 	const [headerTitleDraft, setHeaderTitleDraft] = React.useState('');
 	const headerTitleInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectSearch, setProjectSearch] = React.useState('');
+	const [sortBy, setSortBy] = React.useState<DashboardTaskSortKey>(() =>
+		readDashboardTaskSort(),
+	);
 	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
 	const { taskId: selectedTimerTaskId } = useSelectedTimerTask();
 	const deepLinkFocusAppliedRef = React.useRef(false);
@@ -459,7 +511,7 @@ export default function App() {
 				supabase
 					.from('projects')
 					.select(
-						'id, name, deadline, reminder, time_assigned_minutes, time_worked_minutes',
+						'id, name, deadline, reminder, time_assigned_minutes, time_worked_minutes, created_at',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: true }),
@@ -508,6 +560,7 @@ export default function App() {
 							name: row.name,
 							deadline: row.deadline ? new Date(row.deadline) : null,
 							reminder: Boolean(row.reminder),
+							createdAt: row.created_at ? new Date(row.created_at) : undefined,
 							tasks: taskGroup,
 							projectTime: {
 								totalHours: hoursFromMinutes(row.time_assigned_minutes || 0),
@@ -663,6 +716,22 @@ export default function App() {
 	// Filter projects by name or matching task text
 	const filteredPendingProjects = pendingProjects.filter(projectMatchesSearch);
 	const filteredDoneProjects = doneProjects.filter(projectMatchesSearch);
+	const displaySortedPendingProjects = React.useMemo(
+		() => sortProjectsForDisplay(filteredPendingProjects, sortBy),
+		[filteredPendingProjects, sortBy],
+	);
+	const displaySortedDoneProjects = React.useMemo(
+		() => sortProjectsForDisplay(filteredDoneProjects, sortBy),
+		[filteredDoneProjects, sortBy],
+	);
+
+	const toggleSortBy = React.useCallback(() => {
+		setSortBy((prev) => {
+			const next = prev === 'name' ? 'newest' : 'name';
+			writeDashboardTaskSort(next);
+			return next;
+		});
+	}, []);
 
 	const resetAddProjectForm = () => {
 		setNewProjectName('');
@@ -692,6 +761,7 @@ export default function App() {
 			name,
 			deadline,
 			reminder,
+			createdAt: new Date(),
 			tasks: { pending: [], done: [] },
 		};
 
@@ -961,6 +1031,7 @@ export default function App() {
 									{
 										id: tempTaskId,
 										text: taskName,
+										createdAt: new Date(),
 										time: hasDeadline
 											? {
 													mode: 'deadline',
@@ -1772,39 +1843,82 @@ export default function App() {
 		selectedProject?.tasks.pending.filter(matchesTaskSearch) ?? [];
 	const filteredDoneTasks =
 		selectedProject?.tasks.done.filter(matchesTaskSearch) ?? [];
+	const displaySortedPendingTasks = React.useMemo(
+		() => sortPendingTasksForDisplay(filteredPendingTasks, sortBy),
+		[filteredPendingTasks, sortBy],
+	);
+	const displaySortedDoneTasks = React.useMemo(
+		() => sortDoneTasksForDisplay(filteredDoneTasks, sortBy),
+		[filteredDoneTasks, sortBy],
+	);
+
+	const findPendingTaskIndex = React.useCallback(
+		(task: Task) => {
+			if (!selectedProject) return -1;
+			if (task.id) {
+				return selectedProject.tasks.pending.findIndex((item) => item.id === task.id);
+			}
+			return selectedProject.tasks.pending.indexOf(task);
+		},
+		[selectedProject],
+	);
+
+	const findDoneTaskIndex = React.useCallback(
+		(task: Task) => {
+			if (!selectedProject) return -1;
+			if (task.id) {
+				return selectedProject.tasks.done.findIndex((item) => item.id === task.id);
+			}
+			return selectedProject.tasks.done.indexOf(task);
+		},
+		[selectedProject],
+	);
 
 	// Resizable divider state (md+ only)
 	const containerRef = React.useRef<HTMLDivElement | null>(null);
-	const [leftPct, setLeftPct] = React.useState<number>(30); // projects list width %
+	const dividerRef = React.useRef<HTMLDivElement | null>(null);
+	const [leftPct, setLeftPct] = React.useState<number>(30);
 	const [dragging, setDragging] = React.useState<boolean>(false);
 
-	React.useEffect(() => {
-		if (!dragging) return;
-		const onMove = (e: MouseEvent) => {
-			const el = containerRef.current;
-			if (!el) return;
-			const rect = el.getBoundingClientRect();
-			const x = Math.max(rect.left, Math.min(e.clientX, rect.right));
-			const pct = ((x - rect.left) / rect.width) * 100;
-			const clamped = Math.max(30, Math.min(70, pct));
-			setLeftPct(clamped);
-		};
-		const onUp = () => {
-			setDragging(false);
-			document.body.style.userSelect = '';
-			document.body.style.cursor = '';
-		};
-		document.addEventListener('mousemove', onMove);
-		document.addEventListener('mouseup', onUp, { once: true });
+	const updateLeftPctFromClientX = React.useCallback((clientX: number) => {
+		const el = containerRef.current;
+		if (!el) return;
+		const rect = el.getBoundingClientRect();
+		const x = Math.max(rect.left, Math.min(clientX, rect.right));
+		const pct = ((x - rect.left) / rect.width) * 100;
+		setLeftPct(Math.max(30, Math.min(70, pct)));
+	}, []);
+
+	const endDividerDrag = React.useCallback(() => {
+		setDragging(false);
+		document.body.style.userSelect = '';
+		document.body.style.cursor = '';
+		document.body.style.touchAction = '';
+	}, []);
+
+	const onDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		dividerRef.current?.setPointerCapture(e.pointerId);
+		setDragging(true);
+		updateLeftPctFromClientX(e.clientX);
 		document.body.style.userSelect = 'none';
 		document.body.style.cursor = 'col-resize';
-		return () => {
-			document.removeEventListener('mousemove', onMove);
-			document.removeEventListener('mouseup', onUp);
-			document.body.style.userSelect = '';
-			document.body.style.cursor = '';
-		};
-	}, [dragging]);
+		document.body.style.touchAction = 'none';
+	};
+
+	const onDividerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+		if (!dividerRef.current?.hasPointerCapture(e.pointerId)) return;
+		e.preventDefault();
+		updateLeftPctFromClientX(e.clientX);
+	};
+
+	const onDividerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+		if (!dividerRef.current?.hasPointerCapture(e.pointerId)) return;
+		dividerRef.current.releasePointerCapture(e.pointerId);
+		endDividerDrag();
+	};
 
 	return (
 		<CssVarsProvider theme={theme}>
@@ -1921,6 +2035,9 @@ export default function App() {
 									searchPlaceholder={kronaPlaceholders.search.projects}
 									searchValue={projectSearch}
 									onSearchChange={setProjectSearch}
+									beforeCreateSlot={
+										<TaskSortToggleButton sortBy={sortBy} onToggle={toggleSortBy} />
+									}
 									createLabel="Create project"
 									createIconOnly
 									onCreate={() => setAddProjectOpen(true)}
@@ -1934,7 +2051,7 @@ export default function App() {
 									gap: 1,
 								}}
 							>
-								{filteredPendingProjects.map((project, idx) => {
+								{displaySortedPendingProjects.map((project, idx) => {
 									const realIdx = projects.findIndex((proj) =>
 										project.id ? proj.id === project.id : proj.name === project.name,
 									);
@@ -2066,7 +2183,7 @@ export default function App() {
 											mt: '20px',
 										}}
 									>
-										{filteredDoneProjects.map((project, idx) => {
+										{displaySortedDoneProjects.map((project, idx) => {
 											const realIdx = projects.findIndex((proj) =>
 												project.id ? proj.id === project.id : proj.name === project.name,
 											);
@@ -2716,20 +2833,28 @@ export default function App() {
 
 						{/* Resizable Vertical Divider */}
 						<Box
+							ref={dividerRef}
 							role="separator"
 							aria-orientation="vertical"
+							aria-valuenow={Math.round(leftPct)}
+							aria-valuemin={30}
+							aria-valuemax={70}
 							aria-label="Resize projects and tasks panels"
-							onMouseDown={(e) => {
-								if (e.button !== 0) return;
-								setDragging(true);
-							}}
+							onPointerDown={onDividerPointerDown}
+							onPointerMove={onDividerPointerMove}
+							onPointerUp={onDividerPointerUp}
+							onPointerCancel={onDividerPointerUp}
 							sx={{
 								position: 'relative',
+								flex: { xs: '0 0 0', md: '0 0 12px' },
 								width: { xs: 0, md: 12 },
 								alignSelf: 'stretch',
 								display: { xs: 'none', md: 'block' },
+								flexShrink: 0,
+								zIndex: 2,
+								touchAction: 'none',
 								cursor: 'col-resize',
-								'&:hover .divider-handle': { opacity: 1 },
+								'&:hover .divider-handle, &:active .divider-handle': { opacity: 1 },
 								'&::before': {
 									content: '""',
 									position: 'absolute',
@@ -2741,10 +2866,20 @@ export default function App() {
 									backgroundColor: dragging
 										? 'rgba(255,255,255,0.48)'
 										: 'rgba(255,255,255,0.24)',
-									transition: 'background-color 0.2s ease',
+									transition: dragging ? 'none' : 'background-color 0.2s ease',
+									pointerEvents: 'none',
 								},
 								'&:hover::before': {
 									backgroundColor: 'rgba(255,255,255,0.48)',
+								},
+								'&::after': {
+									content: '""',
+									position: 'absolute',
+									top: 0,
+									bottom: 0,
+									left: -10,
+									right: -10,
+									cursor: 'col-resize',
 								},
 							}}
 						>
@@ -2775,14 +2910,11 @@ export default function App() {
 						{/* Tasks List / Project Opened */}
 						<Box
 							sx={{
-								width: {
-									xs: '100%',
-									md: `${Math.max(30, Math.min(70, 100 - leftPct))}%`,
-								},
 								flex: {
 									xs: 'unset',
-									md: `0 0 ${Math.max(30, Math.min(70, 100 - leftPct))}%`,
+									md: '1 1 0',
 								},
+								width: { xs: '100%', md: 'auto' },
 									display: {
 										xs:
 											!projectsLoading && projects.length > 0 && mobileDetails
@@ -3125,15 +3257,16 @@ export default function App() {
 									(selectedProject.tasks.pending.length > 0 ||
 										selectedProject.tasks.done.length > 0) && (
 										<>
-											{filteredPendingTasks.length > 0 ? (
+											{displaySortedPendingTasks.length > 0 ? (
 												<>
 													<KronaListDivider label="Pending tasks" compact />
 													<Box sx={{ mt: '10px' }}>
-														{selectedProject.tasks.pending.map((task, index) => {
-															if (!matchesTaskSearch(task)) return null;
+														{displaySortedPendingTasks.map((task) => {
+															const index = findPendingTaskIndex(task);
+															if (index < 0) return null;
 															return (
 																<TaskItem
-																	key={task.id ?? index}
+																	key={task.id ?? `${task.text}-${index}`}
 																	task={task}
 																	highlighted={
 																		highlightTaskId === task.id &&
@@ -3175,15 +3308,16 @@ export default function App() {
 												</>
 											) : null}
 
-											{filteredDoneTasks.length > 0 ? (
+											{displaySortedDoneTasks.length > 0 ? (
 												<Box sx={{ mt: '10px' }}>
 													<KronaListDivider label="Done tasks" compact />
 													<Box sx={{ mt: '10px' }}>
-														{selectedProject.tasks.done.map((task, index) => {
-															if (!matchesTaskSearch(task)) return null;
+														{displaySortedDoneTasks.map((task) => {
+															const index = findDoneTaskIndex(task);
+															if (index < 0) return null;
 															return (
 																<TaskItem
-																	key={task.id ?? index}
+																	key={task.id ?? `${task.text}-${index}`}
 																	task={task}
 																	highlighted={
 																		highlightTaskId === task.id &&

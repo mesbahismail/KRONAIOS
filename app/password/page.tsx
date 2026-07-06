@@ -17,6 +17,7 @@ import {
 } from '@mui/joy';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import { PasswordPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { changePassword, validateChangePassword } from '@/lib/changePassword';
 import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 import { isStrongPassword } from '@/lib/passwordPolicy';
@@ -57,13 +58,18 @@ function PasswordPageLoading() {
 				sx={{
 					minHeight: '100vh',
 					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
+					flexDirection: 'column',
+					position: 'relative',
 					color: 'var(--krona-text)',
 				}}
 			>
 				<Background />
-				<Typography level="body-md">Loading…</Typography>
+				<Box sx={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column' }}>
+					<Top title="Password" />
+					<Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', px: { xs: 2, md: 3 }, py: 2 }}>
+						<PasswordPageSkeleton />
+					</Box>
+				</Box>
 			</Box>
 		</CssVarsProvider>
 	);

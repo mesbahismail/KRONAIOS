@@ -325,7 +325,9 @@ export const kronaWidgetPaddingSx: SxProps = {
 	boxSizing: 'border-box',
 };
 
-/** Unified dropdown / action menu surface — light: white 8%, dark: black 8%, 16px radius. */
+/** Unified dropdown / action menu surface — matches calendar popover (`--krona-dropdown-bg`). */
+export const KRONA_DROPDOWN_POPOVER_Z_INDEX = 1700;
+
 export const kronaDropdownSurfaceSx: SxProps = {
 	borderRadius: '16px',
 	background: 'var(--krona-dropdown-bg)',
@@ -333,7 +335,7 @@ export const kronaDropdownSurfaceSx: SxProps = {
 	color: 'var(--krona-text)',
 	backdropFilter: 'blur(24px) saturate(180%)',
 	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-	boxShadow: 'none',
+	boxShadow: '0 24px 48px rgba(0, 0, 0, 0.32)',
 	overflow: 'hidden',
 	'--List-padding': '6px',
 	'--List-radius': '16px',
@@ -342,6 +344,22 @@ export const kronaDropdownSurfaceSx: SxProps = {
 
 export const kronaMenuSx: SxProps = {
 	...kronaDropdownSurfaceSx,
+	zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
+};
+
+/** Joy Select listbox popover — above modals, scrollable options. */
+export const kronaSelectListboxSx: SxProps = {
+	...kronaDropdownSurfaceSx,
+	zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
+	maxHeight: 'min(50vh, 360px)',
+	overflow: 'auto',
+};
+
+export const kronaSelectSlotProps = {
+	listbox: {
+		sx: kronaSelectListboxSx,
+		modifiers: [{ name: 'offset', options: { offset: [0, 8] } }],
+	},
 };
 
 /** Standard menu / option row inside dropdown surfaces. */

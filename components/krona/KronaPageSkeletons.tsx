@@ -1,0 +1,571 @@
+'use client';
+
+import * as React from 'react';
+import { Box, Skeleton } from '@mui/joy';
+import type { SxProps } from '@mui/joy/styles/types';
+import Background from '@/components/Background';
+import {
+	kronaSkeletonSx,
+	kronaWidgetCardSx,
+	kronaWidgetListItemSx,
+	kronaWidgetPaddingSx,
+	SETTINGS_PAGE_MAX_WIDTH,
+	ROUTINE_VIEW_PAGE_MAX_WIDTH,
+} from '@/lib/kronaStyles';
+import { DEFAULT_DASHBOARD_LAYOUT, type DashboardWidgetId } from '@/lib/dashboardLayout';
+import {
+	LineSkeleton,
+	NotesListSkeleton,
+	PerformanceWidgetSkeleton,
+	ReminderListSkeleton,
+	RoutineCurrentSkeleton,
+	SearchFieldSkeleton,
+	SearchToolbarSkeleton,
+	TaskListSkeleton,
+	TimerWidgetSkeleton,
+	TodayProgressSkeleton,
+	WidgetHeaderSkeleton,
+} from '@/components/dashboard/DashboardWidgetSkeletons';
+import { ProjectsListSkeleton } from '@/components/projects/ProjectsPageSkeletons';
+
+const REMINDERS_SIDEBAR_WIDTH = 320;
+const NOTES_SIDEBAR_WIDTH = 320;
+
+function DashboardWidgetShellSkeleton({
+	id,
+	children,
+	sx,
+}: {
+	id: DashboardWidgetId;
+	children: React.ReactNode;
+	sx?: SxProps;
+}) {
+	const placement = DEFAULT_DASHBOARD_LAYOUT[id];
+	return (
+		<Box
+			sx={
+				[
+					kronaWidgetCardSx,
+					kronaWidgetPaddingSx,
+					{
+						gridColumn: placement.gridColumn,
+						gridRow: placement.gridRow,
+						order: placement.order,
+						pointerEvents: 'none',
+					},
+					...(sx ? [sx] : []),
+				] as SxProps
+			}
+		>
+			{children}
+		</Box>
+	);
+}
+
+/** Shell for `next/dynamic` route fallbacks. */
+export function KronaRouteLoadingFallback({
+	children,
+}: {
+	children: React.ReactNode;
+}) {
+	return (
+		<Box
+			sx={{
+				minHeight: '100dvh',
+				position: 'relative',
+				color: 'var(--krona-text)',
+				overflow: 'hidden',
+			}}
+		>
+			<Background />
+			<Box
+				className="krona-main-content"
+				sx={{
+					position: 'relative',
+					zIndex: 1,
+					minHeight: '100dvh',
+					display: 'flex',
+					flexDirection: 'column',
+				}}
+			>
+				{children}
+			</Box>
+		</Box>
+	);
+}
+
+export function ProjectsRouteSkeleton() {
+	return (
+		<KronaRouteLoadingFallback>
+			<Box sx={{ flex: 1, px: { xs: 2, md: 0 }, py: 2, minHeight: 0 }}>
+				<ProjectsListSkeleton />
+			</Box>
+		</KronaRouteLoadingFallback>
+	);
+}
+
+export function RemindersPageSkeleton() {
+	return (
+		<Box aria-busy aria-label="Loading reminders" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+			<Box sx={{ display: { xs: 'flex', lg: 'none' }, flexDirection: 'column', flex: 1, minHeight: 0 }}>
+				<Box sx={{ py: 1.5 }}>
+					<SearchToolbarSkeleton />
+				</Box>
+				<Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
+					<LineSkeleton width={72} height={32} sx={{ borderRadius: '999px' }} />
+					<LineSkeleton width={88} height={32} sx={{ borderRadius: '999px' }} />
+				</Box>
+				<ReminderListColumnSkeleton />
+			</Box>
+			<Box
+				sx={{
+					display: { xs: 'none', lg: 'flex' },
+					flex: 1,
+					minHeight: 0,
+					flexDirection: 'row',
+					overflow: 'hidden',
+				}}
+			>
+				<Box
+					sx={{
+						width: REMINDERS_SIDEBAR_WIDTH,
+						flex: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
+						pr: 3,
+						borderRight: '1px solid var(--krona-surface-border)',
+						display: 'flex',
+						flexDirection: 'column',
+						minHeight: 0,
+					}}
+				>
+					<Box sx={{ py: 1.5 }}>
+						<SearchToolbarSkeleton />
+					</Box>
+					<ReminderListColumnSkeleton />
+				</Box>
+				<Box sx={{ flex: 1, minWidth: 0, pl: '36px', pt: 1.5 }}>
+					<CalendarGridSkeleton />
+				</Box>
+			</Box>
+		</Box>
+	);
+}
+
+function ReminderListColumnSkeleton({ count = 5 }: { count?: number }) {
+	return (
+		<Box sx={{ flex: 1, overflow: 'hidden', py: 1 }}>
+			{Array.from({ length: count }, (_, i) => (
+				<Box
+					key={i}
+					sx={{
+						...kronaWidgetListItemSx,
+						p: 2,
+						mb: 0.75,
+						display: 'flex',
+						gap: 1.25,
+						pointerEvents: 'none',
+					}}
+				>
+					<Skeleton
+						variant="circular"
+						animation="wave"
+						sx={{ ...kronaSkeletonSx, width: 18, height: 18, flexShrink: 0, mt: 0.25 }}
+					/>
+					<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+						<LineSkeleton width={i % 2 === 0 ? '68%' : '54%'} height={14} />
+						<LineSkeleton width={i % 2 === 0 ? '44%' : '58%'} height={10} />
+						<LineSkeleton width="36%" height={10} />
+					</Box>
+				</Box>
+			))}
+		</Box>
+	);
+}
+
+function CalendarGridSkeleton() {
+	return (
+		<Box sx={{ pointerEvents: 'none' }}>
+			<LineSkeleton width="42%" height={22} sx={{ borderRadius: 8, mb: 2 }} />
+			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.75, mb: 1 }}>
+				{Array.from({ length: 7 }, (_, i) => (
+					<LineSkeleton key={i} width="100%" height={12} />
+				))}
+			</Box>
+			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.75 }}>
+				{Array.from({ length: 35 }, (_, i) => (
+					<Skeleton
+						key={i}
+						variant="rectangular"
+						animation="wave"
+						sx={{ ...kronaSkeletonSx, width: '100%', aspectRatio: '1', borderRadius: 10 }}
+					/>
+				))}
+			</Box>
+		</Box>
+	);
+}
+
+export function NotesPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading notes"
+			sx={{
+				flex: 1,
+				display: 'flex',
+				flexDirection: 'row',
+				minHeight: 0,
+				width: '100%',
+			}}
+		>
+			<Box
+				sx={{
+					width: { xs: '100%', md: NOTES_SIDEBAR_WIDTH },
+					maxWidth: { xs: '100%', md: NOTES_SIDEBAR_WIDTH },
+					flex: { xs: '1 1 auto', md: `0 0 ${NOTES_SIDEBAR_WIDTH}px` },
+					display: 'flex',
+					flexDirection: 'column',
+					minHeight: 0,
+					pr: { md: 3 },
+					borderRight: { md: '1px solid var(--krona-surface-border)' },
+				}}
+			>
+				<Box sx={{ py: 1.5, px: { xs: 0, md: 0 } }}>
+					<SearchToolbarSkeleton />
+				</Box>
+				<Box sx={{ flex: 1, py: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+					{Array.from({ length: 6 }, (_, i) => (
+						<Box key={i} sx={{ px: 1.5, py: 1, pointerEvents: 'none' }}>
+							<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} sx={{ mb: 0.75 }} />
+							<LineSkeleton width="90%" height={10} sx={{ mb: 0.5 }} />
+							<LineSkeleton width="48%" height={10} />
+						</Box>
+					))}
+				</Box>
+			</Box>
+			<Box
+				sx={{
+					flex: 1,
+					display: { xs: 'none', md: 'flex' },
+					flexDirection: 'column',
+					gap: 2,
+					p: 3,
+					minWidth: 0,
+					pointerEvents: 'none',
+				}}
+			>
+				<LineSkeleton width="46%" height={28} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width="100%" height={14} />
+				<LineSkeleton width="96%" height={14} />
+				<LineSkeleton width="88%" height={14} />
+				<LineSkeleton width="72%" height={14} />
+			</Box>
+		</Box>
+	);
+}
+
+export function RoutineViewPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading routine"
+			sx={{
+				width: '100%',
+				maxWidth: ROUTINE_VIEW_PAGE_MAX_WIDTH,
+				mx: 'auto',
+				px: { xs: 2, md: 0 },
+				py: { xs: 2, md: 3 },
+				pointerEvents: 'none',
+			}}
+		>
+			<Box sx={{ display: 'flex', gap: 1, mb: 2.5, overflow: 'hidden' }}>
+				{Array.from({ length: 8 }, (_, i) => (
+					<Skeleton
+						key={i}
+						variant="rectangular"
+						animation="wave"
+						sx={{
+							...kronaSkeletonSx,
+							width: 56,
+							height: 64,
+							borderRadius: 14,
+							flexShrink: 0,
+						}}
+					/>
+				))}
+			</Box>
+			<Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+				<LineSkeleton width="38%" height={24} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width={120} height={40} sx={{ borderRadius: '999px' }} />
+			</Box>
+			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+				{Array.from({ length: 5 }, (_, i) => (
+					<Box
+						key={i}
+						sx={{
+							py: 1,
+							px: 1.5,
+							borderRadius: '16px',
+							border: '1px solid rgba(255,255,255,0.12)',
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: 2,
+						}}
+					>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+							<Skeleton
+								variant="circular"
+								animation="wave"
+								sx={{ ...kronaSkeletonSx, width: 28, height: 28, flexShrink: 0 }}
+							/>
+							<LineSkeleton width={i % 2 === 0 ? '48%' : '36%'} height={16} />
+						</Box>
+						<LineSkeleton width={88} height={14} />
+					</Box>
+				))}
+			</Box>
+		</Box>
+	);
+}
+
+export function RoutineRouteSkeleton() {
+	return (
+		<KronaRouteLoadingFallback>
+			<Box sx={{ flex: 1, minHeight: 0 }}>
+				<RoutineViewPageSkeleton />
+			</Box>
+		</KronaRouteLoadingFallback>
+	);
+}
+
+export function RoutineEditorPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading routine editor"
+			sx={{
+				flex: 1,
+				px: { xs: 2, md: 3 },
+				py: 2,
+				maxWidth: 720,
+				mx: 'auto',
+				width: '100%',
+				pointerEvents: 'none',
+			}}
+		>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+				<Skeleton
+					variant="circular"
+					animation="wave"
+					sx={{ ...kronaSkeletonSx, width: 36, height: 36, flexShrink: 0 }}
+				/>
+				<LineSkeleton width="42%" height={22} sx={{ borderRadius: 8 }} />
+			</Box>
+			<LineSkeleton width="56%" height={14} sx={{ mb: 2 }} />
+			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+				{Array.from({ length: 4 }, (_, i) => (
+					<Box
+						key={i}
+						sx={{
+							borderRadius: '16px',
+							border: '1px solid rgba(255,255,255,0.12)',
+							p: 2,
+							display: 'flex',
+							flexDirection: 'column',
+							gap: 1.25,
+						}}
+					>
+						<Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center' }}>
+							<Skeleton
+								variant="circular"
+								animation="wave"
+								sx={{ ...kronaSkeletonSx, width: 36, height: 36 }}
+							/>
+							<LineSkeleton width={i % 2 === 0 ? '40%' : '52%'} height={16} />
+						</Box>
+						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+						<LineSkeleton width="72%" height={32} sx={{ borderRadius: '999px' }} />
+					</Box>
+				))}
+			</Box>
+		</Box>
+	);
+}
+
+export function RoutineEditorRouteSkeleton() {
+	return (
+		<KronaRouteLoadingFallback>
+			<RoutineEditorPageSkeleton />
+		</KronaRouteLoadingFallback>
+	);
+}
+
+export function SettingsPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading settings"
+			sx={{
+				display: 'flex',
+				flexDirection: { xs: 'column', md: 'row' },
+				width: '100%',
+				maxWidth: SETTINGS_PAGE_MAX_WIDTH,
+				gap: { xs: 2, md: 3 },
+				pointerEvents: 'none',
+			}}
+		>
+			<Box sx={{ width: { xs: '100%', md: 240 }, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+				{Array.from({ length: 4 }, (_, i) => (
+					<LineSkeleton key={i} width="100%" height={44} sx={{ borderRadius: 12 }} />
+				))}
+			</Box>
+			<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+				<LineSkeleton width="34%" height={24} sx={{ borderRadius: 8 }} />
+				{Array.from({ length: 3 }, (_, i) => (
+					<Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+						<LineSkeleton width="28%" height={12} />
+						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+					</Box>
+				))}
+				<LineSkeleton width={140} height={40} sx={{ borderRadius: '999px', mt: 1 }} />
+			</Box>
+		</Box>
+	);
+}
+
+export function PasswordPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading password settings"
+			sx={{
+				width: '100%',
+				maxWidth: SETTINGS_PAGE_MAX_WIDTH,
+				mx: 'auto',
+				px: { xs: 2, md: 3 },
+				py: 2,
+				display: 'flex',
+				flexDirection: 'column',
+				gap: 2,
+				pointerEvents: 'none',
+			}}
+		>
+			{Array.from({ length: 3 }, (_, i) => (
+				<Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+					<LineSkeleton width="36%" height={12} />
+					<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+				</Box>
+			))}
+			<LineSkeleton width={160} height={40} sx={{ borderRadius: '999px', mt: 1 }} />
+		</Box>
+	);
+}
+
+export function SubscriptionPanelSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading subscription"
+			sx={{ display: 'flex', flexDirection: 'column', gap: 2, pointerEvents: 'none' }}
+		>
+			<LineSkeleton width="40%" height={22} sx={{ borderRadius: 8 }} />
+			<LineSkeleton width="100%" height={88} sx={{ borderRadius: 12 }} />
+			<LineSkeleton width={180} height={40} sx={{ borderRadius: '999px' }} />
+		</Box>
+	);
+}
+
+export function DashboardPageSkeleton() {
+	return (
+		<Box
+			aria-busy
+			aria-label="Loading dashboard"
+			sx={{
+				display: 'grid',
+				gap: 2,
+				width: '100%',
+				gridTemplateColumns: {
+					xs: '1fr',
+					tablet: 'repeat(2, minmax(0, 1fr))',
+					lg: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
+				},
+				gridTemplateRows: {
+					xs: 'none',
+					lg: 'repeat(3, minmax(0, 1fr))',
+				},
+				pointerEvents: 'none',
+			}}
+		>
+			<DashboardWidgetShellSkeleton
+				id="tasks"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={3} titleWidth={96} />
+				<Box sx={{ mb: 3 }}>
+					<SearchFieldSkeleton />
+				</Box>
+				<Box sx={{ flex: 1, minHeight: 0 }}>
+					<TaskListSkeleton count={4} />
+				</Box>
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="timer"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={1} titleWidth={56} />
+				<TimerWidgetSkeleton />
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="routine"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={1} titleWidth={72} />
+				<RoutineCurrentSkeleton />
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="notes"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={1} titleWidth={56} />
+				<Box sx={{ flex: 1, minHeight: 0 }}>
+					<NotesListSkeleton />
+				</Box>
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="work-hours"
+				sx={{
+					minHeight: 0,
+					height: { lg: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
+					justifyContent: 'center',
+				}}
+			>
+				<WidgetHeaderSkeleton actionCount={0} titleWidth={132} />
+				<TodayProgressSkeleton />
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="reminders"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={1} titleWidth={88} mb={1} />
+				<Box sx={{ flex: 1, minHeight: 0 }}>
+					<ReminderListSkeleton />
+				</Box>
+			</DashboardWidgetShellSkeleton>
+
+			<DashboardWidgetShellSkeleton
+				id="performance"
+				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+			>
+				<WidgetHeaderSkeleton actionCount={0} titleWidth={120} mb={0} />
+				<PerformanceWidgetSkeleton />
+			</DashboardWidgetShellSkeleton>
+		</Box>
+	);
+}

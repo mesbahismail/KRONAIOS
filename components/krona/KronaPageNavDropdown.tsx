@@ -21,6 +21,26 @@ export default function KronaPageNavDropdown({
 	const pathname = usePathname();
 	const anchorRef = React.useRef<HTMLDivElement>(null);
 	const [open, setOpen] = React.useState(false);
+	const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const clearCloseTimer = React.useCallback(() => {
+		if (closeTimerRef.current) {
+			clearTimeout(closeTimerRef.current);
+			closeTimerRef.current = null;
+		}
+	}, []);
+
+	const openMenu = React.useCallback(() => {
+		clearCloseTimer();
+		setOpen(true);
+	}, [clearCloseTimer]);
+
+	const scheduleClose = React.useCallback(() => {
+		clearCloseTimer();
+		closeTimerRef.current = setTimeout(() => setOpen(false), 120);
+	}, [clearCloseTimer]);
+
+	React.useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -41,6 +61,8 @@ export default function KronaPageNavDropdown({
 		<>
 			<Box
 				ref={anchorRef}
+				onMouseEnter={openMenu}
+				onMouseLeave={scheduleClose}
 				sx={{
 					display: 'inline-flex',
 					alignItems: 'center',
@@ -93,6 +115,8 @@ export default function KronaPageNavDropdown({
 				placement="bottom-start"
 				slotProps={{
 					root: {
+						onMouseEnter: openMenu,
+						onMouseLeave: scheduleClose,
 						modifiers: [
 							{
 								name: 'offset',

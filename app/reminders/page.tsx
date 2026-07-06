@@ -68,10 +68,12 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
+	kronaSelectSlotProps,
 	kronaTabBarSx,
 	kronaTabButtonSx,
 	kronaWidgetListItemSx,
 } from '@/lib/kronaStyles';
+import { RemindersPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import { useVacationMode } from '@/components/VacationModeContext';
@@ -290,6 +292,7 @@ function AddEditReminderModal({
 				sx={{
 					...kronaModalDialogSx,
 					position: 'relative',
+					overflow: 'visible',
 					px: { xs: '20px', sm: '24px' },
 					py: '18px',
 				}}
@@ -341,6 +344,7 @@ function AddEditReminderModal({
 								value={type}
 								onChange={(_, v) => setType(v || 'Personal')}
 								sx={kronaDropdownControlSx}
+								slotProps={kronaSelectSlotProps}
 							>
 								{typeOptions.map((opt) => (
 									<Option key={opt} value={opt}>
@@ -358,6 +362,7 @@ function AddEditReminderModal({
 								value={occurrence}
 								onChange={(_, v) => setOccurrence(v || 'One time')}
 								sx={kronaDropdownControlSx}
+								slotProps={kronaSelectSlotProps}
 							>
 								{occurrenceOptions.map((opt) => (
 									<Option key={opt} value={opt}>
@@ -395,6 +400,8 @@ function AddEditReminderModal({
 
 type RemindersViewTab = 'list' | 'calendar';
 
+const REMINDERS_SIDEBAR_WIDTH = 320;
+
 export default function RemindersPage() {
 	const router = useRouter();
 	const { days: vacationDays } = useVacationMode();
@@ -408,8 +415,11 @@ export default function RemindersPage() {
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
 	const [showUndo, setShowUndo] = React.useState(false);
 	const [userId, setUserId] = React.useState<string | null>(null);
+	const [remindersLoading, setRemindersLoading] = React.useState(true);
+	const remindersInitialLoadRef = React.useRef(true);
 
 	const reloadReminders = React.useCallback(async () => {
+		try {
 		const { data: userRes } = await supabase.auth.getUser();
 		const user = userRes.user;
 		if (!user) {
@@ -428,6 +438,12 @@ export default function RemindersPage() {
 			.order('due_date', { ascending: true });
 		if (!data) return;
 		setRemindersList(data.map((row) => mapReminderRow(row)));
+		} finally {
+			if (remindersInitialLoadRef.current) {
+				remindersInitialLoadRef.current = false;
+				setRemindersLoading(false);
+			}
+		}
 	}, []);
 
 	React.useEffect(() => {
@@ -916,6 +932,190 @@ export default function RemindersPage() {
 		);
 	}
 
+	const renderRemindersList = () => (
+		<Box
+			role="tabpanel"
+			aria-label="Reminders list"
+			sx={{
+				flex: 1,
+				overflowY: 'auto',
+				overflowX: 'hidden',
+				py: 1,
+				minHeight: 0,
+			}}
+		>
+			{displayReminders.length === 0 ? (
+				<Box
+					sx={{
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						textAlign: 'center',
+						gap: 1.5,
+						px: 2,
+						py: 4,
+					}}
+				>
+					<Bell
+						size={40}
+						strokeWidth={1.25}
+						color="var(--krona-text)"
+						style={{ opacity: 0.48 }}
+						aria-hidden
+					/>
+					<Typography
+						level="title-sm"
+						sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+					>
+						{search.trim() ? 'No matching reminders' : 'No reminders yet'}
+					</Typography>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
+					>
+						{search.trim()
+							? 'Try a different search term.'
+							: 'Add a reminder to see it here and on the calendar.'}
+					</Typography>
+				</Box>
+			) : (
+				displayReminders.map((rem, idx) => {
+					const selected = rem.id === selectedId;
+					const linked = isLinkedReminder(rem);
+					return (
+						<Box
+							key={rem.id ?? `${rem.name}-${idx}`}
+							onClick={() => {
+								setSelectedId(rem.id ?? null);
+								setCalendarFocus(dayjs(rem.date));
+							}}
+							sx={{
+								display: 'block',
+								width: '100%',
+								textAlign: 'left',
+								cursor: 'pointer',
+								bgcolor: 'transparent',
+								color: 'inherit',
+								mb: 0.75,
+							}}
+						>
+							<Box
+								sx={{
+									...kronaWidgetListItemSx,
+									position: 'relative',
+									display: 'flex',
+									alignItems: 'flex-start',
+									gap: 1.25,
+									p: 2,
+									pt: 2.25,
+									bgcolor: selected
+										? 'var(--krona-secondary-bg)'
+										: 'var(--krona-widget-bg)',
+								}}
+							>
+								<ReminderTypeIcon type={rem.type} size={18} />
+								<Box sx={{ flex: 1, minWidth: 0 }}>
+									<Typography
+										level="title-sm"
+										sx={{
+											color: 'var(--krona-text)',
+											fontWeight: 600,
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										{rem.name}
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+									>
+										{formatReminderDateTime(rem.date)} · {getDurationLeft(rem.date)}
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
+									>
+										{linked ? linkedReminderLabel(rem) : rem.occurrence}
+									</Typography>
+								</Box>
+								<Dropdown>
+									<MenuButton
+										slots={{ root: KronaMoreMenuButton }}
+										slotProps={{
+											root: {
+												onClick: (e: React.MouseEvent) => e.stopPropagation(),
+											},
+										}}
+									/>
+									<Menu placement="bottom-end" sx={{ ...kronaMenuSx, zIndex: 1500 }}>
+										<MenuItem
+											onClick={(e) => {
+												e.stopPropagation();
+												handleEdit(idx);
+											}}
+										>
+											<Edit size={16} style={{ marginRight: 8 }} />
+											Edit
+										</MenuItem>
+										{linked ? (
+											<MenuItem
+												onClick={(e) => {
+													e.stopPropagation();
+													openLinkedReminder(rem);
+												}}
+											>
+												<ExternalLink size={16} style={{ marginRight: 8 }} />
+												Open in Projects
+											</MenuItem>
+										) : null}
+										<MenuItem
+											onClick={(e) => {
+												e.stopPropagation();
+												handleDelete(idx);
+											}}
+											{...kronaDeleteMenuItemProps}
+										>
+											<Trash2 size={16} style={{ marginRight: 8 }} />
+											Delete
+										</MenuItem>
+									</Menu>
+								</Dropdown>
+							</Box>
+						</Box>
+					);
+				})
+			)}
+		</Box>
+	);
+
+	const renderCalendarPanel = () => (
+		<Box
+			role="tabpanel"
+			aria-label="Reminders calendar"
+			sx={{
+				flex: 1,
+				minHeight: 0,
+				minWidth: 0,
+				display: 'flex',
+				flexDirection: 'column',
+				overflow: 'hidden',
+				pt: { xs: 0.5, lg: 1.5 },
+				pb: { xs: 0, lg: 1.5 },
+			}}
+		>
+			<Box sx={{ display: { xs: 'none', lg: 'block' }, flexShrink: 0 }}>
+				<VacationModeBanner />
+			</Box>
+			<CalendarView
+				reminders={displayReminders}
+				focusDate={calendarFocus}
+				vacationDays={vacationDays}
+			/>
+		</Box>
+	);
+
 	return (
 		<CssVarsProvider theme={theme}>
 			<CssBaseline />
@@ -952,281 +1152,196 @@ export default function RemindersPage() {
 							minHeight: 0,
 							minWidth: 0,
 							overflow: 'hidden',
-							px: { xs: 2, md: 0 },
-							pb: { xs: 2, md: 2 },
+							px: { xs: 2, lg: 0 },
+							pb: { xs: 2, lg: 0 },
 						}}
 					>
-						<VacationModeBanner />
-						<Box
-							sx={{
-								py: 1.5,
-								display: 'flex',
-								alignItems: 'center',
-								gap: 1,
-								flexShrink: 0,
-							}}
-						>
-							<Input
-								startDecorator={<Search size={16} aria-hidden />}
-								placeholder={kronaPlaceholders.search.reminders}
-								slotProps={{
-									input: {
-										placeholder: kronaPlaceholders.search.reminders,
-										'aria-label': kronaPlaceholders.search.reminders,
-									},
-								}}
-								value={search}
-								onChange={(e) => setSearch(e.target.value)}
-								sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
-							/>
-							<IconButton
-								size="sm"
-								aria-label="Add reminder"
-								onClick={() => {
-									setEditIdx(null);
-									setOpenAddModal(true);
-								}}
-								sx={kronaPrimaryIconButtonSx}
-							>
-								<Plus size={16} />
-							</IconButton>
+						{remindersLoading ? (
+							<RemindersPageSkeleton />
+						) : (
+						<>
+						<Box sx={{ display: { xs: 'block', lg: 'none' }, flexShrink: 0 }}>
+							<VacationModeBanner />
 						</Box>
 
-						<Box sx={{ mb: 1.5, flexShrink: 0 }}>
-							<Box
-								sx={kronaTabBarSx}
-								role="tablist"
-								aria-label="Reminders view"
-							>
-								<Box
-									component="button"
-									type="button"
-									role="tab"
-									aria-selected={viewTab === 'list'}
-									onClick={() => setViewTab('list')}
-									sx={{
-										...kronaTabButtonSx(viewTab === 'list'),
-										px: 1.5,
-										fontSize: 13,
-									}}
-								>
-									List
-								</Box>
-								<Box
-									component="button"
-									type="button"
-									role="tab"
-									aria-selected={viewTab === 'calendar'}
-									onClick={() => setViewTab('calendar')}
-									sx={{
-										...kronaTabButtonSx(viewTab === 'calendar'),
-										px: 1.5,
-										fontSize: 13,
-									}}
-								>
-									Calendar
-								</Box>
-							</Box>
-						</Box>
-
+						{/* Tablet / mobile: search + tabs */}
 						<Box
 							sx={{
+								display: { xs: 'flex', lg: 'none' },
+								flexDirection: 'column',
 								flex: 1,
 								minHeight: 0,
 								minWidth: 0,
-								display: 'flex',
-								flexDirection: 'column',
 								overflow: 'hidden',
 							}}
 						>
-							{viewTab === 'list' ? (
-								<Box
-									role="tabpanel"
-									aria-label="Reminders list"
-									sx={{
-										flex: 1,
-										overflowY: 'auto',
-										overflowX: 'hidden',
-										py: 1,
-										minHeight: 0,
+							<Box
+								sx={{
+									py: 1.5,
+									display: 'flex',
+									alignItems: 'center',
+									gap: 1,
+									flexShrink: 0,
+								}}
+							>
+								<Input
+									startDecorator={<Search size={16} aria-hidden />}
+									placeholder={kronaPlaceholders.search.reminders}
+									slotProps={{
+										input: {
+											placeholder: kronaPlaceholders.search.reminders,
+											'aria-label': kronaPlaceholders.search.reminders,
+										},
 									}}
-								>
-									{displayReminders.length === 0 ? (
-										<Box
-											sx={{
-												display: 'flex',
-												flexDirection: 'column',
-												alignItems: 'center',
-												textAlign: 'center',
-												gap: 1.5,
-												px: 2,
-												py: 4,
-											}}
-										>
-											<Bell
-												size={40}
-												strokeWidth={1.25}
-												color="var(--krona-text)"
-												style={{ opacity: 0.48 }}
-												aria-hidden
-											/>
-											<Typography
-												level="title-sm"
-												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-											>
-												{search.trim() ? 'No matching reminders' : 'No reminders yet'}
-											</Typography>
-											<Typography
-												level="body-sm"
-												sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
-											>
-												{search.trim()
-													? 'Try a different search term.'
-													: 'Add a reminder to see it in your list.'}
-											</Typography>
-										</Box>
-									) : (
-										displayReminders.map((rem, idx) => {
-											const selected = rem.id === selectedId;
-											const linked = isLinkedReminder(rem);
-											return (
-												<Box
-													key={rem.id ?? `${rem.name}-${idx}`}
-													onClick={() => {
-														setSelectedId(rem.id ?? null);
-														setCalendarFocus(dayjs(rem.date));
-													}}
-													sx={{
-														display: 'block',
-														width: '100%',
-														textAlign: 'left',
-														cursor: 'pointer',
-														bgcolor: 'transparent',
-														color: 'inherit',
-														mb: 0.75,
-													}}
-												>
-													<Box
-														sx={{
-															...kronaWidgetListItemSx,
-															position: 'relative',
-															display: 'flex',
-															alignItems: 'flex-start',
-															gap: 1.25,
-															p: 2,
-															pt: 2.25,
-															bgcolor: selected
-																? 'var(--krona-secondary-bg)'
-																: 'var(--krona-widget-bg)',
-														}}
-													>
-														<ReminderTypeIcon type={rem.type} size={18} />
-														<Box sx={{ flex: 1, minWidth: 0 }}>
-															<Typography
-																level="title-sm"
-																sx={{
-																	color: 'var(--krona-text)',
-																	fontWeight: 600,
-																	overflow: 'hidden',
-																	textOverflow: 'ellipsis',
-																	whiteSpace: 'nowrap',
-																}}
-															>
-																{rem.name}
-															</Typography>
-															<Typography
-																level="body-xs"
-																sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-															>
-																{formatReminderDateTime(rem.date)} ·{' '}
-																{getDurationLeft(rem.date)}
-															</Typography>
-															<Typography
-																level="body-xs"
-																sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
-															>
-																{linked
-																	? linkedReminderLabel(rem)
-																	: rem.occurrence}
-															</Typography>
-														</Box>
-														<Dropdown>
-															<MenuButton
-																slots={{ root: KronaMoreMenuButton }}
-																slotProps={{
-																	root: {
-																		onClick: (e: React.MouseEvent) =>
-																			e.stopPropagation(),
-																	},
-																}}
-															/>
-															<Menu
-																placement="bottom-end"
-																sx={{ ...kronaMenuSx, zIndex: 1500 }}
-															>
-																<MenuItem
-																	onClick={(e) => {
-																		e.stopPropagation();
-																		handleEdit(idx);
-																	}}
-																>
-																	<Edit size={16} style={{ marginRight: 8 }} />
-																	Edit
-																</MenuItem>
-																{linked ? (
-																	<MenuItem
-																		onClick={(e) => {
-																			e.stopPropagation();
-																			openLinkedReminder(rem);
-																		}}
-																	>
-																		<ExternalLink
-																			size={16}
-																			style={{ marginRight: 8 }}
-																		/>
-																		Open in Projects
-																	</MenuItem>
-																) : null}
-																<MenuItem
-																	onClick={(e) => {
-																		e.stopPropagation();
-																		handleDelete(idx);
-																	}}
-																	{...kronaDeleteMenuItemProps}
-																>
-																	<Trash2 size={16} style={{ marginRight: 8 }} />
-																	Delete
-																</MenuItem>
-															</Menu>
-														</Dropdown>
-													</Box>
-												</Box>
-											);
-										})
-									)}
-								</Box>
-							) : (
-								<Box
-									role="tabpanel"
-									aria-label="Reminders calendar"
-									sx={{
-										flex: 1,
-										minHeight: 0,
-										minWidth: 0,
-										display: 'flex',
-										flexDirection: 'column',
-										overflow: 'hidden',
-										pt: 0.5,
+									value={search}
+									onChange={(e) => setSearch(e.target.value)}
+									sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
+								/>
+								<IconButton
+									size="sm"
+									aria-label="Add reminder"
+									onClick={() => {
+										setEditIdx(null);
+										setOpenAddModal(true);
 									}}
+									sx={kronaPrimaryIconButtonSx}
 								>
-									<CalendarView
-										reminders={displayReminders}
-										focusDate={calendarFocus}
-										vacationDays={vacationDays}
-									/>
+									<Plus size={16} />
+								</IconButton>
+							</Box>
+
+							<Box sx={{ mb: 1.5, flexShrink: 0 }}>
+								<Box
+									sx={kronaTabBarSx}
+									role="tablist"
+									aria-label="Reminders view"
+								>
+									<Box
+										component="button"
+										type="button"
+										role="tab"
+										aria-selected={viewTab === 'list'}
+										onClick={() => setViewTab('list')}
+										sx={{
+											...kronaTabButtonSx(viewTab === 'list'),
+											px: 1.5,
+											fontSize: 13,
+										}}
+									>
+										List
+									</Box>
+									<Box
+										component="button"
+										type="button"
+										role="tab"
+										aria-selected={viewTab === 'calendar'}
+										onClick={() => setViewTab('calendar')}
+										sx={{
+											...kronaTabButtonSx(viewTab === 'calendar'),
+											px: 1.5,
+											fontSize: 13,
+										}}
+									>
+										Calendar
+									</Box>
 								</Box>
-							)}
+							</Box>
+
+							<Box
+								sx={{
+									flex: 1,
+									minHeight: 0,
+									minWidth: 0,
+									display: 'flex',
+									flexDirection: 'column',
+									overflow: 'hidden',
+								}}
+							>
+								{viewTab === 'list' ? renderRemindersList() : renderCalendarPanel()}
+							</Box>
 						</Box>
+
+						{/* Desktop: split list + calendar (like Projects) */}
+						<Box
+							sx={{
+								display: { xs: 'none', lg: 'flex' },
+								flex: 1,
+								flexDirection: 'row',
+								minHeight: 0,
+								minWidth: 0,
+								overflow: 'hidden',
+							}}
+						>
+							<Box
+								sx={{
+									width: REMINDERS_SIDEBAR_WIDTH,
+									maxWidth: REMINDERS_SIDEBAR_WIDTH,
+									flex: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
+									display: 'flex',
+									flexDirection: 'column',
+									minHeight: 0,
+									minWidth: 0,
+									overflow: 'hidden',
+									pr: 3,
+									borderRight: '1px solid var(--krona-surface-border)',
+								}}
+							>
+								<Box
+									sx={{
+										py: 1.5,
+										display: 'flex',
+										alignItems: 'center',
+										gap: 1,
+										flexShrink: 0,
+									}}
+								>
+									<Input
+										startDecorator={<Search size={16} aria-hidden />}
+										placeholder={kronaPlaceholders.search.reminders}
+										slotProps={{
+											input: {
+												placeholder: kronaPlaceholders.search.reminders,
+												'aria-label': kronaPlaceholders.search.reminders,
+											},
+										}}
+										value={search}
+										onChange={(e) => setSearch(e.target.value)}
+										sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
+									/>
+									<IconButton
+										size="sm"
+										aria-label="Add reminder"
+										onClick={() => {
+											setEditIdx(null);
+											setOpenAddModal(true);
+										}}
+										sx={kronaPrimaryIconButtonSx}
+									>
+										<Plus size={16} />
+									</IconButton>
+								</Box>
+								{renderRemindersList()}
+							</Box>
+
+							<Box
+								sx={{
+									flex: 1,
+									minWidth: 0,
+									minHeight: 0,
+									display: 'flex',
+									flexDirection: 'column',
+									overflow: 'hidden',
+									pl: '36px',
+									'@media (max-height: 399px)': {
+										overflow: 'auto',
+									},
+								}}
+							>
+								{renderCalendarPanel()}
+							</Box>
+						</Box>
+						</>
+						)}
 					</Box>
 
 					<AddEditReminderModal

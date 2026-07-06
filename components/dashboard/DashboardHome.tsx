@@ -44,7 +44,6 @@ import { kronaAccentColorMix } from '@/lib/kronaAccent';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
 	kronaWidgetCardSx,
-	kronaDropdownControlSx,
 	kronaInputSx,
 	kronaDeleteMenuItemProps,
 	kronaPrimaryButtonSx,
@@ -63,7 +62,6 @@ import {
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
 } from '@/lib/kronaStyles';
-import type { TaskSortKey } from '@/components/dashboard/useDashboardTasks';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
@@ -78,6 +76,7 @@ import {
 	useDashboardTasks,
 	type DashboardTask,
 } from '@/components/dashboard/useDashboardTasks';
+import { DashboardPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
 import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
@@ -85,6 +84,7 @@ import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
+import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
@@ -120,7 +120,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		selectedTaskId,
 		setSelectedTaskId,
 		sortBy,
-		setSortBy,
+		toggleTaskSortBy,
 		createTask,
 		updateTask,
 		setTaskCompleted,
@@ -776,6 +776,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					navHint={tasksWidgetProjectLink.navHint}
 					actions={
 						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+							{!folderBrowseOpen || selectedFolderProjectId ? (
+								<TaskSortToggleButton
+									sortBy={sortBy}
+									onToggle={toggleTaskSortBy}
+								/>
+							) : null}
 							<TaskFolderFilterButton
 								active={folderBrowseOpen}
 								onToggle={handleFolderFilterToggle}
@@ -800,20 +806,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					searchValue={taskSearch}
 					onSearchChange={setTaskSearch}
 					sx={{ mb: 3, gap: 2, flexShrink: 0 }}
-					endSlot={
-						folderBrowseOpen && !selectedFolderProjectId ? null : (
-							<Select
-								value={sortBy}
-								onChange={(_, v) => setSortBy((v as TaskSortKey) || 'newest')}
-								sx={{ ...kronaDropdownControlSx, minWidth: 130 }}
-							>
-								<Option value="newest">Newest</Option>
-								<Option value="oldest">Oldest</Option>
-								<Option value="name">Name</Option>
-								<Option value="timeWorked">Time worked</Option>
-							</Select>
-						)
-					}
 				/>
 				<DashboardWidgetScrollArea
 					sx={{ ...kronaWidgetListScrollSx, gap: 1 }}
@@ -1171,6 +1163,7 @@ export default function DashboardHome() {
 function DashboardHomeContent() {
 	const dashboard = useDashboardData();
 	const firstName = dashboard.firstName || 'there';
+	const showPageSkeleton = dashboard.loading;
 
 	React.useEffect(() => {
 		if (typeof window === 'undefined') return;
@@ -1255,6 +1248,9 @@ function DashboardHomeContent() {
 						},
 					}}
 				>
+					{showPageSkeleton ? (
+						<DashboardPageSkeleton />
+					) : (
 					<DashboardLayoutProvider>
 						<DashboardMobileSecondaryWidgetHeightsProvider>
 							<DashboardTasksAndTimer />
@@ -1269,6 +1265,7 @@ function DashboardHomeContent() {
 							<DashboardPerformanceWidget />
 						</DashboardMobileSecondaryWidgetHeightsProvider>
 					</DashboardLayoutProvider>
+					)}
 				</Box>
 			</Box>
 

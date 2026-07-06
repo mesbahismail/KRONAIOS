@@ -17,6 +17,7 @@ import {
 	type SubscriptionStatus,
 } from '@/lib/subscription';
 import { subscriptionStatusChipColor } from '@/lib/subscriptionDisplay';
+import { SubscriptionPanelSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import { useStartCheckout } from '@/hooks/useStartCheckout';
 
@@ -144,11 +145,7 @@ export default function SubscriptionPanel() {
 	};
 
 	if (loading) {
-		return (
-			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-				Loading subscription…
-			</Typography>
-		);
+		return <SubscriptionPanelSkeleton />;
 	}
 
 	if (!details) {

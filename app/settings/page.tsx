@@ -20,8 +20,9 @@ import Divider from '@mui/joy/Divider';
 import Modal from '@mui/joy/Modal';
 import ModalDialog from '@mui/joy/ModalDialog';
 
-import Top from '@/components/Top';
+import { SettingsPageSkeleton, SubscriptionPanelSkeleton } from '@/components/krona/KronaPageSkeletons';
 import Background from '@/components/Background';
+import Top from '@/components/Top';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import {
 	persistPomodoroPreferences,
@@ -550,6 +551,9 @@ export default function App() {
 							py: { xs: 2, md: 3 },
 						}}
 					>
+						{!accountLoaded ? (
+							<SettingsPageSkeleton />
+						) : (
 						<Box
 							sx={{
 								display: 'flex',
@@ -823,16 +827,7 @@ export default function App() {
 
 							{/* My Subscription Tab */}
 							{tab === 1 && (
-								<Suspense
-									fallback={
-										<Typography
-											level="body-sm"
-											sx={{ color: 'var(--krona-text-muted)' }}
-										>
-											Loading subscription…
-										</Typography>
-									}
-								>
+								<Suspense fallback={<SubscriptionPanelSkeleton />}>
 									<SubscriptionPanel />
 								</Suspense>
 							)}
@@ -1068,6 +1063,7 @@ export default function App() {
 							)}
 						</Sheet>
 						</Box>
+						)}
 					</Box>
 
 					<Modal open={unsavedModalOpen} onClose={() => setUnsavedModalOpen(false)}>

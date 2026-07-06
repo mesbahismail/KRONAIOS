@@ -14,9 +14,15 @@ import {
 } from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
-import { applyTaskStatusToDashboardTasks } from '@/lib/crossPageTaskSync';
-
+import {
+	compareDashboardTasksBySortKey,
+	readDashboardTaskSort,
+	writeDashboardTaskSort,
+	type DashboardTaskSortKey,
+} from '@/lib/dashboardTaskSort';
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
+
+export type { DashboardTaskSortKey };
 
 export type DashboardTask = {
 	id: string;
@@ -52,7 +58,7 @@ export function useDashboardTasks() {
 	const projects = dashboard ? dashboard.projects : localProjects;
 	const loading = dashboard ? dashboard.loading : localLoading;
 	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-	const [sortBy, setSortBy] = useState<TaskSortKey>('newest');
+	const [sortBy, setSortBy] = useState<DashboardTaskSortKey>(() => readDashboardTaskSort());
 	const [priorityTick, setPriorityTick] = useState(0);
 	const userIdRef = useRef<string | null>(dashboard?.userId ?? null);
 	const skipNextTasksUpdatedReloadRef = useRef(false);
@@ -162,7 +168,9 @@ export function useDashboardTasks() {
 				.detail;
 			if (!detail?.taskId) return;
 			setLocalTasks((prev) =>
-				applyTaskStatusToDashboardTasks(prev, detail.taskId, detail.status),
+				prev.map((task) =>
+					task.id === detail.taskId ? { ...task, status: detail.status } : task,
+				),
 			);
 		};
 		window.addEventListener('focus', onFocus);
@@ -216,26 +224,24 @@ export function useDashboardTasks() {
 	);
 
 	const sortedTasks = useMemo(() => {
-		const list = [...enrichedTasks];
-		switch (sortBy) {
-			case 'oldest':
-				list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-				break;
-			case 'name':
-				list.sort((a, b) => a.name.localeCompare(b.name));
-				break;
-			case 'timeWorked':
-				list.sort((a, b) => b.totalTime - a.totalTime);
-				break;
-			case 'newest':
-			default:
-				list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-				break;
-		}
-		const pending = list.filter((task) => !isDashboardTaskDone(task.status));
-		const done = list.filter((task) => isDashboardTaskDone(task.status));
-		return [...sortTasksWithPriorityFirst(pending), ...done];
+		const compareSecondary = (a: DashboardTask, b: DashboardTask) =>
+			compareDashboardTasksBySortKey(a, b, sortBy);
+		const pending = enrichedTasks.filter((task) => !isDashboardTaskDone(task.status));
+		const done = enrichedTasks.filter((task) => isDashboardTaskDone(task.status));
+		return [
+			...sortTasksWithPriorityFirst(pending, compareSecondary),
+			...sortTasksWithPriorityFirst(done, compareSecondary),
+		];
 	}, [enrichedTasks, sortBy]);
+
+	const setTaskSortBy = useCallback((next: DashboardTaskSortKey) => {
+		setSortBy(next);
+		writeDashboardTaskSort(next);
+	}, []);
+
+	const toggleTaskSortBy = useCallback(() => {
+		setTaskSortBy(sortBy === 'name' ? 'newest' : 'name');
+	}, [setTaskSortBy, sortBy]);
 
 	const resolveUserId = useCallback(async (): Promise<string | null> => {
 		if (userIdRef.current) return userIdRef.current;
@@ -432,7 +438,8 @@ export function useDashboardTasks() {
 		selectedTaskId,
 		setSelectedTaskId,
 		sortBy,
-		setSortBy,
+		setSortBy: setTaskSortBy,
+		toggleTaskSortBy,
 		createTask,
 		updateTask,
 		deleteTask,

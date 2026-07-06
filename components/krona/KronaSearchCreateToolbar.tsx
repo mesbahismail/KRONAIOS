@@ -20,6 +20,8 @@ export type KronaSearchCreateToolbarProps = {
 	createIconOnly?: boolean;
 	/** When omitted, only search (+ optional endSlot) is shown. */
 	onCreate?: () => void;
+	/** Rendered between search and the create action (e.g. sort toggle). */
+	beforeCreateSlot?: React.ReactNode;
 	endSlot?: React.ReactNode;
 	sx?: SxProps;
 };
@@ -32,6 +34,7 @@ export default function KronaSearchCreateToolbar({
 	createLabel = 'Create New',
 	createIconOnly = false,
 	onCreate,
+	beforeCreateSlot,
 	endSlot,
 	sx,
 }: KronaSearchCreateToolbarProps) {
@@ -56,6 +59,9 @@ export default function KronaSearchCreateToolbar({
 				onChange={(e) => onSearchChange(e.target.value)}
 				sx={kronaSearchToolbarInputSx}
 			/>
+			{beforeCreateSlot ? (
+				<Box sx={{ flexShrink: 0 }}>{beforeCreateSlot}</Box>
+			) : null}
 			{onCreate ? (
 				createIconOnly ? (
 					<Tooltip title={createLabel}>

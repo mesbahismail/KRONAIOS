@@ -44,10 +44,13 @@ export function isTaskPrioritized(
 
 export function sortTasksWithPriorityFirst<T extends { id?: string; prioritized?: boolean }>(
 	tasks: T[],
+	compareSecondary?: (a: T, b: T) => number,
 ): T[] {
-	return [...tasks].sort(
-		(a, b) =>
+	return [...tasks].sort((a, b) => {
+		const priorityDiff =
 			Number(isTaskPrioritized(b.id, b.prioritized)) -
-			Number(isTaskPrioritized(a.id, a.prioritized)),
-	);
+			Number(isTaskPrioritized(a.id, a.prioritized));
+		if (priorityDiff !== 0) return priorityDiff;
+		return compareSecondary ? compareSecondary(a, b) : 0;
+	});
 }

@@ -18,6 +18,7 @@ type NoteContentEditorProps = {
 	prose: string;
 	onProseChange: (prose: string) => void;
 	onFocusCapture?: () => void;
+	onInsertTodoList?: () => void;
 	minHeight?: number | { xs?: number; md?: number };
 	compact?: boolean;
 	fillHeight?: boolean;
@@ -34,7 +35,7 @@ export type NoteContentEditorHandle = {
 };
 
 const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentEditorProps>(
-	function NoteContentEditor({ prose, onProseChange, onFocusCapture, minHeight, compact, fillHeight }, ref) {
+	function NoteContentEditor({ prose, onProseChange, onFocusCapture, onInsertTodoList, minHeight, compact, fillHeight }, ref) {
 		const lastEmittedRef = React.useRef(prose);
 		const [localProse, setLocalProse] = React.useState(prose);
 		const proseEditorRef = React.useRef<NoteProseEditableHandle | null>(null);
@@ -138,6 +139,7 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 						compact={compact}
 						fillHeight={fillHeight}
 						onFocusCapture={onFocusCapture}
+						onInsertTodoList={onInsertTodoList}
 					/>
 				</Box>
 			);
@@ -180,6 +182,7 @@ const NoteContentEditor = React.forwardRef<NoteContentEditorHandle, NoteContentE
 									activeBlockRef.current = index;
 									onFocusCapture?.();
 								}}
+								onInsertTodoList={onInsertTodoList}
 							/>
 						</Box>
 					);

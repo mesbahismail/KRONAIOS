@@ -19,6 +19,7 @@ export type NoteSlashMenuRow =
 
 export type NoteSlashCommandActions = {
 	onInsertTable?: (prose: string, cursor: number) => void;
+	onInsertTodoList?: () => void;
 };
 
 const CATEGORY_ORDER: NoteSlashCommandCategoryId[] = ['text', 'style', 'insert'];
@@ -141,6 +142,18 @@ export function createNoteSlashCommands(
 				const cursor = getNoteMarkdownSelection(editor).start;
 				const prose = tiptapEditorToNoteMarkdown(editor);
 				actions?.onInsertTable?.(prose, cursor);
+			},
+		},
+		{
+			id: 'todo-list',
+			category: 'insert',
+			title: 'To-do list',
+			description: 'Add a checkable to-do list',
+			hint: 'Tasks',
+			searchTerms: ['todo', 'to-do', 'to do', 'checklist', 'tasks', 'checkbox'],
+			command: ({ editor, range }) => {
+				editor.chain().focus().deleteRange(range).run();
+				actions?.onInsertTodoList?.();
 			},
 		},
 		{

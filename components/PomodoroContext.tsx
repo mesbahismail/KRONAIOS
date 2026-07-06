@@ -806,7 +806,13 @@ export const PomodoroProvider = ({
 			setRemaining(
 				n === 0 ? durationsRef.current.longBreak : durationsRef.current.break,
 			);
+		} else if (modeRef.current === 'break') {
+			flushActiveRest();
+			setModeState('longBreak');
+			setViewModeState('longBreak');
+			setRemaining(durationsRef.current.longBreak);
 		} else {
+			flushActiveRest();
 			setModeState('work');
 			setViewModeState('work');
 			setRemaining(durationsRef.current.work);

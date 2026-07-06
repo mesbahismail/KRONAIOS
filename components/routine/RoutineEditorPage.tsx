@@ -21,6 +21,7 @@ import {
 	Trash2,
 	X,
 } from 'lucide-react';
+import { RoutineEditorPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import Background from '@/components/Background';
 import {
 	createRoutineEditorKey,
@@ -562,15 +563,18 @@ export default function RoutineEditorPage() {
 		return (
 			<Box
 				sx={{
-					minHeight: '100vh',
 					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
+					minHeight: '100dvh',
+					flexDirection: 'column',
+					position: 'relative',
+					overflow: 'hidden',
 					color: '#fff',
 				}}
 			>
 				<Background />
-				<Typography level="body-md">Loading…</Typography>
+				<Box sx={{ position: 'relative', zIndex: 1, flex: 1 }}>
+					<RoutineEditorPageSkeleton />
+				</Box>
 			</Box>
 		);
 	}

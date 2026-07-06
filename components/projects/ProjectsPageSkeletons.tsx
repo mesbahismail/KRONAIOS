@@ -1,50 +1,18 @@
 'use client';
 
 import { Box, Skeleton } from '@mui/joy';
-import { kronaSkeletonSx, kronaToolbarRowSx } from '@/lib/kronaStyles';
-import { TaskListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
-
-function LineSkeleton({
-	width,
-	height = 12,
-	sx,
-}: {
-	width: string | number;
-	height?: number;
-	sx?: object;
-}) {
-	return (
-		<Skeleton
-			variant="rectangular"
-			animation="wave"
-			sx={{
-				...kronaSkeletonSx,
-				width,
-				height,
-				borderRadius: 6,
-				...sx,
-			}}
-		/>
-	);
-}
+import { kronaSkeletonSx } from '@/lib/kronaStyles';
+import {
+	LineSkeleton,
+	SearchFieldSkeleton,
+	SearchToolbarSkeleton,
+	TaskListSkeleton,
+} from '@/components/dashboard/DashboardWidgetSkeletons';
 
 export function ProjectsListSkeleton({ count = 5 }: { count?: number }) {
 	return (
 		<Box aria-busy aria-label="Loading projects">
-			<Box
-				sx={{
-					...kronaToolbarRowSx,
-					mb: 2,
-					pointerEvents: 'none',
-				}}
-			>
-				<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12, flex: 1 }} />
-				<Skeleton
-					variant="rectangular"
-					animation="wave"
-					sx={{ ...kronaSkeletonSx, width: 40, height: 40, borderRadius: 12, flexShrink: 0 }}
-				/>
-			</Box>
+			<SearchToolbarSkeleton withSort={false} />
 			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
 				{Array.from({ length: count }, (_, i) => (
 					<Box
@@ -54,11 +22,11 @@ export function ProjectsListSkeleton({ count = 5 }: { count?: number }) {
 							flexDirection: 'column',
 							gap: 0.75,
 							px: 1,
-							py: 1.25,
+							py: 0.5,
 							pointerEvents: 'none',
 						}}
 					>
-						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
 							<Skeleton
 								variant="rectangular"
 								animation="wave"
@@ -103,10 +71,10 @@ export function ProjectsDetailSkeleton() {
 				</Box>
 			</Box>
 			<Box sx={{ px: 1.5, mb: 2, pointerEvents: 'none' }}>
-				<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+				<SearchFieldSkeleton />
 			</Box>
 			<Box sx={{ px: 0.5 }}>
-				<TaskListSkeleton count={5} />
+				<TaskListSkeleton count={5} variant="flat" />
 			</Box>
 		</Box>
 	);
