@@ -88,23 +88,121 @@ export const kronaTaskCheckboxSx: SxProps = {
 	},
 };
 
-export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => ({
-	minWidth: 24,
-	minHeight: 24,
-	width: 24,
-	height: 24,
+/** Compact task row action icons (star, timer, ⋯) — shared hover chip; pair with kronaTaskRowActionsSx gap. */
+export const kronaTaskRowActionButtonSize = 26;
+
+export const kronaTaskRowActionButtonBaseSx: SxProps = {
 	flexShrink: 0,
+	minWidth: kronaTaskRowActionButtonSize,
+	width: kronaTaskRowActionButtonSize,
+	minHeight: kronaTaskRowActionButtonSize,
+	height: kronaTaskRowActionButtonSize,
 	p: 0,
 	lineHeight: 0,
+	borderRadius: '8px',
+	color: 'rgba(255, 255, 255, 0.64)',
 	bgcolor: 'transparent',
-	'&:hover': { bgcolor: 'transparent' },
-	'&:active': { bgcolor: 'transparent' },
-	'&[aria-pressed="true"]': { bgcolor: 'transparent' },
+	backgroundColor: 'transparent',
+	boxShadow: 'none',
+	transition: 'color 0.15s ease, background-color 0.15s ease',
+	'&:hover': {
+		color: '#fff',
+		bgcolor: 'rgba(255, 255, 255, 0.08)',
+	},
+	'&:active': {
+		bgcolor: 'rgba(255, 255, 255, 0.12)',
+	},
+};
+
+/** No chip background when star/timer toggle is active (pressed). */
+export const kronaTaskRowActionActiveNoBgSx: SxProps = {
+	bgcolor: 'transparent',
+	backgroundColor: 'transparent',
+	boxShadow: 'none',
+	'&[aria-pressed="true"]': {
+		bgcolor: 'transparent',
+		backgroundColor: 'transparent',
+		boxShadow: 'none',
+	},
+	'&[aria-pressed="true"]:hover': {
+		bgcolor: 'transparent',
+		backgroundColor: 'transparent',
+		boxShadow: 'none',
+	},
+	'&[aria-pressed="true"]:active': {
+		bgcolor: 'transparent',
+		backgroundColor: 'transparent',
+		boxShadow: 'none',
+	},
+	'&[aria-pressed="true"]:focus-visible': {
+		bgcolor: 'transparent',
+		backgroundColor: 'transparent',
+		boxShadow: 'none',
+	},
+};
+
+export const kronaTaskRowMoreMenuButtonSx: SxProps = {
+	...kronaTaskRowActionButtonBaseSx,
+};
+
+export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => ({
+	...kronaTaskRowActionButtonBaseSx,
 	...(prioritized
-		? { color: '#F5C842' }
+		? {
+				...kronaTaskRowActionActiveNoBgSx,
+				color: '#F5C842',
+				'&:hover': {
+					color: '#F5C842',
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+				'&:active': {
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+				'&[aria-pressed="true"]': {
+					color: '#F5C842',
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+			}
 		: {
 				color: 'rgba(255,255,255,0.36)',
-				'&:hover': { color: 'rgba(255,255,255,0.72)', bgcolor: 'transparent' },
+				'&:hover': {
+					color: 'rgba(255,255,255,0.72)',
+					bgcolor: 'rgba(255, 255, 255, 0.08)',
+				},
+			}),
+});
+
+/** Projects task row — select task for timer (between star and ⋯). */
+export const kronaTaskTimerTrackButtonSx = (active: boolean): SxProps => ({
+	...kronaTaskRowActionButtonBaseSx,
+	...(active
+		? {
+				...kronaTaskRowActionActiveNoBgSx,
+				color: kronaAccentColorMix(92),
+				'&:hover': {
+					color: kronaAccentColorMix(92),
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+				'&:active': {
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+				'&[aria-pressed="true"]': {
+					color: kronaAccentColorMix(92),
+					bgcolor: 'transparent',
+					backgroundColor: 'transparent',
+				},
+			}
+		: {
+				color: 'rgba(255,255,255,0.36)',
+				'&:hover': {
+					color: 'rgba(255,255,255,0.72)',
+					bgcolor: 'rgba(255, 255, 255, 0.08)',
+				},
 			}),
 });
 
@@ -129,11 +227,11 @@ export const kronaTaskListItemNameSx: SxProps = {
 	cursor: 'pointer',
 };
 
-/** Star + ⋯ grouped at the end of a task row — zero gap; compact sizes in globals.css. */
+/** Star + timer + ⋯ grouped at the end of a task row — 4px gap keeps hover chips from touching. */
 export const kronaTaskRowActionsSx: SxProps = {
 	display: 'flex',
 	alignItems: 'center',
-	gap: 0,
+	gap: '4px',
 	flexShrink: 0,
 };
 
@@ -412,6 +510,35 @@ export const kronaModalCloseButtonSx: SxProps = {
 
 /** Settings page content row — matches main app column width. */
 export const SETTINGS_PAGE_MAX_WIDTH = 960;
+
+/** Shared side-list split (Projects, Notes, Reminders). */
+export const KRONA_SIDE_LIST_DEFAULT_LEFT_PCT = 30;
+export const KRONA_SIDE_LIST_MIN_LEFT_PCT = 30;
+export const KRONA_SIDE_LIST_MAX_LEFT_PCT = 70;
+export const KRONA_SIDE_LIST_MIN_WIDTH_PX = 220;
+export const KRONA_SIDE_LIST_MAX_WIDTH_PX = 600;
+export const KRONA_SIDE_LIST_SIDEBAR_PR = '24px';
+export const KRONA_SIDE_LIST_DETAIL_PL = '24px';
+
+/** Search + create row above a page side list. */
+export const kronaSideListToolbarRowSx: SxProps = {
+	py: 1.5,
+	display: 'flex',
+	alignItems: 'center',
+	gap: 1,
+	flexShrink: 0,
+};
+
+/** Scrollable body below the side-list toolbar. */
+export const kronaSideListScrollSx: SxProps = {
+	flex: 1,
+	minHeight: 0,
+	overflowY: 'auto',
+	overflowX: 'hidden',
+	overscrollBehavior: 'contain',
+	py: 1.5,
+	minWidth: 0,
+};
 
 /** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
 export const kronaSettingsNavListSx: SxProps = {

@@ -36,6 +36,7 @@ import {
 import Top from '@/components/Top';
 import Background from '@/components/Background';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
+import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
 import KronaDatePickerButton, {
 	parseKronaDateValue,
 } from '@/components/krona/KronaDatePickerButton';
@@ -50,9 +51,9 @@ import {
 	updateLinkedReminderFromRemindersPage,
 } from '@/lib/reminderSync';
 import {
+	assignReminderTimeForNewItem,
 	formatReminderDateTime,
 	persistReminderOrder,
-	recalculateReminderTimes,
 	sortRemindersForDisplay,
 } from '@/lib/reminderOrder';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
@@ -69,6 +70,7 @@ import {
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
 	kronaSelectSlotProps,
+	kronaSideListToolbarRowSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
 	kronaWidgetListItemSx,
@@ -400,8 +402,6 @@ function AddEditReminderModal({
 
 type RemindersViewTab = 'list' | 'calendar';
 
-const REMINDERS_SIDEBAR_WIDTH = 320;
-
 export default function RemindersPage() {
 	const router = useRouter();
 	const { days: vacationDays } = useVacationMode();
@@ -417,6 +417,15 @@ export default function RemindersPage() {
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [remindersLoading, setRemindersLoading] = React.useState(true);
 	const remindersInitialLoadRef = React.useRef(true);
+	const suppressRemindersReloadUntilRef = React.useRef(0);
+
+	const shouldSuppressRemindersReload = React.useCallback(() => {
+		return Date.now() < suppressRemindersReloadUntilRef.current;
+	}, []);
+
+	const suppressRemindersReload = React.useCallback((ms = 2000) => {
+		suppressRemindersReloadUntilRef.current = Date.now() + ms;
+	}, []);
 
 	const reloadReminders = React.useCallback(async () => {
 		try {
@@ -437,7 +446,13 @@ export default function RemindersPage() {
 			.order('sort_order', { ascending: true, nullsFirst: false })
 			.order('due_date', { ascending: true });
 		if (!data) return;
-		setRemindersList(data.map((row) => mapReminderRow(row)));
+		const seen = new Set<string>();
+		const uniqueRows = data.filter((row) => {
+			if (seen.has(row.id)) return false;
+			seen.add(row.id);
+			return true;
+		});
+		setRemindersList(uniqueRows.map((row) => mapReminderRow(row)));
 		} finally {
 			if (remindersInitialLoadRef.current) {
 				remindersInitialLoadRef.current = false;
@@ -449,10 +464,11 @@ export default function RemindersPage() {
 	React.useEffect(() => {
 		void reloadReminders();
 		const onRefresh = () => {
+			if (shouldSuppressRemindersReload()) return;
 			void reloadReminders();
 		};
 		const onPageShow = (e: PageTransitionEvent) => {
-			if (e.persisted) void reloadReminders();
+			if (e.persisted && !shouldSuppressRemindersReload()) void reloadReminders();
 		};
 		window.addEventListener('krona:reminders-updated', onRefresh);
 		window.addEventListener('krona:tasks-updated', onRefresh);
@@ -464,7 +480,7 @@ export default function RemindersPage() {
 			window.removeEventListener('focus', onRefresh);
 			window.removeEventListener('pageshow', onPageShow);
 		};
-	}, [reloadReminders]);
+	}, [reloadReminders, shouldSuppressRemindersReload]);
 
 	const openLinkedReminder = React.useCallback(
 		(rem: Reminder) => {
@@ -633,39 +649,57 @@ export default function RemindersPage() {
 			})();
 			return;
 		} else {
-			const withTimes = recalculateReminderTimes(
-				sortRemindersForDisplay([
-					...remindersList,
-					{ ...reminder, sortOrder: remindersList.length },
-				]),
-			).map((item, index) => ({ ...item, sortOrder: index }));
-			const created = withTimes[withTimes.length - 1];
+			const pendingId = `pending-${Date.now()}`;
+			const newReminder: Reminder = {
+				...reminder,
+				id: pendingId,
+				sortOrder: remindersList.length,
+			};
+			const newWithTime = assignReminderTimeForNewItem(remindersList, newReminder);
+			const withTimes = sortRemindersForDisplay([
+				...remindersList,
+				newWithTime,
+			]).map((item, index) => ({ ...item, sortOrder: index }));
+			const created = withTimes.find((item) => item.id === pendingId);
+			if (!created) return;
+
+			suppressRemindersReload();
+			setRemindersList(withTimes);
+
 			if (userId) {
 				void (async () => {
-					const { data } = await supabase
-						.from('reminders')
-						.insert([
-							{
-								user_id: userId,
-								name: created.name,
-								type: created.type,
-								date_created: created.created.slice(0, 10),
-								due_date: created.date,
-								occurrence: toDbOccurrence(created.occurrence),
-								sort_order: created.sortOrder ?? withTimes.length - 1,
-							},
-						])
-						.select('id')
-						.single();
-					const finalList = withTimes.map((item) =>
-						item === created ? { ...created, id: data?.id } : item,
-					);
-					setRemindersList(finalList);
-					await persistReminderOrder(userId, finalList);
+					try {
+						const { data, error } = await supabase
+							.from('reminders')
+							.insert([
+								{
+									user_id: userId,
+									name: created.name,
+									type: created.type,
+									date_created: created.created.slice(0, 10),
+									due_date: created.date,
+									occurrence: toDbOccurrence(created.occurrence),
+									sort_order: created.sortOrder ?? withTimes.length - 1,
+								},
+							])
+							.select('id')
+							.single();
+						if (error || !data?.id) throw error ?? new Error('Insert failed');
+						const finalList = withTimes.map((item) =>
+							item.id === pendingId ? { ...item, id: data.id } : item,
+						);
+						setRemindersList(finalList);
+						suppressRemindersReload();
+						await persistReminderOrder(userId, finalList, { notify: false });
+						notifyRemindersUpdated();
+					} catch (err) {
+						console.error('[reminders] create failed:', err);
+						showKronaError('Could not create reminder.');
+						void reloadReminders();
+					}
 				})();
 				return;
 			}
-			setRemindersList(withTimes);
 		}
 	};
 
@@ -1101,11 +1135,11 @@ export default function RemindersPage() {
 				display: 'flex',
 				flexDirection: 'column',
 				overflow: 'hidden',
-				pt: { xs: 0.5, lg: 1.5 },
-				pb: { xs: 0, lg: 1.5 },
+				pt: { xs: 0.5, md: 1.5 },
+				pb: { xs: 0, md: 1.5 },
 			}}
 		>
-			<Box sx={{ display: { xs: 'none', lg: 'block' }, flexShrink: 0 }}>
+			<Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0 }}>
 				<VacationModeBanner />
 			</Box>
 			<CalendarView
@@ -1152,22 +1186,22 @@ export default function RemindersPage() {
 							minHeight: 0,
 							minWidth: 0,
 							overflow: 'hidden',
-							px: { xs: 2, lg: 0 },
-							pb: { xs: 2, lg: 0 },
+							px: { xs: 2, md: 0 },
+							pb: { xs: 2, md: 0 },
 						}}
 					>
 						{remindersLoading ? (
 							<RemindersPageSkeleton />
 						) : (
 						<>
-						<Box sx={{ display: { xs: 'block', lg: 'none' }, flexShrink: 0 }}>
+						<Box sx={{ display: { xs: 'block', md: 'none' }, flexShrink: 0 }}>
 							<VacationModeBanner />
 						</Box>
 
 						{/* Tablet / mobile: search + tabs */}
 						<Box
 							sx={{
-								display: { xs: 'flex', lg: 'none' },
+								display: { xs: 'flex', md: 'none' },
 								flexDirection: 'column',
 								flex: 1,
 								minHeight: 0,
@@ -1262,84 +1296,46 @@ export default function RemindersPage() {
 						</Box>
 
 						{/* Desktop: split list + calendar (like Projects) */}
-						<Box
-							sx={{
-								display: { xs: 'none', lg: 'flex' },
+						<KronaResizableSplitLayout
+							dividerAriaLabel="Resize reminders list and calendar"
+							containerSx={{
 								flex: 1,
-								flexDirection: 'row',
 								minHeight: 0,
-								minWidth: 0,
-								overflow: 'hidden',
+								display: { xs: 'none', md: 'flex' },
 							}}
-						>
-							<Box
-								sx={{
-									width: REMINDERS_SIDEBAR_WIDTH,
-									maxWidth: REMINDERS_SIDEBAR_WIDTH,
-									flex: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
-									display: 'flex',
-									flexDirection: 'column',
-									minHeight: 0,
-									minWidth: 0,
-									overflow: 'hidden',
-									pr: 3,
-									borderRight: '1px solid var(--krona-surface-border)',
-								}}
-							>
-								<Box
-									sx={{
-										py: 1.5,
-										display: 'flex',
-										alignItems: 'center',
-										gap: 1,
-										flexShrink: 0,
-									}}
-								>
-									<Input
-										startDecorator={<Search size={16} aria-hidden />}
-										placeholder={kronaPlaceholders.search.reminders}
-										slotProps={{
-											input: {
-												placeholder: kronaPlaceholders.search.reminders,
-												'aria-label': kronaPlaceholders.search.reminders,
-											},
-										}}
-										value={search}
-										onChange={(e) => setSearch(e.target.value)}
-										sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
-									/>
-									<IconButton
-										size="sm"
-										aria-label="Add reminder"
-										onClick={() => {
-											setEditIdx(null);
-											setOpenAddModal(true);
-										}}
-										sx={kronaPrimaryIconButtonSx}
-									>
-										<Plus size={16} />
-									</IconButton>
-								</Box>
-								{renderRemindersList()}
-							</Box>
-
-							<Box
-								sx={{
-									flex: 1,
-									minWidth: 0,
-									minHeight: 0,
-									display: 'flex',
-									flexDirection: 'column',
-									overflow: 'hidden',
-									pl: '36px',
-									'@media (max-height: 399px)': {
-										overflow: 'auto',
-									},
-								}}
-							>
-								{renderCalendarPanel()}
-							</Box>
-						</Box>
+							sidebar={
+								<>
+									<Box sx={kronaSideListToolbarRowSx}>
+										<Input
+											startDecorator={<Search size={16} aria-hidden />}
+											placeholder={kronaPlaceholders.search.reminders}
+											slotProps={{
+												input: {
+													placeholder: kronaPlaceholders.search.reminders,
+													'aria-label': kronaPlaceholders.search.reminders,
+												},
+											}}
+											value={search}
+											onChange={(e) => setSearch(e.target.value)}
+											sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
+										/>
+										<IconButton
+											size="sm"
+											aria-label="Add reminder"
+											onClick={() => {
+												setEditIdx(null);
+												setOpenAddModal(true);
+											}}
+											sx={kronaPrimaryIconButtonSx}
+										>
+											<Plus size={16} />
+										</IconButton>
+									</Box>
+									{renderRemindersList()}
+								</>
+							}
+							detail={renderCalendarPanel()}
+						/>
 						</>
 						)}
 					</Box>

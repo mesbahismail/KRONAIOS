@@ -34,14 +34,15 @@ import {
 	Folder,
 	Undo2,
 	Clock,
-	MoveHorizontal,
 	Sparkles,
+	Timer,
 	X,
 } from 'lucide-react';
 
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import KronaListDivider from '@/components/krona/KronaListDivider';
+import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import {
@@ -111,6 +112,8 @@ import {
 	kronaSecondaryButtonSx,
 	kronaSearchInputSx,
 	kronaTaskPriorityStarButtonSx,
+	kronaTaskRowMoreMenuButtonSx,
+	kronaTaskTimerTrackButtonSx,
 	kronaTaskListRowSx,
 	kronaTaskListCheckboxContentGap,
 	kronaTaskListItemNameSx,
@@ -1746,6 +1749,15 @@ export default function App() {
 		}
 	};
 
+	const handleSelectTaskForTimer = (task: Task) => {
+		if (!task.id || !task.text.trim()) return;
+		const isActive = selectedTimerTaskId === task.id;
+		persistSelectedTimerTask(
+			isActive ? null : task.id,
+			isActive ? null : task.text.trim(),
+		);
+	};
+
 	// Mark task as undone
 	const handleUncompleteTask = (taskIdx: number) => {
 		const task = projects[selectedProjectIdx]?.tasks.done[taskIdx];
@@ -1874,52 +1886,6 @@ export default function App() {
 		[selectedProject],
 	);
 
-	// Resizable divider state (md+ only)
-	const containerRef = React.useRef<HTMLDivElement | null>(null);
-	const dividerRef = React.useRef<HTMLDivElement | null>(null);
-	const [leftPct, setLeftPct] = React.useState<number>(30);
-	const [dragging, setDragging] = React.useState<boolean>(false);
-
-	const updateLeftPctFromClientX = React.useCallback((clientX: number) => {
-		const el = containerRef.current;
-		if (!el) return;
-		const rect = el.getBoundingClientRect();
-		const x = Math.max(rect.left, Math.min(clientX, rect.right));
-		const pct = ((x - rect.left) / rect.width) * 100;
-		setLeftPct(Math.max(30, Math.min(70, pct)));
-	}, []);
-
-	const endDividerDrag = React.useCallback(() => {
-		setDragging(false);
-		document.body.style.userSelect = '';
-		document.body.style.cursor = '';
-		document.body.style.touchAction = '';
-	}, []);
-
-	const onDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		e.stopPropagation();
-		dividerRef.current?.setPointerCapture(e.pointerId);
-		setDragging(true);
-		updateLeftPctFromClientX(e.clientX);
-		document.body.style.userSelect = 'none';
-		document.body.style.cursor = 'col-resize';
-		document.body.style.touchAction = 'none';
-	};
-
-	const onDividerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-		if (!dividerRef.current?.hasPointerCapture(e.pointerId)) return;
-		e.preventDefault();
-		updateLeftPctFromClientX(e.clientX);
-	};
-
-	const onDividerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-		if (!dividerRef.current?.hasPointerCapture(e.pointerId)) return;
-		dividerRef.current.releasePointerCapture(e.pointerId);
-		endDividerDrag();
-	};
-
 	return (
 		<CssVarsProvider theme={theme}>
 			<CssBaseline />
@@ -1956,33 +1922,33 @@ export default function App() {
 						}
 					/>
 
-					<Box
-						sx={{
-							flex: 1,
-							display: 'flex',
-							flexDirection: { xs: 'column', md: 'row' },
-							overflow: 'auto',
-							minWidth: 0,
+					<KronaResizableSplitLayout
+						dividerAriaLabel="Resize projects and tasks panels"
+						containerSx={{ overflow: 'auto' }}
+						sidebarDisplay={{ xs: mobileDetails ? 'none' : 'flex', md: 'flex' }}
+						detailDisplay={{
+							xs:
+								!projectsLoading && projects.length > 0 && mobileDetails
+									? 'flex'
+									: 'none',
+							md: projectsLoading || projects.length > 0 ? 'flex' : 'none',
 						}}
-						ref={containerRef}
-					>
-						{/* Projects List */}
-							<Box
-								sx={{
-									width: { xs: '100%', md: `${leftPct}%` },
-								minWidth: 220,
-								maxWidth: 600,
-								flex: { xs: 'unset', md: `0 0 ${leftPct}%` },
-								display: { xs: mobileDetails ? 'none' : 'flex', md: 'flex' },
-								flexDirection: 'column',
-								gap: 0,
-								pl: { xs: 2, md: 0 },
-								pr: { xs: 2, md: '24px' },
-								pt: { xs: 2, md: 0 },
-								pb: { xs: 2, md: 0 },
-									position: 'relative',
-								}}
-							>
+						sidebarSx={{
+							gap: 0,
+							pl: { xs: 2, md: 0 },
+							pt: { xs: 2, md: 0 },
+							pb: { xs: 2, md: 0 },
+							position: 'relative',
+						}}
+						detailSx={{
+							gap: 2,
+							pl: { xs: 2, md: undefined },
+							pr: { xs: 2, md: 0 },
+							pt: { xs: 2, md: 0 },
+							pb: { xs: 2, md: 0 },
+						}}
+						sidebar={
+							<>
 								{projectsLoading ? (
 									<ProjectsListSkeleton />
 								) : projects.length === 0 ? (
@@ -2829,108 +2795,10 @@ export default function App() {
 								</ModalDialog>
 							</Modal>
 
-						</Box>
-
-						{/* Resizable Vertical Divider */}
-						<Box
-							ref={dividerRef}
-							role="separator"
-							aria-orientation="vertical"
-							aria-valuenow={Math.round(leftPct)}
-							aria-valuemin={30}
-							aria-valuemax={70}
-							aria-label="Resize projects and tasks panels"
-							onPointerDown={onDividerPointerDown}
-							onPointerMove={onDividerPointerMove}
-							onPointerUp={onDividerPointerUp}
-							onPointerCancel={onDividerPointerUp}
-							sx={{
-								position: 'relative',
-								flex: { xs: '0 0 0', md: '0 0 12px' },
-								width: { xs: 0, md: 12 },
-								alignSelf: 'stretch',
-								display: { xs: 'none', md: 'block' },
-								flexShrink: 0,
-								zIndex: 2,
-								touchAction: 'none',
-								cursor: 'col-resize',
-								'&:hover .divider-handle, &:active .divider-handle': { opacity: 1 },
-								'&::before': {
-									content: '""',
-									position: 'absolute',
-									left: '50%',
-									top: 0,
-									bottom: 0,
-									width: '1px',
-									transform: 'translateX(-50%)',
-									backgroundColor: dragging
-										? 'rgba(255,255,255,0.48)'
-										: 'rgba(255,255,255,0.24)',
-									transition: dragging ? 'none' : 'background-color 0.2s ease',
-									pointerEvents: 'none',
-								},
-								'&:hover::before': {
-									backgroundColor: 'rgba(255,255,255,0.48)',
-								},
-								'&::after': {
-									content: '""',
-									position: 'absolute',
-									top: 0,
-									bottom: 0,
-									left: -10,
-									right: -10,
-									cursor: 'col-resize',
-								},
-							}}
-						>
-							<Box
-								className="divider-handle"
-								sx={{
-									position: 'absolute',
-									top: '50%',
-									left: '50%',
-									transform: 'translate(-50%, -50%)',
-									background: 'rgba(255,255,255,0.16)',
-									border: '1px solid rgba(255,255,255,0.24)',
-									borderRadius: '999px',
-									padding: '4px 6px',
-									display: 'flex',
-									alignItems: 'center',
-									justifyContent: 'center',
-									opacity: dragging ? 1 : 0,
-									transition: 'opacity 0.2s ease',
-									pointerEvents: 'none',
-									color: '#fff',
-								}}
-							>
-								<MoveHorizontal size={14} />
-							</Box>
-						</Box>
-
-						{/* Tasks List / Project Opened */}
-						<Box
-							sx={{
-								flex: {
-									xs: 'unset',
-									md: '1 1 0',
-								},
-								width: { xs: '100%', md: 'auto' },
-									display: {
-										xs:
-											!projectsLoading && projects.length > 0 && mobileDetails
-												? 'flex'
-												: 'none',
-										md: projectsLoading || projects.length > 0 ? 'flex' : 'none',
-									},
-								flexDirection: 'column',
-								gap: 2,
-								pl: { xs: 2, md: '24px' },
-								pr: { xs: 2, md: 0 },
-								pt: { xs: 2, md: 0 },
-								pb: { xs: 2, md: 0 },
-								minWidth: 0,
-							}}
-						>
+							</>
+						}
+						detail={
+							<>
 							{projectsLoading ? (
 								<ProjectsDetailSkeleton />
 							) : (
@@ -3301,6 +3169,9 @@ export default function App() {
 																	onTogglePriority={() =>
 																		handleToggleTaskPriority(index)
 																	}
+																	onSelectForTimer={() =>
+																		handleSelectTaskForTimer(task)
+																	}
 																/>
 															);
 														})}
@@ -3358,8 +3229,9 @@ export default function App() {
 							</Box>
 							</>
 							)}
-						</Box>
-					</Box>
+							</>
+						}
+					/>
 				</Box>
 
 
@@ -3621,6 +3493,7 @@ function TaskItem({
 	formatTaskTime,
 	onSaveAssignedTime,
 	onTogglePriority,
+	onSelectForTimer,
 }: {
 	task: Task;
 	completed?: boolean;
@@ -3638,6 +3511,7 @@ function TaskItem({
 	formatTaskTime: (task: Task) => string | null;
 	onSaveAssignedTime?: (hours: number) => void;
 	onTogglePriority?: () => void;
+	onSelectForTimer?: () => void;
 }) {
 	const taskTime = task.time ?? {
 		mode: 'manual' as const,
@@ -3784,7 +3658,7 @@ function TaskItem({
 					<IconButton
 						size="sm"
 						variant="plain"
-						className="krona-task-priority-star"
+						className="krona-task-row-action krona-task-priority-star"
 						aria-label={isPrioritized ? 'Remove priority' : 'Mark as priority'}
 						aria-pressed={isPrioritized}
 						onMouseDown={(e) => e.preventDefault()}
@@ -3796,8 +3670,33 @@ function TaskItem({
 					>
 						<KronaPriorityStar active={isPrioritized} size={16} />
 					</IconButton>
+					<IconButton
+						size="sm"
+						variant="plain"
+						className="krona-task-row-action krona-task-timer-track"
+						aria-label={
+							selectedForTimer ? 'Stop tracking with timer' : 'Track with timer'
+						}
+						aria-pressed={selectedForTimer}
+						onMouseDown={(e) => e.preventDefault()}
+						onClick={(e) => {
+							e.stopPropagation();
+							onSelectForTimer?.();
+						}}
+						sx={kronaTaskTimerTrackButtonSx(selectedForTimer)}
+					>
+						<Timer size={16} strokeWidth={2.25} aria-hidden />
+					</IconButton>
 					<Dropdown>
-						<MenuButton slots={{ root: KronaMoreMenuButton }} />
+						<MenuButton
+							slots={{ root: KronaMoreMenuButton }}
+							slotProps={{
+								root: {
+									className: 'krona-task-row-action',
+									sx: kronaTaskRowMoreMenuButtonSx,
+								},
+							}}
+						/>
 						<Menu placement="bottom-end" sx={kronaMenuSx}>
 							<MenuItem
 								onClick={() => {
@@ -3817,7 +3716,15 @@ function TaskItem({
 			) : (
 				<Box className="krona-task-row-actions" sx={kronaTaskRowActionsSx}>
 					<Dropdown>
-						<MenuButton slots={{ root: KronaMoreMenuButton }} />
+						<MenuButton
+							slots={{ root: KronaMoreMenuButton }}
+							slotProps={{
+								root: {
+									className: 'krona-task-row-action',
+									sx: kronaTaskRowMoreMenuButtonSx,
+								},
+							}}
+						/>
 						<Menu placement="bottom-end" sx={kronaMenuSx}>
 							<MenuItem
 								onClick={() => {

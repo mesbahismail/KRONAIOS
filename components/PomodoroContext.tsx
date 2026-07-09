@@ -29,6 +29,7 @@ import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound
 import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
 import { showKronaToast } from '@/lib/kronaToast';
 import { isVacationModeActive } from '@/lib/vacationMode';
+import { SELECTED_TASK_CHANGED_EVENT } from '@/lib/selectedTimerTask';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -684,6 +685,27 @@ export const PomodoroProvider = ({
 		}
 	}, [remaining]); // flushActiveWork reads refs; keep stable transition logic
 
+	useEffect(() => {
+		if (!running) return;
+		if (viewMode !== mode) {
+			setViewModeState(mode);
+		}
+	}, [running, mode, viewMode]);
+
+	useEffect(() => {
+		if (typeof window === 'undefined') return;
+		const onSelectedTaskChanged = () => {
+			if (!runningRef.current) return;
+			const activeMode = modeRef.current;
+			if (viewModeRef.current !== activeMode) {
+				setViewModeState(activeMode);
+			}
+		};
+		window.addEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
+		return () =>
+			window.removeEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
+	}, []);
+
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {
 		if (runningRef.current) return;
 		const seconds = secondsForMode(m, durationsRef.current);
@@ -695,6 +717,7 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const setMode = useCallback((newMode: 'work' | 'break' | 'longBreak') => {
+		if (runningRef.current && newMode !== modeRef.current) return;
 		setViewModeState(newMode);
 	}, []);
 
@@ -797,26 +820,44 @@ export const PomodoroProvider = ({
 
 	const skip = useCallback(() => {
 		periodEndAtRef.current = null;
+		const hasTrackedTask = Boolean(getSelectedTaskId());
+
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 			const n = (workCycleCountRef.current + 1) % 4;
 			const nextMode = n === 0 ? 'longBreak' : 'break';
 			setModeState(nextMode);
 			setViewModeState(nextMode);
-			setRemaining(
-				n === 0 ? durationsRef.current.longBreak : durationsRef.current.break,
-			);
+			const nextRemaining =
+				n === 0 ? durationsRef.current.longBreak : durationsRef.current.break;
+			setRemaining(nextRemaining);
+			remainingRef.current = nextRemaining;
 		} else if (modeRef.current === 'break') {
 			flushActiveRest();
-			setModeState('longBreak');
-			setViewModeState('longBreak');
-			setRemaining(durationsRef.current.longBreak);
+			if (hasTrackedTask) {
+				setModeState('work');
+				setViewModeState('work');
+				setRemaining(durationsRef.current.work);
+				remainingRef.current = durationsRef.current.work;
+				activeStartAtRef.current = null;
+			} else {
+				setModeState('longBreak');
+				setViewModeState('longBreak');
+				setRemaining(durationsRef.current.longBreak);
+				remainingRef.current = durationsRef.current.longBreak;
+			}
 		} else {
 			flushActiveRest();
-			setModeState('work');
-			setViewModeState('work');
-			setRemaining(durationsRef.current.work);
-			activeStartAtRef.current = null;
+			if (hasTrackedTask) {
+				setModeState('work');
+				setViewModeState('work');
+				setRemaining(durationsRef.current.work);
+				remainingRef.current = durationsRef.current.work;
+				activeStartAtRef.current = null;
+			} else {
+				setRemaining(durationsRef.current.longBreak);
+				remainingRef.current = durationsRef.current.longBreak;
+			}
 		}
 		setRunning(false);
 	}, []);

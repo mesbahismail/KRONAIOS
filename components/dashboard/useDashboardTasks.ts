@@ -397,15 +397,17 @@ export function useDashboardTasks() {
 	);
 
 	const toggleTaskPriority = useCallback(
-		async (taskId: string) => {
-			const task = enrichedTasks.find((item) => item.id === taskId);
-			if (!task || isDashboardTaskDone(task.status)) return false;
+		(taskId: string) => {
+			const task = tasks.find((item) => item.id === taskId);
+			if (!task || isDashboardTaskDone(task.status)) return;
 
 			const nextPrioritized = !isTaskPrioritized(task.id, task.prioritized);
 			setTaskPrioritized(task.id, nextPrioritized);
 			setPriorityTick((tick) => tick + 1);
 
-			if (!dashboard) {
+			if (dashboard) {
+				dashboard.patchTask(taskId, { prioritized: nextPrioritized });
+			} else {
 				setLocalTasks((prev) =>
 					prev.map((item) =>
 						item.id === taskId ? { ...item, prioritized: nextPrioritized } : item,
@@ -413,18 +415,17 @@ export function useDashboardTasks() {
 				);
 			}
 
-			const uid = await resolveUserId();
-			if (!uid) return true;
-
-			const { error } = await supabase
-				.from('tasks')
-				.update({ prioritized: nextPrioritized })
-				.eq('id', taskId)
-				.eq('user_id', uid);
-			if (error) return true;
-			return true;
+			void (async () => {
+				const uid = await resolveUserId();
+				if (!uid) return;
+				await supabase
+					.from('tasks')
+					.update({ prioritized: nextPrioritized })
+					.eq('id', taskId)
+					.eq('user_id', uid);
+			})();
 		},
-		[enrichedTasks, dashboard, resolveUserId],
+		[tasks, dashboard, resolveUserId],
 	);
 
 	const selectedTask = enrichedTasks.find((t) => t.id === selectedTaskId);

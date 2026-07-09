@@ -14,6 +14,13 @@ import {
 } from '@/lib/kronaStyles';
 import { DEFAULT_DASHBOARD_LAYOUT, type DashboardWidgetId } from '@/lib/dashboardLayout';
 import {
+	DashboardMobileSecondaryWidgetHeightsProvider,
+	isMobileSecondaryEqualHeightWidget,
+	mergeDashboardWidgetShellRefs,
+	useDashboardMobileSecondaryWidgetHeightsOptional,
+} from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
+import { KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
+import {
 	LineSkeleton,
 	NotesListSkeleton,
 	PerformanceWidgetSkeleton,
@@ -27,22 +34,33 @@ import {
 	WidgetHeaderSkeleton,
 } from '@/components/dashboard/DashboardWidgetSkeletons';
 import { ProjectsListSkeleton } from '@/components/projects/ProjectsPageSkeletons';
-
-const REMINDERS_SIDEBAR_WIDTH = 320;
-const NOTES_SIDEBAR_WIDTH = 320;
+import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
+import { kronaSideListToolbarRowSx } from '@/lib/kronaStyles';
 
 function DashboardWidgetShellSkeleton({
 	id,
 	children,
 	sx,
+	shellRef,
 }: {
 	id: DashboardWidgetId;
 	children: React.ReactNode;
 	sx?: SxProps;
+	shellRef?: React.Ref<HTMLDivElement>;
 }) {
 	const placement = DEFAULT_DASHBOARD_LAYOUT[id];
+	const mobileSecondaryHeights = useDashboardMobileSecondaryWidgetHeightsOptional();
+	const registerRef = React.useCallback(
+		(node: HTMLDivElement | null) => {
+			mobileSecondaryHeights?.registerWidget(id, node);
+		},
+		[id, mobileSecondaryHeights],
+	);
+
 	return (
 		<Box
+			ref={mergeDashboardWidgetShellRefs(registerRef, shellRef)}
+			className="krona-dashboard-widget"
 			sx={
 				[
 					kronaWidgetCardSx,
@@ -53,6 +71,13 @@ function DashboardWidgetShellSkeleton({
 						order: placement.order,
 						pointerEvents: 'none',
 					},
+					isMobileSecondaryEqualHeightWidget(id) && mobileSecondaryHeights?.height
+						? {
+								height: { xs: mobileSecondaryHeights.height },
+								maxHeight: { xs: mobileSecondaryHeights.height, md: 'none' },
+								minHeight: { xs: mobileSecondaryHeights.height },
+							}
+						: null,
 					...(sx ? [sx] : []),
 				] as SxProps
 			}
@@ -107,8 +132,8 @@ export function ProjectsRouteSkeleton() {
 export function RemindersPageSkeleton() {
 	return (
 		<Box aria-busy aria-label="Loading reminders" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-			<Box sx={{ display: { xs: 'flex', lg: 'none' }, flexDirection: 'column', flex: 1, minHeight: 0 }}>
-				<Box sx={{ py: 1.5 }}>
+			<Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', flex: 1, minHeight: 0 }}>
+				<Box sx={kronaSideListToolbarRowSx}>
 					<SearchToolbarSkeleton />
 				</Box>
 				<Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
@@ -117,35 +142,23 @@ export function RemindersPageSkeleton() {
 				</Box>
 				<ReminderListColumnSkeleton />
 			</Box>
-			<Box
-				sx={{
-					display: { xs: 'none', lg: 'flex' },
-					flex: 1,
-					minHeight: 0,
-					flexDirection: 'row',
-					overflow: 'hidden',
-				}}
-			>
-				<Box
-					sx={{
-						width: REMINDERS_SIDEBAR_WIDTH,
-						flex: `0 0 ${REMINDERS_SIDEBAR_WIDTH}px`,
-						pr: 3,
-						borderRight: '1px solid var(--krona-surface-border)',
-						display: 'flex',
-						flexDirection: 'column',
-						minHeight: 0,
-					}}
-				>
-					<Box sx={{ py: 1.5 }}>
-						<SearchToolbarSkeleton />
+			<KronaResizableSplitLayout
+				dividerAriaLabel="Loading reminders"
+				containerSx={{ flex: 1, minHeight: 0, display: { xs: 'none', md: 'flex' } }}
+				sidebar={
+					<>
+						<Box sx={kronaSideListToolbarRowSx}>
+							<SearchToolbarSkeleton />
+						</Box>
+						<ReminderListColumnSkeleton />
+					</>
+				}
+				detail={
+					<Box sx={{ pt: 1.5 }}>
+						<CalendarGridSkeleton />
 					</Box>
-					<ReminderListColumnSkeleton />
-				</Box>
-				<Box sx={{ flex: 1, minWidth: 0, pl: '36px', pt: 1.5 }}>
-					<CalendarGridSkeleton />
-				</Box>
-			</Box>
+				}
+			/>
 		</Box>
 	);
 }
@@ -206,59 +219,46 @@ function CalendarGridSkeleton() {
 
 export function NotesPageSkeleton() {
 	return (
-		<Box
-			aria-busy
-			aria-label="Loading notes"
-			sx={{
-				flex: 1,
-				display: 'flex',
-				flexDirection: 'row',
-				minHeight: 0,
-				width: '100%',
-			}}
-		>
-			<Box
-				sx={{
-					width: { xs: '100%', md: NOTES_SIDEBAR_WIDTH },
-					maxWidth: { xs: '100%', md: NOTES_SIDEBAR_WIDTH },
-					flex: { xs: '1 1 auto', md: `0 0 ${NOTES_SIDEBAR_WIDTH}px` },
-					display: 'flex',
-					flexDirection: 'column',
-					minHeight: 0,
-					pr: { md: 3 },
-					borderRight: { md: '1px solid var(--krona-surface-border)' },
-				}}
-			>
-				<Box sx={{ py: 1.5, px: { xs: 0, md: 0 } }}>
-					<SearchToolbarSkeleton />
+		<Box aria-busy aria-label="Loading notes" sx={{ flex: 1, minHeight: 0, width: '100%' }}>
+			<KronaResizableSplitLayout
+				dividerAriaLabel="Loading notes"
+			sidebar={
+				<>
+					<Box sx={kronaSideListToolbarRowSx}>
+						<SearchToolbarSkeleton />
+					</Box>
+					<Box sx={{ flex: 1, py: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+						{Array.from({ length: 6 }, (_, i) => (
+							<Box key={i} sx={{ px: 1.5, py: 1, pointerEvents: 'none' }}>
+								<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} sx={{ mb: 0.75 }} />
+								<LineSkeleton width="90%" height={10} sx={{ mb: 0.5 }} />
+								<LineSkeleton width="48%" height={10} />
+							</Box>
+						))}
+					</Box>
+				</>
+			}
+			detail={
+				<Box
+					sx={{
+						flex: 1,
+						display: 'flex',
+						flexDirection: 'column',
+						gap: 2,
+						p: 3,
+						minWidth: 0,
+						pointerEvents: 'none',
+					}}
+				>
+					<LineSkeleton width="46%" height={28} sx={{ borderRadius: 8 }} />
+					<LineSkeleton width="100%" height={14} />
+					<LineSkeleton width="96%" height={14} />
+					<LineSkeleton width="88%" height={14} />
+					<LineSkeleton width="72%" height={14} />
 				</Box>
-				<Box sx={{ flex: 1, py: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-					{Array.from({ length: 6 }, (_, i) => (
-						<Box key={i} sx={{ px: 1.5, py: 1, pointerEvents: 'none' }}>
-							<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} sx={{ mb: 0.75 }} />
-							<LineSkeleton width="90%" height={10} sx={{ mb: 0.5 }} />
-							<LineSkeleton width="48%" height={10} />
-						</Box>
-					))}
-				</Box>
-			</Box>
-			<Box
-				sx={{
-					flex: 1,
-					display: { xs: 'none', md: 'flex' },
-					flexDirection: 'column',
-					gap: 2,
-					p: 3,
-					minWidth: 0,
-					pointerEvents: 'none',
-				}}
-			>
-				<LineSkeleton width="46%" height={28} sx={{ borderRadius: 8 }} />
-				<LineSkeleton width="100%" height={14} />
-				<LineSkeleton width="96%" height={14} />
-				<LineSkeleton width="88%" height={14} />
-				<LineSkeleton width="72%" height={14} />
-			</Box>
+			}
+			detailDisplay={{ xs: 'none', md: 'flex' }}
+			/>
 		</Box>
 	);
 }
@@ -476,29 +476,54 @@ export function SubscriptionPanelSkeleton() {
 }
 
 export function DashboardPageSkeleton() {
+	const timerShellRef = React.useRef<HTMLDivElement>(null);
+	const [mobileTasksHeight, setMobileTasksHeight] = React.useState<number | null>(null);
+
+	React.useLayoutEffect(() => {
+		if (typeof window === 'undefined') return;
+		const mq = window.matchMedia(`(max-width: ${KRONA_TABLET_MAX_PX}px)`);
+		const measure = () => {
+			if (!mq.matches) {
+				setMobileTasksHeight(null);
+				return;
+			}
+			const height = timerShellRef.current?.offsetHeight;
+			if (height && height > 0) {
+				setMobileTasksHeight(height);
+			}
+		};
+
+		measure();
+		const observer = new ResizeObserver(() => measure());
+		const node = timerShellRef.current;
+		if (node) observer.observe(node);
+		mq.addEventListener('change', measure);
+		window.addEventListener('orientationchange', measure);
+
+		return () => {
+			observer.disconnect();
+			mq.removeEventListener('change', measure);
+			window.removeEventListener('orientationchange', measure);
+		};
+	}, []);
+
 	return (
-		<Box
-			aria-busy
-			aria-label="Loading dashboard"
-			sx={{
-				display: 'grid',
-				gap: 2,
-				width: '100%',
-				gridTemplateColumns: {
-					xs: '1fr',
-					tablet: 'repeat(2, minmax(0, 1fr))',
-					lg: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
-				},
-				gridTemplateRows: {
-					xs: 'none',
-					lg: 'repeat(3, minmax(0, 1fr))',
-				},
-				pointerEvents: 'none',
-			}}
-		>
+		<DashboardMobileSecondaryWidgetHeightsProvider>
 			<DashboardWidgetShellSkeleton
 				id="tasks"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+				sx={{
+					minHeight: 0,
+					height: {
+						xs: mobileTasksHeight ?? 'auto',
+						lg: '100%',
+					},
+					maxHeight: {
+						xs: mobileTasksHeight ?? 'none',
+						lg: 'none',
+					},
+					display: 'flex',
+					flexDirection: 'column',
+				}}
 			>
 				<WidgetHeaderSkeleton actionCount={3} titleWidth={96} />
 				<Box sx={{ mb: 3 }}>
@@ -511,7 +536,14 @@ export function DashboardPageSkeleton() {
 
 			<DashboardWidgetShellSkeleton
 				id="timer"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+				shellRef={timerShellRef}
+				sx={{
+					minHeight: 0,
+					height: { lg: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
+					flex: 1,
+				}}
 			>
 				<WidgetHeaderSkeleton actionCount={1} titleWidth={56} />
 				<TimerWidgetSkeleton />
@@ -566,6 +598,6 @@ export function DashboardPageSkeleton() {
 				<WidgetHeaderSkeleton actionCount={0} titleWidth={120} mb={0} />
 				<PerformanceWidgetSkeleton />
 			</DashboardWidgetShellSkeleton>
-		</Box>
+		</DashboardMobileSecondaryWidgetHeightsProvider>
 	);
 }

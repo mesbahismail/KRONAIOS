@@ -12,6 +12,27 @@ export type ReminderOrderItem = {
 const DAY_START_MINUTES = 9 * 60;
 const SLOT_MINUTES = 30;
 
+/** Assign a time slot for a newly created standalone reminder without shifting existing ones. */
+export function assignReminderTimeForNewItem<T extends ReminderOrderItem>(
+	existing: T[],
+	newItem: T,
+): T {
+	if (newItem.taskId || newItem.projectId) {
+		return newItem;
+	}
+	const dayKey = dayjs(newItem.date).format('YYYY-MM-DD');
+	let slotIndex = 0;
+	for (const rem of existing) {
+		if (rem.taskId || rem.projectId) continue;
+		if (dayjs(rem.date).format('YYYY-MM-DD') === dayKey) slotIndex++;
+	}
+	const minutes = DAY_START_MINUTES + slotIndex * SLOT_MINUTES;
+	return {
+		...newItem,
+		date: dayjs(newItem.date).startOf('day').add(minutes, 'minute').toISOString(),
+	};
+}
+
 /** Assign sequential times per calendar day based on list order (9:00, 9:30, …). */
 export function recalculateReminderTimes<T extends ReminderOrderItem>(
 	ordered: T[],
@@ -68,10 +89,11 @@ export function formatReminderDateTime(iso: string): string {
 export async function persistReminderOrder(
 	userId: string,
 	ordered: ReminderOrderItem[],
+	options?: { notify?: boolean },
 ): Promise<void> {
 	await Promise.all(
 		ordered.map((rem, index) => {
-			if (!rem.id) return Promise.resolve();
+			if (!rem.id || rem.id.startsWith('pending-')) return Promise.resolve();
 			const payload: {
 				sort_order: number;
 				due_date?: string;
@@ -86,5 +108,7 @@ export async function persistReminderOrder(
 				.eq('user_id', userId);
 		}),
 	);
-	notifyRemindersUpdated();
+	if (options?.notify !== false) {
+		notifyRemindersUpdated();
+	}
 }

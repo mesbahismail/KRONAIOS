@@ -42,6 +42,7 @@ type DashboardDataState = {
 	tasksFinishedToday: number;
 	loading: boolean;
 	refetch: (key?: DashboardDataKey) => Promise<void>;
+	patchTask: (taskId: string, patch: Partial<DashboardTask>) => void;
 };
 
 const DashboardDataContext = React.createContext<DashboardDataState | null>(null);
@@ -87,6 +88,19 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 
 	const applyBundle = React.useCallback((next: DashboardBundle) => {
 		setBundle(normalizeDashboardBundle(next));
+	}, []);
+
+	const patchTask = React.useCallback((taskId: string, patch: Partial<DashboardTask>) => {
+		setBundle((prev) =>
+			prev
+				? {
+						...prev,
+						tasks: prev.tasks.map((task) =>
+							task.id === taskId ? { ...task, ...patch } : task,
+						),
+					}
+				: prev,
+		);
 	}, []);
 
 	const refetch = React.useCallback(async (_key: DashboardDataKey = 'all') => {
@@ -192,8 +206,9 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 			tasksFinishedToday: bundle?.tasksFinishedToday ?? 0,
 			loading,
 			refetch,
+			patchTask,
 		}),
-		[bundle, loading, refetch],
+		[bundle, loading, refetch, patchTask],
 	);
 
 	return (

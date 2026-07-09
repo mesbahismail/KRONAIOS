@@ -1,0 +1,502 @@
+import dayjs from 'dayjs';
+import { countTasksFinishedInRange } from '@/lib/performanceMetrics';
+import { formatDecimalHours } from '@/lib/taskTime';
+import { supabase } from '@/lib/supabaseClient';
+import {
+	applyInProgressWorkToDayTotals,
+	buildSessionDayTotals,
+	buildTopTasksFromSessionRows,
+	fetchMergedSessionsInRange,
+	localSessionsInRange,
+	readInProgressWorkSeconds,
+	sessionCompletedAt,
+	type SessionDayTotals,
+	type SessionRow,
+} from '@/lib/sessionSync';
+
+export type PerformancePeriodKey = 'week' | 'month' | 'quarter' | 'year';
+
+export type PerformanceChartDay = {
+	label: string;
+	workHours: number;
+	restHours: number;
+};
+
+export type PerformanceMetrics = {
+	totalWorkHours: number;
+	totalRestHours: number;
+	tasksFinished: number;
+	avgDailyWorkHours: number;
+	bestFocusPeriod: string;
+	trendWork: number | null;
+	trendRest: number | null;
+	trendAvgDaily: number | null;
+	chartDays: PerformanceChartDay[];
+	taskBreakdown: Array<{ taskId: string; name: string; hours: number }> | null;
+	/** False while tasks finished / focus / top tasks are still loading. */
+	extendedReady: boolean;
+};
+
+export type PomodoroDaySnapshot = {
+	key: string;
+	work: number;
+	rest: number;
+};
+
+const MAX_TRACKED_SECONDS_PER_DAY = 24 * 60 * 60;
+
+let cachedUserId: { id: string | null; at: number } | null = null;
+const USER_ID_TTL_MS = 60_000;
+
+export async function resolvePerformanceUserId(): Promise<string | null> {
+	if (cachedUserId && Date.now() - cachedUserId.at < USER_ID_TTL_MS) {
+		return cachedUserId.id;
+	}
+	const { data } = await supabase.auth.getUser();
+	const id = data.user?.id ?? null;
+	cachedUserId = { id, at: Date.now() };
+	return id;
+}
+
+export function periodStart(now: dayjs.Dayjs, period: PerformancePeriodKey): dayjs.Dayjs {
+	if (period === 'month') return now.subtract(1, 'month');
+	if (period === 'quarter') return now.subtract(3, 'month');
+	if (period === 'year') return now.subtract(1, 'year');
+	return now.subtract(7, 'day');
+}
+
+export function previousPeriodBounds(
+	currentStart: dayjs.Dayjs,
+	currentEnd: dayjs.Dayjs,
+): { start: dayjs.Dayjs; end: dayjs.Dayjs } {
+	const durationMs = currentEnd.valueOf() - currentStart.valueOf();
+	return {
+		start: dayjs(currentStart.valueOf() - durationMs),
+		end: currentStart,
+	};
+}
+
+export function chartBarCount(period: PerformancePeriodKey): number {
+	if (period === 'week') return 7;
+	if (period === 'month') return 30;
+	if (period === 'quarter') return 15;
+	return 12;
+}
+
+function periodDayCount(start: dayjs.Dayjs, end: dayjs.Dayjs): number {
+	return Math.max(1, end.diff(start, 'day', true));
+}
+
+function pctDeltaVsPrevious(current: number, previous: number): number {
+	if (previous > 0) return ((current - previous) / previous) * 100;
+	if (current > 0) return 100;
+	return 0;
+}
+
+type WorkRow = {
+	work_date: string;
+	hours_worked_daily: number | null;
+	hours_rested_daily: number | null;
+};
+
+function workRowsToTotals(rows: WorkRow[]): Map<string, SessionDayTotals> {
+	const byDate = new Map<string, SessionDayTotals>();
+	for (const row of rows) {
+		const existing = byDate.get(row.work_date) ?? {
+			workSeconds: 0,
+			restSeconds: 0,
+		};
+		existing.workSeconds += Number(row.hours_worked_daily || 0) * 3600;
+		existing.restSeconds += Number(row.hours_rested_daily || 0) * 3600;
+		byDate.set(row.work_date, existing);
+	}
+	return byDate;
+}
+
+function clampImpossibleDayTotals(
+	byDate: Map<string, SessionDayTotals>,
+): Map<string, SessionDayTotals> {
+	const clamped = new Map<string, SessionDayTotals>();
+	byDate.forEach((totals, key) => {
+		const workSeconds = Math.max(0, totals.workSeconds);
+		const restSeconds = Math.max(0, totals.restSeconds);
+		const totalSeconds = workSeconds + restSeconds;
+
+		if (totalSeconds <= MAX_TRACKED_SECONDS_PER_DAY) {
+			clamped.set(key, { workSeconds, restSeconds });
+			return;
+		}
+
+		const scale = MAX_TRACKED_SECONDS_PER_DAY / totalSeconds;
+		clamped.set(key, {
+			workSeconds: Math.round(workSeconds * scale),
+			restSeconds: Math.round(restSeconds * scale),
+		});
+	});
+	return clamped;
+}
+
+function totalSecondsFromTotals(
+	byDate: Map<string, SessionDayTotals>,
+	key: keyof SessionDayTotals,
+): number {
+	return [...byDate.values()].reduce((sum, day) => sum + day[key], 0);
+}
+
+function mergeDayTotals(
+	target: Map<string, SessionDayTotals>,
+	source: Map<string, SessionDayTotals>,
+): void {
+	source.forEach((totals, key) => {
+		const existing = target.get(key) ?? { workSeconds: 0, restSeconds: 0 };
+		existing.workSeconds += totals.workSeconds;
+		existing.restSeconds += totals.restSeconds;
+		target.set(key, existing);
+	});
+}
+
+function splitDayTotalsByPeriod(
+	all: Map<string, SessionDayTotals>,
+	currentStart: dayjs.Dayjs,
+): {
+	current: Map<string, SessionDayTotals>;
+	previous: Map<string, SessionDayTotals>;
+} {
+	const current = new Map<string, SessionDayTotals>();
+	const previous = new Map<string, SessionDayTotals>();
+
+	all.forEach((totals, key) => {
+		const day = dayjs(key);
+		if (day.isBefore(currentStart, 'day')) {
+			previous.set(key, totals);
+		} else {
+			current.set(key, totals);
+		}
+	});
+
+	return { current, previous };
+}
+
+export function buildChartDaysFromTotals(
+	period: PerformancePeriodKey,
+	byDate: Map<string, SessionDayTotals>,
+	now: dayjs.Dayjs,
+): PerformanceChartDay[] {
+	if (period === 'year') {
+		return Array.from({ length: 12 }, (_, i) => {
+			const mStart = now.subtract(11 - i, 'month').startOf('month');
+			const mEnd = mStart.endOf('month');
+			let workSeconds = 0;
+			let restSeconds = 0;
+			byDate.forEach((totals, key) => {
+				const d = dayjs(key);
+				if (
+					(d.isAfter(mStart) || d.isSame(mStart, 'day')) &&
+					(d.isBefore(mEnd) || d.isSame(mEnd, 'day'))
+				) {
+					workSeconds += totals.workSeconds;
+					restSeconds += totals.restSeconds;
+				}
+			});
+			return {
+				label: mStart.format('MMM'),
+				workHours: workSeconds / 3600,
+				restHours: restSeconds / 3600,
+			};
+		});
+	}
+
+	if (period === 'quarter') {
+		const rangeStart = now.subtract(3, 'month').startOf('day');
+		let weekStart = rangeStart.startOf('week');
+		const weeks: PerformanceChartDay[] = [];
+		while (weekStart.isBefore(now) || weekStart.isSame(now, 'week')) {
+			const weekEnd = weekStart.endOf('week');
+			let workSeconds = 0;
+			let restSeconds = 0;
+			byDate.forEach((totals, key) => {
+				const d = dayjs(key);
+				if (d.isBefore(weekStart, 'day') || d.isAfter(weekEnd, 'day')) return;
+				workSeconds += totals.workSeconds;
+				restSeconds += totals.restSeconds;
+			});
+			weeks.push({
+				label: weekStart.format('MMM D'),
+				workHours: workSeconds / 3600,
+				restHours: restSeconds / 3600,
+			});
+			weekStart = weekStart.add(1, 'week');
+			if (weeks.length >= 15) break;
+		}
+		if (weeks.length === 0) {
+			weeks.push({
+				label: now.startOf('week').format('MMM D'),
+				workHours: 0,
+				restHours: 0,
+			});
+		}
+		return weeks;
+	}
+
+	const barCount = period === 'week' ? 7 : 30;
+	return Array.from({ length: barCount }, (_, i) => {
+		const d = now.subtract(barCount - 1 - i, 'day');
+		const key = d.format('YYYY-MM-DD');
+		const entry = byDate.get(key);
+		return {
+			label: period === 'week' ? d.format('ddd') : d.format('D'),
+			workHours: entry ? entry.workSeconds / 3600 : 0,
+			restHours: entry ? entry.restSeconds / 3600 : 0,
+		};
+	});
+}
+
+function pomodoroDaysToTotals(
+	days: PomodoroDaySnapshot[],
+): Map<string, SessionDayTotals> {
+	const byDate = new Map<string, SessionDayTotals>();
+	for (const day of days) {
+		byDate.set(day.key, {
+			workSeconds: day.work,
+			restSeconds: day.rest,
+		});
+	}
+	applyInProgressWorkToDayTotals(byDate);
+	return clampImpossibleDayTotals(byDate);
+}
+
+async function fetchWorkDayTotalsInRange(
+	userId: string,
+	start: dayjs.Dayjs,
+	end: dayjs.Dayjs,
+): Promise<Map<string, SessionDayTotals>> {
+	const { data, error } = await supabase
+		.from('work')
+		.select('work_date, hours_worked_daily, hours_rested_daily')
+		.eq('user_id', userId)
+		.gte('work_date', start.format('YYYY-MM-DD'))
+		.lte('work_date', end.format('YYYY-MM-DD'));
+
+	if (error) {
+		console.warn('[performance] work query failed:', error.message);
+		return new Map();
+	}
+
+	return workRowsToTotals((data ?? []) as WorkRow[]);
+}
+
+function applyLocalSessionFallback(
+	current: Map<string, SessionDayTotals>,
+	start: dayjs.Dayjs,
+	end: dayjs.Dayjs,
+): Map<string, SessionDayTotals> {
+	if (totalSecondsFromTotals(current, 'workSeconds') > 0) {
+		applyInProgressWorkToDayTotals(current);
+		return clampImpossibleDayTotals(current);
+	}
+
+	const localTotals = buildSessionDayTotals(
+		localSessionsInRange(start.toISOString(), end.toISOString()),
+	);
+	if (localTotals.size === 0) {
+		applyInProgressWorkToDayTotals(current);
+		return clampImpossibleDayTotals(current);
+	}
+
+	const merged = new Map(current);
+	mergeDayTotals(merged, localTotals);
+	applyInProgressWorkToDayTotals(merged);
+	return clampImpossibleDayTotals(merged);
+}
+
+function buildMetricsFromDayTotals(
+	period: PerformancePeriodKey,
+	currentByDate: Map<string, SessionDayTotals>,
+	previousByDate: Map<string, SessionDayTotals>,
+	start: dayjs.Dayjs,
+	now: dayjs.Dayjs,
+	prevBounds: { start: dayjs.Dayjs; end: dayjs.Dayjs },
+	partial?: Partial<PerformanceMetrics>,
+): PerformanceMetrics {
+	const totalWorkSeconds = totalSecondsFromTotals(currentByDate, 'workSeconds');
+	const totalRestSeconds = totalSecondsFromTotals(currentByDate, 'restSeconds');
+	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
+	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
+	const avgDailyWorkHours = totalWorkHours / periodDayCount(start, now);
+	const previousTotalWorkSeconds = totalSecondsFromTotals(previousByDate, 'workSeconds');
+	const previousTotalRestSeconds = totalSecondsFromTotals(previousByDate, 'restSeconds');
+	const previousTotalWorkHours = Number(formatDecimalHours(previousTotalWorkSeconds / 3600));
+	const previousAvgDailyWorkHours =
+		previousTotalWorkHours / periodDayCount(prevBounds.start, prevBounds.end);
+
+	return {
+		totalWorkHours,
+		totalRestHours,
+		tasksFinished: partial?.tasksFinished ?? 0,
+		avgDailyWorkHours,
+		bestFocusPeriod: partial?.bestFocusPeriod ?? '--',
+		trendWork: pctDeltaVsPrevious(totalWorkSeconds, previousTotalWorkSeconds),
+		trendRest: pctDeltaVsPrevious(totalRestSeconds, previousTotalRestSeconds),
+		trendAvgDaily: pctDeltaVsPrevious(avgDailyWorkHours, previousAvgDailyWorkHours),
+		chartDays: buildChartDaysFromTotals(period, currentByDate, now),
+		taskBreakdown: partial?.taskBreakdown ?? null,
+		extendedReady: partial?.extendedReady ?? false,
+	};
+}
+
+export function emptyMetricsForPeriod(period: PerformancePeriodKey): PerformanceMetrics {
+	return {
+		totalWorkHours: 0,
+		totalRestHours: 0,
+		tasksFinished: 0,
+		avgDailyWorkHours: 0,
+		bestFocusPeriod: '--',
+		trendWork: 0,
+		trendRest: 0,
+		trendAvgDaily: 0,
+		chartDays: buildChartDaysFromTotals(period, new Map(), dayjs()),
+		taskBreakdown: [],
+		extendedReady: true,
+	};
+}
+
+/** Instant week chart from in-memory Pomodoro stats (no network). */
+export function buildWeekCoreFromPomodoro(
+	last7Days: PomodoroDaySnapshot[],
+): PerformanceMetrics | null {
+	if (last7Days.length !== 7) return null;
+	const now = dayjs();
+	const start = periodStart(now, 'week');
+	const prevBounds = previousPeriodBounds(start, now);
+	const currentByDate = pomodoroDaysToTotals(last7Days);
+	const previousByDate = new Map<string, SessionDayTotals>();
+	return buildMetricsFromDayTotals(
+		'week',
+		currentByDate,
+		previousByDate,
+		start,
+		now,
+		prevBounds,
+	);
+}
+
+function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
+	const focusBuckets = Array.from({ length: 24 }, () => 0);
+	sessionRows.forEach((row) => {
+		if (row.session_kind !== 'work') return;
+		const hour = dayjs(sessionCompletedAt(row)).hour();
+		focusBuckets[hour] += Number(row.duration_seconds || 0);
+	});
+
+	const inProgressWork = readInProgressWorkSeconds();
+	if (inProgressWork > 0) {
+		focusBuckets[dayjs().hour()] += inProgressWork;
+	}
+
+	const hasFocusData = focusBuckets.some((seconds) => seconds > 0);
+	if (!hasFocusData) return '--';
+
+	const bestHour = focusBuckets.reduce(
+		(bestIdx, seconds, idx, buckets) =>
+			seconds > buckets[bestIdx] ? idx : bestIdx,
+		0,
+	);
+
+	return `${String(bestHour).padStart(2, '0')}:00 to ${String(
+		(bestHour + 1) % 24,
+	).padStart(2, '0')}:00`;
+}
+
+/** Fast path: daily aggregates + trends (work table / Pomodoro cache). */
+export async function fetchPerformanceCoreMetrics(
+	period: PerformancePeriodKey,
+	options: {
+		userId: string;
+		pomodoroLast7Days?: PomodoroDaySnapshot[];
+	},
+): Promise<PerformanceMetrics> {
+	const now = dayjs();
+	const start = periodStart(now, period);
+	const prevBounds = previousPeriodBounds(start, now);
+
+	if (period === 'week' && options.pomodoroLast7Days?.length === 7) {
+		const currentByDate = pomodoroDaysToTotals(options.pomodoroLast7Days);
+		const previousByDate = await fetchWorkDayTotalsInRange(
+			options.userId,
+			prevBounds.start,
+			start.subtract(1, 'day'),
+		);
+		return buildMetricsFromDayTotals(
+			period,
+			currentByDate,
+			previousByDate,
+			start,
+			now,
+			prevBounds,
+		);
+	}
+
+	const allWorkTotals = await fetchWorkDayTotalsInRange(
+		options.userId,
+		prevBounds.start,
+		now,
+	);
+	const { current, previous } = splitDayTotalsByPeriod(allWorkTotals, start);
+	const currentByDate = applyLocalSessionFallback(current, start, now);
+
+	return buildMetricsFromDayTotals(period, currentByDate, previous, start, now, prevBounds);
+}
+
+/** Deferred: task completion, focus window, top tasks (work sessions only). */
+export async function fetchPerformanceExtendedMetrics(
+	period: PerformancePeriodKey,
+	userId: string,
+): Promise<Pick<
+	PerformanceMetrics,
+	'tasksFinished' | 'bestFocusPeriod' | 'taskBreakdown' | 'extendedReady'
+>> {
+	const now = dayjs();
+	const start = periodStart(now, period);
+	const startMs = start.valueOf();
+	const endMs = now.valueOf();
+
+	const [taskRes, workSessions] = await Promise.all([
+		supabase
+			.from('tasks')
+			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at')
+			.eq('user_id', userId)
+			.gte('updated_at', start.toISOString())
+			.lte('updated_at', now.toISOString()),
+		fetchMergedSessionsInRange(userId, start.toISOString(), {
+			awaitBackfill: false,
+			endIso: now.toISOString(),
+			includeLocal: true,
+			prefetchHours: 24,
+			sessionKind: 'work',
+			skipBackfill: true,
+		}),
+	]);
+
+	const topTasks = await buildTopTasksFromSessionRows(userId, workSessions, 15);
+
+	return {
+		tasksFinished: countTasksFinishedInRange(taskRes.data ?? [], startMs, endMs),
+		bestFocusPeriod: bestFocusPeriodFromSessions(workSessions),
+		taskBreakdown: topTasks.map((entry) => ({
+			taskId: entry.taskId,
+			name: entry.name,
+			hours: Number(formatDecimalHours(entry.seconds / 3600)),
+		})),
+		extendedReady: true,
+	};
+}
+
+export function mergePerformanceMetrics(
+	core: PerformanceMetrics,
+	extended: Pick<
+		PerformanceMetrics,
+		'tasksFinished' | 'bestFocusPeriod' | 'taskBreakdown' | 'extendedReady'
+	>,
+): PerformanceMetrics {
+	return { ...core, ...extended };
+}

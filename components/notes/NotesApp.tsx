@@ -45,6 +45,7 @@ import {
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
 import NoteExportMenu from '@/components/notes/NoteExportMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
+import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
 import { NotesPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import {
 	kronaControlTextSx,
@@ -52,9 +53,10 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryIconButtonSx,
+	kronaSideListScrollSx,
+	kronaSideListToolbarRowSx,
 } from '@/lib/kronaStyles';
 
-const SIDEBAR_WIDTH = 320;
 const MOBILE_NAV_MQ = '(max-width: 899px)';
 
 function isMobileNotesLayout() {
@@ -362,49 +364,13 @@ export default function NotesApp() {
 	}
 
 	return (
-		<Box
-			sx={{
-				flex: 1,
-				display: 'flex',
-				flexDirection: 'row',
-				height: '100%',
-				minHeight: 0,
-				minWidth: 0,
-				width: '100%',
-				maxWidth: '100%',
-				overflow: 'hidden',
-			}}
-		>
-			{/* Sidebar — search, add, and note list only */}
-			<Box
-				sx={{
-					width: { xs: '100%', md: SIDEBAR_WIDTH },
-					maxWidth: { xs: '100%', md: SIDEBAR_WIDTH },
-					flex: {
-						xs: '1 1 auto',
-						md: `0 0 ${SIDEBAR_WIDTH}px`,
-					},
-					display: sidebarDisplay,
-					flexDirection: 'column',
-					minHeight: { xs: 0, md: 0 },
-					maxHeight: '100%',
-					height: { md: '100%' },
-					minWidth: 0,
-					overflow: 'hidden',
-					pl: { xs: 0, md: 0 },
-					pr: { xs: 0, md: 3 },
-					borderRight: { md: '1px solid var(--krona-surface-border)' },
-				}}
-			>
-				<Box
-					sx={{
-						py: 1.5,
-						display: 'flex',
-						alignItems: 'center',
-						gap: 1,
-						flexShrink: 0,
-					}}
-				>
+		<KronaResizableSplitLayout
+			dividerAriaLabel="Resize notes list and editor"
+			sidebarDisplay={sidebarDisplay}
+			detailDisplay={editorDisplay}
+			sidebar={
+				<>
+					<Box sx={kronaSideListToolbarRowSx}>
 					<Input
 						startDecorator={<Search size={16} aria-hidden />}
 						placeholder={kronaPlaceholders.search.notes}
@@ -437,14 +403,8 @@ export default function NotesApp() {
 				<Box
 					className={listScrollable ? 'krona-notes-list-scroll' : undefined}
 					sx={{
-						flex: 1,
-						minHeight: 0,
+						...kronaSideListScrollSx,
 						overflowY: listScrollable ? 'auto' : 'hidden',
-						overflowX: 'hidden',
-						overscrollBehavior: 'contain',
-						py: 1.5,
-						minWidth: 0,
-						px: 0,
 					}}
 				>
 					{grouped.length === 0 ? (
@@ -561,23 +521,10 @@ export default function NotesApp() {
 						))
 					)}
 				</Box>
-			</Box>
-
-			{/* Editor */}
-			<Box
-				sx={{
-					flex: 1,
-					minWidth: 0,
-					display: editorDisplay,
-					flexDirection: 'column',
-					minHeight: 0,
-					maxHeight: '100%',
-					height: { md: '100%' },
-					overflow: 'hidden',
-					pl: { xs: 0, md: '36px' },
-					pr: { xs: 0, md: 0 },
-				}}
-			>
+				</>
+			}
+			detail={
+				<>
 				{activeId && activeNote ? (
 					<Box
 						sx={{
@@ -822,7 +769,8 @@ export default function NotesApp() {
 						</Button>
 					</Box>
 				)}
-			</Box>
-		</Box>
+				</>
+			}
+		/>
 	);
 }

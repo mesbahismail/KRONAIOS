@@ -23,18 +23,22 @@ import {
 } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { supabase } from '@/lib/supabaseClient';
-import { countTasksFinishedInRange } from '@/lib/performanceMetrics';
+import { usePomodoroStats } from '@/components/PomodoroContext';
+import { isVacationModeActive } from '@/lib/vacationMode';
 import {
-	applyInProgressWorkToDayTotals,
-	buildSessionDayTotals,
-	buildTopTasksFromSessionRows,
-	fetchMergedSessionsInRange,
-	readInProgressWorkSeconds,
-	sessionCompletedAt,
-	type SessionRow,
-	type SessionDayTotals,
-} from '@/lib/sessionSync';
+	buildChartDaysFromTotals,
+	buildWeekCoreFromPomodoro,
+	chartBarCount,
+	emptyMetricsForPeriod,
+	fetchPerformanceCoreMetrics,
+	fetchPerformanceExtendedMetrics,
+	mergePerformanceMetrics,
+	resolvePerformanceUserId,
+	type PerformanceChartDay,
+	type PerformanceMetrics,
+	type PerformancePeriodKey,
+	type PomodoroDaySnapshot,
+} from '@/lib/performanceData';
 import { formatDecimalHours } from '@/lib/taskTime';
 
 const theme = extendTheme({
@@ -62,7 +66,7 @@ const theme = extendTheme({
 	},
 });
 
-type PeriodKey = 'week' | 'month' | 'quarter' | 'year';
+type PeriodKey = PerformancePeriodKey;
 
 const PERIOD_TABS: { key: PeriodKey; label: string }[] = [
 	{ key: 'week', label: 'Week' },
@@ -71,364 +75,8 @@ const PERIOD_TABS: { key: PeriodKey; label: string }[] = [
 	{ key: 'year', label: 'Year' },
 ];
 
-const MAX_TRACKED_SECONDS_PER_DAY = 24 * 60 * 60;
-
 function periodTabLabel(period: PeriodKey): string {
 	return PERIOD_TABS.find((p) => p.key === period)?.label ?? 'Week';
-}
-
-type ChartDay = { label: string; workHours: number; restHours: number };
-
-type PerformanceMetrics = {
-	totalWorkHours: number;
-	totalRestHours: number;
-	tasksFinished: number;
-	avgDailyWorkHours: number;
-	bestFocusPeriod: string;
-	trendWork: number | null;
-	trendRest: number | null;
-	trendAvgDaily: number | null;
-	chartDays: ChartDay[];
-	taskBreakdown: Array<{ taskId: string; name: string; hours: number }> | null;
-};
-
-function previousPeriodBounds(
-	currentStart: dayjs.Dayjs,
-	currentEnd: dayjs.Dayjs,
-): { start: dayjs.Dayjs; end: dayjs.Dayjs } {
-	const durationMs = currentEnd.valueOf() - currentStart.valueOf();
-	return {
-		start: dayjs(currentStart.valueOf() - durationMs),
-		end: currentStart,
-	};
-}
-
-/** % change vs the prior period of equal length (e.g. last week vs week before). */
-function pctDeltaVsPrevious(current: number, previous: number): number {
-	if (previous > 0) return ((current - previous) / previous) * 100;
-	if (current > 0) return 100;
-	return 0;
-}
-
-function periodStart(now: dayjs.Dayjs, period: PeriodKey): dayjs.Dayjs {
-	if (period === 'month') return now.subtract(1, 'month');
-	if (period === 'quarter') return now.subtract(3, 'month');
-	if (period === 'year') return now.subtract(1, 'year');
-	return now.subtract(7, 'day');
-}
-
-function periodDayCount(start: dayjs.Dayjs, end: dayjs.Dayjs): number {
-	return Math.max(1, end.diff(start, 'day', true));
-}
-
-function chartBarCount(period: PeriodKey): number {
-	if (period === 'week') return 7;
-	if (period === 'month') return 30;
-	if (period === 'quarter') return 15;
-	return 12;
-}
-
-function emptyMetricsForPeriod(period: PeriodKey): PerformanceMetrics {
-	return {
-		totalWorkHours: 0,
-		totalRestHours: 0,
-		tasksFinished: 0,
-		avgDailyWorkHours: 0,
-		bestFocusPeriod: '--' as string,
-		trendWork: 0,
-		trendRest: 0,
-		trendAvgDaily: 0,
-		chartDays: buildChartDaysFromTotals(period, new Map(), dayjs()),
-		taskBreakdown: null,
-	};
-}
-
-function buildChartDaysFromTotals(
-	period: PeriodKey,
-	byDate: Map<string, SessionDayTotals>,
-	now: dayjs.Dayjs,
-): ChartDay[] {
-	if (period === 'year') {
-		return Array.from({ length: 12 }, (_, i) => {
-			const mStart = now.subtract(11 - i, 'month').startOf('month');
-			const mEnd = mStart.endOf('month');
-			let workSeconds = 0;
-			let restSeconds = 0;
-			byDate.forEach((totals, key) => {
-				const d = dayjs(key);
-				if (
-					(d.isAfter(mStart) || d.isSame(mStart, 'day')) &&
-					(d.isBefore(mEnd) || d.isSame(mEnd, 'day'))
-				) {
-					workSeconds += totals.workSeconds;
-					restSeconds += totals.restSeconds;
-				}
-			});
-			return {
-				label: mStart.format('MMM'),
-				workHours: workSeconds / 3600,
-				restHours: restSeconds / 3600,
-			};
-		});
-	}
-
-	if (period === 'quarter') {
-		const periodStart = now.subtract(3, 'month').startOf('day');
-		let weekStart = periodStart.startOf('week');
-		const weeks: ChartDay[] = [];
-		while (weekStart.isBefore(now) || weekStart.isSame(now, 'week')) {
-			const weekEnd = weekStart.endOf('week');
-			let workSeconds = 0;
-			let restSeconds = 0;
-			byDate.forEach((totals, key) => {
-				const d = dayjs(key);
-				if (d.isBefore(weekStart, 'day') || d.isAfter(weekEnd, 'day')) return;
-				workSeconds += totals.workSeconds;
-				restSeconds += totals.restSeconds;
-			});
-			weeks.push({
-				label: weekStart.format('MMM D'),
-				workHours: workSeconds / 3600,
-				restHours: restSeconds / 3600,
-			});
-			weekStart = weekStart.add(1, 'week');
-			if (weeks.length >= 15) break;
-		}
-		if (weeks.length === 0) {
-			weeks.push({
-				label: now.startOf('week').format('MMM D'),
-				workHours: 0,
-				restHours: 0,
-			});
-		}
-		return weeks;
-	}
-
-	const barCount = period === 'week' ? 7 : 30;
-	return Array.from({ length: barCount }, (_, i) => {
-		const d = now.subtract(barCount - 1 - i, 'day');
-		const key = d.format('YYYY-MM-DD');
-		const entry = byDate.get(key);
-		return {
-			label: period === 'week' ? d.format('ddd') : d.format('D'),
-			workHours: entry ? entry.workSeconds / 3600 : 0,
-			restHours: entry ? entry.restSeconds / 3600 : 0,
-		};
-	});
-}
-
-function totalSecondsFromTotals(
-	byDate: Map<string, SessionDayTotals>,
-	key: keyof SessionDayTotals,
-): number {
-	return [...byDate.values()].reduce((sum, day) => sum + day[key], 0);
-}
-
-type WorkRow = {
-	work_date: string;
-	hours_worked_daily: number | null;
-	hours_rested_daily: number | null;
-};
-
-function workRowsToTotals(rows: WorkRow[]): Map<string, SessionDayTotals> {
-	const byDate = new Map<string, SessionDayTotals>();
-	for (const row of rows) {
-		const existing = byDate.get(row.work_date) ?? {
-			workSeconds: 0,
-			restSeconds: 0,
-		};
-		existing.workSeconds += Number(row.hours_worked_daily || 0) * 3600;
-		existing.restSeconds += Number(row.hours_rested_daily || 0) * 3600;
-		byDate.set(row.work_date, existing);
-	}
-	return byDate;
-}
-
-async function fetchWorkRowsInRange(
-	userId: string,
-	startDateKey: string,
-	endDateKey: string,
-): Promise<WorkRow[]> {
-	const { data, error } = await supabase
-		.from('work')
-		.select('work_date, hours_worked_daily, hours_rested_daily')
-		.eq('user_id', userId)
-		.gte('work_date', startDateKey)
-		.lte('work_date', endDateKey);
-
-	if (error) {
-		console.warn('[performance] work query failed:', error.message);
-		return [];
-	}
-
-	return (data ?? []) as WorkRow[];
-}
-
-async function dayTotalsWithWorkFallback(
-	userId: string,
-	start: dayjs.Dayjs,
-	end: dayjs.Dayjs,
-	sessions: SessionRow[],
-	options: { includeInProgress?: boolean } = {},
-): Promise<Map<string, SessionDayTotals>> {
-	const rawByDate = buildSessionDayTotals(sessions);
-	if (options.includeInProgress) {
-		applyInProgressWorkToDayTotals(rawByDate);
-	}
-	const sessionTotals = clampImpossibleDayTotals(rawByDate);
-
-	if (totalSecondsFromTotals(sessionTotals, 'workSeconds') > 0) {
-		return sessionTotals;
-	}
-
-	const workRows = await fetchWorkRowsInRange(
-		userId,
-		start.format('YYYY-MM-DD'),
-		end.format('YYYY-MM-DD'),
-	);
-	if (workRows.length === 0) return sessionTotals;
-
-	const workTotals = workRowsToTotals(workRows);
-	if (options.includeInProgress) {
-		applyInProgressWorkToDayTotals(workTotals);
-	}
-	return clampImpossibleDayTotals(workTotals);
-}
-
-function clampImpossibleDayTotals(
-	byDate: Map<string, SessionDayTotals>,
-): Map<string, SessionDayTotals> {
-	const clamped = new Map<string, SessionDayTotals>();
-	byDate.forEach((totals, key) => {
-		const workSeconds = Math.max(0, totals.workSeconds);
-		const restSeconds = Math.max(0, totals.restSeconds);
-		const totalSeconds = workSeconds + restSeconds;
-
-		if (totalSeconds <= MAX_TRACKED_SECONDS_PER_DAY) {
-			clamped.set(key, { workSeconds, restSeconds });
-			return;
-		}
-
-		const scale = MAX_TRACKED_SECONDS_PER_DAY / totalSeconds;
-		clamped.set(key, {
-			workSeconds: Math.round(workSeconds * scale),
-			restSeconds: Math.round(restSeconds * scale),
-		});
-	});
-	return clamped;
-}
-
-function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
-	const focusBuckets = Array.from({ length: 24 }, () => 0);
-	sessionRows.forEach((row) => {
-		if (row.session_kind !== 'work') return;
-		const hour = dayjs(sessionCompletedAt(row)).hour();
-		focusBuckets[hour] += Number(row.duration_seconds || 0);
-	});
-
-	const inProgressWork = readInProgressWorkSeconds();
-	if (inProgressWork > 0) {
-		focusBuckets[dayjs().hour()] += inProgressWork;
-	}
-
-	const hasFocusData = focusBuckets.some((seconds) => seconds > 0);
-	if (!hasFocusData) return '--';
-
-	const bestHour = focusBuckets.reduce(
-		(bestIdx, seconds, idx, buckets) =>
-			seconds > buckets[bestIdx] ? idx : bestIdx,
-		0,
-	);
-
-	return `${String(bestHour).padStart(2, '0')}:00 to ${String(
-		(bestHour + 1) % 24,
-	).padStart(2, '0')}:00`;
-}
-
-async function fetchCurrentMetricsForPeriod(
-	period: PeriodKey,
-	options: {
-		vacationActive: boolean;
-	},
-): Promise<PerformanceMetrics> {
-	const now = dayjs();
-	const start = periodStart(now, period);
-	const prevBounds = previousPeriodBounds(start, now);
-
-	if (options.vacationActive) {
-		return emptyMetricsForPeriod(period);
-	}
-
-	const { data: userRes } = await supabase.auth.getUser();
-	if (!userRes.user) {
-		return emptyMetricsForPeriod(period);
-	}
-
-	const userId = userRes.user.id;
-	const startMs = start.valueOf();
-	const endMs = now.valueOf();
-
-	const [currentSessions, previousSessions, taskRes] = await Promise.all([
-		fetchMergedSessionsInRange(userId, start.toISOString(), {
-			awaitBackfill: false,
-			endIso: now.toISOString(),
-			includeLocal: true,
-			prefetchHours: 24,
-			skipBackfill: true,
-		}),
-		fetchMergedSessionsInRange(userId, prevBounds.start.toISOString(), {
-			awaitBackfill: false,
-			endIso: start.toISOString(),
-			includeLocal: true,
-			prefetchHours: 24,
-			skipBackfill: true,
-		}),
-		supabase
-			.from('tasks')
-			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at')
-			.eq('user_id', userId)
-			.gte('updated_at', start.toISOString())
-			.lte('updated_at', now.toISOString()),
-	]);
-
-	const [currentByDate, previousByDate] = await Promise.all([
-		dayTotalsWithWorkFallback(userId, start, now, currentSessions, {
-			includeInProgress: true,
-		}),
-		dayTotalsWithWorkFallback(userId, prevBounds.start, start, previousSessions),
-	]);
-
-	const totalWorkSeconds = totalSecondsFromTotals(currentByDate, 'workSeconds');
-	const totalRestSeconds = totalSecondsFromTotals(currentByDate, 'restSeconds');
-	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
-	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
-	const avgDailyWorkHours = totalWorkHours / periodDayCount(start, now);
-	const previousTotalWorkSeconds = totalSecondsFromTotals(previousByDate, 'workSeconds');
-	const previousTotalRestSeconds = totalSecondsFromTotals(previousByDate, 'restSeconds');
-	const previousTotalWorkHours = Number(formatDecimalHours(previousTotalWorkSeconds / 3600));
-	const previousAvgDailyWorkHours =
-		previousTotalWorkHours / periodDayCount(prevBounds.start, start);
-	const topTasks = await buildTopTasksFromSessionRows(userId, currentSessions, 15);
-
-	return {
-		totalWorkHours,
-		totalRestHours,
-		tasksFinished: countTasksFinishedInRange(taskRes.data ?? [], startMs, endMs),
-		avgDailyWorkHours,
-		bestFocusPeriod: bestFocusPeriodFromSessions(currentSessions),
-		trendWork: pctDeltaVsPrevious(totalWorkSeconds, previousTotalWorkSeconds),
-		trendRest: pctDeltaVsPrevious(totalRestSeconds, previousTotalRestSeconds),
-		trendAvgDaily: pctDeltaVsPrevious(
-			avgDailyWorkHours,
-			previousAvgDailyWorkHours,
-		),
-		chartDays: buildChartDaysFromTotals(period, currentByDate, now),
-		taskBreakdown: topTasks.map((entry) => ({
-			taskId: entry.taskId,
-			name: entry.name,
-			hours: Number(formatDecimalHours(entry.seconds / 3600)),
-		})),
-	};
 }
 
 function TrendBadge({ delta }: { delta: number | null }) {
@@ -538,7 +186,7 @@ function WorkHoursChart({
 	periodLabel,
 	scrollable,
 }: {
-	days: ChartDay[];
+	days: PerformanceChartDay[];
 	periodLabel: string;
 	scrollable: boolean;
 }) {
@@ -676,7 +324,8 @@ function WorkHoursChart({
 }
 
 export default function App() {
-	const { active: vacationActive, loading: vacationLoading } = useVacationMode();
+	const { active: vacationActive } = useVacationMode();
+	const { last7Days } = usePomodoroStats();
 	const [selectedPeriod, setSelectedPeriod] = React.useState<PeriodKey>('week');
 	const [metricsCache, setMetricsCache] = React.useState<
 		Partial<Record<PeriodKey, PerformanceMetrics>>
@@ -692,20 +341,42 @@ export default function App() {
 	const pendingForceReloadRef = React.useRef<Partial<Record<PeriodKey, boolean>>>(
 		{},
 	);
-	const vacationActiveRef = React.useRef(vacationActive);
+	const last7DaysRef = React.useRef<PomodoroDaySnapshot[]>([]);
 
 	React.useLayoutEffect(() => {
 		metricsCacheRef.current = metricsCache;
 		selectedPeriodRef.current = selectedPeriod;
-		vacationActiveRef.current = vacationActive;
-	}, [metricsCache, selectedPeriod, vacationActive]);
+		last7DaysRef.current = last7Days.map((day) => ({
+			key: day.key,
+			work: day.work,
+			rest: day.rest,
+		}));
+	}, [metricsCache, selectedPeriod, last7Days]);
 
 	const periods = PERIOD_TABS;
 
+	const paintWeekFromPomodoro = React.useCallback((period: PeriodKey) => {
+		if (period !== 'week' || last7DaysRef.current.length !== 7) return false;
+		const instant = buildWeekCoreFromPomodoro(last7DaysRef.current);
+		if (!instant) return false;
+		setMetricsCache((prev) => ({
+			...prev,
+			week: {
+				...instant,
+				trendWork: null,
+				trendRest: null,
+				trendAvgDaily: null,
+				taskBreakdown: null,
+				extendedReady: false,
+			},
+		}));
+		return true;
+	}, []);
+
 	const loadPeriod = React.useCallback(
 		async (period: PeriodKey, options?: { force?: boolean }) => {
-			if (vacationLoading) return;
-			if (!options?.force && metricsCacheRef.current[period]) return;
+			const cached = metricsCacheRef.current[period];
+			if (!options?.force && cached?.extendedReady) return;
 			if (inFlightRef.current[period]) {
 				if (options?.force) {
 					pendingForceReloadRef.current[period] = true;
@@ -713,22 +384,67 @@ export default function App() {
 				return;
 			}
 
+			if (isVacationModeActive() || vacationActive) {
+				setMetricsCache((prev) => ({
+					...prev,
+					[period]: emptyMetricsForPeriod(period),
+				}));
+				return;
+			}
+
 			inFlightRef.current[period] = true;
 			const loadId = (loadIdRef.current[period] ?? 0) + 1;
 			loadIdRef.current[period] = loadId;
 
-			setLoadingPeriods((prev) => {
-				const next = new Set(prev);
-				next.add(period);
-				return next;
-			});
+			const paintedInstant = !options?.force && paintWeekFromPomodoro(period);
+			if (!paintedInstant) {
+				setLoadingPeriods((prev) => {
+					const next = new Set(prev);
+					next.add(period);
+					return next;
+				});
+			}
 
 			try {
-				const metrics = await fetchCurrentMetricsForPeriod(period, {
-					vacationActive: vacationActiveRef.current,
+				const userId = await resolvePerformanceUserId();
+				if (!userId) {
+					if (loadId !== loadIdRef.current[period]) return;
+					setMetricsCache((prev) => ({
+						...prev,
+						[period]: emptyMetricsForPeriod(period),
+					}));
+					return;
+				}
+
+				const core = await fetchPerformanceCoreMetrics(period, {
+					userId,
+					pomodoroLast7Days:
+						period === 'week' ? last7DaysRef.current : undefined,
 				});
 				if (loadId !== loadIdRef.current[period]) return;
-				setMetricsCache((prev) => ({ ...prev, [period]: metrics }));
+
+				setMetricsCache((prev) => ({
+					...prev,
+					[period]: mergePerformanceMetrics(core, {
+						tasksFinished: prev[period]?.tasksFinished ?? 0,
+						bestFocusPeriod: prev[period]?.bestFocusPeriod ?? '--',
+						taskBreakdown: null,
+						extendedReady: false,
+					}),
+				}));
+				setLoadingPeriods((prev) => {
+					const next = new Set(prev);
+					next.delete(period);
+					return next;
+				});
+
+				const extended = await fetchPerformanceExtendedMetrics(period, userId);
+				if (loadId !== loadIdRef.current[period]) return;
+
+				setMetricsCache((prev) => ({
+					...prev,
+					[period]: mergePerformanceMetrics(prev[period] ?? core, extended),
+				}));
 			} catch (error) {
 				console.warn('[performance] loadPeriod failed:', period, error);
 				if (loadId !== loadIdRef.current[period]) return;
@@ -749,23 +465,19 @@ export default function App() {
 				}
 			}
 		},
-		[vacationLoading],
+		[vacationActive, paintWeekFromPomodoro],
 	);
 
 	React.useEffect(() => {
-		if (vacationLoading) return;
 		void loadPeriod('week');
-	}, [vacationLoading, loadPeriod]);
+	}, [loadPeriod]);
 
 	React.useEffect(() => {
-		if (vacationLoading) return;
 		if (selectedPeriod === 'week') return;
 		void loadPeriod(selectedPeriod);
-	}, [selectedPeriod, vacationLoading, loadPeriod]);
+	}, [selectedPeriod, loadPeriod]);
 
 	React.useEffect(() => {
-		if (vacationLoading) return;
-
 		const refreshSelectedPeriod = () => {
 			const period = selectedPeriodRef.current;
 			setMetricsCache((prev) => {
@@ -782,12 +494,11 @@ export default function App() {
 			window.removeEventListener('krona:sessions-updated', refreshSelectedPeriod);
 			window.removeEventListener('krona:tasks-updated', refreshSelectedPeriod);
 		};
-	}, [vacationLoading, loadPeriod]);
+	}, [loadPeriod]);
 
 	const metrics = metricsCache[selectedPeriod] ?? null;
-	const periodLoading = loadingPeriods.has(selectedPeriod);
-	const showSkeleton =
-		vacationLoading || (periodLoading && metrics === null);
+	const chartLoading = loadingPeriods.has(selectedPeriod) && metrics === null;
+	const extendedLoading = metrics !== null && !metrics.extendedReady;
 	const chartDays =
 		metrics?.chartDays ??
 		buildChartDaysFromTotals(selectedPeriod, new Map(), dayjs());
@@ -890,7 +601,7 @@ export default function App() {
 									flexDirection: 'column',
 								}}
 							>
-								{showSkeleton ? (
+								{chartLoading ? (
 									<PerformanceChartSkeleton
 										barCount={chartBarCount(selectedPeriod)}
 									/>
@@ -920,7 +631,7 @@ export default function App() {
 									minHeight: { xs: 'auto', md: 0 },
 								}}
 							>
-								{showSkeleton || !metrics ? (
+								{chartLoading || !metrics ? (
 									<>
 										{Array.from({ length: 5 }, (_, i) => (
 											<PerformanceMetricSkeleton key={`metric-skel-${i}`} />
@@ -967,28 +678,36 @@ export default function App() {
 										label: 'Time worked',
 										value: `${formatDecimalHours(metrics.totalWorkHours)}h`,
 										trend: metrics.trendWork,
+										loading: false,
 									},
 									{
 										label: 'Time rested',
 										value: `${formatDecimalHours(metrics.totalRestHours)}h`,
 										trend: metrics.trendRest,
+										loading: false,
 									},
 									{
 										label: 'Tasks finished',
 										value: String(metrics.tasksFinished),
 										trend: null,
+										loading: extendedLoading,
 									},
 									{
 										label: 'Average daily work hours',
 										value: `${formatDecimalHours(metrics.avgDailyWorkHours)}h`,
 										trend: metrics.trendAvgDaily,
+										loading: false,
 									},
 									{
 										label: 'Best focus time',
 										value: metrics.bestFocusPeriod,
 										trend: null,
+										loading: extendedLoading,
 									},
-								].map((card) => (
+								].map((card) =>
+									card.loading ? (
+										<PerformanceMetricSkeleton key={card.label} />
+									) : (
 									<Sheet
 										key={card.label}
 										sx={{
@@ -1035,7 +754,8 @@ export default function App() {
 												<TrendBadge delta={card.trend} />
 										</Box>
 									</Sheet>
-								))}
+									),
+								)}
 								<Sheet
 									sx={{
 										...kronaWidgetCardSx,
@@ -1052,7 +772,7 @@ export default function App() {
 									>
 										Top tasks
 									</Typography>
-									{metrics.taskBreakdown === null ? (
+									{extendedLoading || metrics.taskBreakdown === null ? (
 										<Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
 											{Array.from({ length: 4 }, (_, i) => (
 												<Skeleton

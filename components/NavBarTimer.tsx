@@ -61,7 +61,7 @@ export default function NavBarTimer({
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		usePomodoroTimer();
 	const { taskName } = useSelectedTimerTask();
-	const showTaskBadge = mode === 'work' && Boolean(taskName);
+	const showTaskBadge = Boolean(taskName);
 
 	if (compact) {
 		return (

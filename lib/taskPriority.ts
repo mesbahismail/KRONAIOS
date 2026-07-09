@@ -37,9 +37,9 @@ export function isTaskPrioritized(
 	taskId: string | undefined,
 	dbPrioritized?: boolean | null,
 ): boolean {
-	if (Boolean(dbPrioritized)) return true;
-	if (!taskId) return false;
-	return readPrioritizedTaskIds().has(taskId);
+	if (!taskId) return Boolean(dbPrioritized);
+	if (readPrioritizedTaskIds().has(taskId)) return true;
+	return Boolean(dbPrioritized);
 }
 
 export function sortTasksWithPriorityFirst<T extends { id?: string; prioritized?: boolean }>(

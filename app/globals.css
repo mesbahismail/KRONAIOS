@@ -276,7 +276,7 @@ body {
 	}
 	[class*='MuiIconButton-root']:not(.krona-timer-control):not(
 			.krona-timer-control--primary
-		):not(.krona-task-priority-star) {
+		):not(.krona-task-row-action) {
 		min-height: var(--krona-control-height) !important;
 		height: var(--krona-control-height) !important;
 		max-height: var(--krona-control-height) !important;
@@ -284,24 +284,32 @@ body {
 		width: var(--krona-control-height) !important;
 		max-width: var(--krona-control-height) !important;
 	}
-	.krona-task-priority-star {
-		min-height: 28px !important;
-		height: 28px !important;
-		max-height: 28px !important;
-		min-width: 28px !important;
-		width: 28px !important;
-		max-width: 28px !important;
-		background: transparent !important;
-		background-color: transparent !important;
+	.krona-task-row-action {
+		min-height: 26px !important;
+		height: 26px !important;
+		max-height: 26px !important;
+		min-width: 26px !important;
+		width: 26px !important;
+		max-width: 26px !important;
 	}
-	.krona-task-priority-star:hover,
-	.krona-task-priority-star:active,
-	.krona-task-priority-star[aria-pressed='true'] {
-		background: transparent !important;
-		background-color: transparent !important;
-	}
-	.krona-task-priority-star svg {
+	.krona-task-row-action svg {
 		flex-shrink: 0;
+	}
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true'],
+	.krona-task-row-action.krona-task-timer-track[aria-pressed='true'] {
+		background: transparent !important;
+		background-color: transparent !important;
+		box-shadow: none !important;
+	}
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:hover,
+	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:hover,
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:active,
+	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:active,
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:focus-visible,
+	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:focus-visible {
+		background: transparent !important;
+		background-color: transparent !important;
+		box-shadow: none !important;
 	}
 	.krona-task-checkbox {
 		min-height: 26px !important;
@@ -323,24 +331,8 @@ body {
 		border: none !important;
 	}
 	.krona-task-row-actions {
-		gap: 0 !important;
-		column-gap: 0 !important;
-	}
-	.krona-task-row-actions .krona-task-priority-star {
-		min-width: 24px !important;
-		width: 24px !important;
-		max-width: 24px !important;
-		min-height: 24px !important;
-		height: 24px !important;
-		max-height: 24px !important;
-	}
-	.krona-task-row-actions [class*='MuiIconButton-root']:not(.krona-task-priority-star) {
-		min-width: 26px !important;
-		width: 26px !important;
-		max-width: 26px !important;
-		min-height: 26px !important;
-		height: 26px !important;
-		max-height: 26px !important;
+		gap: 4px !important;
+		column-gap: 4px !important;
 	}
 	[class*='MuiInput-root']:not(.krona-note-inline):not(.krona-note-title),
 	[class*='MuiSelect-root'],

@@ -55,6 +55,7 @@ import {
 	kronaModalCloseButtonSx,
 	kronaMetaDotSx,
 	kronaTaskPriorityStarButtonSx,
+	kronaTaskRowMoreMenuButtonSx,
 	kronaTaskRowActionsSx,
 	kronaTimerSelectedTaskBg,
 	kronaTimerSelectedTaskBorder,
@@ -490,13 +491,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<IconButton
 								size="sm"
 								variant="plain"
-								className="krona-task-priority-star"
+								className="krona-task-row-action krona-task-priority-star"
 								aria-label={isPrioritized ? 'Remove priority' : 'Mark as priority'}
 								aria-pressed={isPrioritized}
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={(e) => {
 									e.stopPropagation();
-									void toggleTaskPriority(task.id);
+									toggleTaskPriority(task.id);
 								}}
 								sx={kronaTaskPriorityStarButtonSx(isPrioritized)}
 							>
@@ -508,6 +509,8 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							slots={{ root: KronaMoreMenuButton }}
 							slotProps={{
 								root: {
+									className: 'krona-task-row-action',
+									sx: kronaTaskRowMoreMenuButtonSx,
 									onClick: (e: React.MouseEvent) => e.stopPropagation(),
 								},
 							}}
@@ -1227,6 +1230,8 @@ function DashboardHomeContent() {
 			>
 				<VacationModeBanner />
 				<Box
+					aria-busy={showPageSkeleton}
+					aria-label={showPageSkeleton ? 'Loading dashboard' : undefined}
 					sx={{
 						display: 'grid',
 						gap: 2,

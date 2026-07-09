@@ -132,11 +132,12 @@ export default function DashboardTimerWidget({
 					</Typography>
 				</Box>
 
-				{selectedTaskLabel && viewMode === 'work' && (
+				{selectedTaskLabel ? (
 					<Box
 						sx={{
 							...kronaActiveTaskChipSx,
 							mx: 'auto',
+							opacity: viewMode === 'work' ? 1 : 0.88,
 						}}
 						title={selectedTaskLabel}
 					>
@@ -157,7 +158,7 @@ export default function DashboardTimerWidget({
 							{selectedTaskLabel}
 						</Typography>
 					</Box>
-				)}
+				) : null}
 
 				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
 					<IconButton

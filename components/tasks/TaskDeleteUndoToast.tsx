@@ -8,6 +8,7 @@ type TaskDeleteUndoToastProps = {
 	open: boolean;
 	onClose: (event: React.SyntheticEvent | Event | null, reason?: string) => void;
 	onRevert: () => void;
+	message?: string;
 	bottomOffset?: number | string;
 };
 
@@ -15,6 +16,7 @@ export default function TaskDeleteUndoToast({
 	open,
 	onClose,
 	onRevert,
+	message = 'Task deleted',
 	bottomOffset = 24,
 }: TaskDeleteUndoToastProps) {
 	return (
@@ -55,7 +57,7 @@ export default function TaskDeleteUndoToast({
 				}}
 			>
 				<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
-					Task deleted
+					{message}
 				</Typography>
 				<Button
 					variant="plain"

@@ -369,9 +369,14 @@ export function TimerWidgetSkeleton() {
 			aria-label="Loading timer"
 		>
 			<Box sx={{ ...kronaTabBarSx, flexShrink: 0, width: '100%', mb: 3 }}>
-				<LineSkeleton width="33%" height={32} sx={{ borderRadius: '999px', flex: 1 }} />
-				<LineSkeleton width="33%" height={32} sx={{ borderRadius: '999px', flex: 1 }} />
-				<LineSkeleton width="33%" height={32} sx={{ borderRadius: '999px', flex: 1 }} />
+				{Array.from({ length: 3 }, (_, i) => (
+					<LineSkeleton
+						key={i}
+						width="100%"
+						height={32}
+						sx={{ borderRadius: '999px', flex: 1, minWidth: 0 }}
+					/>
+				))}
 			</Box>
 			<Box
 				sx={{

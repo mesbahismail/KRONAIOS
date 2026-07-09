@@ -441,6 +441,7 @@ export async function fetchMergedSessionsInRange(
 		endIso?: string;
 		includeLocal?: boolean;
 		prefetchHours?: number;
+		sessionKind?: 'work' | 'rest';
 		skipBackfill?: boolean;
 	},
 ): Promise<SessionRow[]> {
@@ -480,6 +481,9 @@ export async function fetchMergedSessionsInRange(
 			.eq('user_id', userId)
 			.gte('started_at', prefetchStartIso)
 			.range(offset, offset + pageSize - 1);
+		if (options?.sessionKind) {
+			query = query.eq('session_kind', options.sessionKind);
+		}
 		if (options?.endIso) {
 			query = query.lt('started_at', options.endIso);
 		}
@@ -510,10 +514,15 @@ export async function fetchMergedSessionsInRange(
 		offset += pageSize;
 	}
 
-	return mergeSessionRows(
-		shouldIncludeLocal ? localSessionsInRange(startIso, options?.endIso) : [],
-		dbRows,
-	);
+	const localRows = shouldIncludeLocal
+		? localSessionsInRange(startIso, options?.endIso)
+		: [];
+	const filteredLocal =
+		options?.sessionKind != null
+			? localRows.filter((row) => row.session_kind === options.sessionKind)
+			: localRows;
+
+	return mergeSessionRows(filteredLocal, dbRows);
 }
 
 /** Local-only sessions for performance fallback when DB is empty. */
