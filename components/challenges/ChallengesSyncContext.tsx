@@ -6,6 +6,7 @@ import {
 	aggregateProgressPercent,
 	ensureRepeatDailyFocusChallenge,
 	fetchDailyChallenges,
+	getTodayChallenges,
 	syncDailyChallengeProgress,
 	type DailyChallenge,
 } from '@/lib/challenges';
@@ -128,14 +129,19 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 		};
 	}, [reload]);
 
+	const todayChallenges = React.useMemo(
+		() => getTodayChallenges(challenges),
+		[challenges],
+	);
+
 	const value = React.useMemo(
 		() => ({
-			challenges,
-			progress: aggregateProgressPercent(challenges),
+			challenges: todayChallenges,
+			progress: aggregateProgressPercent(todayChallenges),
 			loading,
 			reload,
 		}),
-		[challenges, loading, reload],
+		[todayChallenges, loading, reload],
 	);
 
 	return (

@@ -50,7 +50,9 @@ import {
 	DAILY_CHALLENGE_DESCRIPTION,
 	DAILY_CHALLENGE_TITLE,
 	deleteDailyChallenge,
+	FOCUS_CHALLENGE_LIMIT_ERROR,
 	getTodayChallenges,
+	hasFocusChallengeToday,
 	MAX_DAILY_CHALLENGES,
 	syncDailyChallengeProgress,
 	todayRewardGiftKey,
@@ -260,6 +262,14 @@ export default function ChallengesApp() {
 	const todayChallenges = getTodayChallenges(challenges, todayKey);
 	const canAddGoal = canAddChallengeToday(challenges, todayKey);
 	const hasTodayGoals = todayChallenges.length > 0;
+	const focusGoalBlocked = hasFocusChallengeToday(
+		challenges,
+		todayKey,
+		editingChallenge?.id,
+	);
+	const availableGoalTypeOptions = goalTypeOptions.filter(
+		(option) => option.value !== 'focus_minutes' || !focusGoalBlocked,
+	);
 	const isEmptyToday = !loading && !hasTodayGoals;
 	const isEditing = editingChallenge !== null;
 	const persistedRewardKey = todayRewardGiftKey(challenges, todayKey);
@@ -321,6 +331,10 @@ export default function ChallengesApp() {
 		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
 			setFormError('Pick at least one task, or switch to focus time.');
+			return;
+		}
+		if (form.challenge_type === 'focus_minutes' && focusGoalBlocked) {
+			setFormError(FOCUS_CHALLENGE_LIMIT_ERROR);
 			return;
 		}
 
@@ -1060,7 +1074,8 @@ export default function ChallengesApp() {
 									sx={{ color: 'var(--krona-text-muted)', mb: 1, lineHeight: 1.55 }}
 								>
 									Add another goal for today — pick tasks to finish or a focus-time target.
-									You can have up to {MAX_DAILY_CHALLENGES} goals per day.
+									You can have up to {MAX_DAILY_CHALLENGES} goals per day, with only one
+									work time goal.
 								</Typography>
 								<Button
 									size="sm"
@@ -1165,7 +1180,7 @@ export default function ChallengesApp() {
 							)}
 							slotProps={challengeSelectSlotProps}
 						>
-							{goalTypeOptions.map((option) => (
+							{availableGoalTypeOptions.map((option) => (
 								<Option
 									key={option.value}
 									value={option.value}
@@ -1176,6 +1191,11 @@ export default function ChallengesApp() {
 								</Option>
 							))}
 						</Select>
+						{focusGoalBlocked ? (
+							<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
+								Only one work time goal is allowed per day.
+							</FormHelperText>
+						) : null}
 					</FormControl>
 
 					<FormControl sx={{ mb: 2 }}>

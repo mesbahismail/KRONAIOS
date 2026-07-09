@@ -695,10 +695,45 @@ export const PomodoroProvider = ({
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
 		const onSelectedTaskChanged = () => {
-			if (!runningRef.current) return;
-			const activeMode = modeRef.current;
-			if (viewModeRef.current !== activeMode) {
-				setViewModeState(activeMode);
+			const taskId = getSelectedTaskId();
+			if (!taskId) return;
+
+			const currentMode = modeRef.current;
+			if (currentMode === 'work') {
+				if (viewModeRef.current !== 'work') {
+					setViewModeState('work');
+				}
+				return;
+			}
+
+			const wasRunning = runningRef.current;
+
+			if (wasRunning && periodEndAtRef.current != null) {
+				const next = Math.max(
+					0,
+					Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
+				);
+				setRemaining(next);
+				remainingRef.current = next;
+				periodEndAtRef.current = null;
+			}
+
+			flushActiveRest();
+
+			const workSeconds = secondsForMode('work', durationsRef.current);
+			setModeState('work');
+			setViewModeState('work');
+			setRemaining(workSeconds);
+			remainingRef.current = workSeconds;
+
+			if (wasRunning) {
+				periodEndAtRef.current = Date.now() + workSeconds * 1000;
+				activeStartAtRef.current = Date.now();
+				setRunning(true);
+			} else {
+				periodEndAtRef.current = null;
+				activeStartAtRef.current = null;
+				setRunning(false);
 			}
 		};
 		window.addEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);

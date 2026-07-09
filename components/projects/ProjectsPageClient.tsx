@@ -77,6 +77,7 @@ import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import dayjs from 'dayjs';
 import {
 	SELECTED_TASK_ID_KEY,
+	SELECTED_TASK_NAME_KEY,
 	persistSelectedTimerTask,
 } from '@/lib/selectedTimerTask';
 import {
@@ -126,6 +127,7 @@ import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
+import { commitProjectDeleteToServer } from '@/lib/projectDeleteCommit';
 import {
 	ProjectsDetailSkeleton,
 	ProjectsListSkeleton,
@@ -338,6 +340,42 @@ type Project = {
 		trackedHours: number;
 	};
 };
+
+type DeletedProjectUndoSnapshot = {
+	userId: string;
+	idx: number;
+	project: Project;
+	previousSelectedProjectIdx: number;
+	wasSelectedForTimer: boolean;
+	selectedTaskId: string | null;
+	selectedTaskName: string | null;
+};
+
+function cloneTaskForUndo(task: Task): Task {
+	return {
+		...task,
+		createdAt: task.createdAt ? new Date(task.createdAt) : undefined,
+		time: task.time
+			? {
+					...task.time,
+					deadline: task.time.deadline ? new Date(task.time.deadline) : undefined,
+				}
+			: undefined,
+	};
+}
+
+function cloneProjectForUndo(project: Project): Project {
+	return {
+		...project,
+		deadline: project.deadline ? new Date(project.deadline) : null,
+		createdAt: project.createdAt ? new Date(project.createdAt) : undefined,
+		projectTime: project.projectTime ? { ...project.projectTime } : undefined,
+		tasks: {
+			pending: project.tasks.pending.map(cloneTaskForUndo),
+			done: project.tasks.done.map(cloneTaskForUndo),
+		},
+	};
+}
 
 const initialProjects: Project[] = [
 	{
@@ -974,28 +1012,52 @@ export default function App() {
 			return;
 		}
 
-		setProjects((prev) => prev.filter((_, i) => i !== idx));
-		logEventSync('project_delete', { index: idx, name: projectToDelete.name });
-
-		if (selectedProjectIdx === idx) {
-			setSelectedProjectIdx(0);
-		} else if (selectedProjectIdx > idx) {
-			setSelectedProjectIdx(selectedProjectIdx - 1);
+		let selectedTaskId: string | null = null;
+		let selectedTaskName: string | null = null;
+		let wasSelectedForTimer = false;
+		try {
+			selectedTaskId = window.localStorage.getItem(SELECTED_TASK_ID_KEY);
+			selectedTaskName = window.localStorage.getItem(SELECTED_TASK_NAME_KEY);
+			if (selectedTaskId) {
+				const projectTaskIds = new Set(
+					[...projectToDelete.tasks.pending, ...projectToDelete.tasks.done]
+						.map((task) => task.id)
+						.filter(Boolean),
+				);
+				wasSelectedForTimer = projectTaskIds.has(selectedTaskId);
+			}
+		} catch {
+			/* ignore */
 		}
+
+		const snapshot: DeletedProjectUndoSnapshot = {
+			userId: userId ?? '',
+			idx,
+			project: cloneProjectForUndo(projectToDelete),
+			previousSelectedProjectIdx: selectedProjectIdx,
+			wasSelectedForTimer,
+			selectedTaskId: wasSelectedForTimer ? selectedTaskId : null,
+			selectedTaskName: wasSelectedForTimer ? selectedTaskName : null,
+		};
 
 		closeDeleteProjectModal();
 
-		if (projectToDelete.id && userId) {
-			void (async () => {
-				await supabase
-					.from('projects')
-					.delete()
-					.eq('id', projectToDelete.id)
-					.eq('user_id', userId);
-				notifyTasksUpdated();
-				notifyRemindersUpdated();
-			})();
-		}
+		void stageProjectDeleteSnapshot(snapshot, () => {
+			setProjects((prev) => prev.filter((_, i) => i !== idx));
+			if (selectedProjectIdx === idx) {
+				setSelectedProjectIdx(Math.max(0, idx - 1));
+			} else if (selectedProjectIdx > idx) {
+				setSelectedProjectIdx(selectedProjectIdx - 1);
+			}
+			if (wasSelectedForTimer) {
+				try {
+					persistSelectedTimerTask(null, null);
+				} catch {
+					/* ignore */
+				}
+			}
+			logEventSync('project_delete', { index: idx, name: projectToDelete.name });
+		});
 	};
 
 	// Add new task to selected project
@@ -1607,6 +1669,43 @@ export default function App() {
 			}),
 		);
 	}, []);
+
+	const restoreProjectInState = React.useCallback((snapshot: DeletedProjectUndoSnapshot) => {
+		setProjects((prev) => {
+			const next = [...prev];
+			const insertAt = Math.min(snapshot.idx, next.length);
+			next.splice(insertAt, 0, snapshot.project);
+			return next;
+		});
+		setSelectedProjectIdx(snapshot.previousSelectedProjectIdx);
+	}, []);
+
+	const {
+		open: showDeleteProjectUndoToast,
+		stage: stageProjectDeleteSnapshot,
+		revert: handleRevertProjectDelete,
+		handleClose: handleDeleteProjectToastClose,
+	} = useTaskDeleteUndo<DeletedProjectUndoSnapshot>({
+		onCommit: async (snapshot) => {
+			if (!snapshot.userId || !snapshot.project.id) return;
+			await commitProjectDeleteToServer(snapshot.userId, snapshot.project.id);
+		},
+		onRevert: (snapshot) => {
+			restoreProjectInState(snapshot);
+			if (snapshot.wasSelectedForTimer && snapshot.selectedTaskId) {
+				try {
+					persistSelectedTimerTask(
+						snapshot.selectedTaskId,
+						snapshot.selectedTaskName,
+					);
+				} catch {
+					/* ignore */
+				}
+			}
+			notifyTasksUpdated();
+			notifyRemindersUpdated();
+		},
+	});
 
 	const {
 		open: showDeleteTaskUndoToast,
@@ -2769,11 +2868,11 @@ export default function App() {
 												<strong style={{ color: 'var(--krona-text)' }}>
 													{projects[projectPendingDeleteIdx].name}
 												</strong>{' '}
-												and all of its tasks will be permanently deleted. This
-												action cannot be reverted.
+												and all of its tasks will be removed. You can revert
+												from the toast for a few seconds after deleting.
 											</>
 										) : (
-											'This project and all of its tasks will be permanently deleted. This action cannot be reverted.'
+											'This project and all of its tasks will be removed. You can revert from the toast for a few seconds after deleting.'
 										)}
 									</Typography>
 									<Box sx={{ display: 'flex', gap: 1 }}>
@@ -3298,10 +3397,22 @@ export default function App() {
 				</Snackbar>
 
 				<TaskDeleteUndoToast
+					open={showDeleteProjectUndoToast}
+					onClose={handleDeleteProjectToastClose}
+					onRevert={handleRevertProjectDelete}
+					message="Project deleted"
+					bottomOffset={
+						showAssignedTimeUndoToast || showDeleteTaskUndoToast ? 88 : 24
+					}
+				/>
+
+				<TaskDeleteUndoToast
 					open={showDeleteTaskUndoToast}
 					onClose={handleDeleteTaskToastClose}
 					onRevert={handleRevertTaskDelete}
-					bottomOffset={showAssignedTimeUndoToast ? 88 : 24}
+					bottomOffset={
+						showAssignedTimeUndoToast || showDeleteProjectUndoToast ? 88 : 24
+					}
 				/>
 			</Box>
 		</CssVarsProvider>

@@ -32,8 +32,12 @@ import {
 	emptyMetricsForPeriod,
 	fetchPerformanceCoreMetrics,
 	fetchPerformanceExtendedMetrics,
+	invalidatePerformanceCache,
+	isPerformanceCacheFresh,
 	mergePerformanceMetrics,
 	resolvePerformanceUserId,
+	snapshotPerformanceCache,
+	writePerformanceCache,
 	type PerformanceChartDay,
 	type PerformanceMetrics,
 	type PerformancePeriodKey,
@@ -333,25 +337,46 @@ export default function App() {
 	const [loadingPeriods, setLoadingPeriods] = React.useState<Set<PeriodKey>>(
 		() => new Set(),
 	);
+	const [cacheReady, setCacheReady] = React.useState(false);
 
 	const metricsCacheRef = React.useRef(metricsCache);
 	const selectedPeriodRef = React.useRef(selectedPeriod);
+	const userIdRef = React.useRef<string | null>(null);
 	const loadIdRef = React.useRef<Partial<Record<PeriodKey, number>>>({});
 	const inFlightRef = React.useRef<Partial<Record<PeriodKey, boolean>>>({});
 	const pendingForceReloadRef = React.useRef<Partial<Record<PeriodKey, boolean>>>(
 		{},
 	);
 	const last7DaysRef = React.useRef<PomodoroDaySnapshot[]>([]);
+	const vacationActiveRef = React.useRef(vacationActive);
 
 	React.useLayoutEffect(() => {
 		metricsCacheRef.current = metricsCache;
 		selectedPeriodRef.current = selectedPeriod;
+		vacationActiveRef.current = vacationActive;
 		last7DaysRef.current = last7Days.map((day) => ({
 			key: day.key,
 			work: day.work,
 			rest: day.rest,
 		}));
-	}, [metricsCache, selectedPeriod, last7Days]);
+	}, [metricsCache, selectedPeriod, last7Days, vacationActive]);
+
+	const isPeriodCacheFresh = React.useCallback((period: PeriodKey) => {
+		return isPerformanceCacheFresh(period, userIdRef.current);
+	}, []);
+
+	const persistPeriodMetrics = React.useCallback(
+		(period: PeriodKey, metrics: PerformanceMetrics, userId?: string | null) => {
+			if (metrics.extendedReady && userId) {
+				writePerformanceCache(period, metrics, userId);
+			}
+			setMetricsCache((prev) => ({
+				...prev,
+				[period]: metrics,
+			}));
+		},
+		[],
+	);
 
 	const periods = PERIOD_TABS;
 
@@ -374,9 +399,12 @@ export default function App() {
 	}, []);
 
 	const loadPeriod = React.useCallback(
-		async (period: PeriodKey, options?: { force?: boolean }) => {
-			const cached = metricsCacheRef.current[period];
-			if (!options?.force && cached?.extendedReady) return;
+		async (
+			period: PeriodKey,
+			options?: { force?: boolean; background?: boolean },
+		) => {
+			const background = options?.background === true;
+			if (!options?.force && isPeriodCacheFresh(period)) return;
 			if (inFlightRef.current[period]) {
 				if (options?.force) {
 					pendingForceReloadRef.current[period] = true;
@@ -384,11 +412,9 @@ export default function App() {
 				return;
 			}
 
-			if (isVacationModeActive() || vacationActive) {
-				setMetricsCache((prev) => ({
-					...prev,
-					[period]: emptyMetricsForPeriod(period),
-				}));
+			if (isVacationModeActive() || vacationActiveRef.current) {
+				const empty = emptyMetricsForPeriod(period);
+				persistPeriodMetrics(period, empty);
 				return;
 			}
 
@@ -396,8 +422,10 @@ export default function App() {
 			const loadId = (loadIdRef.current[period] ?? 0) + 1;
 			loadIdRef.current[period] = loadId;
 
-			const paintedInstant = !options?.force && paintWeekFromPomodoro(period);
-			if (!paintedInstant) {
+			const hasVisibleData = Boolean(metricsCacheRef.current[period]);
+			const paintedInstant =
+				!options?.force && !background && paintWeekFromPomodoro(period);
+			if (!paintedInstant && !background && !hasVisibleData) {
 				setLoadingPeriods((prev) => {
 					const next = new Set(prev);
 					next.add(period);
@@ -409,10 +437,7 @@ export default function App() {
 				const userId = await resolvePerformanceUserId();
 				if (!userId) {
 					if (loadId !== loadIdRef.current[period]) return;
-					setMetricsCache((prev) => ({
-						...prev,
-						[period]: emptyMetricsForPeriod(period),
-					}));
+					persistPeriodMetrics(period, emptyMetricsForPeriod(period));
 					return;
 				}
 
@@ -423,35 +448,20 @@ export default function App() {
 				});
 				if (loadId !== loadIdRef.current[period]) return;
 
-				setMetricsCache((prev) => ({
-					...prev,
-					[period]: mergePerformanceMetrics(core, {
-						tasksFinished: prev[period]?.tasksFinished ?? 0,
-						bestFocusPeriod: prev[period]?.bestFocusPeriod ?? '--',
-						taskBreakdown: null,
-						extendedReady: false,
-					}),
-				}));
-				setLoadingPeriods((prev) => {
-					const next = new Set(prev);
-					next.delete(period);
-					return next;
-				});
-
 				const extended = await fetchPerformanceExtendedMetrics(period, userId);
 				if (loadId !== loadIdRef.current[period]) return;
 
-				setMetricsCache((prev) => ({
-					...prev,
-					[period]: mergePerformanceMetrics(prev[period] ?? core, extended),
-				}));
+				persistPeriodMetrics(
+					period,
+					mergePerformanceMetrics(core, extended),
+					userId,
+				);
 			} catch (error) {
 				console.warn('[performance] loadPeriod failed:', period, error);
 				if (loadId !== loadIdRef.current[period]) return;
-				setMetricsCache((prev) => ({
-					...prev,
-					[period]: emptyMetricsForPeriod(period),
-				}));
+				if (!background || !metricsCacheRef.current[period]) {
+					persistPeriodMetrics(period, emptyMetricsForPeriod(period));
+				}
 			} finally {
 				inFlightRef.current[period] = false;
 				setLoadingPeriods((prev) => {
@@ -461,31 +471,45 @@ export default function App() {
 				});
 				if (pendingForceReloadRef.current[period]) {
 					pendingForceReloadRef.current[period] = false;
-					void loadPeriod(period, { force: true });
+					void loadPeriod(period, { force: true, background: true });
 				}
 			}
 		},
-		[vacationActive, paintWeekFromPomodoro],
+		[isPeriodCacheFresh, paintWeekFromPomodoro, persistPeriodMetrics],
 	);
 
 	React.useEffect(() => {
-		void loadPeriod('week');
-	}, [loadPeriod]);
+		let cancelled = false;
+		void (async () => {
+			const userId = await resolvePerformanceUserId();
+			if (cancelled) return;
+			userIdRef.current = userId;
+			const snapshot = snapshotPerformanceCache(userId);
+			if (Object.keys(snapshot).length > 0) {
+				setMetricsCache(snapshot);
+			}
+			setCacheReady(true);
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	React.useEffect(() => {
-		if (selectedPeriod === 'week') return;
+		if (!cacheReady) return;
+		void loadPeriod('week');
+	}, [cacheReady, loadPeriod]);
+
+	React.useEffect(() => {
+		if (!cacheReady || selectedPeriod === 'week') return;
 		void loadPeriod(selectedPeriod);
-	}, [selectedPeriod, loadPeriod]);
+	}, [cacheReady, selectedPeriod, loadPeriod]);
 
 	React.useEffect(() => {
 		const refreshSelectedPeriod = () => {
 			const period = selectedPeriodRef.current;
-			setMetricsCache((prev) => {
-				const next = { ...prev };
-				delete next[period];
-				return next;
-			});
-			void loadPeriod(period, { force: true });
+			invalidatePerformanceCache(period);
+			void loadPeriod(period, { force: true, background: true });
 		};
 
 		window.addEventListener('krona:sessions-updated', refreshSelectedPeriod);
@@ -494,7 +518,7 @@ export default function App() {
 			window.removeEventListener('krona:sessions-updated', refreshSelectedPeriod);
 			window.removeEventListener('krona:tasks-updated', refreshSelectedPeriod);
 		};
-	}, [loadPeriod]);
+	}, [isPeriodCacheFresh, loadPeriod]);
 
 	const metrics = metricsCache[selectedPeriod] ?? null;
 	const chartLoading = loadingPeriods.has(selectedPeriod) && metrics === null;

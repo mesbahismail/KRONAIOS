@@ -43,6 +43,97 @@ export type PomodoroDaySnapshot = {
 	rest: number;
 };
 
+/** Minimum interval before performance metrics refetch (event-driven or revisit). */
+export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
+
+type PerformanceCacheEntry = {
+	userId: string;
+	metrics: PerformanceMetrics;
+	fetchedAt: number;
+};
+
+const performanceMetricsCache = new Map<PerformancePeriodKey, PerformanceCacheEntry>();
+let performanceCacheUserId: string | null = null;
+let performanceDataDirty = false;
+
+function markPerformanceDataDirty(): void {
+	performanceDataDirty = true;
+}
+
+if (typeof window !== 'undefined') {
+	window.addEventListener('krona:sessions-updated', markPerformanceDataDirty);
+	window.addEventListener('krona:tasks-updated', markPerformanceDataDirty);
+}
+
+export function isPerformanceDataDirty(): boolean {
+	return performanceDataDirty;
+}
+
+function clearPerformanceCacheForUserChange(userId: string): void {
+	if (performanceCacheUserId && performanceCacheUserId !== userId) {
+		performanceMetricsCache.clear();
+	}
+	performanceCacheUserId = userId;
+}
+
+function isCacheEntryFresh(entry: PerformanceCacheEntry): boolean {
+	return (
+		Date.now() - entry.fetchedAt < PERFORMANCE_DATA_STALE_MS &&
+		entry.metrics.extendedReady
+	);
+}
+
+export function readPerformanceCache(
+	period: PerformancePeriodKey,
+	userId?: string | null,
+): PerformanceMetrics | null {
+	const entry = performanceMetricsCache.get(period);
+	if (!entry || !userId || entry.userId !== userId) return null;
+	if (!isCacheEntryFresh(entry)) return null;
+	return entry.metrics;
+}
+
+export function isPerformanceCacheFresh(
+	period: PerformancePeriodKey,
+	userId?: string | null,
+): boolean {
+	if (performanceDataDirty) return false;
+	return readPerformanceCache(period, userId) !== null;
+}
+
+export function writePerformanceCache(
+	period: PerformancePeriodKey,
+	metrics: PerformanceMetrics,
+	userId: string,
+): void {
+	clearPerformanceCacheForUserChange(userId);
+	performanceMetricsCache.set(period, { userId, metrics, fetchedAt: Date.now() });
+	performanceDataDirty = false;
+}
+
+export function snapshotPerformanceCache(
+	userId?: string | null,
+): Partial<Record<PerformancePeriodKey, PerformanceMetrics>> {
+	if (!userId || performanceDataDirty) return {};
+	const snapshot: Partial<Record<PerformancePeriodKey, PerformanceMetrics>> = {};
+	for (const [period, entry] of performanceMetricsCache) {
+		if (entry.userId === userId && isCacheEntryFresh(entry)) {
+			snapshot[period] = entry.metrics;
+		}
+	}
+	return snapshot;
+}
+
+export function invalidatePerformanceCache(period?: PerformancePeriodKey): void {
+	if (period) {
+		performanceMetricsCache.delete(period);
+		return;
+	}
+	performanceMetricsCache.clear();
+	performanceCacheUserId = null;
+	performanceDataDirty = true;
+}
+
 const MAX_TRACKED_SECONDS_PER_DAY = 24 * 60 * 60;
 
 let cachedUserId: { id: string | null; at: number } | null = null;

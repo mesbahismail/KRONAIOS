@@ -20,6 +20,10 @@ export const DAILY_CHALLENGE_DESCRIPTION =
 	'Complete your daily quests and earn the rewards you\u2019ve worked for. Small wins today create bigger achievements tomorrow.';
 
 export const MAX_DAILY_CHALLENGES = 3;
+export const MAX_FOCUS_CHALLENGES_PER_DAY = 1;
+
+export const FOCUS_CHALLENGE_LIMIT_ERROR =
+	'You can only have one work time goal per day.';
 
 export type ChallengeType = 'tasks' | 'focus_minutes';
 export type ChallengeStatus = 'active' | 'completed' | 'archived';
@@ -122,9 +126,38 @@ export function getTodayChallenges(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): DailyChallenge[] {
-	return challenges
+	const sorted = challenges
 		.filter((c) => c.challenge_date === dateKey)
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+	let focusIncluded = false;
+	return sorted.filter((challenge) => {
+		if (challenge.challenge_type !== 'focus_minutes') return true;
+		if (focusIncluded) return false;
+		focusIncluded = true;
+		return true;
+	});
+}
+
+export function isFocusTimeChallenge(challenge: DailyChallenge): boolean {
+	return challenge.challenge_type === 'focus_minutes';
+}
+
+export function getTodayFocusChallenges(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): DailyChallenge[] {
+	return getTodayChallenges(challenges, dateKey).filter(isFocusTimeChallenge);
+}
+
+export function hasFocusChallengeToday(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+	excludeId?: string,
+): boolean {
+	return getTodayFocusChallenges(challenges, dateKey).some(
+		(challenge) => challenge.status !== 'archived' && challenge.id !== excludeId,
+	);
 }
 
 export function challengeTypeLabel(type: ChallengeType, repeatDaily = false): string {
@@ -290,6 +323,17 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 	}
 
 	const dateKey = todayDateKey();
+	const { data: existingFocusToday } = await supabase
+		.from('daily_challenges')
+		.select('id')
+		.eq('user_id', userId)
+		.eq('challenge_date', dateKey)
+		.eq('challenge_type', 'focus_minutes')
+		.neq('status', 'archived')
+		.limit(1);
+
+	if ((existingFocusToday?.length ?? 0) > 0) return;
+
 	const { data: existingToday } = await supabase
 		.from('daily_challenges')
 		.select('id')
@@ -372,6 +416,26 @@ export async function createDailyChallenge(
 			};
 		}
 
+		if (input.challenge_type === 'focus_minutes') {
+			const { data: existingFocus, error: focusError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', user.id)
+				.eq('challenge_date', challengeDate)
+				.eq('challenge_type', 'focus_minutes')
+				.neq('status', 'archived')
+				.limit(1);
+
+			if (focusError) {
+				console.warn('[challenges] focus lookup failed', focusError.message);
+				return { ok: false, error: challengeSaveErrorMessage(focusError) };
+			}
+
+			if ((existingFocus?.length ?? 0) > 0) {
+				return { ok: false, error: FOCUS_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
 		const inheritedGift = existing?.[0]?.gift_key;
 		const giftKey =
 			input.gift_key ||
@@ -433,6 +497,39 @@ export async function updateDailyChallenge(
 	patch: Partial<ChallengeInput> & { status?: ChallengeStatus },
 ): Promise<ChallengeSaveResult> {
 	try {
+		const { data: current, error: currentError } = await supabase
+			.from('daily_challenges')
+			.select('*')
+			.eq('id', id)
+			.maybeSingle();
+
+		if (currentError || !current) {
+			return { ok: false, error: 'Could not find this goal to update.' };
+		}
+
+		const nextType = (patch.challenge_type ?? current.challenge_type) as ChallengeType;
+		const nextDate = patch.challenge_date ?? String(current.challenge_date);
+
+		if (nextType === 'focus_minutes') {
+			const { data: existingFocus, error: focusError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', current.user_id)
+				.eq('challenge_date', nextDate)
+				.eq('challenge_type', 'focus_minutes')
+				.neq('status', 'archived')
+				.neq('id', id)
+				.limit(1);
+
+			if (focusError) {
+				return { ok: false, error: challengeSaveErrorMessage(focusError) };
+			}
+
+			if ((existingFocus?.length ?? 0) > 0) {
+				return { ok: false, error: FOCUS_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
 		const updates: Record<string, unknown> = {};
 		if (patch.challenge_type !== undefined) updates.challenge_type = patch.challenge_type;
 		if (patch.target_value !== undefined) {
