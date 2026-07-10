@@ -17,14 +17,14 @@ const SCREEN_SIZE = { width: 3024, height: 1508 } as const;
 function AppScreenMockup({
 	src,
 	alt,
-	priority = false,
+	eager = false,
 	frameClassName = '',
 	imageClassName = 'h-auto w-full object-cover object-top',
 	sizes = '(max-width: 1024px) 100vw, 50vw',
 }: {
 	src: string;
 	alt: string;
-	priority?: boolean;
+	eager?: boolean;
 	frameClassName?: string;
 	imageClassName?: string;
 	sizes?: string;
@@ -39,7 +39,8 @@ function AppScreenMockup({
 				alt={alt}
 				width={SCREEN_SIZE.width}
 				height={SCREEN_SIZE.height}
-				priority={priority}
+				loading={eager ? 'eager' : 'lazy'}
+				fetchPriority={eager ? 'high' : undefined}
 				className={imageClassName}
 				sizes={sizes}
 			/>
@@ -52,7 +53,7 @@ export function HeroDashboardMockup() {
 		<AppScreenMockup
 			src={APP_SCREENS.dashboard}
 			alt="Krona dashboard — tasks, timer, notes, and daily progress in one view"
-			priority
+			eager
 			frameClassName="krona-web-mockup--hero"
 			sizes="(max-width: 1024px) min(100vw, 1000px), 60vw"
 		/>
