@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
 import { Button } from '@/components/ui/button';
-import KronaDatePickerInput from '@/components/krona/KronaDatePickerInput';
+import SignupBirthDateFields from '@/components/auth-forms/SignupBirthDateFields';
 import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
@@ -122,12 +122,11 @@ export default function SignUp(props: SignUpProps) {
 						</Field>
 						<Field>
 							<FieldLabel>{'Birth Date'}</FieldLabel>
-							<KronaDatePickerInput
+							<SignupBirthDateFields
 								disabled={isCreating}
 								id="birth_date"
 								name="birth_date"
 								required
-								placeholder={kronaPlaceholders.auth.birthDate}
 								value={birthDate}
 								onChange={setBirthDate}
 							/>

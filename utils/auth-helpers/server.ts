@@ -7,6 +7,11 @@ import { getURL, getErrorRedirect, getStatusRedirect, formatAuthNetworkError } f
 import { getAuthCallbackURL } from '@/utils/auth-helpers/auth-url';
 import { getAuthTypes } from '@/utils/auth-helpers/settings';
 import { validateStrongPassword } from '@/lib/passwordPolicy';
+import { parseBirthDateInput } from '@/lib/profileBirthday';
+import {
+	ONBOARDING_PENDING_COOKIE,
+	ONBOARDING_PENDING_MAX_AGE_SEC,
+} from '@/lib/onboarding';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
 	const regex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
@@ -208,7 +213,8 @@ export async function signUpStep1(formData: FormData): Promise<{
 	if (!birthDate) {
 		return { type: 'error', message: 'Birth date is required.' };
 	}
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+	const normalizedBirthDate = parseBirthDateInput(birthDate);
+	if (!normalizedBirthDate) {
 		return { type: 'error', message: 'Birth date format is invalid.' };
 	}
 	const passwordError = validateStrongPassword(password);
@@ -229,7 +235,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 					full_name: fullName,
 					first_name: firstName,
 					last_name: lastName,
-					birth_date: birthDate,
+					birth_date: normalizedBirthDate,
 					working_days: [1, 2, 3, 4, 5],
 				},
 			},
@@ -253,9 +259,9 @@ export async function signUpStep1(formData: FormData): Promise<{
 		}
 
 		if (data.session) {
-			cookieStore.set('krona_pending_onboarding', '1', {
+			cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
 				path: '/',
-				maxAge: 60 * 60 * 24,
+				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 				sameSite: 'lax',
 			});
 			return {
@@ -280,6 +286,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 
 		if (data.user) {
 			cookieStore.set('signupEmail', email, { path: '/' });
+			cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
+				path: '/',
+				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
+				sameSite: 'lax',
+			});
 			return {
 				message:
 					'Please check your email for a confirmation link. After verifying, sign in to finish setup.',
@@ -499,12 +510,12 @@ export async function updatePassword(
 export async function resendVerificationEmail(
 	formData: FormData,
 ): Promise<{ message: string; type: string }> {
-	const callbackURL = getURL('/auth/password_signin');
+	const callbackURL = await getAuthCallbackURL();
 
 	const email = String(formData.get('email')).trim();
 
 	if (!isValidEmail(email)) {
-		throw new Error('Invalid email address.');
+		return { message: 'Invalid email address.', type: 'error' };
 	}
 
 	const supabase = await createClient();
@@ -518,21 +529,24 @@ export async function resendVerificationEmail(
 			},
 		});
 		if (error) {
-			throw new Error(
-				'Verification email could not be resent. please try again.',
-			);
-		} else {
+			const mapped = formatAuthNetworkError(error.message);
 			return {
-				message: 'Verification email resent successfully',
-				type: 'success',
+				message: mapped || 'Verification email could not be resent. Please try again.',
+				type: 'error',
 			};
 		}
+		return {
+			message: 'Verification email resent successfully.',
+			type: 'success',
+		};
 	} catch (error) {
 		if (error instanceof Error) {
-			return { message: error.message, type: 'error' };
-		} else {
-			return { message: 'An unknown error occurred', type: 'error' };
+			return {
+				message: formatAuthNetworkError(error.message),
+				type: 'error',
+			};
 		}
+		return { message: 'An unknown error occurred', type: 'error' };
 	}
 }
 

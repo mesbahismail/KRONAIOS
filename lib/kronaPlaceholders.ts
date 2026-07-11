@@ -12,7 +12,7 @@ export const kronaPlaceholders = {
 		passwordMask: '••••••••',
 		firstName: 'Jon',
 		lastName: 'Doe',
-		birthDate: 'Select birth date',
+		birthDate: 'DD/MM/YYYY',
 	},
 	account: {
 		fullName: 'Your full name',

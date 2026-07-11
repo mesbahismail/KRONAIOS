@@ -1,7 +1,12 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import {
+	ONBOARDING_PENDING_COOKIE,
+	ONBOARDING_PENDING_MAX_AGE_SEC,
+} from '@/lib/onboarding';
 import { parseBirthDateInput } from '@/lib/profileBirthday';
 import { createClient } from '@/utils/supabase/server';
 
@@ -80,5 +85,13 @@ export async function completeProfileAction(
 	revalidatePath('/complete-profile');
 	revalidatePath('/subscribe');
 
-	redirect('/');
+	// New accounts finish profile then land on home — show get-started guide once.
+	const cookieStore = await cookies();
+	cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
+		path: '/',
+		maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
+		sameSite: 'lax',
+	});
+
+	redirect('/?onboarding=1');
 }

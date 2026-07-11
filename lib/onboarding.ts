@@ -2,69 +2,46 @@ export const ONBOARDING_DONE_KEY = 'krona-onboarding-done';
 export const ONBOARDING_PENDING_COOKIE = 'krona_pending_onboarding';
 export const ONBOARDING_QUERY_PARAM = 'onboarding';
 
+/** Cookie lifetime for pending get-started guide (7 days). */
+export const ONBOARDING_PENDING_MAX_AGE_SEC = 60 * 60 * 24 * 7;
+
+export type OnboardingStepIcon =
+	| 'sparkles'
+	| 'folderKanban'
+	| 'timer'
+	| 'trendingUp';
+
 export type OnboardingStep = {
 	id: string;
-	/** `data-tour` attribute value; omit for centered welcome step */
-	target?: string;
 	title: string;
 	body: string;
-	placement?: 'top' | 'bottom' | 'left' | 'right' | 'center';
+	icon: OnboardingStepIcon;
 };
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
 	{
 		id: 'welcome',
+		icon: 'sparkles',
 		title: 'Welcome to Krona',
-		body: 'Your workspace for focus, tasks, notes, and routines. This short tour shows you where everything lives.',
-		placement: 'center',
+		body: 'Your all-in-one productivity workspace for organizing work, staying focused, and getting more done.',
 	},
 	{
-		id: 'header',
-		target: 'dashboard-header',
-		title: 'Timer at a glance',
-		body: 'Start Pomodoro sessions from the header. Switch work, short break, or long break without leaving the dashboard.',
-		placement: 'bottom',
+		id: 'organize',
+		icon: 'folderKanban',
+		title: 'Organize Your Work',
+		body: 'Create projects, add tasks, and plan your work with deadlines and reminders.',
 	},
 	{
-		id: 'account',
-		target: 'dashboard-account',
-		title: 'Navigate the app',
-		body: 'Open your profile menu to reach Projects, Settings, Help, and your account.',
-		placement: 'bottom',
+		id: 'focus',
+		icon: 'timer',
+		title: 'Stay Focused',
+		body: 'Track every work session with the built-in Pomodoro timer and make every hour count.',
 	},
 	{
-		id: 'tasks',
-		target: 'widget-tasks',
-		title: 'Tasks',
-		body: 'Search tasks, pick one to track with the timer, add new tasks, and edit from the menu on each row.',
-		placement: 'right',
-	},
-	{
-		id: 'timer',
-		target: 'widget-timer',
-		title: 'Focus timer',
-		body: 'Run Pomodoro cycles here. Your selected task time is logged automatically while you work.',
-		placement: 'left',
-	},
-	{
-		id: 'notes',
-		target: 'widget-notes',
-		title: 'Notes',
-		body: 'Capture quick thoughts and open the full notes editor for longer writing.',
-		placement: 'right',
-	},
-	{
-		id: 'insights',
-		target: 'widget-routine',
-		title: 'Routine & insights',
-		body: 'Check your daily routine, reminders, work hours, and performance summaries from these widgets.',
-		placement: 'left',
-	},
-	{
-		id: 'done',
-		title: 'You are all set',
-		body: 'Hover a widget and use the grip icon to rearrange your dashboard. You can replay this tour anytime from Help.',
-		placement: 'center',
+		id: 'habits',
+		icon: 'trendingUp',
+		title: 'Build Better Habits',
+		body: 'Use routines, daily challenges, notes, and productivity insights to stay consistent and improve over time.',
 	},
 ];
 

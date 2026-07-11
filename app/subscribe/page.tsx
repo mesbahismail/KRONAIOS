@@ -8,10 +8,6 @@ import {
 	getAccessBlockReason,
 	type AccessBlockReason,
 } from '@/lib/subscription';
-import {
-	isPremiumFeatureKey,
-	type PremiumFeatureKey,
-} from '@/lib/premiumFeatures';
 import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
@@ -109,11 +105,6 @@ export default async function SubscribePage({
 		].includes(reasonParam)
 			? reasonParam
 			: computedReason;
-
-	const featureParam = params.feature;
-	const feature =
-		featureParam && isPremiumFeatureKey(featureParam) ? featureParam : null;
-	void feature;
 
 	const copy = pageCopy();
 

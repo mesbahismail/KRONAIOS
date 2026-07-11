@@ -1,25 +1,43 @@
-/** Parse birth date from `<input type="date">` or common typed formats. */
+/** Parse birth date from ISO or typed DD/MM/YYYY (also `-` / `.` separators). */
 export function parseBirthDateInput(raw: string): string | null {
 	const trimmed = raw.trim();
-	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+	if (!trimmed) return null;
 
-	const us = trimmed.match(/^(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})$/);
-	if (us) {
-		const month = us[1].padStart(2, '0');
-		const day = us[2].padStart(2, '0');
-		const year = us[3];
-		return `${year}-${month}-${day}`;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return isValidYmdParts(trimmed) ? trimmed : null;
 	}
 
-	const eu = trimmed.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})$/);
+	// Prefer DD/MM/YYYY to match the birth-date UI.
+	const eu = trimmed.match(
+		/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})$/,
+	);
 	if (eu) {
-		const day = eu[1].padStart(2, '0');
-		const month = eu[2].padStart(2, '0');
-		const year = eu[3];
-		return `${year}-${month}-${day}`;
+		const day = Number(eu[1]);
+		const month = Number(eu[2]);
+		const year = Number(eu[3]);
+		if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year)) {
+			return null;
+		}
+		const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+		return isValidYmdParts(iso) ? iso : null;
 	}
 
 	return null;
+}
+
+function isValidYmdParts(iso: string): boolean {
+	const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+	if (!match) return false;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return (
+		date.getUTCFullYear() === year &&
+		date.getUTCMonth() === month - 1 &&
+		date.getUTCDate() === day
+	);
 }
 
 /** Normalize birthday from `personal.birthday` or auth `user_metadata.birth_date`. */
