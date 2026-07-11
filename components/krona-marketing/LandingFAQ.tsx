@@ -12,15 +12,11 @@ import { landingContainerClass } from './landingLayout';
 const FAQS = [
 	{
 		q: 'What is Krona?',
-		a: 'Krona is an all-in-one productivity workspace—tasks, projects, focus sessions, notes, deadlines, time tracking, invoices, and performance insights in one place.',
+		a: 'Krona is an all-in-one productivity workspace—tasks, projects, focus sessions, notes, deadlines, time tracking, and performance insights in one place.',
 	},
 	{
 		q: 'Who is Krona for?',
 		a: 'Freelancers, remote workers, designers, developers, solopreneurs, and indie creators who want clarity without juggling a dozen tools.',
-	},
-	{
-		q: 'Can I track invoices and earnings?',
-		a: 'Yes. Create and track invoices, see what is paid or outstanding, and keep deadlines and earnings visible alongside the rest of your workflow.',
 	},
 	{
 		q: 'Does Krona include a focus timer?',
@@ -32,7 +28,7 @@ const FAQS = [
 	},
 	{
 		q: 'Can I use Krona for client work?',
-		a: 'Absolutely. Organize client projects, time, invoices, and performance in one place built for professional workflows.',
+		a: 'Absolutely. Organize client projects, time, deadlines, and performance in one place built for professional workflows.',
 	},
 	{
 		q: 'How do trials, billing, and refunds work?',
@@ -46,7 +42,7 @@ export default function LandingFAQ() {
 			<div className={landingContainerClass}>
 				<div className="mx-auto max-w-2xl">
 				<h2 className="text-center text-3xl font-bold text-[var(--km-text)] sm:text-4xl">FAQs</h2>
-				<p className="mt-3 text-center text-[var(--km-text-muted)]">Everything you need to know</p>
+				<p className="mt-3 text-center krona-landing-body">Everything you need to know</p>
 				<Accordion type="single" collapsible className="mt-10 w-full space-y-2">
 					{FAQS.map((item, i) => (
 						<AccordionItem
@@ -57,7 +53,7 @@ export default function LandingFAQ() {
 							<AccordionTrigger className="text-left text-[var(--km-text)] hover:no-underline [&>svg]:text-[var(--km-text-muted)]">
 								{item.q}
 							</AccordionTrigger>
-							<AccordionContent className="text-[var(--km-text-muted)]">{item.a}</AccordionContent>
+							<AccordionContent className="krona-landing-body">{item.a}</AccordionContent>
 						</AccordionItem>
 					))}
 				</Accordion>

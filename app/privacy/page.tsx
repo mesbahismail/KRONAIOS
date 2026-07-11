@@ -36,7 +36,7 @@ export default function PrivacyPage() {
 								</li>
 								<li>
 									<strong>Workspace content:</strong> tasks, projects, notes,
-									reminders, routines, invoices, time-tracking data, performance
+									reminders, routines, time-tracking data, performance
 									metrics, and settings you create or store in Krona.
 								</li>
 								<li>
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
 					body: (
 						<ul>
 							<li>When you sign up, sign in, or update your profile.</li>
-							<li>When you use Krona features (timer, tasks, invoices, etc.).</li>
+							<li>When you use Krona features (timer, tasks, notes, etc.).</li>
 							<li>
 								Through third-party sign-in providers such as Google OAuth, according
 								to the permissions you approve.

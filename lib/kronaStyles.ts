@@ -149,28 +149,37 @@ export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => 
 	...kronaTaskRowActionButtonBaseSx,
 	...(prioritized
 		? {
-				...kronaTaskRowActionActiveNoBgSx,
 				color: '#F5C842',
 				'&:hover': {
 					color: '#F5C842',
-					bgcolor: 'transparent',
-					backgroundColor: 'transparent',
+					bgcolor: 'rgba(255, 255, 255, 0.08)',
 				},
 				'&:active': {
-					bgcolor: 'transparent',
-					backgroundColor: 'transparent',
+					bgcolor: 'rgba(255, 255, 255, 0.12)',
 				},
 				'&[aria-pressed="true"]': {
 					color: '#F5C842',
 					bgcolor: 'transparent',
 					backgroundColor: 'transparent',
 				},
+				'&[aria-pressed="true"]:hover': {
+					color: '#F5C842',
+					bgcolor: 'rgba(255, 255, 255, 0.08)',
+					backgroundColor: 'rgba(255, 255, 255, 0.08)',
+				},
+				'&[aria-pressed="true"]:active': {
+					bgcolor: 'rgba(255, 255, 255, 0.12)',
+					backgroundColor: 'rgba(255, 255, 255, 0.12)',
+				},
 			}
 		: {
 				color: 'rgba(255,255,255,0.36)',
 				'&:hover': {
-					color: 'rgba(255,255,255,0.72)',
+					color: '#fff',
 					bgcolor: 'rgba(255, 255, 255, 0.08)',
+				},
+				'&:active': {
+					bgcolor: 'rgba(255, 255, 255, 0.12)',
 				},
 			}),
 });
@@ -543,7 +552,7 @@ export const kronaSideListScrollSx: SxProps = {
 /** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
 export const kronaSettingsNavListSx: SxProps = {
 	'--ListItem-paddingY': '6px',
-	gap: { xs: 0.5, md: 1 },
+	gap: { xs: 0.625, md: 1.25 },
 	pl: { xs: 0, md: 2.5 },
 	pr: { xs: 0, md: 1 },
 	bgcolor: 'transparent',
@@ -553,6 +562,7 @@ export const kronaSettingsNavListSx: SxProps = {
 	display: { xs: 'flex', md: 'block' },
 	flexDirection: { xs: 'row', md: 'column' },
 	width: '100%',
+	alignItems: { xs: 'stretch', md: 'flex-start' },
 };
 
 /** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
@@ -763,26 +773,29 @@ export const kronaNavTimerTaskBadgeSx: SxProps = {
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	...kronaControlTextSx,
-	width: '100%',
+	width: { xs: '100%', md: 'fit-content' },
+	maxWidth: '100%',
 	borderRadius: '999px',
 	fontWeight: 600,
 	flexDirection: { xs: 'column', md: 'row' },
-	alignItems: { xs: 'center', md: 'flex-start' },
-	justifyContent: { xs: 'center', md: 'flex-start' },
-	textAlign: { xs: 'center', md: 'left' },
+	alignItems: 'center',
+	justifyContent: 'center',
+	textAlign: 'center',
 	py: { xs: 1, md: 1.5 },
 	px: { xs: 0.375, md: 2.5 },
-	pl: { xs: 0.375, md: 2.5 },
-	pr: { xs: 0.375, md: 2 },
-	gap: { xs: 0.375, md: 0 },
+	gap: { xs: 0.375, md: 0.75 },
 	fontSize: { xs: 10, md: 'var(--krona-control-font-size)' },
 	lineHeight: { xs: 1.15, md: 1.25 },
 	minHeight: { xs: 64, md: 'auto' },
 	'& .MuiListItemDecorator-root': {
-		minWidth: { xs: 'auto', md: 28 },
-		marginInlineEnd: { xs: 0, md: 0.75 },
+		minWidth: { xs: 'auto', md: 'auto' },
+		marginInlineEnd: 0,
+		display: 'inline-flex',
+		alignItems: 'center',
+		justifyContent: 'center',
 	},
 	'& .MuiListItemContent-root': {
+		flex: '0 0 auto',
 		whiteSpace: { xs: 'normal', md: 'nowrap' },
 		wordBreak: { xs: 'break-word', md: 'normal' },
 	},

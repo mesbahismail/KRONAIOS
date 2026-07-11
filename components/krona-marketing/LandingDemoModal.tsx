@@ -8,7 +8,8 @@ type LandingDemoModalProps = {
 	onClose: () => void;
 };
 
-const DEMO_VIDEO_ID = 'hQCkccXlF9w';
+/** https://youtu.be/eNjpYZUnMOc */
+const PROMO_VIDEO_ID = 'eNjpYZUnMOc';
 
 export default function LandingDemoModal({ open, onClose }: LandingDemoModalProps) {
 	React.useEffect(() => {
@@ -28,33 +29,33 @@ export default function LandingDemoModal({ open, onClose }: LandingDemoModalProp
 
 	return (
 		<div
-			className="fixed inset-0 z-[2000] flex items-center justify-center"
+			className="fixed inset-0 z-[2000] flex items-center justify-center p-4 sm:p-6"
 			role="dialog"
 			aria-modal="true"
-			aria-label="Krona demo video"
+			aria-label="Krona promo video"
 		>
 			<button
 				type="button"
-				className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-				aria-label="Close demo"
+				className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+				aria-label="Close promo"
 				onClick={onClose}
 			/>
 			<button
 				type="button"
 				onClick={onClose}
 				aria-label="Close"
-				className="fixed right-4 top-4 z-[2001] rounded-full p-2 text-white/48 transition hover:bg-white/8 hover:text-white/80"
+				className="fixed right-4 top-4 z-[2001] rounded-full p-3 text-white/70 transition hover:bg-white/10 hover:text-white sm:right-6 sm:top-6 sm:p-3.5"
 			>
-				<X size={20} />
+				<X size={24} strokeWidth={2.25} />
 			</button>
-			<div className="relative z-10 w-full max-w-4xl">
-				<div className="aspect-video w-full overflow-hidden">
+			<div className="relative z-10 w-full max-w-4xl overflow-hidden rounded-xl shadow-2xl">
+				<div className="aspect-video w-full overflow-hidden bg-black">
 					<iframe
-						title="Krona demo"
-						src={`https://www.youtube.com/embed/${DEMO_VIDEO_ID}?autoplay=1`}
+						title="Krona promo"
+						src={`https://www.youtube.com/embed/${PROMO_VIDEO_ID}?autoplay=1`}
 						allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
 						allowFullScreen
-						className="h-full w-full"
+						className="h-full w-full border-0"
 					/>
 				</div>
 			</div>

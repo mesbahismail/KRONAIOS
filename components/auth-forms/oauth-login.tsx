@@ -53,7 +53,7 @@ export default function OauthSignIn({ view }: { view: string }) {
 							className="w-full"
 							disabled={isSubmitting}
 							type="submit"
-							variant="outline"
+							variant="kronaSecondary"
 						>
 							{provider.icon}
 							{`${view === 'signup' ? 'Sign up' : 'Sign in'} with ${

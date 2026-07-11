@@ -3,11 +3,14 @@
 import * as React from 'react';
 import { notifyVacationModeUpdated } from '@/lib/kronaDataEvents';
 import { localDateKey } from '@/lib/localDate';
+import { showKronaError } from '@/lib/kronaToast';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	buildVacationSettingsForToggle,
+	isVacationModeActive,
 	markTodayVacationIfActive,
 	normalizeVacationSettings,
+	readVacationDays,
 	syncVacationModeCache,
 } from '@/lib/vacationMode';
 import {
@@ -35,10 +38,20 @@ export function useVacationMode(): VacationModeState {
 }
 
 export function VacationModeProvider({ children }: { children: React.ReactNode }) {
-	const [active, setActiveState] = React.useState(false);
-	const [days, setDays] = React.useState<string[]>([]);
+	const [active, setActiveState] = React.useState(() => isVacationModeActive());
+	const [days, setDays] = React.useState<string[]>(() => readVacationDays());
 	const [loading, setLoading] = React.useState(true);
 	const userIdRef = React.useRef<string | null>(null);
+	const activeRef = React.useRef(active);
+	const daysRef = React.useRef(days);
+	const savingRef = React.useRef(false);
+
+	React.useEffect(() => {
+		activeRef.current = active;
+	}, [active]);
+	React.useEffect(() => {
+		daysRef.current = days;
+	}, [days]);
 
 	const applyVacation = React.useCallback((vacation: VacationSettings) => {
 		setActiveState(vacation.active);
@@ -46,34 +59,45 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 		syncVacationModeCache(vacation.active, vacation.days);
 	}, []);
 
+	const resolveUserId = React.useCallback(async (): Promise<string | null> => {
+		if (userIdRef.current) return userIdRef.current;
+		const {
+			data: { user },
+		} = await supabase.auth.getUser();
+		if (!user) return null;
+		userIdRef.current = user.id;
+		return user.id;
+	}, []);
+
 	const hydrate = React.useCallback(async () => {
 		try {
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
-			if (!user) {
+			const userId = await resolveUserId();
+			if (!userId) {
 				userIdRef.current = null;
 				applyVacation(normalizeVacationSettings(null));
 				return;
 			}
-			userIdRef.current = user.id;
 
-			const settings = await loadUserAppSettings(user.id);
+			const settings = await loadUserAppSettings(userId);
 			let vacation = normalizeVacationSettings(settings.vacation);
 			if (vacation.active) {
 				const withToday = markTodayVacationIfActive(vacation);
 				if (withToday.days.length !== vacation.days.length) {
 					vacation = withToday;
-					await saveUserAppSettings(user.id, { vacation }, user.email);
+					await saveUserAppSettings(userId, { vacation });
 				}
 			}
+			// Don't clobber an in-flight toggle.
+			if (savingRef.current) return;
 			applyVacation(vacation);
 		} catch {
-			applyVacation(normalizeVacationSettings(null));
+			if (!savingRef.current) {
+				applyVacation(normalizeVacationSettings(null));
+			}
 		} finally {
 			setLoading(false);
 		}
-	}, [applyVacation]);
+	}, [applyVacation, resolveUserId]);
 
 	React.useEffect(() => {
 		void hydrate();
@@ -81,6 +105,7 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 
 	React.useEffect(() => {
 		const onRefresh = () => {
+			if (savingRef.current) return;
 			void hydrate();
 		};
 		window.addEventListener('krona:vacation-updated', onRefresh);
@@ -91,38 +116,68 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 		if (!active) return;
 		const tick = () => {
 			const today = localDateKey();
-			if (days.includes(today)) return;
+			if (daysRef.current.includes(today)) return;
 			void (async () => {
-				const userId = userIdRef.current;
-				if (!userId) return;
+				const userId = await resolveUserId();
+				if (!userId || savingRef.current) return;
 				const settings = await loadUserAppSettings(userId);
 				const vacation = markTodayVacationIfActive(
 					normalizeVacationSettings(settings.vacation),
 				);
-				await saveUserAppSettings(userId, { vacation });
+				if (!vacation.active) return;
+				const saved = await saveUserAppSettings(userId, { vacation });
+				if (!saved) return;
 				applyVacation(vacation);
-				notifyVacationModeUpdated();
 			})();
 		};
 		tick();
 		const interval = window.setInterval(tick, 60_000);
 		return () => window.clearInterval(interval);
-	}, [active, days, applyVacation]);
+	}, [active, applyVacation, resolveUserId]);
 
 	const setActive = React.useCallback(
 		async (next: boolean) => {
-			const userId = userIdRef.current;
-			if (!userId) return;
-			const settings = await loadUserAppSettings(userId);
-			const vacation = buildVacationSettingsForToggle(
-				normalizeVacationSettings(settings.vacation),
-				next,
-			);
-			await saveUserAppSettings(userId, { vacation });
-			applyVacation(vacation);
-			notifyVacationModeUpdated();
+			if (savingRef.current) return;
+			savingRef.current = true;
+
+			const previous: VacationSettings = {
+				active: activeRef.current,
+				days: daysRef.current,
+			};
+
+			const optimistic = buildVacationSettingsForToggle(previous, next);
+			applyVacation(optimistic);
+
+			try {
+				const userId = await resolveUserId();
+				if (!userId) {
+					applyVacation(previous);
+					showKronaError('Could not update vacation mode. Please sign in again.');
+					return;
+				}
+
+				const settings = await loadUserAppSettings(userId);
+				const vacation = buildVacationSettingsForToggle(
+					normalizeVacationSettings(settings.vacation),
+					next,
+				);
+				const saved = await saveUserAppSettings(userId, { vacation });
+				if (!saved) {
+					applyVacation(previous);
+					showKronaError('Could not update vacation mode. Please try again.');
+					return;
+				}
+				applyVacation(vacation);
+				notifyVacationModeUpdated();
+			} catch {
+				applyVacation(previous);
+				showKronaError('Could not update vacation mode. Please try again.');
+			} finally {
+				savingRef.current = false;
+				setLoading(false);
+			}
 		},
-		[applyVacation],
+		[applyVacation, resolveUserId],
 	);
 
 	const value = React.useMemo(

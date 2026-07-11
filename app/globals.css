@@ -301,15 +301,23 @@ body {
 		background-color: transparent !important;
 		box-shadow: none !important;
 	}
-	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:hover,
+	/* Timer track keeps no hover chip when active; star matches ⋯ hover chip. */
 	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:hover,
-	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:active,
 	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:active,
-	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:focus-visible,
 	.krona-task-row-action.krona-task-timer-track[aria-pressed='true']:focus-visible {
 		background: transparent !important;
 		background-color: transparent !important;
 		box-shadow: none !important;
+	}
+	.krona-task-row-action.krona-task-priority-star:hover,
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:hover {
+		background: rgba(255, 255, 255, 0.08) !important;
+		background-color: rgba(255, 255, 255, 0.08) !important;
+	}
+	.krona-task-row-action.krona-task-priority-star:active,
+	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:active {
+		background: rgba(255, 255, 255, 0.12) !important;
+		background-color: rgba(255, 255, 255, 0.12) !important;
 	}
 	.krona-task-checkbox {
 		min-height: 26px !important;

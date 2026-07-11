@@ -161,8 +161,8 @@ const theme = extendTheme({
 					900: '#312e81',
 				},
 				text: {
-					primary: '#fff',
-					secondary: '#fff',
+					primary: 'var(--krona-text)',
+					secondary: 'var(--krona-text-muted)',
 				},
 			},
 		},

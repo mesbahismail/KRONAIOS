@@ -3,9 +3,10 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, CircleCheck, Star } from 'lucide-react';
+import { ArrowRight, CircleCheck, Play, Star } from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 import { HeroDashboardMockup } from './mockups';
+import LandingDemoModal from './LandingDemoModal';
 
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
@@ -16,6 +17,8 @@ const TRUST_ITEMS = [
 ] as const;
 
 export default function LandingHero() {
+	const [promoOpen, setPromoOpen] = React.useState(false);
+
 	return (
 		<section className="relative overflow-hidden">
 			<div
@@ -49,7 +52,7 @@ export default function LandingHero() {
 									/>
 								))}
 							</div>
-							<p className="text-sm text-[var(--km-text-muted)]">
+							<p className="text-sm text-[var(--krona-accent)]">
 								&ldquo;One tab instead of four—finally.&rdquo;
 							</p>
 						</div>
@@ -58,7 +61,7 @@ export default function LandingHero() {
 							Get more done everyday
 						</h1>
 
-						<p className="mt-4 max-w-xl text-[18px] font-semibold leading-relaxed text-white sm:text-[19px]">
+						<p className="mt-3 max-w-xl text-[calc(1.0625rem+2px)] font-semibold leading-[1.5] text-[var(--km-text)]">
 							Krona is a powerful tool that helps you organize your work, focus
 							better, and get more done.
 						</p>
@@ -79,7 +82,7 @@ export default function LandingHero() {
 						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.55, delay: 0.04, ease: motionEase }}
 					>
-						<p className="max-w-xl text-base leading-relaxed text-[var(--km-text-muted)] sm:text-[1.0625rem] lg:mt-3">
+						<p className="max-w-xl krona-landing-body">
 							Plan projects, manage tasks, capture notes, track work sessions,
 							monitor deadlines, and stay focused—without switching between multiple
 							apps.
@@ -93,6 +96,14 @@ export default function LandingHero() {
 								Start 7 Days Free Trial
 								<ArrowRight size={18} aria-hidden />
 							</Link>
+							<button
+								type="button"
+								onClick={() => setPromoOpen(true)}
+								className="krona-landing-btn krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
+							>
+								<Play size={18} aria-hidden className="fill-current opacity-80" />
+								Watch promo
+							</button>
 						</div>
 
 						<ul className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
@@ -113,6 +124,8 @@ export default function LandingHero() {
 					</motion.div>
 				</div>
 			</div>
+
+			<LandingDemoModal open={promoOpen} onClose={() => setPromoOpen(false)} />
 		</section>
 	);
 }

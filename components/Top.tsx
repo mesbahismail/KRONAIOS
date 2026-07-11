@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import NextLink from 'next/link';
 import {
 	Typography,
 	Sheet,
@@ -230,9 +231,12 @@ export default function Top({
 						}}
 					>
 						<Chip
+							component={NextLink}
+							href="/reminders"
 							variant="soft"
 							color="neutral"
 							startDecorator={<CalendarDays size={16} aria-hidden />}
+							aria-label={`Reminders — ${dateLabel || 'today'}`}
 							sx={{
 								...kronaDateChipSx,
 								background: 'none',
@@ -242,7 +246,12 @@ export default function Top({
 								fontFamily: 'Poppins, sans-serif',
 								fontSize: 16,
 								fontWeight: 600,
-								'&:hover': { background: 'none' },
+								textDecoration: 'none',
+								cursor: 'pointer',
+								'&:hover': {
+									background: 'rgba(255, 255, 255, 0.08)',
+									color: 'var(--krona-text)',
+								},
 								'& .MuiChip-label': {
 									pl: 0,
 									fontFamily: 'Poppins, sans-serif',

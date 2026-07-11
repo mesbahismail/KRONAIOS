@@ -3,8 +3,8 @@
 import { motion } from 'framer-motion';
 import {
 	Bell,
+	CalendarDays,
 	Clock,
-	FileText,
 	LineChart,
 	ListTodo,
 	StickyNote,
@@ -18,7 +18,7 @@ const ALL_IN_ONE_ITEMS = [
 	{ label: 'Focus Sessions', Icon: Timer },
 	{ label: 'Notes & Ideas', Icon: StickyNote },
 	{ label: 'Time Tracking', Icon: Clock },
-	{ label: 'Invoices', Icon: FileText },
+	{ label: 'Routines', Icon: CalendarDays },
 	{ label: 'Productivity Insights', Icon: LineChart },
 	{ label: 'Reminders', Icon: Bell },
 	{ label: 'Challenges', Icon: Trophy },
@@ -34,18 +34,18 @@ export default function LandingTrustMetrics() {
 					whileInView={{ opacity: 1, y: 0 }}
 					viewport={{ once: true }}
 					transition={{ duration: 0.5 }}
-					style={{ background: 'var(--km-gradient)' }}
+					style={{ background: 'var(--km-banner-gradient)' }}
 				>
 					<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(255,255,255,0.18),transparent_55%)]" />
 					<motion.div
-						className="relative mx-auto max-w-2xl"
+						className="relative"
 						initial={{ opacity: 0, y: 12 }}
 						whileInView={{ opacity: 1, y: 0 }}
 						viewport={{ once: true }}
 						transition={{ duration: 0.45 }}
 					>
-						<h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-							Everything You Need. Nothing You Don&apos;t.
+						<h2 className="whitespace-nowrap text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
+							Everything You Need. All in One Place.
 						</h2>
 					</motion.div>
 

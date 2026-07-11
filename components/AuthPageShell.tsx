@@ -54,7 +54,7 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 					display: 'flex',
 					flexDirection: 'column',
 					alignItems: 'center',
-					justifyContent: 'center',
+					justifyContent: 'flex-start',
 				}}
 			>
 				{children}

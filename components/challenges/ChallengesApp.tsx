@@ -343,7 +343,10 @@ export default function ChallengesApp() {
 		try {
 			const basePayload = {
 				challenge_type: form.challenge_type,
-				target_value: form.target_value,
+				target_value:
+					form.challenge_type === 'tasks' && form.task_ids.length > 0
+						? form.task_ids.length
+						: form.target_value,
 				task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
 				repeat_daily: form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
 			};
@@ -727,12 +730,19 @@ export default function ChallengesApp() {
 	);
 
 	const toggleTaskInForm = React.useCallback((taskId: string) => {
-		setForm((prev) => ({
-			...prev,
-			task_ids: prev.task_ids.includes(taskId)
+		setForm((prev) => {
+			const task_ids = prev.task_ids.includes(taskId)
 				? prev.task_ids.filter((id) => id !== taskId)
-				: [...prev.task_ids, taskId],
-		}));
+				: [...prev.task_ids, taskId];
+			return {
+				...prev,
+				task_ids,
+				target_value:
+					prev.challenge_type === 'tasks' && task_ids.length > 0
+						? task_ids.length
+						: prev.target_value,
+			};
+		});
 	}, []);
 
 	const renderTaskPickerRow = (task: TaskOption, checked: boolean) => (
@@ -1322,10 +1332,17 @@ export default function ChallengesApp() {
 								value={form.task_ids}
 								disabled={tasksLoading}
 								onChange={(_, value) =>
-									setForm((prev) => ({
-										...prev,
-										task_ids: (value ?? []) as string[],
-									}))
+									setForm((prev) => {
+										const task_ids = (value ?? []) as string[];
+										return {
+											...prev,
+											task_ids,
+											target_value:
+												prev.challenge_type === 'tasks' && task_ids.length > 0
+													? task_ids.length
+													: prev.target_value,
+										};
+									})
 								}
 								sx={kronaDropdownControlSx}
 								placeholder="Select tasks"

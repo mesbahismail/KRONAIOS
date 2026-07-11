@@ -45,7 +45,7 @@ export default function LandingFeatures() {
 					viewport={{ once: true }}
 					transition={{ duration: 0.5 }}
 				>
-					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
+					<h2 className="text-3xl font-bold leading-[1.5] tracking-tight text-[var(--km-text)] sm:text-4xl">
 						Built for Freelancers, Remote Workers & Indie Creators
 					</h2>
 				</motion.div>
@@ -62,23 +62,25 @@ export default function LandingFeatures() {
 								viewport={{ once: true, margin: '-80px' }}
 								transition={{ duration: 0.55, delay: 0.05 }}
 							>
-								<h3 className="krona-landing-feature-title text-2xl font-bold text-[var(--km-text)] sm:text-3xl">
-									{f.title}
-								</h3>
+								<div className="krona-landing-feature-copy min-w-0">
+									<h3 className="krona-landing-feature-title text-2xl font-bold text-[var(--km-text)] sm:text-3xl">
+										{f.title}
+									</h3>
+									<div className="krona-landing-feature-body min-w-0">
+										<p className="mt-[0.6rem] whitespace-pre-line krona-landing-body">
+											{f.body}
+										</p>
+										<Link
+											href="/signin/signup"
+											className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
+										>
+											Start free trial
+											<ArrowRight size={16} aria-hidden />
+										</Link>
+									</div>
+								</div>
 								<div className="krona-landing-feature-visual min-w-0">
 									<FeatureVisual variant={i} />
-								</div>
-								<div className="krona-landing-feature-body min-w-0">
-									<p className="whitespace-pre-line text-base leading-relaxed text-[var(--km-text-muted)] sm:text-lg lg:mt-4">
-										{f.body}
-									</p>
-									<Link
-										href="/signin/signup"
-										className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
-									>
-										Start free trial
-										<ArrowRight size={16} aria-hidden />
-									</Link>
 								</div>
 							</motion.div>
 						);

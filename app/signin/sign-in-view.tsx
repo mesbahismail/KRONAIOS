@@ -62,7 +62,7 @@ export default async function SignInView(props: {
 	}
 
 	return (
-		<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] px-4 py-8 sm:p-10">
+		<div className="w-full max-w-[33.6rem] rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] px-4 py-8 sm:p-10">
 			<div className="space-y-2 text-center">
 				{allowPassword &&
 					(viewProp === 'password_signin' ||

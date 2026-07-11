@@ -15,9 +15,9 @@ import ListItemContent from '@mui/joy/ListItemContent';
 import Sheet from '@mui/joy/Sheet';
 import IconButton from '@mui/joy/IconButton';
 import Input from '@mui/joy/Input';
-import Switch from '@mui/joy/Switch';
 import Divider from '@mui/joy/Divider';
 import Modal from '@mui/joy/Modal';
+import KronaSwitch from '@/components/krona/KronaSwitch';
 import ModalDialog from '@mui/joy/ModalDialog';
 
 import { SettingsPageSkeleton, SubscriptionPanelSkeleton } from '@/components/krona/KronaPageSkeletons';
@@ -589,9 +589,10 @@ export default function App() {
 											borderRadius: '999px',
 											overflow: 'hidden',
 											flex: { xs: '1 1 25%', md: 'unset' },
-											width: { xs: '25%', md: '100%' },
+											width: { xs: '25%', md: 'auto' },
 											maxWidth: { xs: '25%', md: 'none' },
 											minWidth: 0,
+											alignSelf: { xs: 'stretch', md: 'flex-start' },
 										}}
 									>
 										<ListItemButton
@@ -644,7 +645,7 @@ export default function App() {
 							{/* Notifications Settings (first tab) */}
 							{tab === 0 && (
 								<>
-									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
 										Notification Settings
 									</Typography>
 
@@ -663,27 +664,20 @@ export default function App() {
 										<Box>
 											<Typography
 												level="body-md"
-												sx={{ color: '#fff', fontWeight: 600 }}
+												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 											>
 												Allow Notifications
 											</Typography>
 											<Typography
 												level="body-sm"
-												sx={{ color: 'rgba(255,255,255,0.6)' }}
+												sx={{ color: 'var(--krona-text-muted)' }}
 											>
 												Enable or disable all notifications at once
 											</Typography>
 										</Box>
-										<Switch
+										<KronaSwitch
 											checked={allowAllNotifications}
-											onChange={(e) =>
-												handleAllowAllNotificationsChange(e.target.checked)
-											}
-											sx={{
-												'--Switch-trackWidth': '48px',
-												'--Switch-trackHeight': '24px',
-												'--Switch-trackRadius': '24px',
-											}}
+											onChange={handleAllowAllNotificationsChange}
 										/>
 									</Box>
 
@@ -749,22 +743,21 @@ export default function App() {
 												<Box>
 													<Typography
 														level="body-md"
-														sx={{ color: '#fff', fontWeight: 600, mb: 0.5 }}
+														sx={{ color: 'var(--krona-text)', fontWeight: 600, mb: 0.5 }}
 													>
 														{row.label}
 													</Typography>
 													<Typography
 														level="body-sm"
-														sx={{ color: 'rgba(255,255,255,0.6)' }}
+														sx={{ color: 'var(--krona-text-muted)' }}
 													>
 														{row.desc}
 													</Typography>
 												</Box>
-												<Switch
+												<KronaSwitch
 													checked={row.value}
-													onChange={row.onToggle}
+													onChange={() => row.onToggle()}
 													disabled={!allowAllNotifications}
-													sx={{ '--Switch-trackRadius': '24px' }}
 												/>
 											</Box>
 										))}
@@ -775,7 +768,7 @@ export default function App() {
 							{/* Notifications Tab (disabled - moved to first tab) */}
 							{tab === -1 && (
 								<>
-									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
 										Notifications
 									</Typography>
 
@@ -794,27 +787,20 @@ export default function App() {
 										<Box>
 											<Typography
 												level="body-md"
-												sx={{ color: '#fff', fontWeight: 600 }}
+												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 											>
 												Allow All Notifications
 											</Typography>
 											<Typography
 												level="body-sm"
-												sx={{ color: 'rgba(255,255,255,0.6)' }}
+												sx={{ color: 'var(--krona-text-muted)' }}
 											>
 												Enable or disable all notifications at once
 											</Typography>
 										</Box>
-										<Switch
+										<KronaSwitch
 											checked={allowAllNotifications}
-											onChange={(e) =>
-												handleAllowAllNotificationsChange(e.target.checked)
-											}
-											sx={{
-												'--Switch-trackWidth': '48px',
-												'--Switch-trackHeight': '24px',
-												'--Switch-trackRadius': '24px', // Fully round
-											}}
+											onChange={handleAllowAllNotificationsChange}
 										/>
 									</Box>
 
@@ -834,7 +820,7 @@ export default function App() {
 							{/* Account Tab */}
 							{tab === 2 && (
 								<>
-									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
 										Account Settings
 									</Typography>
 									<Box
@@ -930,7 +916,7 @@ export default function App() {
 							{/* Timer Tab */}
 							{tab === 3 && (
 								<>
-									<Typography level="h4" sx={{ mb: 2, color: '#fff' }}>
+									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
 										Timer Settings
 									</Typography>
 									<Box
@@ -1000,29 +986,21 @@ export default function App() {
 											<Box sx={{ minWidth: 0 }}>
 												<Typography
 													level="title-sm"
-													sx={{ color: '#fff', fontWeight: 600 }}
+													sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 												>
 													Auto-start next period
 												</Typography>
 												<Typography
 													level="body-sm"
-													sx={{ color: 'rgba(255,255,255,0.6)', mt: 0.5 }}
+													sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
 												>
 													When off, a bell rings at the end of work or rest and
 													you press play to begin the next period.
 												</Typography>
 											</Box>
-											<Switch
+											<KronaSwitch
 												checked={autoAdvance}
-												onChange={(e) =>
-													handleAutoAdvanceChange(e.target.checked)
-												}
-												sx={{
-													'--Switch-trackWidth': '48px',
-													'--Switch-trackHeight': '24px',
-													'--Switch-trackRadius': '24px',
-													flexShrink: 0,
-												}}
+												onChange={handleAutoAdvanceChange}
 											/>
 										</Box>
 										<Button

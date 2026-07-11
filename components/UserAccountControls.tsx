@@ -9,12 +9,12 @@ import {
 	IconButton,
 	Menu,
 	MenuItem,
-	Switch,
 	Typography,
 } from '@mui/joy';
 import { CircleHelp, LogOut, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import ThemeToggle from '@/components/ThemeToggle';
+import KronaSwitch from '@/components/krona/KronaSwitch';
 import { useVacationMode } from '@/components/VacationModeContext';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
@@ -69,7 +69,7 @@ export default function UserAccountControls({
 }) {
 	const router = useRouter();
 	const isMobileNav = useMobileNavLayout();
-	const { active: vacationActive, loading: vacationLoading, setActive: setVacationActive } =
+	const { active: vacationActive, setActive: setVacationActive } =
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
@@ -225,6 +225,7 @@ export default function UserAccountControls({
 						</Typography>
 						<ThemeToggle />
 					</Box>
+					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<Box
 						sx={{
 							px: 2,
@@ -236,28 +237,13 @@ export default function UserAccountControls({
 						}}
 						onClick={(e) => e.stopPropagation()}
 					>
-						<Box sx={{ minWidth: 0 }}>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
-								Vacation mode
-							</Typography>
-							<Typography
-								level="body-xs"
-								sx={{ color: 'var(--krona-text-muted)', mt: 0.25, lineHeight: 1.35 }}
-							>
-								Pause tracking and show empty states
-							</Typography>
-						</Box>
-						<Switch
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+							Vacation mode
+						</Typography>
+						<KronaSwitch
 							checked={vacationActive}
-							disabled={vacationLoading}
-							onChange={(e) => void setVacationActive(e.target.checked)}
+							onChange={(next) => void setVacationActive(next)}
 							aria-label="Vacation mode"
-							sx={{
-								'--Switch-trackWidth': '48px',
-								'--Switch-trackHeight': '24px',
-								'--Switch-trackRadius': '24px',
-								flexShrink: 0,
-							}}
 						/>
 					</Box>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />

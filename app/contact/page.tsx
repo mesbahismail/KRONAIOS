@@ -122,7 +122,7 @@ export default function AboutPage() {
 							</Typography>
 						</Box>
 						<Stack spacing={1.5}>
-							<Typography level="h1" fontWeight={400} sx={{ color: '#ffffff' }}>
+							<Typography level="h1" fontWeight={400} sx={{ color: 'var(--krona-text)' }}>
 								We control our world one line at a time.{' '}
 							</Typography>
 							<Typography sx={{ color: '#8696A1' }}>

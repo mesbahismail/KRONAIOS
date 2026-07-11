@@ -16,7 +16,7 @@ const fontVariables: CSSProperties & Record<string, string> = {
 export const metadata: Metadata = {
 	title: 'Krona — Focus, projects & growth for freelancers',
 	description:
-		'Krona brings focus sessions, tasks, schedule, invoices, and performance into one premium workspace for freelancers and creators.',
+		'Krona brings focus sessions, tasks, schedule, and performance into one premium workspace for freelancers and creators.',
 };
 
 export default function RootLayout({

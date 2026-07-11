@@ -26,7 +26,7 @@ export default function TermsPage() {
 							<p>
 								Krona is provided at {LEGAL_WEBSITE_URL} and includes features such
 								as task and project management, focus timers, routines, notes,
-								reminders, invoices, performance insights, and optional AI-assisted
+								reminders, performance insights, and optional AI-assisted
 								productivity guidance.
 							</p>
 						</>
@@ -116,14 +116,14 @@ export default function TermsPage() {
 					body: (
 						<>
 							<p>
-								You retain ownership of the tasks, projects, notes, invoices, and
+								You retain ownership of the tasks, projects, notes, and
 								other content you create in Krona. You grant us a limited license to
 								host, process, and display that content solely to operate and
 								improve the service.
 							</p>
 							<p>
-								You are responsible for the accuracy of business records you keep
-								in Krona, including invoices and time tracking. Krona is a
+								You are responsible for the accuracy of records you keep
+								in Krona, including time tracking. Krona is a
 								productivity tool, not legal, tax, or accounting advice.
 							</p>
 						</>

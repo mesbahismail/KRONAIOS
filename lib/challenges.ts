@@ -74,16 +74,15 @@ function mapRow(row: Record<string, unknown>): DailyChallenge {
 }
 
 export function challengeProgressPercent(challenge: DailyChallenge): number {
-	if (challenge.target_value <= 0) return 0;
-	return Math.min(
-		100,
-		Math.round((challenge.progress_value / challenge.target_value) * 100),
-	);
+	const target = challengeTasksTarget(challenge);
+	if (target <= 0) return 0;
+	return Math.min(100, Math.round((challenge.progress_value / target) * 100));
 }
 
 export function challengeProgressLabel(challenge: DailyChallenge): string {
 	if (challenge.challenge_type === 'tasks') {
-		return `${Math.min(challenge.progress_value, challenge.target_value)}/${challenge.target_value} tasks`;
+		const target = challengeTasksTarget(challenge);
+		return `${Math.min(challenge.progress_value, target)}/${target} tasks`;
 	}
 	const done = Math.min(challenge.progress_value, challenge.target_value);
 	const target = challenge.target_value;
@@ -97,9 +96,18 @@ export function challengeProgressLabel(challenge: DailyChallenge): string {
 	return `${done}/${target} min`;
 }
 
+/** How many tasks this goal requires (selected tasks win over a stale target_value). */
+export function challengeTasksTarget(challenge: DailyChallenge): number {
+	if (challenge.challenge_type !== 'tasks') return Math.max(1, challenge.target_value);
+	if (challenge.task_ids.length > 0) return challenge.task_ids.length;
+	return Math.max(1, challenge.target_value);
+}
+
 export function challengeGoalTitle(challenge: DailyChallenge): string {
 	if (challenge.challenge_type === 'tasks') {
-		return `Finish ${challenge.target_value} task${challenge.target_value === 1 ? '' : 's'}`;
+		const n = challengeTasksTarget(challenge);
+		if (n === 1) return 'Finish this task';
+		return `Finish ${n} tasks`;
 	}
 	if (challenge.target_value % 60 === 0 && challenge.target_value >= 60) {
 		const hours = challenge.target_value / 60;
@@ -111,8 +119,9 @@ export function challengeGoalTitle(challenge: DailyChallenge): string {
 export function challengeGoalStatusLabel(challenge: DailyChallenge): string {
 	if (challenge.status === 'completed') return 'Finished!';
 	if (challenge.challenge_type === 'tasks') {
-		const done = Math.min(challenge.progress_value, challenge.target_value);
-		return `${done}/${challenge.target_value} Finished`;
+		const target = challengeTasksTarget(challenge);
+		const done = Math.min(challenge.progress_value, target);
+		return `${done}/${target} Finished`;
 	}
 	const remaining = Math.max(0, challenge.target_value - challenge.progress_value);
 	if (remaining >= 60) {
@@ -447,7 +456,10 @@ export async function createDailyChallenge(
 			user_id: user.id,
 			title: DAILY_CHALLENGE_TITLE,
 			challenge_type: input.challenge_type,
-			target_value: Math.max(1, Math.round(input.target_value)),
+			target_value:
+				input.challenge_type === 'tasks' && (input.task_ids?.length ?? 0) > 0
+					? input.task_ids!.length
+					: Math.max(1, Math.round(input.target_value)),
 			task_ids: input.task_ids ?? [],
 			gift_key: giftKey,
 			challenge_date: challengeDate,
@@ -535,7 +547,12 @@ export async function updateDailyChallenge(
 		if (patch.target_value !== undefined) {
 			updates.target_value = Math.max(1, Math.round(patch.target_value));
 		}
-		if (patch.task_ids !== undefined) updates.task_ids = patch.task_ids;
+		if (patch.task_ids !== undefined) {
+			updates.task_ids = patch.task_ids;
+			if (nextType === 'tasks' && patch.task_ids.length > 0) {
+				updates.target_value = patch.task_ids.length;
+			}
+		}
 		if (patch.gift_key !== undefined) updates.gift_key = patch.gift_key;
 		if (patch.challenge_date !== undefined) updates.challenge_date = patch.challenge_date;
 		if (patch.status !== undefined) updates.status = patch.status;
@@ -644,7 +661,7 @@ export async function removeTaskFromTodayDailyChallenges(
 		const nextTaskIds = challenge.task_ids.filter((id) => id !== taskId);
 		const patch: Partial<ChallengeInput> = { task_ids: nextTaskIds };
 		if (nextTaskIds.length > 0) {
-			patch.target_value = Math.min(challenge.target_value, nextTaskIds.length);
+			patch.target_value = nextTaskIds.length;
 		}
 		const result = await updateDailyChallenge(challenge.id, patch);
 		if (!result.ok) allOk = false;
@@ -707,13 +724,29 @@ export async function syncDailyChallengeProgress(
 					? computeTaskProgressFromTasks(allTasks, challenge.task_ids, dateKey)
 					: focusMinutes;
 
-			const completed = progress >= challenge.target_value;
+			const target =
+				challenge.challenge_type === 'tasks'
+					? challengeTasksTarget(challenge)
+					: challenge.target_value;
+			const completed = progress >= target;
 			const wasCompleted = challenge.status === 'completed';
-			if (progress === challenge.progress_value && completed === wasCompleted) {
+			const targetNeedsSync =
+				challenge.challenge_type === 'tasks' &&
+				challenge.task_ids.length > 0 &&
+				challenge.target_value !== target;
+
+			if (
+				progress === challenge.progress_value &&
+				completed === wasCompleted &&
+				!targetNeedsSync
+			) {
 				return;
 			}
 
 			const patch: Record<string, unknown> = { progress_value: progress };
+			if (targetNeedsSync) {
+				patch.target_value = target;
+			}
 			if (completed && !wasCompleted) {
 				patch.status = 'completed';
 				patch.completed_at = new Date().toISOString();

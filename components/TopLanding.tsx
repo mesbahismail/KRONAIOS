@@ -48,7 +48,7 @@ export default function TopLanding() {
 						fontFamily: "'Poppins', Poppins, sans-serif",
 						fontWeight: 600,
 						letterSpacing: '0.5px',
-						color: '#fff',
+						color: 'var(--krona-text)',
 					}}
 				>
 					KRONA

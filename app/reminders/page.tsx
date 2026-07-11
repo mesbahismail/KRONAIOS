@@ -97,8 +97,8 @@ const theme = extendTheme({
 					900: '#312e81',
 				},
 				text: {
-					primary: '#fff',
-					secondary: '#fff',
+					primary: 'var(--krona-text)',
+					secondary: 'var(--krona-text-muted)',
 				},
 			},
 		},
@@ -410,7 +410,6 @@ export default function RemindersPage() {
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
 	const [search, setSearch] = React.useState('');
-	const [selectedId, setSelectedId] = React.useState<string | null>(null);
 	const [calendarFocus, setCalendarFocus] = React.useState<dayjs.Dayjs | null>(null);
 	const [deleted, setDeleted] = React.useState<DeletedReminder | null>(null);
 	const [showUndo, setShowUndo] = React.useState(false);
@@ -512,13 +511,11 @@ export default function RemindersPage() {
 						navigateToProject(data.project_id, rem.taskId);
 						return;
 					}
-					setSelectedId(rem.id ?? null);
 					setCalendarFocus(dayjs(rem.date));
 				})();
 				return;
 			}
 
-			setSelectedId(rem.id ?? null);
 			setCalendarFocus(dayjs(rem.date));
 		},
 		[router],
@@ -806,7 +803,7 @@ export default function RemindersPage() {
 					>
 						Prev
 					</Button>
-					<Typography level="title-lg" sx={{ color: '#fff', fontWeight: 600 }}>
+					<Typography level="title-lg" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
 						{current.format('MMMM YYYY')}
 					</Typography>
 					<Button
@@ -844,7 +841,7 @@ export default function RemindersPage() {
 								sx={{
 									textAlign: 'center',
 									fontWeight: 600,
-									color: '#fff',
+									color: 'var(--krona-text)',
 									py: 0.75,
 								}}
 							>
@@ -895,7 +892,7 @@ export default function RemindersPage() {
 										sx={{
 											fontWeight: 600,
 											mb: 0.25,
-											color: '#fff',
+											color: 'var(--krona-text)',
 											flexShrink: 0,
 											lineHeight: 1.2,
 										}}
@@ -931,7 +928,7 @@ export default function RemindersPage() {
 													borderRadius: 1,
 													bgcolor: 'rgba(96, 97, 243, 0.2)',
 													border: '1px solid rgba(96, 97, 243, 0.4)',
-													color: '#fff',
+													color: 'var(--krona-text)',
 													fontSize: 10,
 													lineHeight: 1.2,
 													whiteSpace: 'nowrap',
@@ -1014,13 +1011,11 @@ export default function RemindersPage() {
 				</Box>
 			) : (
 				displayReminders.map((rem, idx) => {
-					const selected = rem.id === selectedId;
 					const linked = isLinkedReminder(rem);
 					return (
 						<Box
 							key={rem.id ?? `${rem.name}-${idx}`}
 							onClick={() => {
-								setSelectedId(rem.id ?? null);
 								setCalendarFocus(dayjs(rem.date));
 							}}
 							sx={{
@@ -1042,9 +1037,6 @@ export default function RemindersPage() {
 									gap: 1.25,
 									p: 2,
 									pt: 2.25,
-									bgcolor: selected
-										? 'var(--krona-secondary-bg)'
-										: 'var(--krona-widget-bg)',
 								}}
 							>
 								<ReminderTypeIcon type={rem.type} size={18} />
@@ -1161,7 +1153,7 @@ export default function RemindersPage() {
 					bgcolor: 'background.body',
 					position: 'relative',
 					overflow: 'hidden',
-					color: '#fff',
+					color: 'var(--krona-text)',
 				}}
 			>
 				<Background />
@@ -1380,10 +1372,10 @@ export default function RemindersPage() {
 								WebkitBackdropFilter: 'blur(16px)',
 								borderRadius: '100px',
 								border: '1px solid rgba(255, 255, 255, 0.48)',
-								color: '#fff',
+								color: 'var(--krona-text)',
 							}}
 						>
-							<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
+							<Typography level="body-md" sx={{ color: 'var(--krona-text)', fontWeight: 500 }}>
 								Reminder deleted
 							</Typography>
 							<Button
@@ -1392,7 +1384,7 @@ export default function RemindersPage() {
 								startDecorator={<Undo2 size={16} />}
 								onClick={handleUndo}
 								sx={{
-									color: '#fff',
+									color: 'var(--krona-text)',
 									minHeight: '32px',
 									px: 2,
 									borderRadius: '100px',

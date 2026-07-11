@@ -84,6 +84,7 @@ import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoint
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
+import { useVacationMode } from '@/components/VacationModeContext';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
@@ -1165,6 +1166,7 @@ export default function DashboardHome() {
 
 function DashboardHomeContent() {
 	const dashboard = useDashboardData();
+	const { active: vacationActive } = useVacationMode();
 	const firstName = dashboard.firstName || 'there';
 	const showPageSkeleton = dashboard.loading;
 
@@ -1226,9 +1228,11 @@ function DashboardHomeContent() {
 					display: 'flex',
 					flexDirection: 'column',
 					overflow: { xs: 'visible', lg: 'hidden' },
+					position: 'relative',
+					zIndex: 1,
 				}}
 			>
-				<VacationModeBanner />
+				{vacationActive ? <VacationModeBanner /> : null}
 				<Box
 					aria-busy={showPageSkeleton}
 					aria-label={showPageSkeleton ? 'Loading dashboard' : undefined}
@@ -1236,10 +1240,9 @@ function DashboardHomeContent() {
 						display: 'grid',
 						gap: 2,
 						width: '100%',
-						flex: { xs: '0 0 auto', lg: 1 },
+						flex: { xs: '0 0 auto', lg: '1 1 0' },
 						minHeight: { xs: 'auto', lg: 0 },
 						maxHeight: { xs: 'none', lg: '100%' },
-						height: { lg: '100%' },
 						overflowY: { xs: 'visible', lg: 'hidden' },
 						overflowX: 'hidden',
 						gridTemplateColumns: {

@@ -8,37 +8,31 @@ const REVIEWS = [
 		name: 'Dylan R.',
 		role: 'Web designer',
 		text: 'I used to bounce between a timer, a task app, and my calendar. Krona keeps the essentials in one place.',
-		initials: 'DR',
 	},
 	{
 		name: 'Sofia M.',
 		role: 'Brand designer',
 		text: 'Client deadlines land in reminders automatically. I stopped double-checking spreadsheets every morning.',
-		initials: 'SM',
 	},
 	{
 		name: 'Mark T.',
 		role: 'Freelance developer',
 		text: 'The focus timer sitting next to my task list sounds simple, but it is the combo I actually use daily.',
-		initials: 'MT',
 	},
 	{
 		name: 'Alex R.',
 		role: 'Product designer',
 		text: 'Notes, tasks, and schedule in one view means less tab-hopping when a client message comes in.',
-		initials: 'AR',
 	},
 	{
 		name: 'Jordan L.',
 		role: 'Remote developer',
 		text: 'I review my weekly stats on Fridays. Nothing flashy—just enough to see if I am slipping.',
-		initials: 'JL',
 	},
 	{
 		name: 'Morgan C.',
 		role: 'Indie creator',
 		text: 'Project deadlines sync to reminders without me setting them twice. Small detail, big difference.',
-		initials: 'MC',
 	},
 ];
 
@@ -46,23 +40,14 @@ function ReviewCard({
 	name,
 	role,
 	text,
-	initials,
 }: {
 	name: string;
 	role: string;
 	text: string;
-	initials: string;
 }) {
 	return (
 		<article className="krona-landing-review-card krona-landing-review-card--marquee w-[300px] shrink-0 sm:w-[340px]">
-			<div
-				className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-				style={{ background: 'var(--km-gradient)' }}
-				aria-hidden
-			>
-				{initials}
-			</div>
-			<p className="mt-4 flex-1 text-base font-semibold leading-snug text-[var(--km-text)]">
+			<p className="flex-1 krona-landing-body">
 				&ldquo;{text}&rdquo;
 			</p>
 			<div className="mt-4 shrink-0">
@@ -112,7 +97,7 @@ export default function LandingReviews() {
 					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
 						Loved by focused builders
 					</h2>
-					<p className="mt-3 text-[var(--km-text-muted)]">
+					<p className="mt-3 krona-landing-body">
 						Freelancers, designers, developers & creators
 					</p>
 				</div>

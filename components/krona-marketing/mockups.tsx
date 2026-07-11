@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
+
+/** Bump when replacing files in /public/app-screens so browsers skip stale caches. */
+const SCREEN_ASSET_VERSION = '20260711d';
 
 const APP_SCREENS = {
 	dashboard: '/app-screens/Dashboard.png',
@@ -10,60 +12,95 @@ const APP_SCREENS = {
 	notes: '/app-screens/Notes.png',
 	performance: '/app-screens/Performance.png',
 	reminders: '/app-screens/Reminders.png',
+	challenges: '/app-screens/Daily-challenges.png',
 } as const;
 
-const SCREEN_SIZE = { width: 3024, height: 1508 } as const;
+const HERO_HOME_VIDEO = '/app-screens/Home.mp4';
+const HERO_VIDEO_SIZE = { width: 3024, height: 1644 } as const;
+
+function screenSrc(path: string): string {
+	return `${path}?v=${SCREEN_ASSET_VERSION}`;
+}
 
 function AppScreenMockup({
 	src,
 	alt,
 	eager = false,
 	frameClassName = '',
-	imageClassName = 'h-auto w-full object-cover object-top',
-	sizes = '(max-width: 1024px) 100vw, 50vw',
+	imageClassName = 'h-auto w-full object-contain object-center',
 }: {
 	src: string;
 	alt: string;
 	eager?: boolean;
 	frameClassName?: string;
 	imageClassName?: string;
-	sizes?: string;
 }) {
 	return (
 		<div
 			className={`krona-web-mockup relative w-full min-w-0 overflow-hidden ${frameClassName}`.trim()}
 			style={{ background: 'var(--km-mockup-bg)' }}
 		>
-			<Image
-				src={src}
+			{/* Native img avoids stale Next.js optimizer cache when public screenshots are replaced. */}
+			{/* eslint-disable-next-line @next/next/no-img-element */}
+			<img
+				src={screenSrc(src)}
 				alt={alt}
-				width={SCREEN_SIZE.width}
-				height={SCREEN_SIZE.height}
 				loading={eager ? 'eager' : 'lazy'}
-				fetchPriority={eager ? 'high' : undefined}
+				decoding="async"
+				fetchPriority={eager ? 'high' : 'auto'}
 				className={imageClassName}
-				sizes={sizes}
 			/>
 		</div>
 	);
 }
 
 export function HeroDashboardMockup() {
+	const videoRef = React.useRef<HTMLVideoElement>(null);
+
+	React.useEffect(() => {
+		const video = videoRef.current;
+		if (!video) return;
+		video.muted = true;
+		const play = () => {
+			void video.play().catch(() => {
+				/* Autoplay can be blocked until interaction; muted+playsInline usually works. */
+			});
+		};
+		if (video.readyState >= 2) {
+			play();
+		} else {
+			video.addEventListener('loadeddata', play, { once: true });
+		}
+	}, []);
+
 	return (
-		<AppScreenMockup
-			src={APP_SCREENS.dashboard}
-			alt="Krona dashboard — tasks, timer, notes, and daily progress in one view"
-			eager
-			frameClassName="krona-web-mockup--hero"
-			sizes="(max-width: 1024px) min(100vw, 1000px), 60vw"
-		/>
+		<div
+			className="krona-web-mockup krona-web-mockup--hero relative w-full min-w-0 overflow-hidden"
+			style={{ background: 'var(--km-mockup-bg)' }}
+		>
+			<video
+				ref={videoRef}
+				autoPlay
+				muted
+				loop
+				playsInline
+				preload="auto"
+				aria-label="Krona home dashboard — tasks, timer, notes, and daily progress in one view"
+				className="block h-auto w-full object-cover object-top"
+				style={{
+					aspectRatio: `${HERO_VIDEO_SIZE.width} / ${HERO_VIDEO_SIZE.height}`,
+				}}
+			>
+				<source src={screenSrc(HERO_HOME_VIDEO)} type="video/mp4" />
+			</video>
+		</div>
 	);
 }
 
 const FEATURE_SCREEN_BY_VARIANT: Record<number, { src: string; alt: string }> = {
 	0: {
 		src: APP_SCREENS.dashboard,
-		alt: 'Krona dashboard with focus timer and daily progress',
+		alt: 'Krona focus timer with tasks and daily progress',
 	},
 	1: {
 		src: APP_SCREENS.projects,
@@ -78,7 +115,7 @@ const FEATURE_SCREEN_BY_VARIANT: Record<number, { src: string; alt: string }> = 
 		alt: 'Krona notes workspace',
 	},
 	4: {
-		src: APP_SCREENS.dashboard,
+		src: APP_SCREENS.challenges,
 		alt: 'Krona daily challenges with custom rewards and progress tracking',
 	},
 	5: {
@@ -98,7 +135,6 @@ export function FeatureVisual({ variant }: FeatureVisualProps) {
 			alt={screen.alt}
 			frameClassName="krona-web-mockup--feature"
 			imageClassName="krona-web-mockup--feature-img h-auto w-full"
-			sizes="(max-width: 1024px) 100vw, (max-width: 1400px) 45vw, 560px"
 		/>
 	);
 }

@@ -21,7 +21,7 @@ import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
-import { kronaPrimaryButtonSx } from '@/lib/kronaStyles';
+import { kronaPrimaryButtonSx, kronaSecondaryButtonSx } from '@/lib/kronaStyles';
 import { getOAuthCallbackURL } from '@/utils/helpers';
 
 export default function LoginPage() {
@@ -149,7 +149,7 @@ export default function LoginPage() {
 			<Box
 				sx={{
 					width: '100%',
-					maxWidth: 483,
+					maxWidth: 580,
 					flexShrink: 0,
 					bgcolor: 'var(--km-surface)',
 					backdropFilter: 'blur(16px)',
@@ -288,10 +288,8 @@ export default function LoginPage() {
 									onClick={handleGoogleSignIn}
 									startDecorator={<FcGoogle size={18} />}
 									sx={{
+										...kronaSecondaryButtonSx,
 										flex: 1,
-										color: 'var(--km-text)',
-										bgcolor: 'var(--km-bg-elevated)',
-										border: '1px solid var(--km-border)',
 									}}
 								>
 									Google
@@ -302,10 +300,8 @@ export default function LoginPage() {
 									onClick={handleTwitterSignIn}
 									startDecorator={<FaXTwitter size={18} />}
 									sx={{
+										...kronaSecondaryButtonSx,
 										flex: 1,
-										color: 'var(--km-text)',
-										bgcolor: 'var(--km-bg-elevated)',
-										border: '1px solid var(--km-border)',
 									}}
 								>
 									X
