@@ -67,7 +67,7 @@ export default function LandingFeatures() {
 										{f.title}
 									</h3>
 									<div className="krona-landing-feature-body min-w-0">
-										<p className="mt-[0.6rem] whitespace-pre-line krona-landing-body">
+										<p className="mt-[12px] whitespace-pre-line krona-landing-body">
 											{f.body}
 										</p>
 										<Link

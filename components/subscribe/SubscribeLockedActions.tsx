@@ -2,14 +2,48 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Check, X } from 'lucide-react';
 import { useStartCheckout } from '@/hooks/useStartCheckout';
 import type { AccessBlockReason } from '@/lib/subscription';
+import {
+	FREE_TIER_FEATURES,
+	PREMIUM_TIER_FEATURES,
+} from '@/lib/premiumFeatures';
+
+const ALL_PLAN_FEATURES = [...FREE_TIER_FEATURES, ...PREMIUM_TIER_FEATURES] as const;
+const FREE_FEATURE_SET = new Set<string>(FREE_TIER_FEATURES);
 
 type SubscriptionDetails = {
 	updatePaymentUrl: string | null;
 	portalUrl: string | null;
 };
+
+function PlanFeatureRow({
+	feature,
+	included,
+}: {
+	feature: string;
+	included: boolean;
+}) {
+	return (
+		<li
+			className={`flex items-start gap-2 text-left text-sm ${
+				included ? 'text-[var(--km-text)]' : 'text-[var(--km-text-muted)]'
+			}`}
+		>
+			{included ? (
+				<Check
+					size={16}
+					className="mt-0.5 shrink-0 text-[var(--krona-accent)]"
+					aria-hidden
+				/>
+			) : (
+				<X size={16} className="mt-0.5 shrink-0 text-[#f87171]" aria-hidden />
+			)}
+			<span>{feature}</span>
+		</li>
+	);
+}
 
 export default function SubscribeLockedActions({
 	reason,
@@ -73,63 +107,146 @@ export default function SubscribeLockedActions({
 		reason === 'subscription_ended' || reason === 'trial_expired';
 	const showCheckout = reason === 'no_subscription' || needsRenewal;
 
+	const proCtaLabel = checkoutLoading
+		? 'Opening checkout…'
+		: reason === 'no_subscription'
+			? 'Start 7-day free trial'
+			: needsPayment && paymentUrl
+				? 'Update payment method'
+				: 'Subscribe to Krona Pro';
+
+	const handleProCta = () => {
+		if (needsPayment && paymentUrl) {
+			window.open(paymentUrl, '_blank', 'noopener,noreferrer');
+			return;
+		}
+		if (showCheckout) {
+			void startCheckout();
+		}
+	};
+
 	return (
-		<div className="mt-8 flex flex-col gap-3">
-			{needsPayment && paymentUrl ? (
-				<Button asChild className="w-full" size="lg">
-					<a href={paymentUrl} target="_blank" rel="noopener noreferrer">
-						Update payment method
-					</a>
-				</Button>
-			) : null}
-
-			{needsPayment && portalUrl ? (
-				<Button asChild className="w-full" variant="outline" size="lg">
-					<a href={portalUrl} target="_blank" rel="noopener noreferrer">
-						Manage billing in Lemon Squeezy
-					</a>
-				</Button>
-			) : null}
-
-			{showCheckout ? (
-				<Button
-					type="button"
-					className="w-full"
-					size="lg"
-					disabled={checkoutLoading}
-					onClick={() => void startCheckout()}
+		<div className="mt-8 w-full max-w-3xl text-left">
+			<div className="grid gap-6 sm:grid-cols-2">
+				{/* Free plan */}
+				<section
+					className="flex flex-col rounded-[var(--km-radius-xl,28px)] border border-[var(--km-border)] bg-[var(--km-surface)] p-6 text-left"
+					aria-labelledby="free-plan-title"
 				>
-					{checkoutLoading
-						? 'Opening checkout…'
-						: reason === 'no_subscription'
-							? 'Start 7-day free trial'
-							: 'Subscribe to Krona'}
-				</Button>
-			) : null}
+					<div className="flex items-center justify-between gap-2">
+						<h2
+							id="free-plan-title"
+							className="text-lg font-semibold text-[var(--km-text)]"
+						>
+							Free Plan
+						</h2>
+						<span className="rounded-full border border-[var(--km-border)] bg-[var(--km-glass-fill)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--km-text-muted)]">
+							Current
+						</span>
+					</div>
+					<p className="mt-2 text-left text-sm text-[var(--km-text-muted)]">
+						Everything you need to plan tasks and stay on top of reminders.
+					</p>
+					<ul className="mt-5 flex flex-1 flex-col gap-2.5">
+						{ALL_PLAN_FEATURES.map((feature) => (
+							<PlanFeatureRow
+								key={`free-${feature}`}
+								feature={feature}
+								included={FREE_FEATURE_SET.has(feature)}
+							/>
+						))}
+					</ul>
+					<Link
+						href="/"
+						className="krona-landing-btn mt-6 inline-flex w-full items-center justify-center px-5 py-3 text-sm"
+					>
+						Continue with free
+					</Link>
+				</section>
 
-			{checkoutError ? (
-				<p className="text-center text-xs text-destructive">{checkoutError}</p>
-			) : null}
+				{/* Pro plan */}
+				<section
+					className="relative flex flex-col overflow-hidden rounded-[var(--km-radius-xl,28px)] border border-[color-mix(in_srgb,var(--krona-accent)_45%,transparent)] bg-[var(--km-surface)] p-6 text-left"
+					aria-labelledby="pro-plan-title"
+				>
+					<div
+						className="pointer-events-none absolute inset-0 opacity-40"
+						style={{
+							background:
+								'radial-gradient(420px 180px at 80% 0%, color-mix(in srgb, var(--krona-accent) 28%, transparent), transparent)',
+						}}
+					/>
+					<div className="relative flex items-center justify-between gap-2">
+						<h2
+							id="pro-plan-title"
+							className="text-lg font-semibold text-[var(--km-text)]"
+						>
+							Pro Plan
+						</h2>
+						<span className="rounded-full border border-[color-mix(in_srgb,var(--krona-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--krona-accent)_16%,transparent)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--krona-accent)]">
+							Recommended
+						</span>
+					</div>
+					<p className="relative mt-2 text-left text-sm text-[var(--km-text-muted)]">
+						Unlock the full Krona workspace with a 7-day free trial. Cancel
+						anytime.
+					</p>
+					<ul className="relative mt-5 flex flex-1 flex-col gap-2.5">
+						{ALL_PLAN_FEATURES.map((feature) => (
+							<PlanFeatureRow
+								key={`pro-${feature}`}
+								feature={feature}
+								included
+							/>
+						))}
+					</ul>
 
-			<Button
-				type="button"
-				variant="outline"
-				className="w-full"
-				size="lg"
-				disabled={refreshing}
-				onClick={() => void handleRefresh()}
-			>
-				{refreshing ? 'Checking access…' : 'Refresh access'}
-			</Button>
+					{needsPayment && portalUrl && paymentUrl !== portalUrl ? (
+						<a
+							href={portalUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="krona-landing-btn relative mt-4 inline-flex w-full items-center justify-center px-5 py-3 text-sm"
+						>
+							Manage billing in Lemon Squeezy
+						</a>
+					) : null}
 
-			<p className="text-center text-xs text-muted-foreground">
+					{(showCheckout || (needsPayment && paymentUrl)) && (
+						<button
+							type="button"
+							disabled={checkoutLoading}
+							onClick={handleProCta}
+							className="krona-btn-gradient relative mt-6 inline-flex w-full items-center justify-center px-5 py-3.5 text-sm disabled:opacity-60"
+						>
+							{proCtaLabel}
+						</button>
+					)}
+
+					{checkoutError ? (
+						<p className="relative mt-2 text-center text-xs text-destructive">
+							{checkoutError}
+						</p>
+					) : null}
+				</section>
+			</div>
+
+			<div className="mt-6 flex flex-col items-center gap-2 text-center">
+				<button
+					type="button"
+					disabled={refreshing}
+					onClick={() => void handleRefresh()}
+					className="text-sm text-[var(--km-text-muted)] underline-offset-2 hover:underline disabled:opacity-60"
+				>
+					{refreshing ? 'Checking access…' : 'Refresh access'}
+				</button>
 				<Link
 					href="/settings?tab=subscription"
-					className="underline underline-offset-2"
+					className="text-sm text-[var(--km-text-muted)] underline-offset-2 hover:underline"
 				>
 					View subscription details
 				</Link>
-			</p>
+			</div>
 		</div>
 	);
 }

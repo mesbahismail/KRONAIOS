@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, IconButton } from '@mui/joy';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import Logo from '@/components/Logo';
 import {
@@ -13,7 +13,9 @@ import { ThemeToggleButton, useMarketingTheme } from '@/components/krona-marketi
 
 export default function AuthTopBar() {
 	const router = useRouter();
+	const pathname = usePathname();
 	const { theme } = useMarketingTheme();
+	const backHref = pathname?.startsWith('/subscribe') ? '/' : '/landing';
 
 	return (
 		<Box
@@ -36,14 +38,16 @@ export default function AuthTopBar() {
 			<IconButton
 				size="sm"
 				aria-label="Back"
-				onClick={() => router.push('/landing')}
+				onClick={() => router.push(backHref)}
 				sx={{
 					justifySelf: 'start',
 					borderRadius: '999px',
 					color: 'var(--km-text)',
-					border: '1px solid rgba(255,255,255,0.22)',
-					background: 'rgba(255,255,255,0.06)',
-					'&:hover': { background: 'rgba(255,255,255,0.12)' },
+					border: '1px solid var(--km-border, rgba(255,255,255,0.22))',
+					background: 'var(--km-glass-fill, rgba(255,255,255,0.06))',
+					'&:hover': {
+						background: 'rgba(255,255,255,0.12)',
+					},
 				}}
 			>
 				<ChevronLeft size={20} />
