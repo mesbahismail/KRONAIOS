@@ -8,6 +8,7 @@ import { getAuthCallbackURL } from '@/utils/auth-helpers/auth-url';
 import { getAuthTypes } from '@/utils/auth-helpers/settings';
 import { validateStrongPassword } from '@/lib/passwordPolicy';
 import { parseBirthDateInput } from '@/lib/profileBirthday';
+import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
 import {
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_MAX_AGE_SEC,
@@ -264,6 +265,12 @@ export async function signUpStep1(formData: FormData): Promise<{
 				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 				sameSite: 'lax',
 			});
+			notifyNewUserSignup({
+				userId: data.user?.id || '',
+				email,
+				name: fullName,
+				method: 'email',
+			});
 			return {
 				message: 'Account created. Welcome to Krona!',
 				type: 'success',
@@ -290,6 +297,12 @@ export async function signUpStep1(formData: FormData): Promise<{
 				path: '/',
 				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 				sameSite: 'lax',
+			});
+			notifyNewUserSignup({
+				userId: data.user.id,
+				email,
+				name: fullName,
+				method: 'email',
 			});
 			return {
 				message:

@@ -1,3 +1,5 @@
+import { clearTaskDeletePending, markTaskDeletePending } from '@/lib/pendingTaskDeletes';
+
 /** Cross-page data sync events (dashboard widgets, performance, projects). */
 
 export type TaskPendingDeleteDetail = { taskId: string };
@@ -15,11 +17,18 @@ export function notifyTasksUpdated() {
 /** Optimistic removal while undo toast is open (dashboard ↔ projects). */
 export function notifyTaskPendingDelete(taskId: string) {
 	if (typeof window === 'undefined' || !taskId) return;
+	markTaskDeletePending(taskId);
 	window.dispatchEvent(
 		new CustomEvent<TaskPendingDeleteDetail>(KRONA_TASK_PENDING_DELETE, {
 			detail: { taskId },
 		}),
 	);
+}
+
+/** Undo a staged delete — allow the task to show again in refetches. */
+export function notifyTaskDeleteReverted(taskId: string) {
+	if (!taskId) return;
+	clearTaskDeletePending(taskId);
 }
 
 /** Optimistic status move without waiting for a full reload. */

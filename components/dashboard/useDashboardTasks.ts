@@ -14,6 +14,7 @@ import {
 } from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
+import { filterOutPendingTaskDeletes } from '@/lib/pendingTaskDeletes';
 import {
 	compareDashboardTasksBySortKey,
 	readDashboardTaskSort,
@@ -129,14 +130,20 @@ export function useDashboardTasks() {
 				const projectMap = new Map(
 					(projectRows || []).map((p) => [p.id, p.name] as const),
 				);
-				setLocalTasks(mapRows((fallback.data as TaskRow[]) || [], projectMap));
+				setLocalTasks(
+					filterOutPendingTaskDeletes(
+						mapRows((fallback.data as TaskRow[]) || [], projectMap),
+					),
+				);
 				return;
 			}
 			setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
 			const projectMap = new Map(
 				(projectRows || []).map((p) => [p.id, p.name] as const),
 			);
-			setLocalTasks(mapRows((taskRows as TaskRow[]) || [], projectMap));
+			setLocalTasks(
+				filterOutPendingTaskDeletes(mapRows((taskRows as TaskRow[]) || [], projectMap)),
+			);
 		} catch {
 			/* ignore */
 		} finally {

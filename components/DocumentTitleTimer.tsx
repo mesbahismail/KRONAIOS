@@ -15,7 +15,9 @@ export default function DocumentTitleTimer() {
 
 	React.useEffect(() => {
 		const base = 'Krona';
-		if (running || remaining > 0) {
+		// Only while the timer is running — not on landing/logged-out pages with
+		// leftover or default remaining time from localStorage.
+		if (running) {
 			document.title = `${format(remaining)} · ${modeShortLabel(mode)} | ${base}`;
 		} else {
 			document.title = base;

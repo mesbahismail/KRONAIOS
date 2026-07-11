@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
 	getAuthRedirectOrigin,
@@ -10,6 +11,14 @@ import {
 function buildRedirectUrl(requestUrl: URL, next: string): string {
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
 	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
+}
+
+function isLikelyNewAuthUser(createdAt: string | undefined): boolean {
+	if (!createdAt) return false;
+	const createdMs = Date.parse(createdAt);
+	if (!Number.isFinite(createdMs)) return false;
+	// OAuth new accounts usually land here within seconds of creation.
+	return Date.now() - createdMs < 5 * 60 * 1000;
 }
 
 export async function GET(request: NextRequest) {
@@ -87,6 +96,31 @@ export async function GET(request: NextRequest) {
 				authError.message,
 			),
 		);
+	}
+
+	try {
+		const {
+			data: { user },
+		} = await supabase.auth.getUser();
+		if (user && isLikelyNewAuthUser(user.created_at)) {
+			const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+			const fullName =
+				String(meta.full_name ?? meta.name ?? '').trim() ||
+				[meta.first_name, meta.last_name]
+					.map((part) => String(part ?? '').trim())
+					.filter(Boolean)
+					.join(' ') ||
+				user.email ||
+				'New user';
+			notifyNewUserSignup({
+				userId: user.id,
+				email: user.email,
+				name: fullName,
+				method: 'oauth',
+			});
+		}
+	} catch (err) {
+		console.warn('[oauth-callback] signup notify failed:', err);
 	}
 
 	return response;

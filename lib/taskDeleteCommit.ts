@@ -1,5 +1,13 @@
 import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
-import { notifyChallengesSyncNow, notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	notifyChallengesSyncNow,
+	notifyRemindersUpdated,
+	notifyTasksUpdated,
+} from '@/lib/kronaDataEvents';
+import {
+	clearTaskDeletePending,
+	markTaskDeletePending,
+} from '@/lib/pendingTaskDeletes';
 import { deleteRemindersForTask } from '@/lib/reminderSync';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import { clearTaskPrioritized } from '@/lib/taskPriority';
@@ -19,8 +27,10 @@ export async function commitTaskDeleteToServer(
 	input: TaskDeleteCommitInput,
 	committedIds?: Set<string>,
 ): Promise<boolean> {
+	if (!input.taskId) return false;
 	if (committedIds?.has(input.taskId)) return true;
-	committedIds?.add(input.taskId);
+
+	markTaskDeletePending(input.taskId);
 
 	if (input.wasPrioritized) {
 		clearTaskPrioritized(input.taskId);
@@ -45,8 +55,13 @@ export async function commitTaskDeleteToServer(
 		.eq('id', input.taskId)
 		.eq('user_id', input.userId);
 
-	if (error) return false;
+	if (error) {
+		// Keep pending so refetches do not resurrect the row while we still intend delete.
+		return false;
+	}
 
+	committedIds?.add(input.taskId);
+	clearTaskDeletePending(input.taskId);
 	await removeTaskFromTodayDailyChallenges(input.taskId);
 	notifyTasksUpdated();
 	notifyRemindersUpdated();

@@ -64,6 +64,7 @@ import {
 	notifyChallengesSyncNow,
 	notifyRemindersUpdated,
 	notifyTaskPendingDelete,
+	notifyTaskDeleteReverted,
 	notifyTaskStatusChanged,
 	notifyTasksUpdated,
 	type TaskPendingDeleteDetail,
@@ -73,6 +74,7 @@ import {
 	applyTaskStatusToProjectList,
 	removeTaskFromProjectList,
 } from '@/lib/crossPageTaskSync';
+import { isTaskDeletePending } from '@/lib/pendingTaskDeletes';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import dayjs from 'dayjs';
 import {
@@ -576,6 +578,7 @@ export default function App() {
 			const tasksByProject = new Map<string, { pending: Task[]; done: Task[] }>();
 			(taskRows || []).forEach((row) => {
 				if (!row.project_id) return;
+				if (isTaskDeletePending(row.id)) return;
 				if (!tasksByProject.has(row.project_id)) {
 					tasksByProject.set(row.project_id, { pending: [], done: [] });
 				}
@@ -1728,6 +1731,7 @@ export default function App() {
 		onRevert: (snapshot) => {
 			if (snapshot.task.id) {
 				committedTaskDeleteIdsRef.current.delete(snapshot.task.id);
+				notifyTaskDeleteReverted(snapshot.task.id);
 			}
 			restoreTaskInProjectState(snapshot);
 			if (snapshot.wasPrioritized && snapshot.task.id) {

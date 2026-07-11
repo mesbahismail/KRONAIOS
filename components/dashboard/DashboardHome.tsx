@@ -90,7 +90,7 @@ import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
-import { notifyTaskPendingDelete, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { notifyTaskPendingDelete, notifyTaskDeleteReverted, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { projectsDeepLink } from '@/lib/reminderSync';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import { isTaskPrioritized, setTaskPrioritized } from '@/lib/taskPriority';
@@ -172,7 +172,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		handleClose: handleDeleteTaskToastClose,
 	} = useTaskDeleteUndo<DashboardDeleteSnapshot>({
 		onCommit: async (snapshot) => {
-			await commitTaskDeleteToServer(
+			const ok = await commitTaskDeleteToServer(
 				{
 					userId: snapshot.userId,
 					taskId: snapshot.task.id,
@@ -181,6 +181,10 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				},
 				committedTaskDeleteIdsRef.current,
 			);
+			if (!ok) {
+				// Keep hidden + pending so a later refetch cannot resurrect it.
+				return;
+			}
 			setHiddenDeletedTaskIds((prev) => {
 				const next = new Set(prev);
 				next.delete(snapshot.task.id);
@@ -190,6 +194,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		},
 		onRevert: (snapshot) => {
 			committedTaskDeleteIdsRef.current.delete(snapshot.task.id);
+			notifyTaskDeleteReverted(snapshot.task.id);
 			setHiddenDeletedTaskIds((prev) => {
 				const next = new Set(prev);
 				next.delete(snapshot.task.id);

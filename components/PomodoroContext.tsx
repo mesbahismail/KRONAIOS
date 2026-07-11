@@ -882,17 +882,13 @@ export const PomodoroProvider = ({
 				remainingRef.current = durationsRef.current.longBreak;
 			}
 		} else {
+			// Long break → always return to work (matches natural period completion).
 			flushActiveRest();
-			if (hasTrackedTask) {
-				setModeState('work');
-				setViewModeState('work');
-				setRemaining(durationsRef.current.work);
-				remainingRef.current = durationsRef.current.work;
-				activeStartAtRef.current = null;
-			} else {
-				setRemaining(durationsRef.current.longBreak);
-				remainingRef.current = durationsRef.current.longBreak;
-			}
+			setModeState('work');
+			setViewModeState('work');
+			setRemaining(durationsRef.current.work);
+			remainingRef.current = durationsRef.current.work;
+			activeStartAtRef.current = null;
 		}
 		setRunning(false);
 	}, []);
