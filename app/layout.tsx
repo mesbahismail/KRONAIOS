@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
-import type { CSSProperties, ReactNode } from 'react';
+import { Suspense, type CSSProperties, type ReactNode } from 'react';
 
 import Providers from '@/app/providers';
+import GoogleAnalytics from '@/components/GoogleAnalytics';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
 
@@ -34,6 +35,9 @@ export default function RootLayout({
 				/>
 			</head>
 			<body className="antialiased" suppressHydrationWarning>
+				<Suspense fallback={null}>
+					<GoogleAnalytics />
+				</Suspense>
 				<Providers>
 					<div className="flex min-h-screen flex-col">
 						<main className="flex flex-1 flex-col">
