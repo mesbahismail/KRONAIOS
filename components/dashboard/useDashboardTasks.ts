@@ -334,12 +334,13 @@ export function useDashboardTasks() {
 				await reloadTasks();
 				return false;
 			}
+			// Notify before clearing selection so the timer can flush time to this task.
+			notifyTaskStatusChanged(taskId, completed ? 'done' : 'pending');
 			if (completed) {
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
 			skipNextTasksUpdatedReloadRef.current = true;
 			await reloadTasks();
-			notifyTaskStatusChanged(taskId, completed ? 'done' : 'pending');
 			notifyTasksUpdated();
 			if (completed) {
 				notifyChallengesSyncNow();

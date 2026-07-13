@@ -25,12 +25,22 @@ import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import {
+	hydratePomodoroPreferencesFromDb,
 	persistPomodoroPreferences,
 	readPomodoroPreferences,
 } from '@/lib/pomodoroPreferences';
+import {
+	hydrateNotificationPreferencesFromDb,
+	persistNotificationPreferences,
+	readNotificationPreferences,
+} from '@/lib/notificationPreferences';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { passwordPageHref } from '@/lib/kronaNestedNav';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
+import {
+	playNotificationSoundPreview,
+	primeNotificationAudio,
+} from '@/lib/notificationSound';
 import {
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
@@ -48,10 +58,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
 	loadPersonalProfile,
 	savePersonalProfile,
-	loadUserAppSettings,
-	saveUserAppSettings,
 } from '@/lib/userAppSettings';
-import { hydratePomodoroPreferencesFromDb } from '@/lib/pomodoroPreferences';
 import { showKronaError, showKronaSuccess, showKronaToast } from '@/lib/kronaToast';
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import { CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
@@ -169,6 +176,7 @@ export default function App() {
 	const [notifyReminders, setNotifyReminders] = React.useState(true);
 	const [notifyRoutine, setNotifyRoutine] = React.useState(true);
 	const [notifyDeadlines, setNotifyDeadlines] = React.useState(true);
+	const [notifyTaskComplete, setNotifyTaskComplete] = React.useState(true);
 	const [workMinutes, setWorkMinutes] = React.useState(durations.workMinutes);
 	const [shortBreakMinutes, setShortBreakMinutes] = React.useState(
 		durations.breakMinutes,
@@ -200,10 +208,18 @@ export default function App() {
 				if (!user) return;
 
 				await hydratePomodoroPreferencesFromDb();
+				await hydrateNotificationPreferencesFromDb();
 				const prefs = readPomodoroPreferences();
 				setAllowSound(prefs.allowSound);
 				setNotifyTimer(prefs.notifyTimer);
 				setAutoAdvance(prefs.autoAdvance);
+
+				const notifPrefs = readNotificationPreferences();
+				setAllowAllNotifications(notifPrefs.allowAll);
+				setNotifyReminders(notifPrefs.notifyReminders);
+				setNotifyRoutine(notifPrefs.notifyRoutine);
+				setNotifyDeadlines(notifPrefs.notifyDeadlines);
+				setNotifyTaskComplete(notifPrefs.notifyTaskComplete);
 
 				const profile = await loadPersonalProfile(user.id);
 				let loadedName = '';
@@ -223,15 +239,6 @@ export default function App() {
 				setEmail(loadedEmail);
 				setAccountBaseline({ name: loadedName, email: loadedEmail });
 				accountDirtyToastShownRef.current = false;
-
-				const settings = await loadUserAppSettings(user.id);
-				if (settings.notifications) {
-					const n = settings.notifications;
-					if (n.allowAll != null) setAllowAllNotifications(n.allowAll);
-					if (n.notifyReminders != null) setNotifyReminders(n.notifyReminders);
-					if (n.notifyRoutine != null) setNotifyRoutine(n.notifyRoutine);
-					if (n.notifyDeadlines != null) setNotifyDeadlines(n.notifyDeadlines);
-				}
 			} catch {
 				/* ignore */
 			} finally {
@@ -241,26 +248,14 @@ export default function App() {
 	}, []);
 
 	const persistNotificationSettings = React.useCallback(
-		async (patch: {
+		(patch: {
 			allowAll?: boolean;
 			notifyReminders?: boolean;
 			notifyRoutine?: boolean;
 			notifyDeadlines?: boolean;
+			notifyTaskComplete?: boolean;
 		}) => {
-			try {
-				const supabase = createClient();
-				const {
-					data: { user },
-				} = await supabase.auth.getUser();
-				if (!user) return;
-				await saveUserAppSettings(
-					user.id,
-					{ notifications: patch },
-					user.email,
-				);
-			} catch {
-				/* ignore */
-			}
+			persistNotificationPreferences(patch);
 		},
 		[],
 	);
@@ -468,22 +463,27 @@ export default function App() {
 
 	const handleAllowAllNotificationsChange = (checked: boolean) => {
 		setAllowAllNotifications(checked);
-		void persistNotificationSettings({ allowAll: checked });
+		persistNotificationSettings({ allowAll: checked });
 	};
 
 	const handleNotifyRemindersChange = (checked: boolean) => {
 		setNotifyReminders(checked);
-		void persistNotificationSettings({ notifyReminders: checked });
+		persistNotificationSettings({ notifyReminders: checked });
 	};
 
 	const handleNotifyRoutineChange = (checked: boolean) => {
 		setNotifyRoutine(checked);
-		void persistNotificationSettings({ notifyRoutine: checked });
+		persistNotificationSettings({ notifyRoutine: checked });
 	};
 
 	const handleNotifyDeadlinesChange = (checked: boolean) => {
 		setNotifyDeadlines(checked);
-		void persistNotificationSettings({ notifyDeadlines: checked });
+		persistNotificationSettings({ notifyDeadlines: checked });
+	};
+
+	const handleNotifyTaskCompleteChange = (checked: boolean) => {
+		setNotifyTaskComplete(checked);
+		persistNotificationSettings({ notifyTaskComplete: checked });
 	};
 
 	const handleToggle = (
@@ -690,7 +690,7 @@ export default function App() {
 										{[
 											{
 												label: 'Allow Sound',
-												desc: 'Play sounds for reminders and timer alerts',
+												desc: 'Play notification chimes and timer bells',
 												value: allowSound,
 												onToggle: () =>
 													handleAllowSoundChange(!allowSound),
@@ -704,24 +704,31 @@ export default function App() {
 											},
 											{
 												label: 'Reminders',
-												desc: 'Get notified about upcoming reminders',
+												desc: 'Chime when a reminder becomes due',
 												value: notifyReminders,
 												onToggle: () =>
 													handleNotifyRemindersChange(!notifyReminders),
 											},
 											{
 												label: 'Routine',
-												desc: 'Receive routine-related notifications',
+												desc: 'Chime when a routine block starts',
 												value: notifyRoutine,
 												onToggle: () =>
 													handleNotifyRoutineChange(!notifyRoutine),
 											},
 											{
 												label: 'Deadlines',
-												desc: 'Alerts for upcoming or overdue deadlines',
+												desc: 'Chime when a task deadline is due',
 												value: notifyDeadlines,
 												onToggle: () =>
 													handleNotifyDeadlinesChange(!notifyDeadlines),
+											},
+											{
+												label: 'Task completion',
+												desc: 'Chime when you check a task as done',
+												value: notifyTaskComplete,
+												onToggle: () =>
+													handleNotifyTaskCompleteChange(!notifyTaskComplete),
 											},
 										].map((row) => (
 											<Box
@@ -762,6 +769,23 @@ export default function App() {
 											</Box>
 										))}
 									</Box>
+									<Button
+										variant="outlined"
+										onClick={() => {
+											primeNotificationAudio();
+											playNotificationSoundPreview();
+										}}
+										sx={{
+											mt: 2,
+											alignSelf: 'flex-start',
+											borderRadius: '999px',
+											color: 'var(--krona-text)',
+											border: '1px solid var(--krona-surface-border)',
+											'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+										}}
+									>
+										Test notification sound
+									</Button>
 								</>
 							)}
 

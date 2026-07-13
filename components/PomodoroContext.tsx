@@ -29,7 +29,14 @@ import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound
 import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
 import { showKronaToast } from '@/lib/kronaToast';
 import { isVacationModeActive } from '@/lib/vacationMode';
-import { SELECTED_TASK_CHANGED_EVENT } from '@/lib/selectedTimerTask';
+import {
+	persistSelectedTimerTask,
+	SELECTED_TASK_CHANGED_EVENT,
+} from '@/lib/selectedTimerTask';
+import {
+	KRONA_TASK_STATUS_CHANGED,
+	type TaskStatusChangedDetail,
+} from '@/lib/kronaDataEvents';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -294,6 +301,9 @@ export const PomodoroProvider = ({
 		}
 		activeStartAtRef.current = null;
 	};
+
+	const flushActiveWorkRef = useRef(flushActiveWork);
+	flushActiveWorkRef.current = flushActiveWork;
 
 	const flushActiveRest = () => {
 		const currentMode = modeRef.current;
@@ -739,6 +749,30 @@ export const PomodoroProvider = ({
 		window.addEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
 		return () =>
 			window.removeEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
+	}, []);
+
+	// Completing the tracked task: credit time so far, clear assignment, keep timer running.
+	useEffect(() => {
+		const onTaskStatusChanged = (event: Event) => {
+			const detail = (event as CustomEvent<TaskStatusChangedDetail>).detail;
+			if (!detail?.taskId || detail.status !== 'done') return;
+
+			const selectedId = getSelectedTaskId();
+			if (!selectedId || selectedId !== detail.taskId) return;
+
+			const keepRunningWork =
+				runningRef.current && modeRef.current === 'work';
+
+			flushActiveWorkRef.current();
+			if (keepRunningWork) {
+				activeStartAtRef.current = Date.now();
+			}
+			persistSelectedTimerTask(null, null);
+		};
+
+		window.addEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
+		return () =>
+			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 	}, []);
 
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {

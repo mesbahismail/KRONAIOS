@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import { PomodoroProvider } from '@/components/PomodoroContext';
 import { VacationModeProvider } from '@/components/VacationModeContext';
 import DocumentTitleTimer from '@/components/DocumentTitleTimer';
+import NotificationAlerts from '@/components/NotificationAlerts';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
 import KronaThemeSync from '@/components/KronaThemeSync';
 import { ChallengesSyncProvider } from '@/components/challenges/ChallengesSyncContext';
@@ -16,6 +17,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 			<VacationModeProvider>
 				<PomodoroProvider>
 					<DocumentTitleTimer />
+					<NotificationAlerts />
 					<ThemeRegistry options={{ key: 'joy' }}>
 						<KronaThemeSync />
 						<ChallengesSyncProvider>{children}</ChallengesSyncProvider>

@@ -6,6 +6,7 @@ export type NotificationPreferences = {
 	notifyReminders: boolean;
 	notifyRoutine: boolean;
 	notifyDeadlines: boolean;
+	notifyTaskComplete?: boolean;
 };
 
 export type TimerDurationSettings = {
@@ -35,6 +36,7 @@ const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
 	notifyReminders: true,
 	notifyRoutine: true,
 	notifyDeadlines: true,
+	notifyTaskComplete: true,
 };
 
 function mergeSettings(raw: unknown): UserAppSettings {

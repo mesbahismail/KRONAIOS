@@ -150,7 +150,7 @@ export default function DashboardOnboardingTour() {
 						borderRadius: '20px',
 						border: '1px solid var(--krona-surface-border)',
 						background: 'var(--krona-secondary-bg)',
-						color: 'var(--krona-accent)',
+						color: '#fff',
 					}}
 				>
 					<Icon size={28} strokeWidth={1.75} aria-hidden />
@@ -162,7 +162,7 @@ export default function DashboardOnboardingTour() {
 					sx={{
 						color: 'var(--krona-text)',
 						fontWeight: 600,
-						mb: 1,
+						mb: 0.5,
 						pr: 3,
 					}}
 				>
@@ -175,6 +175,7 @@ export default function DashboardOnboardingTour() {
 						color: 'var(--krona-text-muted)',
 						lineHeight: 1.6,
 						minHeight: '4.8em',
+						mb: 3,
 					}}
 				>
 					{step.body}
@@ -183,48 +184,8 @@ export default function DashboardOnboardingTour() {
 				<Box
 					sx={{
 						display: 'flex',
-						justifyContent: 'center',
 						alignItems: 'center',
-						gap: 1,
-						mt: 3,
-						mb: 3,
-					}}
-					role="tablist"
-					aria-label="Guide slides"
-				>
-					{ONBOARDING_STEPS.map((s, i) => {
-						const active = i === stepIndex;
-						return (
-							<Box
-								key={s.id}
-								component="button"
-								type="button"
-								aria-label={`Go to slide ${i + 1}`}
-								aria-current={active ? 'step' : undefined}
-								onClick={() => setStepIndex(i)}
-								sx={{
-									width: active ? 18 : 8,
-									height: 8,
-									borderRadius: 999,
-									border: 'none',
-									p: 0,
-									cursor: 'pointer',
-									bgcolor: active
-										? 'var(--krona-accent)'
-										: 'color-mix(in srgb, var(--krona-text-muted) 45%, transparent)',
-									transition:
-										'width 0.2s ease, background-color 0.2s ease',
-								}}
-							/>
-						);
-					})}
-				</Box>
-
-				<Box
-					sx={{
-						display: 'flex',
-						justifyContent: 'space-between',
-						gap: 1.5,
+						gap: 4,
 					}}
 				>
 					<Button
@@ -239,6 +200,45 @@ export default function DashboardOnboardingTour() {
 					>
 						Previous
 					</Button>
+					<Box
+						sx={{
+							display: 'flex',
+							justifyContent: 'center',
+							alignItems: 'center',
+							gap: 1,
+							flexShrink: 0,
+							px: 2.5,
+						}}
+						role="tablist"
+						aria-label="Guide slides"
+					>
+						{ONBOARDING_STEPS.map((s, i) => {
+							const active = i === stepIndex;
+							return (
+								<Box
+									key={s.id}
+									component="button"
+									type="button"
+									aria-label={`Go to slide ${i + 1}`}
+									aria-current={active ? 'step' : undefined}
+									onClick={() => setStepIndex(i)}
+									sx={{
+										width: active ? 18 : 8,
+										height: 8,
+										borderRadius: 999,
+										border: 'none',
+										p: 0,
+										cursor: 'pointer',
+										bgcolor: active
+											? 'var(--krona-accent)'
+											: 'color-mix(in srgb, var(--krona-text-muted) 45%, transparent)',
+										transition:
+											'width 0.2s ease, background-color 0.2s ease',
+									}}
+								/>
+							);
+						})}
+					</Box>
 					<Button onClick={goNext} sx={{ ...kronaPrimaryButtonSx, flex: 1 }}>
 						{isLast ? 'Get started' : 'Next'}
 					</Button>
