@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Button } from '@/components/ui/button';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 
@@ -8,6 +9,9 @@ export default function HelpRequestForm() {
 	const [subject, setSubject] = React.useState('');
 	const [message, setMessage] = React.useState('');
 	const [submitting, setSubmitting] = React.useState(false);
+
+	const canSubmit =
+		subject.trim().length > 0 && message.trim().length > 0 && !submitting;
 
 	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -80,13 +84,16 @@ export default function HelpRequestForm() {
 				disabled={submitting}
 				className="w-full rounded-md border border-white/20 bg-black/25 px-3 py-2 text-[var(--krona-text)] outline-none focus:border-white/40 disabled:opacity-60"
 			/>
-			<button
-				type="submit"
-				disabled={submitting}
-				className="inline-flex rounded-md bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
-			>
-				{submitting ? 'Sending…' : 'Submit request'}
-			</button>
+			<div className="flex justify-end">
+				<Button
+					type="submit"
+					variant="krona"
+					disabled={!canSubmit}
+					className="w-auto min-w-[9.5rem]"
+				>
+					{submitting ? 'Sending…' : 'Submit request'}
+				</Button>
+			</div>
 		</form>
 	);
 }
