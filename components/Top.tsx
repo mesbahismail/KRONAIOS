@@ -3,7 +3,6 @@
 import * as React from 'react';
 import NextLink from 'next/link';
 import {
-	Typography,
 	Sheet,
 	Box,
 	IconButton,
@@ -139,6 +138,11 @@ export default function Top({
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
+						{greetingLabel ? (
+							<KronaPageNavDropdown title={greetingLabel} />
+						) : title ? (
+							<KronaPageNavDropdown title={title} />
+						) : null}
 					</Box>
 
 					<Box
@@ -195,21 +199,7 @@ export default function Top({
 							<Logo width={32} height={32} variant="app" />
 						) : null}
 						{greetingLabel ? (
-							<Typography
-								level="title-lg"
-								sx={{
-									color: 'var(--krona-text)',
-									fontSize: { md: '1.1rem', lg: '1.25rem' },
-									fontWeight: 600,
-									fontFamily: 'Poppins, sans-serif',
-									overflow: 'hidden',
-									textOverflow: 'ellipsis',
-									whiteSpace: 'nowrap',
-									minWidth: 0,
-								}}
-							>
-								{greetingLabel}
-							</Typography>
+							<KronaPageNavDropdown title={greetingLabel} />
 						) : title ? (
 							<KronaPageNavDropdown title={title} />
 						) : null}

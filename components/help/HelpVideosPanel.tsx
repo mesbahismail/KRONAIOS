@@ -16,6 +16,11 @@ const HELP_VIDEOS: HelpVideoItem[] = [
 		title: 'Getting started with Krona',
 		description: 'A quick walkthrough of the app.',
 	},
+	{
+		id: 'xrLuF3lGNog',
+		title: 'Daily Routine Guide',
+		description: 'Create daily routines, plan your day, and build better habits.',
+	},
 ];
 
 export default function HelpVideosPanel() {
