@@ -17,6 +17,11 @@ const HELP_VIDEOS: HelpVideoItem[] = [
 		description: 'A quick walkthrough of the app.',
 	},
 	{
+		id: 'WOA4pHSq_aA',
+		title: 'Manage projects and tasks',
+		description: 'Get started with projects.',
+	},
+	{
 		id: 'xrLuF3lGNog',
 		title: 'Daily Routine Guide',
 		description: 'Create daily routines, plan your day, and build better habits.',
@@ -30,7 +35,7 @@ export default function HelpVideosPanel() {
 
 	return (
 		<>
-			<section className="min-w-0 overflow-hidden rounded-[20px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+			<section className="min-w-0 overflow-hidden rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.015] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 				<h2 className="text-xl font-semibold text-[var(--krona-text)]">
 					Help videos
 				</h2>
@@ -43,7 +48,7 @@ export default function HelpVideosPanel() {
 							<button
 								type="button"
 								onClick={() => setActiveVideo(video)}
-								className="flex w-full min-w-0 items-center gap-3 rounded-lg border border-white/10 p-3 text-left transition hover:border-white/20 hover:bg-white/[0.04]"
+								className="flex w-full min-w-0 items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/20 hover:bg-white/[0.08]"
 							>
 								<span className="relative aspect-video w-[8.25rem] shrink-0 overflow-hidden rounded-md bg-black/50">
 									<img

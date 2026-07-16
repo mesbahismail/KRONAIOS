@@ -1,25 +1,8 @@
 import Background from '@/components/Background';
 import Top from '@/components/Top';
+import HelpFaqsPanel from '@/components/help/HelpFaqsPanel';
 import HelpRequestForm from '@/components/help/HelpRequestForm';
 import HelpVideosPanel from '@/components/help/HelpVideosPanel';
-
-const faqs = [
-	{
-		question: 'How do I start a focus session?',
-		answer:
-			'Open your dashboard from Home, pick Work or a break mode, and press Start. Sessions are tracked automatically.',
-	},
-	{
-		question: 'How do I edit my profile details?',
-		answer:
-			'Use the profile avatar (top right), or open the mobile menu and choose Profile.',
-	},
-	{
-		question: 'Where can I update account and password settings?',
-		answer:
-			'Open Settings from your profile menu for name and email. To change your password, go to Settings → Account → Change password.',
-	},
-];
 
 export default function HelpPage() {
 	return (
@@ -41,24 +24,9 @@ export default function HelpPage() {
 				<div className="w-full min-w-0 pb-10 pt-2 text-[var(--krona-text)]">
 					<div className="grid min-w-0 grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] lg:items-start lg:gap-7">
 						<div className="flex min-w-0 flex-col gap-7">
-							<section className="rounded-[20px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
-								<h2 className="text-xl font-semibold">FAQs</h2>
-								<div className="mt-4 space-y-3">
-									{faqs.map((item) => (
-										<div
-											key={item.question}
-											className="rounded-lg border border-white/10 p-3"
-										>
-											<p className="font-medium">{item.question}</p>
-											<p className="mt-1 break-words text-sm text-[var(--krona-text-muted)]">
-												{item.answer}
-											</p>
-										</div>
-									))}
-								</div>
-							</section>
+							<HelpFaqsPanel />
 
-							<section className="min-w-0 rounded-[20px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+							<section className="min-w-0 rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.015] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 								<h2 className="text-xl font-semibold">Send Help Request</h2>
 								<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 									Describe your issue and our team can review it.

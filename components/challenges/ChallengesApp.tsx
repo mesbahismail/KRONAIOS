@@ -70,6 +70,7 @@ import {
 	kronaDropdownControlSx,
 	kronaDropdownSurfaceSx,
 	kronaInputSx,
+	kronaDeleteButtonSx,
 	kronaDeleteMenuItemProps,
 	kronaMenuItemSx,
 	kronaMenuSx,
@@ -177,6 +178,8 @@ export default function ChallengesApp() {
 	const [tasksLoading, setTasksLoading] = React.useState(false);
 	const [modalOpen, setModalOpen] = React.useState(false);
 	const [rewardModalOpen, setRewardModalOpen] = React.useState(false);
+	const [deleteGoalPending, setDeleteGoalPending] =
+		React.useState<DailyChallenge | null>(null);
 	const [rewardGiftKey, setRewardGiftKey] = React.useState(CHALLENGE_GIFTS[0]?.key ?? 'coffee');
 	const [customRewardName, setCustomRewardName] = React.useState('');
 	const [rewardPickerTab, setRewardPickerTab] = React.useState<'preset' | 'custom'>('preset');
@@ -427,21 +430,31 @@ export default function ChallengesApp() {
 		setSaving(true);
 		setFormError(null);
 		try {
-			const ok = await deleteDailyChallenge(challenge.id);
+			const ok = await deleteDailyChallenge(challenge);
 			if (!ok) {
 				setFormError('Could not delete this goal.');
 				return;
 			}
 			notifyChallengesUpdated();
+			setDeleteGoalPending(null);
 			setModalOpen(false);
 			resetForm();
-			showKronaSuccess('Goal deleted.');
+			showKronaSuccess(
+				challenge.repeat_daily
+					? 'Goal deleted. Daily repeat cancelled.'
+					: 'Goal deleted.',
+			);
 		} catch (error) {
 			console.warn('[challenges] delete failed', error);
 			setFormError('Could not delete this goal.');
 		} finally {
 			setSaving(false);
 		}
+	};
+
+	const closeDeleteGoalModal = () => {
+		if (saving) return;
+		setDeleteGoalPending(null);
 	};
 
 	const taskById = React.useMemo(
@@ -502,7 +515,7 @@ export default function ChallengesApp() {
 									Edit
 								</MenuItem>
 								<MenuItem
-									onClick={() => void handleDeleteGoal(challenge)}
+									onClick={() => setDeleteGoalPending(challenge)}
 									{...kronaDeleteMenuItemProps}
 								>
 									<Trash2 size={16} style={{ marginRight: 8 }} />
@@ -1626,6 +1639,81 @@ export default function ChallengesApp() {
 								Save reward
 							</Button>
 						) : null}
+					</Box>
+				</ModalDialog>
+			</Modal>
+
+			<Modal
+				open={Boolean(deleteGoalPending)}
+				onClose={closeDeleteGoalModal}
+				sx={{ zIndex: CHALLENGE_MODAL_Z_INDEX + 20 }}
+			>
+				<ModalDialog
+					sx={{
+						...kronaModalDialogSx,
+						position: 'relative',
+						px: { xs: '20px', sm: '24px' },
+						py: '18px',
+					}}
+				>
+					<IconButton
+						size="sm"
+						aria-label="Close"
+						onClick={closeDeleteGoalModal}
+						sx={kronaModalCloseButtonSx}
+					>
+						<X size={18} />
+					</IconButton>
+					<Typography
+						level="h4"
+						sx={{ mb: 1, pr: 4, color: 'var(--krona-text)' }}
+					>
+						Delete daily challenge?
+					</Typography>
+					<Typography
+						level="body-md"
+						sx={{
+							mb: 2,
+							color: 'var(--krona-text-muted)',
+							lineHeight: 1.5,
+						}}
+					>
+						{deleteGoalPending ? (
+							<>
+								<strong style={{ color: 'var(--krona-text)' }}>
+									{challengeGoalTitle(deleteGoalPending)}
+								</strong>{' '}
+								will be permanently deleted. Today&apos;s progress for this
+								goal will be cancelled
+								{deleteGoalPending.repeat_daily
+									? ', and it will no longer repeat automatically each day'
+									: ''}
+								. This cannot be undone.
+							</>
+						) : (
+							'This daily challenge will be permanently deleted. This cannot be undone.'
+						)}
+					</Typography>
+					<Box sx={{ display: 'flex', gap: 1 }}>
+						<Button
+							fullWidth
+							disabled={saving}
+							onClick={closeDeleteGoalModal}
+							sx={kronaSecondaryButtonSx}
+						>
+							Cancel
+						</Button>
+						<Button
+							fullWidth
+							loading={saving}
+							onClick={() => {
+								if (!deleteGoalPending) return;
+								void handleDeleteGoal(deleteGoalPending);
+							}}
+							sx={kronaDeleteButtonSx}
+						>
+							Delete
+						</Button>
 					</Box>
 				</ModalDialog>
 			</Modal>

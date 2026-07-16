@@ -619,8 +619,30 @@ export async function updateTodayRewardGift(
 	return true;
 }
 
-export async function deleteDailyChallenge(id: string): Promise<boolean> {
-	const { error } = await supabase.from('daily_challenges').delete().eq('id', id);
+export async function deleteDailyChallenge(
+	challenge: Pick<DailyChallenge, 'id' | 'user_id' | 'repeat_daily'>,
+): Promise<boolean> {
+	// Cancelling a repeating focus goal must clear the template flag on all
+	// historical rows, otherwise ensureRepeatDailyFocusChallenge recreates it.
+	if (challenge.repeat_daily) {
+		const { error: cancelError } = await supabase
+			.from('daily_challenges')
+			.update({ repeat_daily: false })
+			.eq('user_id', challenge.user_id)
+			.eq('repeat_daily', true);
+		if (cancelError) {
+			console.warn(
+				'[challenges] cancel repeat_daily failed',
+				cancelError.message,
+			);
+			return false;
+		}
+	}
+
+	const { error } = await supabase
+		.from('daily_challenges')
+		.delete()
+		.eq('id', challenge.id);
 	if (error) {
 		console.warn('[challenges] delete failed', error.message);
 		return false;
