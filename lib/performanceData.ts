@@ -153,7 +153,8 @@ export function periodStart(now: dayjs.Dayjs, period: PerformancePeriodKey): day
 	if (period === 'month') return now.subtract(1, 'month');
 	if (period === 'quarter') return now.subtract(3, 'month');
 	if (period === 'year') return now.subtract(1, 'year');
-	return now.subtract(7, 'day');
+	// Match Pomodoro `last7Days`: today + previous 6 calendar days.
+	return now.startOf('day').subtract(6, 'day');
 }
 
 export function previousPeriodBounds(
@@ -164,6 +165,18 @@ export function previousPeriodBounds(
 	return {
 		start: dayjs(currentStart.valueOf() - durationMs),
 		end: currentStart,
+	};
+}
+
+/** Equal-length previous window ending when the current window starts. */
+export function previousEqualPeriodBounds(
+	currentStart: dayjs.Dayjs,
+	dayCount: number,
+): { start: dayjs.Dayjs; end: dayjs.Dayjs } {
+	const end = currentStart.startOf('day');
+	return {
+		start: end.subtract(dayCount, 'day'),
+		end,
 	};
 }
 
@@ -178,10 +191,12 @@ function periodDayCount(start: dayjs.Dayjs, end: dayjs.Dayjs): number {
 	return Math.max(1, end.diff(start, 'day', true));
 }
 
-function pctDeltaVsPrevious(current: number, previous: number): number {
-	if (previous > 0) return ((current - previous) / previous) * 100;
-	if (current > 0) return 100;
-	return 0;
+/** Percent change vs previous period: ((current - previous) / previous) * 100. */
+function pctDeltaVsPrevious(current: number, previous: number): number | null {
+	if (!(previous > 0) || !Number.isFinite(previous) || !Number.isFinite(current)) {
+		return null;
+	}
+	return ((current - previous) / previous) * 100;
 }
 
 type WorkRow = {
@@ -244,28 +259,6 @@ function mergeDayTotals(
 		existing.restSeconds += totals.restSeconds;
 		target.set(key, existing);
 	});
-}
-
-function splitDayTotalsByPeriod(
-	all: Map<string, SessionDayTotals>,
-	currentStart: dayjs.Dayjs,
-): {
-	current: Map<string, SessionDayTotals>;
-	previous: Map<string, SessionDayTotals>;
-} {
-	const current = new Map<string, SessionDayTotals>();
-	const previous = new Map<string, SessionDayTotals>();
-
-	all.forEach((totals, key) => {
-		const day = dayjs(key);
-		if (day.isBefore(currentStart, 'day')) {
-			previous.set(key, totals);
-		} else {
-			current.set(key, totals);
-		}
-	});
-
-	return { current, previous };
 }
 
 export function buildChartDaysFromTotals(
@@ -376,6 +369,20 @@ async function fetchWorkDayTotalsInRange(
 	return workRowsToTotals((data ?? []) as WorkRow[]);
 }
 
+async function fetchSessionDayTotalsInRange(
+	userId: string,
+	start: dayjs.Dayjs,
+	end: dayjs.Dayjs,
+): Promise<Map<string, SessionDayTotals>> {
+	const rows = await fetchMergedSessionsInRange(userId, start.toISOString(), {
+		endIso: end.toISOString(),
+		includeLocal: true,
+		skipBackfill: true,
+		awaitBackfill: false,
+	});
+	return clampImpossibleDayTotals(buildSessionDayTotals(rows));
+}
+
 function applyLocalSessionFallback(
 	current: Map<string, SessionDayTotals>,
 	start: dayjs.Dayjs,
@@ -406,19 +413,20 @@ function buildMetricsFromDayTotals(
 	previousByDate: Map<string, SessionDayTotals>,
 	start: dayjs.Dayjs,
 	now: dayjs.Dayjs,
-	prevBounds: { start: dayjs.Dayjs; end: dayjs.Dayjs },
+	dayCount: number,
 	partial?: Partial<PerformanceMetrics>,
 ): PerformanceMetrics {
 	const totalWorkSeconds = totalSecondsFromTotals(currentByDate, 'workSeconds');
 	const totalRestSeconds = totalSecondsFromTotals(currentByDate, 'restSeconds');
 	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
 	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
-	const avgDailyWorkHours = totalWorkHours / periodDayCount(start, now);
+	const avgDailyWorkHours = totalWorkHours / dayCount;
 	const previousTotalWorkSeconds = totalSecondsFromTotals(previousByDate, 'workSeconds');
 	const previousTotalRestSeconds = totalSecondsFromTotals(previousByDate, 'restSeconds');
-	const previousTotalWorkHours = Number(formatDecimalHours(previousTotalWorkSeconds / 3600));
-	const previousAvgDailyWorkHours =
-		previousTotalWorkHours / periodDayCount(prevBounds.start, prevBounds.end);
+	const previousTotalWorkHours = Number(
+		formatDecimalHours(previousTotalWorkSeconds / 3600),
+	);
+	const previousAvgDailyWorkHours = previousTotalWorkHours / dayCount;
 
 	return {
 		totalWorkHours,
@@ -458,7 +466,6 @@ export function buildWeekCoreFromPomodoro(
 	if (last7Days.length !== 7) return null;
 	const now = dayjs();
 	const start = periodStart(now, 'week');
-	const prevBounds = previousPeriodBounds(start, now);
 	const currentByDate = pomodoroDaysToTotals(last7Days);
 	const previousByDate = new Map<string, SessionDayTotals>();
 	return buildMetricsFromDayTotals(
@@ -467,7 +474,7 @@ export function buildWeekCoreFromPomodoro(
 		previousByDate,
 		start,
 		now,
-		prevBounds,
+		7,
 	);
 }
 
@@ -498,7 +505,7 @@ function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
 	).padStart(2, '0')}:00`;
 }
 
-/** Fast path: daily aggregates + trends (work table / Pomodoro cache). */
+/** Fast path: daily aggregates + trends (sessions for fair period comparison). */
 export async function fetchPerformanceCoreMetrics(
 	period: PerformancePeriodKey,
 	options: {
@@ -508,14 +515,21 @@ export async function fetchPerformanceCoreMetrics(
 ): Promise<PerformanceMetrics> {
 	const now = dayjs();
 	const start = periodStart(now, period);
-	const prevBounds = previousPeriodBounds(start, now);
+	const dayCount =
+		period === 'week' ? 7 : Math.max(1, Math.round(periodDayCount(start, now)));
+	const prevBounds =
+		period === 'week'
+			? previousEqualPeriodBounds(start, 7)
+			: previousPeriodBounds(start, now);
 
 	if (period === 'week' && options.pomodoroLast7Days?.length === 7) {
 		const currentByDate = pomodoroDaysToTotals(options.pomodoroLast7Days);
-		const previousByDate = await fetchWorkDayTotalsInRange(
+		// Compare against the prior 7 calendar days from the same session source —
+		// not the `work` table, which can diverge and inflate %-change.
+		const previousByDate = await fetchSessionDayTotalsInRange(
 			options.userId,
 			prevBounds.start,
-			start.subtract(1, 'day'),
+			prevBounds.end,
 		);
 		return buildMetricsFromDayTotals(
 			period,
@@ -523,19 +537,40 @@ export async function fetchPerformanceCoreMetrics(
 			previousByDate,
 			start,
 			now,
-			prevBounds,
+			dayCount,
 		);
 	}
 
-	const allWorkTotals = await fetchWorkDayTotalsInRange(
-		options.userId,
-		prevBounds.start,
-		now,
-	);
-	const { current, previous } = splitDayTotalsByPeriod(allWorkTotals, start);
-	const currentByDate = applyLocalSessionFallback(current, start, now);
+	const [currentByDateRaw, previousByDate] = await Promise.all([
+		fetchSessionDayTotalsInRange(options.userId, start, now),
+		fetchSessionDayTotalsInRange(
+			options.userId,
+			prevBounds.start,
+			prevBounds.end,
+		),
+	]);
 
-	return buildMetricsFromDayTotals(period, currentByDate, previous, start, now, prevBounds);
+	let currentByDate = currentByDateRaw;
+	if (totalSecondsFromTotals(currentByDate, 'workSeconds') === 0) {
+		const workFallback = await fetchWorkDayTotalsInRange(
+			options.userId,
+			start,
+			now,
+		);
+		currentByDate = applyLocalSessionFallback(workFallback, start, now);
+	} else {
+		applyInProgressWorkToDayTotals(currentByDate);
+		currentByDate = clampImpossibleDayTotals(currentByDate);
+	}
+
+	return buildMetricsFromDayTotals(
+		period,
+		currentByDate,
+		previousByDate,
+		start,
+		now,
+		dayCount,
+	);
 }
 
 /** Deferred: task completion, focus window, top tasks (work sessions only). */

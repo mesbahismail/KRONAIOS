@@ -22,6 +22,11 @@ const HELP_VIDEOS: HelpVideoItem[] = [
 		description: 'Get started with projects.',
 	},
 	{
+		id: '2oC5FcNpSB4',
+		title: 'Setup Daily Challenges',
+		description: 'Boost Your Productivity with Daily Challenges.',
+	},
+	{
 		id: 'xrLuF3lGNog',
 		title: 'Daily Routine Guide',
 		description: 'Create daily routines, plan your day, and build better habits.',
