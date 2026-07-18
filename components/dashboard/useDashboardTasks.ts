@@ -215,7 +215,11 @@ export function useDashboardTasks() {
 		const task = selectedTaskId
 			? tasks.find((t) => t.id === selectedTaskId)
 			: undefined;
-		persistSelectedTimerTask(selectedTaskId, task?.name ?? null);
+		persistSelectedTimerTask(
+			selectedTaskId,
+			task?.name ?? null,
+			task?.projectId ?? null,
+		);
 		if (selectedTaskId) {
 			logEventSync('task_select', { task_id: selectedTaskId });
 		}

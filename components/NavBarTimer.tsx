@@ -1,11 +1,14 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
 import { Clock, Play, Pause, SkipForward, RotateCcw, Repeat2 } from 'lucide-react';
 import { kronaNavTimerControlSx, kronaNavTimerTaskBadgeSx } from '@/lib/kronaStyles';
+import { projectsDeepLink, taskDeepLink } from '@/lib/reminderSync';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
+import { supabase } from '@/lib/supabaseClient';
 
 function modeLabel(mode: 'work' | 'break' | 'longBreak') {
 	if (mode === 'work') return '💪 Work';
@@ -20,17 +23,84 @@ function modeEmoji(mode: 'work' | 'break' | 'longBreak') {
 }
 
 function TimerTaskBadge({
+	taskId,
 	taskName,
+	projectId,
 	sx,
 }: {
+	taskId: string;
 	taskName: string;
+	projectId: string | null;
 	sx?: React.ComponentProps<typeof Box>['sx'];
 }) {
+	const router = useRouter();
+	const [navigating, setNavigating] = React.useState(false);
+
+	const openTask = React.useCallback(
+		async (event: React.MouseEvent | React.KeyboardEvent) => {
+			event.preventDefault();
+			event.stopPropagation();
+			if (navigating) return;
+
+			const knownHref = taskDeepLink(projectId, taskId);
+			if (knownHref) {
+				router.push(knownHref);
+				return;
+			}
+
+			setNavigating(true);
+			try {
+				const { data } = await supabase
+					.from('tasks')
+					.select('project_id')
+					.eq('id', taskId)
+					.maybeSingle();
+				const resolvedProjectId = data?.project_id ?? null;
+				if (resolvedProjectId) {
+					router.push(projectsDeepLink(resolvedProjectId, taskId));
+					return;
+				}
+				router.push('/');
+			} finally {
+				setNavigating(false);
+			}
+		},
+		[navigating, projectId, router, taskId],
+	);
+
 	return (
 		<Box
-			sx={[kronaNavTimerTaskBadgeSx, ...(sx ? (Array.isArray(sx) ? sx : [sx]) : [])]}
-			title={taskName}
-			aria-label={`Task: ${taskName}`}
+			component="button"
+			type="button"
+			onClick={(event) => {
+				void openTask(event);
+			}}
+			onKeyDown={(event) => {
+				if (event.key === 'Enter' || event.key === ' ') {
+					void openTask(event);
+				}
+			}}
+			disabled={navigating}
+			sx={[
+				kronaNavTimerTaskBadgeSx,
+				{
+					cursor: 'pointer',
+					appearance: 'none',
+					font: 'inherit',
+					textAlign: 'left',
+					transition: 'background-color 0.15s ease, border-color 0.15s ease',
+					'&:hover': {
+						filter: 'brightness(1.12)',
+					},
+					'&:focus-visible': {
+						outline: '2px solid rgba(255,255,255,0.35)',
+						outlineOffset: 2,
+					},
+				},
+				...(sx ? (Array.isArray(sx) ? sx : [sx]) : []),
+			]}
+			title={`Open task: ${taskName}`}
+			aria-label={`Open task: ${taskName}`}
 		>
 			<Clock size={16} strokeWidth={2.25} color="#fff" aria-hidden />
 			<Typography
@@ -60,8 +130,8 @@ export default function NavBarTimer({
 }) {
 	const { remaining, running, start, pause, skip, reset, format, mode } =
 		usePomodoroTimer();
-	const { taskName } = useSelectedTimerTask();
-	const showTaskBadge = Boolean(taskName) && mode === 'work';
+	const { taskId, taskName, projectId } = useSelectedTimerTask();
+	const showTaskBadge = Boolean(taskId && taskName) && mode === 'work';
 
 	if (compact) {
 		return (
@@ -189,9 +259,11 @@ export default function NavBarTimer({
 			>
 				{modeLabel(mode)}
 			</Typography>
-			{showTaskBadge && taskName ? (
+			{showTaskBadge && taskId && taskName ? (
 				<TimerTaskBadge
+					taskId={taskId}
 					taskName={taskName}
+					projectId={projectId}
 					sx={{ ml: { xs: 0.5, sm: 1 } }}
 				/>
 			) : null}

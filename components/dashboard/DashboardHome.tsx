@@ -205,7 +205,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			}
 			if (snapshot.wasSelectedForTimer) {
 				try {
-					persistSelectedTimerTask(snapshot.task.id, snapshot.task.name);
+					persistSelectedTimerTask(
+						snapshot.task.id,
+						snapshot.task.name,
+						snapshot.task.projectId ?? null,
+					);
 				} catch {
 					/* ignore */
 				}

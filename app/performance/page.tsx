@@ -448,6 +448,18 @@ export default function App() {
 				});
 				if (loadId !== loadIdRef.current[period]) return;
 
+				// Show chart + metric cards immediately; fill extended widgets after.
+				persistPeriodMetrics(
+					period,
+					{ ...core, extendedReady: false, taskBreakdown: null },
+					userId,
+				);
+				setLoadingPeriods((prev) => {
+					const next = new Set(prev);
+					next.delete(period);
+					return next;
+				});
+
 				const extended = await fetchPerformanceExtendedMetrics(period, userId);
 				if (loadId !== loadIdRef.current[period]) return;
 

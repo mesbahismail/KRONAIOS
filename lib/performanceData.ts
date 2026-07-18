@@ -46,10 +46,14 @@ export type PomodoroDaySnapshot = {
 /** Minimum interval before performance metrics refetch (event-driven or revisit). */
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
+/** Bump when trend/period math changes so stale in-memory cache is dropped. */
+const PERFORMANCE_CACHE_VERSION = 2;
+
 type PerformanceCacheEntry = {
 	userId: string;
 	metrics: PerformanceMetrics;
 	fetchedAt: number;
+	version: number;
 };
 
 const performanceMetricsCache = new Map<PerformancePeriodKey, PerformanceCacheEntry>();
@@ -78,6 +82,7 @@ function clearPerformanceCacheForUserChange(userId: string): void {
 
 function isCacheEntryFresh(entry: PerformanceCacheEntry): boolean {
 	return (
+		entry.version === PERFORMANCE_CACHE_VERSION &&
 		Date.now() - entry.fetchedAt < PERFORMANCE_DATA_STALE_MS &&
 		entry.metrics.extendedReady
 	);
@@ -107,7 +112,12 @@ export function writePerformanceCache(
 	userId: string,
 ): void {
 	clearPerformanceCacheForUserChange(userId);
-	performanceMetricsCache.set(period, { userId, metrics, fetchedAt: Date.now() });
+	performanceMetricsCache.set(period, {
+		userId,
+		metrics,
+		fetchedAt: Date.now(),
+		version: PERFORMANCE_CACHE_VERSION,
+	});
 	performanceDataDirty = false;
 }
 
@@ -261,6 +271,28 @@ function mergeDayTotals(
 	});
 }
 
+function splitDayTotalsByPeriod(
+	all: Map<string, SessionDayTotals>,
+	currentStart: dayjs.Dayjs,
+): {
+	current: Map<string, SessionDayTotals>;
+	previous: Map<string, SessionDayTotals>;
+} {
+	const current = new Map<string, SessionDayTotals>();
+	const previous = new Map<string, SessionDayTotals>();
+
+	all.forEach((totals, key) => {
+		const day = dayjs(key);
+		if (day.isBefore(currentStart, 'day')) {
+			previous.set(key, totals);
+		} else {
+			current.set(key, totals);
+		}
+	});
+
+	return { current, previous };
+}
+
 export function buildChartDaysFromTotals(
 	period: PerformancePeriodKey,
 	byDate: Map<string, SessionDayTotals>,
@@ -372,15 +404,50 @@ async function fetchWorkDayTotalsInRange(
 async function fetchSessionDayTotalsInRange(
 	userId: string,
 	start: dayjs.Dayjs,
-	end: dayjs.Dayjs,
+	endExclusive: dayjs.Dayjs,
 ): Promise<Map<string, SessionDayTotals>> {
-	const rows = await fetchMergedSessionsInRange(userId, start.toISOString(), {
-		endIso: end.toISOString(),
-		includeLocal: true,
-		skipBackfill: true,
-		awaitBackfill: false,
-	});
+	const rows = await fetchMergedSessionsInRange(
+		userId,
+		start.toISOString(),
+		{
+			endIso: endExclusive.toISOString(),
+			includeLocal: true,
+			skipBackfill: true,
+			awaitBackfill: false,
+		},
+	);
 	return clampImpossibleDayTotals(buildSessionDayTotals(rows));
+}
+
+/**
+ * Prefer session totals for the whole window when any session data exists.
+ * Fall back to the work table so trends still render when session history is missing.
+ */
+function mergeSessionAndWorkDayTotals(
+	sessionTotals: Map<string, SessionDayTotals>,
+	workTotals: Map<string, SessionDayTotals>,
+): Map<string, SessionDayTotals> {
+	const hasSessionData =
+		totalSecondsFromTotals(sessionTotals, 'workSeconds') > 0 ||
+		totalSecondsFromTotals(sessionTotals, 'restSeconds') > 0;
+	if (hasSessionData) {
+		return clampImpossibleDayTotals(sessionTotals);
+	}
+	return clampImpossibleDayTotals(workTotals);
+}
+
+async function fetchTrustedDayTotalsInRange(
+	userId: string,
+	start: dayjs.Dayjs,
+	endExclusive: dayjs.Dayjs,
+): Promise<Map<string, SessionDayTotals>> {
+	// work table uses inclusive dates; endExclusive is the first day of the next window.
+	const workEndInclusive = endExclusive.subtract(1, 'day');
+	const [sessionTotals, workTotals] = await Promise.all([
+		fetchSessionDayTotalsInRange(userId, start, endExclusive),
+		fetchWorkDayTotalsInRange(userId, start, workEndInclusive),
+	]);
+	return mergeSessionAndWorkDayTotals(sessionTotals, workTotals);
 }
 
 function applyLocalSessionFallback(
@@ -421,8 +488,14 @@ function buildMetricsFromDayTotals(
 	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
 	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
 	const avgDailyWorkHours = totalWorkHours / dayCount;
-	const previousTotalWorkSeconds = totalSecondsFromTotals(previousByDate, 'workSeconds');
-	const previousTotalRestSeconds = totalSecondsFromTotals(previousByDate, 'restSeconds');
+	const previousTotalWorkSeconds = totalSecondsFromTotals(
+		previousByDate,
+		'workSeconds',
+	);
+	const previousTotalRestSeconds = totalSecondsFromTotals(
+		previousByDate,
+		'restSeconds',
+	);
 	const previousTotalWorkHours = Number(
 		formatDecimalHours(previousTotalWorkSeconds / 3600),
 	);
@@ -436,7 +509,10 @@ function buildMetricsFromDayTotals(
 		bestFocusPeriod: partial?.bestFocusPeriod ?? '--',
 		trendWork: pctDeltaVsPrevious(totalWorkSeconds, previousTotalWorkSeconds),
 		trendRest: pctDeltaVsPrevious(totalRestSeconds, previousTotalRestSeconds),
-		trendAvgDaily: pctDeltaVsPrevious(avgDailyWorkHours, previousAvgDailyWorkHours),
+		trendAvgDaily: pctDeltaVsPrevious(
+			avgDailyWorkHours,
+			previousAvgDailyWorkHours,
+		),
 		chartDays: buildChartDaysFromTotals(period, currentByDate, now),
 		taskBreakdown: partial?.taskBreakdown ?? null,
 		extendedReady: partial?.extendedReady ?? false,
@@ -505,7 +581,7 @@ function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
 	).padStart(2, '0')}:00`;
 }
 
-/** Fast path: daily aggregates + trends (sessions for fair period comparison). */
+/** Fast path: daily aggregates + trends. */
 export async function fetchPerformanceCoreMetrics(
 	period: PerformancePeriodKey,
 	options: {
@@ -522,11 +598,10 @@ export async function fetchPerformanceCoreMetrics(
 			? previousEqualPeriodBounds(start, 7)
 			: previousPeriodBounds(start, now);
 
+	// Week: Pomodoro for current totals; trusted previous for %-change.
 	if (period === 'week' && options.pomodoroLast7Days?.length === 7) {
 		const currentByDate = pomodoroDaysToTotals(options.pomodoroLast7Days);
-		// Compare against the prior 7 calendar days from the same session source —
-		// not the `work` table, which can diverge and inflate %-change.
-		const previousByDate = await fetchSessionDayTotalsInRange(
+		const previousByDate = await fetchTrustedDayTotalsInRange(
 			options.userId,
 			prevBounds.start,
 			prevBounds.end,
@@ -541,32 +616,20 @@ export async function fetchPerformanceCoreMetrics(
 		);
 	}
 
-	const [currentByDateRaw, previousByDate] = await Promise.all([
-		fetchSessionDayTotalsInRange(options.userId, start, now),
-		fetchSessionDayTotalsInRange(
-			options.userId,
-			prevBounds.start,
-			prevBounds.end,
-		),
-	]);
-
-	let currentByDate = currentByDateRaw;
-	if (totalSecondsFromTotals(currentByDate, 'workSeconds') === 0) {
-		const workFallback = await fetchWorkDayTotalsInRange(
-			options.userId,
-			start,
-			now,
-		);
-		currentByDate = applyLocalSessionFallback(workFallback, start, now);
-	} else {
-		applyInProgressWorkToDayTotals(currentByDate);
-		currentByDate = clampImpossibleDayTotals(currentByDate);
-	}
+	// Month / quarter / year: work table only (one row per day) — avoid
+	// paging the full sessions history, which stalls longer periods.
+	const allWorkTotals = await fetchWorkDayTotalsInRange(
+		options.userId,
+		prevBounds.start,
+		now,
+	);
+	const { current, previous } = splitDayTotalsByPeriod(allWorkTotals, start);
+	const currentByDate = applyLocalSessionFallback(current, start, now);
 
 	return buildMetricsFromDayTotals(
 		period,
 		currentByDate,
-		previousByDate,
+		previous,
 		start,
 		now,
 		dayCount,

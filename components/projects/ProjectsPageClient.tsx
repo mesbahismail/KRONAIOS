@@ -1739,7 +1739,11 @@ export default function App() {
 			}
 			if (snapshot.wasSelectedForTimer && snapshot.task.id) {
 				try {
-					persistSelectedTimerTask(snapshot.task.id, snapshot.task.text);
+					persistSelectedTimerTask(
+						snapshot.task.id,
+						snapshot.task.text,
+						snapshot.projectId ?? null,
+					);
 				} catch {
 					/* ignore */
 				}
@@ -1855,9 +1859,11 @@ export default function App() {
 	const handleSelectTaskForTimer = (task: Task) => {
 		if (!task.id || !task.text.trim()) return;
 		const isActive = selectedTimerTaskId === task.id;
+		const projectId = projects[selectedProjectIdx]?.id ?? null;
 		persistSelectedTimerTask(
 			isActive ? null : task.id,
 			isActive ? null : task.text.trim(),
+			isActive ? null : projectId,
 		);
 	};
 

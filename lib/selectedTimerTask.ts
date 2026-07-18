@@ -4,31 +4,35 @@ import { useCallback, useEffect, useState } from 'react';
 
 export const SELECTED_TASK_ID_KEY = 'krona:selectedTaskId';
 export const SELECTED_TASK_NAME_KEY = 'krona:selectedTaskName';
+export const SELECTED_TASK_PROJECT_ID_KEY = 'krona:selectedTaskProjectId';
 export const SELECTED_TASK_CHANGED_EVENT = 'krona:selected-task-changed';
 
 export type SelectedTimerTask = {
 	taskId: string | null;
 	taskName: string | null;
+	projectId: string | null;
 };
 
 function readSelectedTimerTask(): SelectedTimerTask {
 	try {
 		const taskId = window.localStorage.getItem(SELECTED_TASK_ID_KEY);
 		if (!taskId) {
-			return { taskId: null, taskName: null };
+			return { taskId: null, taskName: null, projectId: null };
 		}
 		return {
 			taskId,
 			taskName: window.localStorage.getItem(SELECTED_TASK_NAME_KEY),
+			projectId: window.localStorage.getItem(SELECTED_TASK_PROJECT_ID_KEY),
 		};
 	} catch {
-		return { taskId: null, taskName: null };
+		return { taskId: null, taskName: null, projectId: null };
 	}
 }
 
 export function persistSelectedTimerTask(
 	taskId: string | null,
 	taskName: string | null,
+	projectId: string | null = null,
 ) {
 	try {
 		if (taskId) {
@@ -38,9 +42,15 @@ export function persistSelectedTimerTask(
 			} else {
 				window.localStorage.removeItem(SELECTED_TASK_NAME_KEY);
 			}
+			if (projectId) {
+				window.localStorage.setItem(SELECTED_TASK_PROJECT_ID_KEY, projectId);
+			} else {
+				window.localStorage.removeItem(SELECTED_TASK_PROJECT_ID_KEY);
+			}
 		} else {
 			window.localStorage.removeItem(SELECTED_TASK_ID_KEY);
 			window.localStorage.removeItem(SELECTED_TASK_NAME_KEY);
+			window.localStorage.removeItem(SELECTED_TASK_PROJECT_ID_KEY);
 		}
 		window.dispatchEvent(new Event(SELECTED_TASK_CHANGED_EVENT));
 	} catch {
@@ -52,6 +62,7 @@ export function useSelectedTimerTask(): SelectedTimerTask {
 	const [selected, setSelected] = useState<SelectedTimerTask>({
 		taskId: null,
 		taskName: null,
+		projectId: null,
 	});
 
 	const refresh = useCallback(() => {
