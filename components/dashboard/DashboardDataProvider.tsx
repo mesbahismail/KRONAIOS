@@ -20,6 +20,8 @@ import {
 	type TaskPendingDeleteDetail,
 	type TaskStatusChangedDetail,
 } from '@/lib/kronaDataEvents';
+import { filterOutPendingTaskDeletes } from '@/lib/pendingTaskDeletes';
+import { flushPendingTaskDeletes } from '@/lib/taskDeleteCommit';
 
 export type DashboardDataKey =
 	| 'all'
@@ -57,13 +59,15 @@ const EMPTY_CHALLENGES: DailyChallenge[] = [];
 function normalizeDashboardBundle(raw: DashboardBundle): DashboardBundle {
 	return {
 		...raw,
-		tasks: raw.tasks.map((task) => ({
-			...task,
-			createdAt:
-				task.createdAt instanceof Date
-					? task.createdAt
-					: new Date(task.createdAt as unknown as string),
-		})),
+		tasks: filterOutPendingTaskDeletes(
+			raw.tasks.map((task) => ({
+				...task,
+				createdAt:
+					task.createdAt instanceof Date
+						? task.createdAt
+						: new Date(task.createdAt as unknown as string),
+			})),
+		),
 	};
 }
 
@@ -119,6 +123,7 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 				return;
 			}
 
+			await flushPendingTaskDeletes(userRes.user.id);
 			const data = await loadDashboardBundle(supabase, userRes.user.id);
 			applyBundle(data);
 		} catch (error) {

@@ -12,7 +12,10 @@ import {
 	mapDbRowsToRoutineItems,
 } from '@/lib/routineDb';
 import type { RoutineItem } from '@/lib/routine';
-import { filterOutPendingTaskDeletes } from '@/lib/pendingTaskDeletes';
+import {
+	filterOutPendingTaskDeletes,
+	pruneCommittedDeletesNotInFetch,
+} from '@/lib/pendingTaskDeletes';
 
 const NOTES_LIMIT = 8;
 const REMINDERS_LIMIT = 4;
@@ -126,6 +129,7 @@ export async function loadDashboardBundle(
 
 	const projects = (projectRes.data || []).map((p) => ({ id: p.id, name: p.name }));
 	const projectMap = new Map(projects.map((p) => [p.id, p.name] as const));
+	pruneCommittedDeletesNotInFetch(taskRows.map((row) => row.id));
 	const tasks = filterOutPendingTaskDeletes(mapTaskRows(taskRows, projectMap));
 
 	const reminders = ((remindersRes.data as DashboardReminderRow[]) || []).sort(

@@ -47,7 +47,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 2;
+const PERFORMANCE_CACHE_VERSION = 3;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -234,8 +234,20 @@ function clampImpossibleDayTotals(
 ): Map<string, SessionDayTotals> {
 	const clamped = new Map<string, SessionDayTotals>();
 	byDate.forEach((totals, key) => {
-		const workSeconds = Math.max(0, totals.workSeconds);
-		const restSeconds = Math.max(0, totals.restSeconds);
+		let workSeconds = Math.max(0, totals.workSeconds);
+		let restSeconds = Math.max(0, totals.restSeconds);
+
+		// Work-table rows often hit the 24h DB cap on BOTH columns (runaway
+		// increments). Proportional scaling then becomes the bogus 12h/12h bars.
+		const workHours = workSeconds / 3600;
+		const restHours = restSeconds / 3600;
+		if (workHours >= 20 && restHours >= 20) {
+			clamped.set(key, { workSeconds: 0, restSeconds: 0 });
+			return;
+		}
+
+		workSeconds = Math.min(workSeconds, MAX_TRACKED_SECONDS_PER_DAY);
+		restSeconds = Math.min(restSeconds, MAX_TRACKED_SECONDS_PER_DAY);
 		const totalSeconds = workSeconds + restSeconds;
 
 		if (totalSeconds <= MAX_TRACKED_SECONDS_PER_DAY) {
@@ -243,10 +255,18 @@ function clampImpossibleDayTotals(
 			return;
 		}
 
-		const scale = MAX_TRACKED_SECONDS_PER_DAY / totalSeconds;
+		// Prefer keeping real work time when the day is only slightly over 24h.
+		if (workSeconds >= MAX_TRACKED_SECONDS_PER_DAY) {
+			clamped.set(key, {
+				workSeconds: MAX_TRACKED_SECONDS_PER_DAY,
+				restSeconds: 0,
+			});
+			return;
+		}
+
 		clamped.set(key, {
-			workSeconds: Math.round(workSeconds * scale),
-			restSeconds: Math.round(restSeconds * scale),
+			workSeconds,
+			restSeconds: Math.max(0, MAX_TRACKED_SECONDS_PER_DAY - workSeconds),
 		});
 	});
 	return clamped;
@@ -269,28 +289,6 @@ function mergeDayTotals(
 		existing.restSeconds += totals.restSeconds;
 		target.set(key, existing);
 	});
-}
-
-function splitDayTotalsByPeriod(
-	all: Map<string, SessionDayTotals>,
-	currentStart: dayjs.Dayjs,
-): {
-	current: Map<string, SessionDayTotals>;
-	previous: Map<string, SessionDayTotals>;
-} {
-	const current = new Map<string, SessionDayTotals>();
-	const previous = new Map<string, SessionDayTotals>();
-
-	all.forEach((totals, key) => {
-		const day = dayjs(key);
-		if (day.isBefore(currentStart, 'day')) {
-			previous.set(key, totals);
-		} else {
-			current.set(key, totals);
-		}
-	});
-
-	return { current, previous };
 }
 
 export function buildChartDaysFromTotals(
@@ -616,20 +614,52 @@ export async function fetchPerformanceCoreMetrics(
 		);
 	}
 
-	// Month / quarter / year: work table only (one row per day) — avoid
-	// paging the full sessions history, which stalls longer periods.
-	const allWorkTotals = await fetchWorkDayTotalsInRange(
-		options.userId,
-		prevBounds.start,
-		now,
-	);
-	const { current, previous } = splitDayTotalsByPeriod(allWorkTotals, start);
-	const currentByDate = applyLocalSessionFallback(current, start, now);
+	// Month / quarter / year: build each bar from real sessions (work table is
+	// often capped at 24h/24h and produces fake 12h/12h splits after clamping).
+	const [sessionCurrent, sessionPrevious] = await Promise.all([
+		fetchSessionDayTotalsInRange(options.userId, start, now),
+		fetchSessionDayTotalsInRange(
+			options.userId,
+			prevBounds.start,
+			prevBounds.end,
+		),
+	]);
+
+	let currentByDate = sessionCurrent;
+	let previousByDate = sessionPrevious;
+
+	const currentHasSessions =
+		totalSecondsFromTotals(currentByDate, 'workSeconds') > 0 ||
+		totalSecondsFromTotals(currentByDate, 'restSeconds') > 0;
+	if (!currentHasSessions) {
+		const workCurrent = await fetchWorkDayTotalsInRange(
+			options.userId,
+			start,
+			now,
+		);
+		currentByDate = applyLocalSessionFallback(workCurrent, start, now);
+	} else {
+		applyInProgressWorkToDayTotals(currentByDate);
+		currentByDate = clampImpossibleDayTotals(currentByDate);
+	}
+
+	const previousHasSessions =
+		totalSecondsFromTotals(previousByDate, 'workSeconds') > 0 ||
+		totalSecondsFromTotals(previousByDate, 'restSeconds') > 0;
+	if (!previousHasSessions) {
+		previousByDate = clampImpossibleDayTotals(
+			await fetchWorkDayTotalsInRange(
+				options.userId,
+				prevBounds.start,
+				prevBounds.end.subtract(1, 'day'),
+			),
+		);
+	}
 
 	return buildMetricsFromDayTotals(
 		period,
 		currentByDate,
-		previous,
+		previousByDate,
 		start,
 		now,
 		dayCount,

@@ -14,6 +14,8 @@ import {
 	sanitizeProseOnPersist,
 	collapseExcessiveBlankLines,
 	tiptapEditorToNoteMarkdown,
+	getExactSelectedBulletList,
+	convertBulletListToParagraphs,
 } from '@/lib/noteTiptap';
 
 export type NoteProseEditableHandle = {
@@ -204,24 +206,34 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				getSelection: () => selectionRef.current,
 				convertSelectionToBulletList: () => {
 					if (!editor) return;
-					const chain = editor.chain().focus();
-					if (editor.isActive('bulletList')) {
-						chain.toggleBulletList().run();
+
+					// Fully selected bullet list → plain text rows (same order).
+					const exactList = getExactSelectedBulletList(editor);
+					if (exactList) {
+						convertBulletListToParagraphs(
+							editor,
+							exactList.pos,
+							exactList.node,
+						);
 						return;
 					}
+
+					const chain = editor.chain().focus();
 					if (editor.can().toggleBulletList()) {
 						chain.toggleBulletList().run();
 						return;
 					}
-					chain.insertContent({
-						type: 'bulletList',
-						content: [
-							{
-								type: 'listItem',
-								content: [{ type: 'paragraph' }],
-							},
-						],
-					}).run();
+					chain
+						.insertContent({
+							type: 'bulletList',
+							content: [
+								{
+									type: 'listItem',
+									content: [{ type: 'paragraph' }],
+								},
+							],
+						})
+						.run();
 				},
 				focus: () => {
 					editor?.commands.focus();

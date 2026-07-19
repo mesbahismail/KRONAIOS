@@ -93,7 +93,7 @@ export default function LandingHero() {
 								href="/signin/signup"
 								className="krona-btn-gradient krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
 							>
-								Start 7 Days Free Trial
+								Master Your Work Today
 								<ArrowRight size={18} aria-hidden />
 							</Link>
 							<button
@@ -102,7 +102,7 @@ export default function LandingHero() {
 								className="krona-landing-btn krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
 							>
 								<Play size={18} aria-hidden className="fill-current opacity-80" />
-								Watch promo
+								See Krona in Action
 							</button>
 						</div>
 

@@ -5,6 +5,7 @@ import {
 	parseChecklistGroups,
 	type ChecklistGroup,
 } from '@/lib/notes';
+import { shouldHideDeletedTask, wasTaskNameRecentlyDeleted } from '@/lib/pendingTaskDeletes';
 
 async function getUserId(): Promise<string | null> {
 	const { data } = await supabase.auth.getUser();
@@ -68,7 +69,9 @@ export async function syncProjectGroupToDb(
 		.eq('user_id', userId);
 
 	const dbByName = new Map(
-		(dbTasks ?? []).map((task) => [task.name.trim().toLowerCase(), task]),
+		(dbTasks ?? [])
+			.filter((task) => !shouldHideDeletedTask(task.id))
+			.map((task) => [task.name.trim().toLowerCase(), task]),
 	);
 
 	for (const item of group.items) {
@@ -80,6 +83,9 @@ export async function syncProjectGroupToDb(
 		const status = item.checked ? 'done' : 'pending';
 
 		if (!existing) {
+			if (wasTaskNameRecentlyDeleted(projectId, taskName)) {
+				continue;
+			}
 			const { data: inserted } = await supabase
 				.from('tasks')
 				.insert({
@@ -88,10 +94,10 @@ export async function syncProjectGroupToDb(
 					name: taskName,
 					status,
 					schedule_mode: 'manual',
-				time_assigned_minutes:
-					item.assignedHours != null && item.assignedHours > 0
-						? Math.round(item.assignedHours * 60)
-						: 0,
+					time_assigned_minutes:
+						item.assignedHours != null && item.assignedHours > 0
+							? Math.round(item.assignedHours * 60)
+							: 0,
 					daily_goal_minutes: 0,
 				})
 				.select('id, name, status')
@@ -99,6 +105,10 @@ export async function syncProjectGroupToDb(
 			if (inserted) {
 				dbByName.set(key, inserted);
 			}
+			continue;
+		}
+
+		if (shouldHideDeletedTask(existing.id)) {
 			continue;
 		}
 

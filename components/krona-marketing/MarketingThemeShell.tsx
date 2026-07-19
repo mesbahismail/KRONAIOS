@@ -90,7 +90,7 @@ export default function MarketingThemeShell({
 	return (
 		<MarketingThemeContext.Provider value={value}>
 			<div
-				className="krona-marketing min-h-dvh w-full max-w-full overflow-x-hidden transition-colors duration-300"
+				className="krona-marketing min-h-dvh w-full max-w-full overflow-x-clip transition-colors duration-300"
 				data-krona-theme={theme}
 			>
 				{children}

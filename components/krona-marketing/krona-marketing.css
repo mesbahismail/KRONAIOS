@@ -262,6 +262,7 @@
 .krona-landing-nav-row {
 	display: grid;
 	min-height: 72px;
+	width: 100%;
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
 	column-gap: 2rem;
@@ -827,7 +828,8 @@
 
 .krona-landing-mobile-menu {
 	display: block;
-	overflow: hidden;
+	overflow-x: hidden;
+	overflow-y: auto;
 	max-height: 0;
 	opacity: 0;
 	visibility: hidden;
@@ -835,6 +837,8 @@
 	background: var(--km-glass);
 	backdrop-filter: blur(24px) saturate(180%);
 	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: contain;
 	transition:
 		max-height 0.35s ease,
 		opacity 0.25s ease,
@@ -849,7 +853,7 @@
 }
 
 .krona-landing-mobile-menu--open {
-	max-height: 28rem;
+	max-height: min(70dvh, 32rem);
 	opacity: 1;
 	visibility: visible;
 	border-bottom-color: var(--km-nav-border);

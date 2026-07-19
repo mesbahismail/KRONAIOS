@@ -367,3 +367,150 @@ export function getNoteMarkdownSelection(
 export function tiptapEditorToNoteMarkdown(editor: Editor): string {
 	return tiptapDocToNoteMarkdown(editor.state.doc);
 }
+
+type BulletListRange = {
+	pos: number;
+	node: ProseMirrorNode;
+};
+
+function findParentBulletList(
+	doc: ProseMirrorNode,
+	pos: number,
+): BulletListRange | null {
+	const $pos = doc.resolve(pos);
+	for (let depth = $pos.depth; depth > 0; depth -= 1) {
+		const node = $pos.node(depth);
+		if (node.type.name === 'bulletList') {
+			return { pos: $pos.before(depth), node };
+		}
+	}
+	return null;
+}
+
+/**
+ * True when the selection covers exactly one bullet list (all of its items)
+ * and does not include any content outside that list.
+ */
+export function selectionIsExactBulletList(editor: Editor): boolean {
+	const { state } = editor;
+	const { from, to, empty } = state.selection;
+	if (empty || from === to) return false;
+
+	const sel = state.selection as { node?: ProseMirrorNode };
+	if (sel.node?.type.name === 'bulletList') {
+		return true;
+	}
+
+	const listFrom = findParentBulletList(state.doc, from);
+	const listTo = findParentBulletList(state.doc, Math.max(from, to - 1));
+	if (!listFrom || !listTo || listFrom.pos !== listTo.pos) {
+		// Selection may wrap the list node from outside (block-level select).
+		let wrapped: BulletListRange | null = null;
+		let hasExtra = false;
+		state.doc.nodesBetween(from, to, (node, pos, parent) => {
+			if (parent !== state.doc) return undefined;
+			if (node.type.name === 'bulletList') {
+				if (wrapped && wrapped.pos !== pos) {
+					hasExtra = true;
+					return false;
+				}
+				wrapped = { pos, node };
+				return false;
+			}
+			if (node.type.name === 'paragraph' && node.textContent.trim() === '') {
+				return false;
+			}
+			hasExtra = true;
+			return false;
+		});
+		return Boolean(wrapped && !hasExtra);
+	}
+
+	const listStart = listFrom.pos;
+	const listEnd = listFrom.pos + listFrom.node.nodeSize;
+	if (from < listStart || to > listEnd) return false;
+
+	// Every list item must intersect the selection (all list lines selected).
+	let allItemsSelected = true;
+	listFrom.node.forEach((item, offset) => {
+		const itemStart = listStart + 1 + offset;
+		const itemEnd = itemStart + item.nodeSize;
+		if (to <= itemStart || from >= itemEnd) {
+			allItemsSelected = false;
+		}
+	});
+	return allItemsSelected;
+}
+
+/** Replace a bullet list with one paragraph per list item, preserving order. */
+export function convertBulletListToParagraphs(
+	editor: Editor,
+	listPos: number,
+	listNode: ProseMirrorNode,
+): boolean {
+	const paragraphType = editor.state.schema.nodes.paragraph;
+	if (!paragraphType) return false;
+
+	const paragraphs: ProseMirrorNode[] = [];
+	listNode.forEach((listItem) => {
+		let added = false;
+		listItem.forEach((child) => {
+			if (child.type.name === 'paragraph') {
+				paragraphs.push(paragraphType.create(null, child.content));
+				added = true;
+			}
+		});
+		if (!added) {
+			paragraphs.push(
+				paragraphType.create(
+					null,
+					listItem.textContent
+						? editor.state.schema.text(listItem.textContent)
+						: undefined,
+				),
+			);
+		}
+	});
+
+	if (paragraphs.length === 0) {
+		paragraphs.push(paragraphType.create());
+	}
+
+	return editor
+		.chain()
+		.focus()
+		.command(({ tr, dispatch }) => {
+			if (dispatch) {
+				tr.replaceWith(listPos, listPos + listNode.nodeSize, paragraphs);
+			}
+			return true;
+		})
+		.run();
+}
+
+/** Resolve the exact selected bullet list, if the selection matches one fully. */
+export function getExactSelectedBulletList(
+	editor: Editor,
+): BulletListRange | null {
+	if (!selectionIsExactBulletList(editor)) return null;
+
+	const { state } = editor;
+	const { from, to } = state.selection;
+	const sel = state.selection as { node?: ProseMirrorNode; from: number };
+	if (sel.node?.type.name === 'bulletList') {
+		return { pos: sel.from, node: sel.node };
+	}
+
+	const nested = findParentBulletList(state.doc, from);
+	if (nested) return nested;
+
+	let found: BulletListRange | null = null;
+	state.doc.nodesBetween(from, to, (node, pos, parent) => {
+		if (parent === state.doc && node.type.name === 'bulletList') {
+			found = { pos, node };
+			return false;
+		}
+		return undefined;
+	});
+	return found;
+}

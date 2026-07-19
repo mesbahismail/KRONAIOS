@@ -32,12 +32,21 @@ export default function LandingNavbar() {
 
 	React.useEffect(() => {
 		const onScroll = () => {
-			setScrolled(window.scrollY > SCROLL_THRESHOLD_PX);
+			const y =
+				window.scrollY ||
+				document.documentElement.scrollTop ||
+				document.body.scrollTop ||
+				0;
+			setScrolled(y > SCROLL_THRESHOLD_PX);
 		};
 
 		onScroll();
 		window.addEventListener('scroll', onScroll, { passive: true });
-		return () => window.removeEventListener('scroll', onScroll);
+		document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+		return () => {
+			window.removeEventListener('scroll', onScroll);
+			document.removeEventListener('scroll', onScroll, true);
+		};
 	}, []);
 
 	React.useEffect(() => {
@@ -84,7 +93,7 @@ export default function LandingNavbar() {
 							href="/signin/signup"
 							className="krona-btn-gradient krona-landing-nav-btn inline-flex items-center gap-2 px-5 text-sm"
 						>
-							Start 7 Days Free Trial
+							Build Your Workspace
 							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
 								<path
 									d="M5 12h14M13 6l6 6-6 6"
@@ -147,7 +156,7 @@ export default function LandingNavbar() {
 							className="krona-btn-gradient krona-landing-cta-full inline-flex w-full items-center justify-center gap-2 py-3.5 text-sm"
 							onClick={closeMenu}
 						>
-							Start 7 Days Free Trial
+							Build Your Workspace
 							<ArrowRight size={16} aria-hidden />
 						</Link>
 					</div>

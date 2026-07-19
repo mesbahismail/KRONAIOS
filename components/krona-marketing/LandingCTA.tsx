@@ -29,7 +29,7 @@ export function LandingCTA() {
 					href="/signin/signup"
 					className="krona-btn-gradient krona-landing-cta-full relative mt-8 inline-flex items-center justify-center gap-2 px-10 py-4 text-base"
 				>
-					Start free trial
+					Build Your Workspace
 					<ArrowRight size={18} aria-hidden />
 				</Link>
 			</motion.div>

@@ -27,6 +27,8 @@ export type KronaResizableSplitLayoutProps = {
 	defaultLeftPct?: number;
 	sidebarDisplay?: PanelDisplay;
 	detailDisplay?: PanelDisplay;
+	/** Hide the resize divider (e.g. when the sidebar is collapsed). */
+	dividerDisplay?: PanelDisplay;
 	containerSx?: SxProps;
 	sidebarSx?: SxProps;
 	detailSx?: SxProps;
@@ -39,6 +41,7 @@ export function KronaResizableSplitLayout({
 	defaultLeftPct = KRONA_SIDE_LIST_DEFAULT_LEFT_PCT,
 	sidebarDisplay,
 	detailDisplay,
+	dividerDisplay,
 	containerSx,
 	sidebarSx,
 	detailSx,
@@ -145,7 +148,7 @@ export function KronaResizableSplitLayout({
 					flex: { xs: '0 0 0', md: '0 0 12px' },
 					width: { xs: 0, md: 12 },
 					alignSelf: 'stretch',
-					display: { xs: 'none', md: 'block' },
+					display: dividerDisplay ?? { xs: 'none', md: 'block' },
 					flexShrink: 0,
 					zIndex: 2,
 					touchAction: 'none',

@@ -99,13 +99,30 @@ export function formatNoteListMeta(updatedAt: string): string {
 }
 
 export function formatNoteEditorTimestamp(updatedAt: string): string {
-	return new Date(updatedAt).toLocaleString(undefined, {
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
+	const d = new Date(updatedAt);
+	if (Number.isNaN(d.getTime())) return '';
+
+	const now = new Date();
+	const sameDay =
+		d.getDate() === now.getDate() &&
+		d.getMonth() === now.getMonth() &&
+		d.getFullYear() === now.getFullYear();
+
+	const time = d.toLocaleTimeString(undefined, {
 		hour: 'numeric',
 		minute: '2-digit',
 	});
+
+	if (sameDay) {
+		return `today at ${time}`;
+	}
+
+	const date = d.toLocaleDateString(undefined, {
+		day: 'numeric',
+		month: 'long',
+		year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+	});
+	return `${date} at ${time}`;
 }
 
 const CHECKLIST_STRICT_RE = /^- \[([ xX])\] (.*)$/;
@@ -854,6 +871,35 @@ export function removeChecklistLine(body: string, itemId: number): string {
 				...group,
 				items: group.items.filter((item) => item.id !== itemId),
 			}))
+			.filter((group) => group.projectName !== null || group.items.length > 0),
+	);
+}
+
+/**
+ * Remove checklist rows that match a deleted task name so note→project sync
+ * cannot recreate the task.
+ */
+export function removeChecklistItemsMatchingTask(
+	body: string,
+	input: { taskName: string; projectId?: string | null },
+): string {
+	const nameKey = input.taskName.trim().toLowerCase();
+	if (!nameKey) return body;
+
+	return mapChecklistGroups(body, (groups) =>
+		groups
+			.map((group) => {
+				const projectMatches = input.projectId
+					? group.projectId === input.projectId
+					: !group.projectId;
+				if (!projectMatches) return group;
+				return {
+					...group,
+					items: group.items.filter(
+						(item) => item.text.trim().toLowerCase() !== nameKey,
+					),
+				};
+			})
 			.filter((group) => group.projectName !== null || group.items.length > 0),
 	);
 }

@@ -74,7 +74,11 @@ import {
 	applyTaskStatusToProjectList,
 	removeTaskFromProjectList,
 } from '@/lib/crossPageTaskSync';
-import { isTaskDeletePending } from '@/lib/pendingTaskDeletes';
+import {
+	shouldHideDeletedTask,
+	pruneCommittedDeletesNotInFetch,
+} from '@/lib/pendingTaskDeletes';
+import { commitTaskDeleteToServer, flushPendingTaskDeletes } from '@/lib/taskDeleteCommit';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import dayjs from 'dayjs';
 import {
@@ -128,7 +132,6 @@ import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
-import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
 import { commitProjectDeleteToServer } from '@/lib/projectDeleteCommit';
 import {
 	ProjectsDetailSkeleton,
@@ -550,6 +553,7 @@ export default function App() {
 				return;
 			}
 			setUserId(user.id);
+			void flushPendingTaskDeletes(user.id);
 			const [{ data: projectRows }, taskResult] = await Promise.all([
 				supabase
 					.from('projects')
@@ -575,10 +579,12 @@ export default function App() {
 				taskRows = (fallback.data ?? null) as typeof taskResult.data;
 			}
 
+			pruneCommittedDeletesNotInFetch((taskRows || []).map((row) => row.id));
+
 			const tasksByProject = new Map<string, { pending: Task[]; done: Task[] }>();
 			(taskRows || []).forEach((row) => {
 				if (!row.project_id) return;
-				if (isTaskDeletePending(row.id)) return;
+				if (shouldHideDeletedTask(row.id)) return;
 				if (!tasksByProject.has(row.project_id)) {
 					tasksByProject.set(row.project_id, { pending: [], done: [] });
 				}

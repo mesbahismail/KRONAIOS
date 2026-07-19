@@ -14,7 +14,11 @@ import {
 } from '@/lib/taskPriority';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 import { removeTaskFromTodayDailyChallenges } from '@/lib/challenges';
-import { filterOutPendingTaskDeletes } from '@/lib/pendingTaskDeletes';
+import {
+	filterOutPendingTaskDeletes,
+	pruneCommittedDeletesNotInFetch,
+} from '@/lib/pendingTaskDeletes';
+import { flushPendingTaskDeletes } from '@/lib/taskDeleteCommit';
 import {
 	compareDashboardTasksBySortKey,
 	readDashboardTaskSort,
@@ -105,6 +109,7 @@ export function useDashboardTasks() {
 				return;
 			}
 			userIdRef.current = user.id;
+			void flushPendingTaskDeletes(user.id);
 
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
 				supabase.from('projects').select('id,name').eq('user_id', user.id),
@@ -126,6 +131,9 @@ export function useDashboardTasks() {
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false });
 				if (fallback.error) return;
+				pruneCommittedDeletesNotInFetch(
+					((fallback.data as TaskRow[]) || []).map((row) => row.id),
+				);
 				setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
 				const projectMap = new Map(
 					(projectRows || []).map((p) => [p.id, p.name] as const),
@@ -137,6 +145,9 @@ export function useDashboardTasks() {
 				);
 				return;
 			}
+			pruneCommittedDeletesNotInFetch(
+				((taskRows as TaskRow[]) || []).map((row) => row.id),
+			);
 			setLocalProjects((projectRows || []).map((p) => ({ id: p.id, name: p.name })));
 			const projectMap = new Map(
 				(projectRows || []).map((p) => [p.id, p.name] as const),

@@ -13,11 +13,11 @@ import {
 import {
 	Plus,
 	Search,
-	Trash2,
 	FileText,
 	List,
-	Copy,
 	Table2,
+	PanelLeftClose,
+	PanelLeft,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -44,6 +44,7 @@ import {
 } from '@/lib/noteProjectSync';
 import NoteTextFormatMenu from '@/components/notes/NoteTextFormatMenu';
 import NoteExportMenu from '@/components/notes/NoteExportMenu';
+import NoteMoreMenu from '@/components/notes/NoteMoreMenu';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
 import { NotesPageSkeleton } from '@/components/krona/KronaPageSkeletons';
@@ -52,6 +53,7 @@ import {
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
+	kronaSecondaryButtonSx,
 	kronaSecondaryIconButtonSx,
 	kronaSideListScrollSx,
 	kronaSideListToolbarRowSx,
@@ -78,6 +80,7 @@ export default function NotesApp() {
 	const [query, setQuery] = React.useState('');
 	const [loading, setLoading] = React.useState(true);
 	const [saving, setSaving] = React.useState(false);
+	const [sidebarHidden, setSidebarHidden] = React.useState(false);
 	const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 	const projectSyncTimer = React.useRef<ReturnType<typeof setTimeout> | null>(
 		null,
@@ -339,7 +342,11 @@ export default function NotesApp() {
 	const listScrollable = filtered.length > 0;
 	const sidebarDisplay = {
 		xs: activeId ? 'none' : 'flex',
-		md: 'flex',
+		md: sidebarHidden ? 'none' : 'flex',
+	} as const;
+	const dividerDisplay = {
+		xs: 'none',
+		md: sidebarHidden ? 'none' : 'block',
 	} as const;
 	const editorDisplay = { xs: activeId ? 'flex' : 'none', md: 'flex' } as const;
 
@@ -367,7 +374,13 @@ export default function NotesApp() {
 		<KronaResizableSplitLayout
 			dividerAriaLabel="Resize notes list and editor"
 			sidebarDisplay={sidebarDisplay}
+			dividerDisplay={dividerDisplay}
 			detailDisplay={editorDisplay}
+			detailSx={
+				sidebarHidden
+					? { pl: { xs: 0, md: 0 } }
+					: undefined
+			}
 			sidebar={
 				<>
 					<Box sx={kronaSideListToolbarRowSx}>
@@ -586,7 +599,7 @@ export default function NotesApp() {
 										'& input': {
 											color: 'var(--krona-text)',
 											fontWeight: 600,
-											fontSize: 'var(--krona-page-nav-title-font-size)',
+											fontSize: 'calc(var(--krona-page-nav-title-font-size) - 4px)',
 											lineHeight: 1.15,
 											padding: 0,
 											width: '100%',
@@ -629,7 +642,19 @@ export default function NotesApp() {
 								>
 									Last edited{' '}
 									{formatNoteEditorTimestamp(activeNote.updated_at)}
-									{saving ? ' · Saving…' : ''}
+									<Box
+										component="span"
+										aria-live="polite"
+										sx={{
+											display: 'inline-block',
+											minWidth: '5.5rem',
+											ml: 0.25,
+											color: 'var(--krona-text-muted)',
+											visibility: saving ? 'visible' : 'hidden',
+										}}
+									>
+										· Saving…
+									</Box>
 								</Typography>
 								<NoteTextFormatMenu
 									onPrepare={() => editorRef.current?.saveSelection()}
@@ -644,10 +669,10 @@ export default function NotesApp() {
 									</Box>
 								</Tooltip>
 								<NoteTodoListButton body={body} onBodyChange={onBodyChange} />
-								<Tooltip title="Turn selection into bullet list">
+								<Tooltip title="Bullet list (click again on a selected list to convert to text)">
 									<IconButton
 										size="sm"
-										aria-label="Turn selection into bullet list"
+										aria-label="Bullet list"
 										onMouseDown={(e) => e.preventDefault()}
 										onClick={convertSelectionToBulletList}
 										sx={kronaSecondaryIconButtonSx}
@@ -665,20 +690,14 @@ export default function NotesApp() {
 										<Table2 size={16} />
 									</IconButton>
 								</Tooltip>
-								<Tooltip title="Duplicate note">
-									<IconButton
-										size="sm"
-										aria-label="Duplicate note"
-										onClick={() => void duplicateActive()}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<Copy size={16} />
-									</IconButton>
-								</Tooltip>
 								<NoteExportMenu
 									title={title}
 									body={body}
 									updatedAt={activeNote.updated_at}
+								/>
+								<NoteMoreMenu
+									onDuplicate={() => void duplicateActive()}
+									onDelete={() => void deleteActive()}
 								/>
 								<Divider
 									orientation="vertical"
@@ -686,18 +705,35 @@ export default function NotesApp() {
 										mx: 0.75,
 										alignSelf: 'center',
 										height: 22,
+										display: { xs: 'none', md: 'block' },
 									}}
 								/>
-								<Tooltip title="Delete note">
-									<IconButton
-										size="sm"
-										aria-label="Delete note"
-										onClick={() => void deleteActive()}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<Trash2 size={16} />
-									</IconButton>
-								</Tooltip>
+								<Button
+									size="sm"
+									variant="plain"
+									startDecorator={
+										sidebarHidden ? (
+											<PanelLeft size={15} aria-hidden />
+										) : (
+											<PanelLeftClose size={15} aria-hidden />
+										)
+									}
+									onClick={() => setSidebarHidden((prev) => !prev)}
+									aria-label={
+										sidebarHidden ? 'Show sidebar' : 'Remove sidebar'
+									}
+									sx={{
+										...kronaSecondaryButtonSx,
+										display: { xs: 'none', md: 'inline-flex' },
+										px: 1.25,
+										minHeight: 32,
+										fontSize: 13,
+										fontWeight: 600,
+										flexShrink: 0,
+									}}
+								>
+									{sidebarHidden ? 'Show sidebar' : 'Remove sidebar'}
+								</Button>
 							</Box>
 						</Box>
 

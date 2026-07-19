@@ -87,15 +87,17 @@ export async function recordDailyWorkRest(
 
 	const worked = Number(existing?.hours_worked_daily || 0);
 	const rested = Number(existing?.hours_rested_daily || 0);
+	const nextWorked = kind === 'work' ? worked + hours : worked;
+	const nextRested = kind === 'rest' ? rested + hours : rested;
 
 	await supabase.from('work').upsert(
 		{
 			user_id: userId,
 			work_date: workDate,
-			hours_worked_daily:
-				kind === 'work' ? worked + hours : worked,
-			hours_rested_daily:
-				kind === 'rest' ? rested + hours : rested,
+			// Cap each column so runaway flushes cannot fill both to 24h
+			// (which later renders as fake 12h/12h after clamping).
+			hours_worked_daily: Math.min(24, Number(formatDecimalHours(nextWorked))),
+			hours_rested_daily: Math.min(24, Number(formatDecimalHours(nextRested))),
 		},
 		{ onConflict: 'user_id,work_date' },
 	);

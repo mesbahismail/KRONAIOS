@@ -544,7 +544,7 @@ body {
 	.krona-note-title[class*='MuiInput-root'] input {
 		min-height: unset !important;
 		height: auto !important;
-		font-size: var(--krona-page-nav-title-font-size) !important;
+		font-size: calc(var(--krona-page-nav-title-font-size) - 4px) !important;
 		font-weight: 600 !important;
 		line-height: 1.15 !important;
 		padding: 0 !important;
@@ -552,7 +552,7 @@ body {
 		background-color: transparent !important;
 	}
 	.krona-note-title[class*='MuiInput-root'] input::placeholder {
-		font-size: var(--krona-page-nav-title-font-size) !important;
+		font-size: calc(var(--krona-page-nav-title-font-size) - 4px) !important;
 		font-weight: 600 !important;
 		line-height: 1.15 !important;
 		color: var(--krona-note-title-placeholder-color) !important;
