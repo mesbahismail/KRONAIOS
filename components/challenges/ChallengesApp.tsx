@@ -27,6 +27,7 @@ import { Check, Clock, Edit, ListChecks, Lock, Plus, Trash2, Trophy, X, ArrowUpR
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaSwitch from '@/components/krona/KronaSwitch';
+import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
@@ -62,9 +63,14 @@ import {
 	type ChallengeType,
 	type DailyChallenge,
 } from '@/lib/challenges';
-import { notifyChallengesUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	notifyChallengesSyncNow,
+	notifyChallengesUpdated,
+	notifyTaskStatusChanged,
+	notifyTasksUpdated,
+} from '@/lib/kronaDataEvents';
 import { taskDeepLink } from '@/lib/reminderSync';
-import { showKronaSuccess } from '@/lib/kronaToast';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import { setTaskPrioritized } from '@/lib/taskPriority';
 import { supabase } from '@/lib/supabaseClient';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
@@ -490,6 +496,52 @@ export default function ChallengesApp() {
 		[tasks],
 	);
 
+	const handleChallengeTaskCompletion = React.useCallback(
+		async (task: TaskOption, completed: boolean) => {
+			const previousDone = task.isDone;
+			setTasks((current) =>
+				current.map((item) =>
+					item.id === task.id ? { ...item, isDone: completed } : item,
+				),
+			);
+
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setTasks((current) =>
+					current.map((item) =>
+						item.id === task.id ? { ...item, isDone: previousDone } : item,
+					),
+				);
+				showKronaError('Sign in to update this task.');
+				return;
+			}
+
+			const { error } = await supabase
+				.from('tasks')
+				.update({ status: completed ? 'done' : 'pending' })
+				.eq('id', task.id)
+				.eq('user_id', user.id);
+
+			if (error) {
+				setTasks((current) =>
+					current.map((item) =>
+						item.id === task.id ? { ...item, isDone: previousDone } : item,
+					),
+				);
+				showKronaError('Could not update this task.');
+				return;
+			}
+
+			notifyTaskStatusChanged(task.id, completed ? 'done' : 'pending');
+			notifyTasksUpdated();
+			notifyChallengesSyncNow();
+			await syncDailyChallengeProgress(todayKey);
+			notifyChallengesUpdated();
+		},
+		[todayKey],
+	);
+
 	const renderGoalCard = (challenge: DailyChallenge) => {
 		const completed = challenge.status === 'completed';
 		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
@@ -642,18 +694,26 @@ export default function ChallengesApp() {
 								: task.name;
 							const rowBody = (
 								<>
-									<Box
-										component="span"
-										aria-hidden
-										sx={{
-											fontSize: 16,
-											lineHeight: 1,
-											flexShrink: 0,
-											opacity: task.isDone ? 1 : 0.72,
+									<KronaTaskCheckbox
+										checked={task.isDone}
+										aria-label={
+											task.isDone
+												? `Mark ${task.name} incomplete`
+												: `Mark ${task.name} complete`
+										}
+										onClick={(event) => {
+											event.preventDefault();
+											event.stopPropagation();
+											void handleChallengeTaskCompletion(task, !task.isDone);
 										}}
-									>
-										{task.isDone ? '✅' : '📝'}
-									</Box>
+										sx={{
+											width: 22,
+											height: 22,
+											minWidth: 22,
+											minHeight: 22,
+											borderRadius: '6px',
+										}}
+									/>
 									<Typography
 										level="body-sm"
 										sx={{

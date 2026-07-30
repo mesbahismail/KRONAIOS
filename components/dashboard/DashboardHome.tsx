@@ -28,6 +28,7 @@ import {
 	X,
 	Folder,
 	ChevronLeft,
+	Trophy,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
@@ -66,6 +67,7 @@ import {
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import { addTaskToTodayDailyChallenges } from '@/lib/challenges';
 import {
 	formatDecimalHours,
 } from '@/lib/taskTime';
@@ -547,6 +549,15 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<MenuItem
 								onClick={(e) => {
 									e.stopPropagation();
+									void handleAddTaskToDailyChallenges(task);
+								}}
+							>
+								<Trophy size={16} style={{ marginRight: 8 }} />
+								Add to daily challenges
+							</MenuItem>
+							<MenuItem
+								onClick={(e) => {
+									e.stopPropagation();
 									requestDeleteTask(task);
 								}}
 								{...kronaDeleteMenuItemProps}
@@ -606,6 +617,30 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			});
 		})();
 	};
+
+	const handleAddTaskToDailyChallenges = React.useCallback(
+		async (task: DashboardTask) => {
+			if (!task.id) {
+				showKronaError('Save this task first, then add it to daily challenges.');
+				return;
+			}
+			const result = await addTaskToTodayDailyChallenges(task.id);
+			if (!result.ok) {
+				showKronaError(result.error);
+				return;
+			}
+			if (result.alreadyPresent) {
+				showKronaSuccess('Already in today’s daily challenges.');
+				return;
+			}
+			showKronaSuccess(
+				result.created
+					? 'Added to a new daily challenge.'
+					: 'Added to today’s daily challenges.',
+			);
+		},
+		[],
+	);
 
 	const openEditTask = (task: (typeof visibleSortedTasks)[number]) => {
 		setEditingTaskId(task.id);

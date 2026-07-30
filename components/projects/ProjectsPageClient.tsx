@@ -36,6 +36,7 @@ import {
 	Clock,
 	Sparkles,
 	Timer,
+	Trophy,
 	X,
 } from 'lucide-react';
 
@@ -104,7 +105,8 @@ import {
 	setTaskPrioritized,
 	sortTasksWithPriorityFirst,
 } from '@/lib/taskPriority';
-import { showKronaSuccess } from '@/lib/kronaToast';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import { addTaskToTodayDailyChallenges } from '@/lib/challenges';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	kronaInputSx,
@@ -1873,6 +1875,27 @@ export default function App() {
 		);
 	};
 
+	const handleAddTaskToDailyChallenges = React.useCallback(async (task: Task) => {
+		if (!task.id) {
+			showKronaError('Save this task first, then add it to daily challenges.');
+			return;
+		}
+		const result = await addTaskToTodayDailyChallenges(task.id);
+		if (!result.ok) {
+			showKronaError(result.error);
+			return;
+		}
+		if (result.alreadyPresent) {
+			showKronaSuccess('Already in today’s daily challenges.');
+			return;
+		}
+		showKronaSuccess(
+			result.created
+				? 'Added to a new daily challenge.'
+				: 'Added to today’s daily challenges.',
+		);
+	}, []);
+
 	// Mark task as undone
 	const handleUncompleteTask = (taskIdx: number) => {
 		const task = projects[selectedProjectIdx]?.tasks.done[taskIdx];
@@ -3287,6 +3310,9 @@ export default function App() {
 																	onSelectForTimer={() =>
 																		handleSelectTaskForTimer(task)
 																	}
+																	onAddToDailyChallenges={() =>
+																		void handleAddTaskToDailyChallenges(task)
+																	}
 																/>
 															);
 														})}
@@ -3332,6 +3358,9 @@ export default function App() {
 																	formatTaskTime={formatTaskTime}
 																	onSaveAssignedTime={(hours) =>
 																		handleSaveTaskAssignedTime('done', index, hours)
+																	}
+																	onAddToDailyChallenges={() =>
+																		void handleAddTaskToDailyChallenges(task)
 																	}
 																/>
 															);
@@ -3626,6 +3655,7 @@ function TaskItem({
 	onSaveAssignedTime,
 	onTogglePriority,
 	onSelectForTimer,
+	onAddToDailyChallenges,
 }: {
 	task: Task;
 	completed?: boolean;
@@ -3644,6 +3674,7 @@ function TaskItem({
 	onSaveAssignedTime?: (hours: number) => void;
 	onTogglePriority?: () => void;
 	onSelectForTimer?: () => void;
+	onAddToDailyChallenges?: () => void;
 }) {
 	const taskTime = task.time ?? {
 		mode: 'manual' as const,
@@ -3838,6 +3869,16 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
+							{onAddToDailyChallenges ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() => onAddToDailyChallenges());
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Add to daily challenges
+								</MenuItem>
+							) : null}
 							<MenuItem onClick={onDelete} {...kronaDeleteMenuItemProps}>
 								<Trash2 size={16} style={{ marginRight: 8 }} />
 								Delete
@@ -3866,6 +3907,16 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
+							{onAddToDailyChallenges ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() => onAddToDailyChallenges());
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Add to daily challenges
+								</MenuItem>
+							) : null}
 							<MenuItem onClick={onDelete} {...kronaDeleteMenuItemProps}>
 								<Trash2 size={16} style={{ marginRight: 8 }} />
 								Delete

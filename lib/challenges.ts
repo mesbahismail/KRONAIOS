@@ -699,6 +699,79 @@ export async function removeTaskFromTodayDailyChallenges(
 	return allOk;
 }
 
+export type AddTaskToDailyChallengeResult =
+	| { ok: true; alreadyPresent: boolean; created: boolean }
+	| { ok: false; error: string };
+
+/** Add a task to today's task challenge, or create one if needed. */
+export async function addTaskToTodayDailyChallenges(
+	taskId: string,
+): Promise<AddTaskToDailyChallengeResult> {
+	if (!taskId) {
+		return { ok: false, error: 'Missing task.' };
+	}
+
+	try {
+		const challenges = await fetchDailyChallenges();
+		const todayTaskChallenges = getTodayChallenges(challenges).filter(
+			(challenge) =>
+				challenge.status === 'active' && challenge.challenge_type === 'tasks',
+		);
+
+		if (todayTaskChallenges.some((challenge) => challenge.task_ids.includes(taskId))) {
+			return { ok: true, alreadyPresent: true, created: false };
+		}
+
+		const existing = todayTaskChallenges[0];
+		if (existing) {
+			const nextTaskIds = [...existing.task_ids, taskId];
+			const result = await updateDailyChallenge(existing.id, {
+				task_ids: nextTaskIds,
+				target_value: nextTaskIds.length,
+			});
+			if (!result.ok) {
+				return { ok: false, error: result.error };
+			}
+			await syncDailyChallengeProgress();
+			if (typeof window !== 'undefined') {
+				notifyChallengesUpdated();
+			}
+			return { ok: true, alreadyPresent: false, created: false };
+		}
+
+		if (!canAddChallengeToday(challenges)) {
+			return {
+				ok: false,
+				error: `You already have ${MAX_DAILY_CHALLENGES} goals today. Free a slot or open Challenges to manage them.`,
+			};
+		}
+
+		const result = await createDailyChallenge({
+			challenge_type: 'tasks',
+			target_value: 1,
+			task_ids: [taskId],
+		});
+		if (!result.ok) {
+			return { ok: false, error: result.error };
+		}
+
+		await syncDailyChallengeProgress();
+		if (typeof window !== 'undefined') {
+			notifyChallengesUpdated();
+		}
+		return { ok: true, alreadyPresent: false, created: true };
+	} catch (error) {
+		console.warn('[challenges] add task to daily challenges failed', error);
+		return {
+			ok: false,
+			error:
+				error instanceof Error
+					? error.message
+					: 'Could not add this task to daily challenges.',
+		};
+	}
+}
+
 /** Recompute progress from tasks/sessions and mark completed when target is met. */
 export async function syncDailyChallengeProgress(
 	dateKey: string = todayDateKey(),
