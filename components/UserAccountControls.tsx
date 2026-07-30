@@ -11,8 +11,9 @@ import {
 	MenuItem,
 	Typography,
 } from '@mui/joy';
-import { CircleHelp, LogOut, Settings } from 'lucide-react';
+import { CircleHelp, LogOut, Settings, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import ShareKronaModal from '@/components/ShareKronaModal';
 import ThemeToggle from '@/components/ThemeToggle';
 import KronaSwitch from '@/components/krona/KronaSwitch';
 import { useVacationMode } from '@/components/VacationModeContext';
@@ -73,6 +74,7 @@ export default function UserAccountControls({
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
+	const [shareOpen, setShareOpen] = React.useState(false);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
 	const close = React.useCallback(() => setAnchorEl(null), []);
@@ -196,17 +198,39 @@ export default function UserAccountControls({
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<MenuItem
 						onClick={() => goTo('/settings?tab=account')}
-						sx={{ ...kronaMenuItemSx, color: 'var(--krona-text)' }}
+						sx={{
+							...kronaMenuItemSx,
+							color: 'var(--krona-text)',
+							fontSize: '14px',
+						}}
 					>
-						<Settings size={16} style={{ marginRight: 8 }} />
+						<Settings size={14} style={{ marginRight: 8 }} />
 						Account Settings
 					</MenuItem>
 					<MenuItem
 						onClick={() => goTo('/help')}
-						sx={{ ...kronaMenuItemSx, color: 'var(--krona-text)' }}
+						sx={{
+							...kronaMenuItemSx,
+							color: 'var(--krona-text)',
+							fontSize: '14px',
+						}}
 					>
-						<CircleHelp size={16} style={{ marginRight: 8 }} />
+						<CircleHelp size={14} style={{ marginRight: 8 }} />
 						Help
+					</MenuItem>
+					<MenuItem
+						onClick={() => {
+							close();
+							setShareOpen(true);
+						}}
+						sx={{
+							...kronaMenuItemSx,
+							color: 'var(--krona-text)',
+							fontSize: '14px',
+						}}
+					>
+						<Share2 size={14} style={{ marginRight: 8 }} />
+						Share Krona
 					</MenuItem>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<Box
@@ -220,7 +244,10 @@ export default function UserAccountControls({
 						}}
 						onClick={(e) => e.stopPropagation()}
 					>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text)', fontSize: '14px' }}
+						>
 							Dark mode
 						</Typography>
 						<ThemeToggle />
@@ -237,7 +264,10 @@ export default function UserAccountControls({
 						}}
 						onClick={(e) => e.stopPropagation()}
 					>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text)', fontSize: '14px' }}
+						>
 							Vacation mode
 						</Typography>
 						<KronaSwitch
@@ -251,14 +281,19 @@ export default function UserAccountControls({
 						onClick={() => void handleLogout()}
 						sx={{
 							...kronaMenuItemSx,
+							fontSize: '14px',
 							color: LOGOUT_RED,
 							'&:hover': { bgcolor: 'rgba(248, 113, 113, 0.12)' },
 						}}
 					>
-						<LogOut size={16} style={{ marginRight: 8, color: LOGOUT_RED }} />
+						<LogOut size={14} style={{ marginRight: 8, color: LOGOUT_RED }} />
 						Log out
 					</MenuItem>
 				</Menu>
+				<ShareKronaModal
+					open={shareOpen}
+					onClose={() => setShareOpen(false)}
+				/>
 		</Box>
 	);
 }
