@@ -659,9 +659,10 @@ export default function App() {
 										lg: 'repeat(3, 1fr)',
 									},
 									gridTemplateRows: {
-										lg: 'repeat(2, 1fr)',
+										md: 'repeat(3, minmax(0, 1fr))',
+										lg: 'repeat(2, minmax(0, 1fr))',
 									},
-									gridAutoRows: { xs: 'auto', lg: '1fr' },
+									gridAutoRows: { xs: 'auto' },
 									gap: 2,
 									flex: { xs: '0 0 auto', md: '1 1 0' },
 									minHeight: { xs: 'auto', md: 0 },
@@ -806,7 +807,7 @@ export default function App() {
 										level="body-sm"
 										sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
 									>
-										Top tasks
+										Tasks worked
 									</Typography>
 									{extendedLoading || metrics.taskBreakdown === null ? (
 										<Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>

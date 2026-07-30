@@ -53,7 +53,6 @@ import {
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
-	kronaSecondaryButtonSx,
 	kronaSecondaryIconButtonSx,
 	kronaSideListScrollSx,
 	kronaSideListToolbarRowSx,
@@ -619,7 +618,7 @@ export default function NotesApp() {
 								sx={{
 									display: 'flex',
 									alignItems: 'center',
-									gap: 1.25,
+									gap: '16px',
 									flexShrink: 0,
 									minWidth: 0,
 								}}
@@ -646,94 +645,91 @@ export default function NotesApp() {
 										component="span"
 										aria-live="polite"
 										sx={{
-											display: 'inline-block',
-											minWidth: '5.5rem',
+											display: saving ? 'inline' : 'none',
 											ml: 0.25,
 											color: 'var(--krona-text-muted)',
-											visibility: saving ? 'visible' : 'hidden',
 										}}
 									>
 										· Saving…
 									</Box>
 								</Typography>
-								<NoteTextFormatMenu
-									onPrepare={() => editorRef.current?.saveSelection()}
-									onFormat={(format) => editorRef.current?.applyFormat(format)}
-								/>
-								<Tooltip title="Add project">
-									<Box component="span" sx={{ display: 'inline-flex' }}>
-										<NoteProjectsMenu
-											body={body}
-											onBodyChange={onBodyChange}
-										/>
-									</Box>
-								</Tooltip>
-								<NoteTodoListButton body={body} onBodyChange={onBodyChange} />
-								<Tooltip title="Bullet list (click again on a selected list to convert to text)">
-									<IconButton
-										size="sm"
-										aria-label="Bullet list"
-										onMouseDown={(e) => e.preventDefault()}
-										onClick={convertSelectionToBulletList}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<List size={16} />
-									</IconButton>
-								</Tooltip>
-								<Tooltip title="Insert table">
-									<IconButton
-										size="sm"
-										aria-label="Insert table"
-										onClick={insertTable}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<Table2 size={16} />
-									</IconButton>
-								</Tooltip>
-								<NoteExportMenu
-									title={title}
-									body={body}
-									updatedAt={activeNote.updated_at}
-								/>
-								<NoteMoreMenu
-									onDuplicate={() => void duplicateActive()}
-									onDelete={() => void deleteActive()}
-								/>
-								<Divider
-									orientation="vertical"
+								<Box
 									sx={{
-										mx: 0.75,
-										alignSelf: 'center',
-										height: 22,
-										display: { xs: 'none', md: 'block' },
-									}}
-								/>
-								<Button
-									size="sm"
-									variant="plain"
-									startDecorator={
-										sidebarHidden ? (
-											<PanelLeft size={15} aria-hidden />
-										) : (
-											<PanelLeftClose size={15} aria-hidden />
-										)
-									}
-									onClick={() => setSidebarHidden((prev) => !prev)}
-									aria-label={
-										sidebarHidden ? 'Show sidebar' : 'Remove sidebar'
-									}
-									sx={{
-										...kronaSecondaryButtonSx,
-										display: { xs: 'none', md: 'inline-flex' },
-										px: 1.25,
-										minHeight: 32,
-										fontSize: 13,
-										fontWeight: 600,
+										display: 'flex',
+										alignItems: 'center',
+										gap: '8px',
 										flexShrink: 0,
 									}}
 								>
-									{sidebarHidden ? 'Show sidebar' : 'Remove sidebar'}
-								</Button>
+									<NoteTextFormatMenu
+										onPrepare={() => editorRef.current?.saveSelection()}
+										onFormat={(format) => editorRef.current?.applyFormat(format)}
+									/>
+									<Tooltip title="Add project">
+										<Box component="span" sx={{ display: 'inline-flex' }}>
+											<NoteProjectsMenu
+												body={body}
+												onBodyChange={onBodyChange}
+											/>
+										</Box>
+									</Tooltip>
+									<NoteTodoListButton body={body} onBodyChange={onBodyChange} />
+									<Tooltip title="Bullet list (click again on a selected list to convert to text)">
+										<IconButton
+											size="sm"
+											aria-label="Bullet list"
+											onMouseDown={(e) => e.preventDefault()}
+											onClick={convertSelectionToBulletList}
+											sx={kronaSecondaryIconButtonSx}
+										>
+											<List size={16} />
+										</IconButton>
+									</Tooltip>
+									<Tooltip title="Insert table">
+										<IconButton
+											size="sm"
+											aria-label="Insert table"
+											onClick={insertTable}
+											sx={kronaSecondaryIconButtonSx}
+										>
+											<Table2 size={16} />
+										</IconButton>
+									</Tooltip>
+									<Divider
+										orientation="vertical"
+										sx={{
+											alignSelf: 'center',
+											height: 22,
+										}}
+									/>
+									<NoteExportMenu
+										title={title}
+										body={body}
+										updatedAt={activeNote.updated_at}
+									/>
+									<Tooltip title={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}>
+										<IconButton
+											size="sm"
+											onClick={() => setSidebarHidden((prev) => !prev)}
+											aria-label={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
+											sx={{
+												...kronaSecondaryIconButtonSx,
+												display: { xs: 'none', md: 'inline-flex' },
+												flexShrink: 0,
+											}}
+										>
+											{sidebarHidden ? (
+												<PanelLeft size={16} aria-hidden />
+											) : (
+												<PanelLeftClose size={16} aria-hidden />
+											)}
+										</IconButton>
+									</Tooltip>
+									<NoteMoreMenu
+										onDuplicate={() => void duplicateActive()}
+										onDelete={() => void deleteActive()}
+									/>
+								</Box>
 							</Box>
 						</Box>
 

@@ -47,7 +47,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 3;
+const PERFORMANCE_CACHE_VERSION = 4;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -666,7 +666,7 @@ export async function fetchPerformanceCoreMetrics(
 	);
 }
 
-/** Deferred: task completion, focus window, top tasks (work sessions only). */
+/** Deferred: task completion, focus window, ranked tasks (work sessions only). */
 export async function fetchPerformanceExtendedMetrics(
 	period: PerformancePeriodKey,
 	userId: string,
@@ -696,7 +696,7 @@ export async function fetchPerformanceExtendedMetrics(
 		}),
 	]);
 
-	const topTasks = await buildTopTasksFromSessionRows(userId, workSessions, 15);
+	const topTasks = await buildTopTasksFromSessionRows(userId, workSessions);
 
 	return {
 		tasksFinished: countTasksFinishedInRange(taskRes.data ?? [], startMs, endMs),

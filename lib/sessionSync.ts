@@ -402,7 +402,7 @@ export async function fetchTopTasksInRange(
 export async function buildTopTasksFromSessionRows(
 	userId: string,
 	sessionRows: SessionRow[],
-	limit = 15,
+	limit?: number,
 ): Promise<TaskBreakdownEntry[]> {
 	const byTask = new Map<string, number>();
 	for (const row of sessionRows) {
@@ -411,9 +411,11 @@ export async function buildTopTasksFromSessionRows(
 		byTask.set(taskId, (byTask.get(taskId) ?? 0) + Number(row.duration_seconds || 0));
 	}
 
-	const sorted = [...byTask.entries()]
-		.sort((a, b) => b[1] - a[1])
-		.slice(0, limit);
+	const ranked = [...byTask.entries()].sort((a, b) => b[1] - a[1]);
+	const sorted =
+		typeof limit === 'number' && Number.isFinite(limit)
+			? ranked.slice(0, Math.max(0, limit))
+			: ranked;
 	if (sorted.length === 0) return [];
 
 	const taskIds = sorted.map(([taskId]) => taskId);
