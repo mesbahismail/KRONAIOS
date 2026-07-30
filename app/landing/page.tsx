@@ -1,5 +1,6 @@
-import LandingPageView from '@/components/krona-marketing/LandingPageView';
+import { redirect } from 'next/navigation';
 
+/** Legacy marketing URL — homepage is now `/` for logged-out visitors. */
 export default function LandingPage() {
-	return <LandingPageView />;
+	redirect('/');
 }

@@ -130,7 +130,7 @@ export default function UserAccountControls({
 	const handleLogout = async () => {
 		close();
 		await supabase.auth.signOut();
-		router.push('/landing');
+		router.push('/');
 		router.refresh();
 	};
 

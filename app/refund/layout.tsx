@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import MarketingThemeShell from '@/components/krona-marketing/MarketingThemeShell';
 
 export const metadata: Metadata = {
-	title: 'Refund Policy — Krona',
+	title: 'Refund Policy',
 	description:
 		'Krona subscription refund and cancellation policy, including the 7-day free trial and Lemon Squeezy billing.',
 };

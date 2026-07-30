@@ -6,6 +6,13 @@ import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
+import {
+	DEFAULT_DESCRIPTION,
+	DEFAULT_TITLE,
+	SHARE_IMAGE,
+	SITE_NAME,
+	SITE_URL,
+} from '@/lib/seo';
 
 const fontVariables: CSSProperties & Record<string, string> = {
 	'--font-geist-sans':
@@ -15,9 +22,51 @@ const fontVariables: CSSProperties & Record<string, string> = {
 };
 
 export const metadata: Metadata = {
-	title: 'Krona — Focus, projects & growth for freelancers',
-	description:
-		'Krona brings focus sessions, tasks, schedule, and performance into one premium workspace for freelancers and creators.',
+	metadataBase: new URL(SITE_URL),
+	title: {
+		default: DEFAULT_TITLE,
+		template: `%s — ${SITE_NAME}`,
+	},
+	description: DEFAULT_DESCRIPTION,
+	applicationName: SITE_NAME,
+	keywords: [
+		'Krona',
+		'focus timer',
+		'freelancer productivity',
+		'project management',
+		'Pomodoro',
+		'task tracker',
+		'creator workspace',
+		'time tracking',
+	],
+	authors: [{ name: SITE_NAME }],
+	creator: SITE_NAME,
+	publisher: SITE_NAME,
+	alternates: {
+		canonical: SITE_URL,
+	},
+	openGraph: {
+		title: DEFAULT_TITLE,
+		description: DEFAULT_DESCRIPTION,
+		url: SITE_URL,
+		siteName: SITE_NAME,
+		locale: 'en_US',
+		type: 'website',
+		images: [SHARE_IMAGE],
+	},
+	twitter: {
+		card: 'summary_large_image',
+		title: DEFAULT_TITLE,
+		description: DEFAULT_DESCRIPTION,
+		images: [SHARE_IMAGE.url],
+	},
+	robots: {
+		index: true,
+		follow: true,
+	},
+	verification: {
+		google: 'nBZKuzUOnZSEdJ3iDkp6z377KB_BJ9zeiKd921mhobE',
+	},
 };
 
 export default function RootLayout({

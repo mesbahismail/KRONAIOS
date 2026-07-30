@@ -63,7 +63,7 @@ export default function LandingNavbar() {
 			className={`krona-landing-nav ${scrolled ? 'krona-landing-nav--scrolled' : ''}`}
 		>
 			<div className={`${landingContainerClass} krona-landing-nav-row`}>
-				<Link href="/landing" className="krona-marketing-wordmark" aria-label="Krona home">
+				<Link href="/" className="krona-marketing-wordmark" aria-label="Krona home">
 					<Logo
 						src={landingLogoSrc(theme)}
 						variant="marketing"

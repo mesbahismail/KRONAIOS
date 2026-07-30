@@ -1,181 +1,71 @@
 'use client';
 
-import * as React from 'react';
-import { Box, Container, Stack, Link, Typography, Button } from '@mui/joy';
-
-import { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
-
-import { TbMail } from 'react-icons/tb';
-import Top from '@/components/Top';
+import { ArrowRight, Mail } from 'lucide-react';
+import LandingTopChrome from '@/components/krona-marketing/LandingTopChrome';
+import LandingFooter from '@/components/krona-marketing/LandingFooter';
+import { landingContainerClass } from '@/components/krona-marketing/landingLayout';
+import { LEGAL_SUPPORT_EMAIL } from '@/lib/legal';
 
 export default function AboutPage() {
-	const [isScrolled, setIsScrolled] = React.useState(false);
-
-	React.useEffect(() => {
-		const handleScroll = () => {
-			const offset = window.scrollY;
-			setIsScrolled(offset > 10); // Adjust the threshold as needed
-		};
-
-		// Add event listener with passive option for better performance
-		window.addEventListener('scroll', handleScroll, { passive: true });
-		return () => window.removeEventListener('scroll', handleScroll);
-	}, []);
-
-	const [isAtStart, setIsAtStart] = useState(true);
-	const [isAtEnd, setIsAtEnd] = useState(false);
-	const containerRef = useRef<HTMLDivElement>(null);
-
-	const checkScrollPosition = () => {
-		if (!containerRef.current) return;
-
-		const { scrollLeft, scrollWidth, clientWidth } = containerRef.current;
-		const tolerance = 5; // Pixel tolerance for edge detection
-
-		setIsAtStart(scrollLeft <= tolerance);
-		setIsAtEnd(scrollLeft + clientWidth >= scrollWidth - tolerance);
-	};
-
-	useEffect(() => {
-		if (!containerRef.current?.style.scrollBehavior) {
-			containerRef.current?.style.setProperty(
-				'scroll-behavior',
-				'smooth',
-				'important',
-			);
-		}
-	}, []);
-
-	useEffect(() => {
-		const currentContainer = containerRef.current;
-		// Initial check with timeout to ensure layout
-		setTimeout(checkScrollPosition, 100);
-
-		currentContainer?.addEventListener('scroll', checkScrollPosition);
-		checkScrollPosition();
-		return () => {
-			currentContainer?.removeEventListener('scroll', checkScrollPosition);
-		};
-	}, []);
-
 	return (
-		<Box
-			sx={{
-				bgcolor: '#040D13',
-				minHeight: '100vh',
-			}}
-		>
-			{/* Cover light - Positioned before header */}
-			<Box
-				sx={{
-					position: 'absolute',
-					width: '1000px',
-					height: '600px',
-					borderRadius: '50%',
-					backgroundColor: 'rgba(20, 52, 73, 0.56)',
-					filter: 'blur(500px)',
-					zIndex: 0,
-					// Position 200px above header start
-					top: '-200px',
-					left: '50%',
-					transform: 'translateX(-50%)',
-				}}
-			/>
-
-			<Container
-				disableGutters
-				sx={{
-					maxWidth: '1384px',
-					position: 'relative',
-					px: { xs: 2, md: 0 },
-				}}
-			>
-				{/* Header Section */}
-				<Top title="About" />
-				<Box sx={{ height: '96px' }} />
-
-				<Stack
-					direction={{ xs: 'column', md: 'row' }}
-					justifyContent="center"
-					alignItems={{ xs: 'stretch', md: 'center' }}
-					spacing={{ xs: 4, md: 12.5 }}
-					sx={{ pb: { xs: 4, md: 6 } }}
-				>
-					<Stack spacing={3} sx={{ width: { xs: '100%', md: '600px' } }}>
-						<Box
-							sx={{
-								m: 2,
-								border: '1px solid #34B3F1',
-								borderRadius: '20px',
-								padding: '4px 12px',
-								display: 'inline-block',
-								maxWidth: 'max-content',
-							}}
-						>
-							<Typography
-								level="body-sm"
-								fontWeight="500"
-								sx={{ color: '#34B3F1' }}
-							>
-								About us
-							</Typography>
-						</Box>
-						<Stack spacing={1.5}>
-							<Typography level="h1" fontWeight={400} sx={{ color: 'var(--krona-text)' }}>
-								We control our world one line at a time.{' '}
-							</Typography>
-							<Typography sx={{ color: '#8696A1' }}>
-								Etiam vestibulum fringilla nibh, at faucibus diam maximus
-								tincidunt. Vivamus iaculis consectetur ultricies. Nam volutpat
-								turpis ut augue euismod, vel vulputate lorem vehicula. Ut
-								vestibulum eu sem et laoreet. Fusce dui felis, consectetur ac mi
-								quis, blandit viverra libero. Lorem ipsum dolor sit amet,
-								consectetur adipiscing elit. Sed id fermentum lectus, at
-								sagittis velit. Quisque pharetra lacus vel enim porta malesuada.
-							</Typography>
-						</Stack>
-						<Button
-							color="primary"
-							variant="solid"
-							startDecorator={<TbMail size={20} />}
-							sx={{
-								width: 'fit-content',
-								minWidth: 'auto',
-							}}
-						>
-							Contact us
-						</Button>
-					</Stack>
-					<Box
-						sx={{
-							width: { xs: '100%', md: '640px' },
-							maxWidth: 640,
-							aspectRatio: '16 / 14',
-							display: 'flex',
-							justifyContent: 'center',
-							alignItems: 'center',
-							overflow: 'hidden',
-							borderRadius: '20px',
-						}}
-					>
-						<Image
-							src="/about.jpg"
-							alt="about"
-							width={640}
-							height={560}
-							style={{
-								display: 'block',
-								width: '100%',
-								height: '100%',
-								objectFit: 'cover', // Ensures the image covers the box without stretching
-								borderRadius: '20px',
-							}}
-						/>
-					</Box>
-				</Stack>
-
-			</Container>
-		</Box>
+		<>
+			<LandingTopChrome />
+			<main className="krona-landing-main overflow-x-clip">
+				<section className="py-16 sm:py-20">
+					<div className={landingContainerClass}>
+						<div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+							<div className="min-w-0">
+								<p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--krona-accent)]">
+									About Krona
+								</p>
+								<h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-5xl">
+									Built for freelancers who want one calm workspace
+								</h1>
+								<p className="mt-5 text-[1.0625rem] leading-relaxed text-[var(--km-text-muted)]">
+									Krona brings focus sessions, projects, tasks, notes, routines, and
+									performance tracking together so you can plan work, stay in deep
+									focus, and see what actually gets done — without juggling a stack
+									of apps.
+								</p>
+								<p className="mt-4 text-[1.0625rem] leading-relaxed text-[var(--km-text-muted)]">
+									Whether you&apos;re shipping client projects or building your own
+									product, Krona is designed to keep your day clear and your
+									momentum visible.
+								</p>
+								<div className="mt-8 flex flex-wrap gap-3">
+									<Link
+										href="/signin/signup"
+										className="krona-btn-gradient inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold"
+									>
+										Start free trial
+										<ArrowRight size={16} aria-hidden />
+									</Link>
+									<a
+										href={`mailto:${LEGAL_SUPPORT_EMAIL}`}
+										className="inline-flex items-center gap-2 rounded-[var(--km-radius-lg)] border border-[var(--km-border)] px-6 py-3 text-sm font-semibold text-[var(--km-text)] no-underline hover:border-[var(--km-text-muted)]/40"
+									>
+										<Mail size={16} aria-hidden />
+										Contact us
+									</a>
+								</div>
+							</div>
+							<div className="overflow-hidden rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
+								<Image
+									src="/app-screens/Dashboard.png"
+									alt="Krona dashboard with focus timer, tasks, and daily progress"
+									width={1280}
+									height={800}
+									className="h-auto w-full"
+									priority
+								/>
+							</div>
+						</div>
+					</div>
+				</section>
+			</main>
+			<LandingFooter />
+		</>
 	);
 }

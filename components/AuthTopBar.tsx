@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, IconButton } from '@mui/joy';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import Logo from '@/components/Logo';
 import {
@@ -13,9 +13,8 @@ import { ThemeToggleButton, useMarketingTheme } from '@/components/krona-marketi
 
 export default function AuthTopBar() {
 	const router = useRouter();
-	const pathname = usePathname();
 	const { theme } = useMarketingTheme();
-	const backHref = pathname?.startsWith('/subscribe') ? '/' : '/landing';
+	const backHref = '/';
 
 	return (
 		<Box

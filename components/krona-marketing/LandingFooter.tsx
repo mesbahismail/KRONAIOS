@@ -19,7 +19,7 @@ export default function LandingFooter() {
 	return (
 		<footer className="mt-auto w-full border-t border-[var(--km-border)] py-10">
 			<div className={`${landingContainerClass} flex flex-col items-center gap-6 text-center`}>
-				<Link href="/landing" className="inline-flex items-center no-underline">
+				<Link href="/" className="inline-flex items-center no-underline">
 					<Logo
 						src={landingLogoSrc(theme)}
 						variant="marketing"

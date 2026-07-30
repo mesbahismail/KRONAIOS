@@ -1,5 +1,8 @@
 import { redirect } from 'next/navigation';
 import DashboardHome from '@/components/dashboard/DashboardHome';
+import LandingPageView from '@/components/krona-marketing/LandingPageView';
+import MarketingThemeShell from '@/components/krona-marketing/MarketingThemeShell';
+import MarketingJsonLd from '@/components/krona-marketing/MarketingJsonLd';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function HomePage({
@@ -25,7 +28,12 @@ export default async function HomePage({
 	} = await supabase.auth.getUser();
 
 	if (!user) {
-		redirect('/landing');
+		return (
+			<MarketingThemeShell>
+				<MarketingJsonLd />
+				<LandingPageView />
+			</MarketingThemeShell>
+		);
 	}
 
 	return (

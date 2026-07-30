@@ -58,12 +58,12 @@ export default function LandingHero() {
 						</div>
 
 						<h1 className="mt-5 text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-[2.5rem] xl:text-[2.75rem]">
-							Get more done everyday
+							Focus sessions, projects, and progress — in one workspace
 						</h1>
 
 						<p className="mt-3 max-w-xl text-[calc(1.0625rem+2px)] font-semibold leading-[1.5] text-[var(--km-text)]">
-							Krona is a powerful tool that helps you organize your work, focus
-							better, and get more done.
+							Krona helps freelancers and creators organize tasks, stay in deep
+							focus, and track what actually gets done.
 						</p>
 					</motion.div>
 

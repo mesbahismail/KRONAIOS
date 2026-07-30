@@ -1,181 +1,64 @@
 'use client';
 
-import * as React from 'react';
-import { Box, Container, Stack, Link, Typography, Button } from '@mui/joy';
+import Link from 'next/link';
+import { ArrowRight, Mail } from 'lucide-react';
+import LandingTopChrome from '@/components/krona-marketing/LandingTopChrome';
+import LandingFooter from '@/components/krona-marketing/LandingFooter';
+import { landingContainerClass } from '@/components/krona-marketing/landingLayout';
+import { LEGAL_SUPPORT_EMAIL, LEGAL_WEBSITE_URL } from '@/lib/legal';
 
-import { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
-
-import { TbMail } from 'react-icons/tb';
-import Top from '@/components/Top';
-
-export default function AboutPage() {
-	const [isScrolled, setIsScrolled] = React.useState(false);
-
-	React.useEffect(() => {
-		const handleScroll = () => {
-			const offset = window.scrollY;
-			setIsScrolled(offset > 10); // Adjust the threshold as needed
-		};
-
-		// Add event listener with passive option for better performance
-		window.addEventListener('scroll', handleScroll, { passive: true });
-		return () => window.removeEventListener('scroll', handleScroll);
-	}, []);
-
-	const [isAtStart, setIsAtStart] = useState(true);
-	const [isAtEnd, setIsAtEnd] = useState(false);
-	const containerRef = useRef<HTMLDivElement>(null);
-
-	const checkScrollPosition = () => {
-		if (!containerRef.current) return;
-
-		const { scrollLeft, scrollWidth, clientWidth } = containerRef.current;
-		const tolerance = 5; // Pixel tolerance for edge detection
-
-		setIsAtStart(scrollLeft <= tolerance);
-		setIsAtEnd(scrollLeft + clientWidth >= scrollWidth - tolerance);
-	};
-
-	useEffect(() => {
-		if (!containerRef.current?.style.scrollBehavior) {
-			containerRef.current?.style.setProperty(
-				'scroll-behavior',
-				'smooth',
-				'important',
-			);
-		}
-	}, []);
-
-	useEffect(() => {
-		const currentContainer = containerRef.current;
-		// Initial check with timeout to ensure layout
-		setTimeout(checkScrollPosition, 100);
-
-		currentContainer?.addEventListener('scroll', checkScrollPosition);
-		checkScrollPosition();
-		return () => {
-			currentContainer?.removeEventListener('scroll', checkScrollPosition);
-		};
-	}, []);
-
+export default function ContactPage() {
 	return (
-		<Box
-			sx={{
-				bgcolor: '#040D13',
-				minHeight: '100vh',
-			}}
-		>
-			{/* Cover light - Positioned before header */}
-			<Box
-				sx={{
-					position: 'absolute',
-					width: '1000px',
-					height: '600px',
-					borderRadius: '50%',
-					backgroundColor: 'rgba(20, 52, 73, 0.56)',
-					filter: 'blur(500px)',
-					zIndex: 0,
-					// Position 200px above header start
-					top: '-200px',
-					left: '50%',
-					transform: 'translateX(-50%)',
-				}}
-			/>
+		<>
+			<LandingTopChrome />
+			<main className="krona-landing-main overflow-x-clip">
+				<section className="py-16 sm:py-20">
+					<div className={`${landingContainerClass} mx-auto max-w-2xl text-center`}>
+						<p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--krona-accent)]">
+							Contact
+						</p>
+						<h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-5xl">
+							We&apos;re here to help
+						</h1>
+						<p className="mt-5 text-[1.0625rem] leading-relaxed text-[var(--km-text-muted)]">
+							Questions about Krona, billing, or your workspace? Reach the team
+							directly and we&apos;ll get back to you as soon as we can.
+						</p>
 
-			<Container
-				disableGutters
-				sx={{
-					maxWidth: '1384px',
-					position: 'relative',
-					px: { xs: 2, md: 0 },
-				}}
-			>
-				{/* Header Section */}
-				<Top title="Contact" />
-				<Box sx={{ height: '96px' }} />
-
-				<Stack
-					direction={{ xs: 'column', md: 'row' }}
-					justifyContent="center"
-					alignItems={{ xs: 'stretch', md: 'center' }}
-					spacing={{ xs: 4, md: 12.5 }}
-					sx={{ pb: { xs: 4, md: 6 } }}
-				>
-					<Stack spacing={3} sx={{ width: { xs: '100%', md: '600px' } }}>
-						<Box
-							sx={{
-								m: 2,
-								border: '1px solid #34B3F1',
-								borderRadius: '20px',
-								padding: '4px 12px',
-								display: 'inline-block',
-								maxWidth: 'max-content',
-							}}
-						>
-							<Typography
-								level="body-sm"
-								fontWeight="500"
-								sx={{ color: '#34B3F1' }}
+						<div className="mt-10 rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] px-6 py-8 text-left sm:px-8">
+							<p className="text-sm font-semibold text-[var(--km-text)]">Email support</p>
+							<a
+								href={`mailto:${LEGAL_SUPPORT_EMAIL}`}
+								className="mt-2 inline-flex items-center gap-2 text-lg font-semibold text-[var(--krona-accent)] no-underline hover:underline"
 							>
-								About us
-							</Typography>
-						</Box>
-						<Stack spacing={1.5}>
-							<Typography level="h1" fontWeight={400} sx={{ color: 'var(--krona-text)' }}>
-								We control our world one line at a time.{' '}
-							</Typography>
-							<Typography sx={{ color: '#8696A1' }}>
-								Etiam vestibulum fringilla nibh, at faucibus diam maximus
-								tincidunt. Vivamus iaculis consectetur ultricies. Nam volutpat
-								turpis ut augue euismod, vel vulputate lorem vehicula. Ut
-								vestibulum eu sem et laoreet. Fusce dui felis, consectetur ac mi
-								quis, blandit viverra libero. Lorem ipsum dolor sit amet,
-								consectetur adipiscing elit. Sed id fermentum lectus, at
-								sagittis velit. Quisque pharetra lacus vel enim porta malesuada.
-							</Typography>
-						</Stack>
-						<Button
-							color="primary"
-							variant="solid"
-							startDecorator={<TbMail size={20} />}
-							sx={{
-								width: 'fit-content',
-								minWidth: 'auto',
-							}}
-						>
-							Contact us
-						</Button>
-					</Stack>
-					<Box
-						sx={{
-							width: { xs: '100%', md: '640px' },
-							maxWidth: 640,
-							aspectRatio: '16 / 14',
-							display: 'flex',
-							justifyContent: 'center',
-							alignItems: 'center',
-							overflow: 'hidden',
-							borderRadius: '20px',
-						}}
-					>
-						<Image
-							src="/about.jpg"
-							alt="about"
-							width={640}
-							height={560}
-							style={{
-								display: 'block',
-								width: '100%',
-								height: '100%',
-								objectFit: 'cover', // Ensures the image covers the box without stretching
-								borderRadius: '20px',
-							}}
-						/>
-					</Box>
-				</Stack>
+								<Mail size={18} aria-hidden />
+								{LEGAL_SUPPORT_EMAIL}
+							</a>
+							<p className="mt-4 text-sm leading-relaxed text-[var(--km-text-muted)]">
+								For billing or refund questions, include the email on your Krona
+								account so we can find your subscription faster.
+							</p>
+						</div>
 
-			</Container>
-		</Box>
+						<div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+							<a
+								href={`mailto:${LEGAL_SUPPORT_EMAIL}`}
+								className="krona-btn-gradient inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold no-underline"
+							>
+								Email Krona
+								<ArrowRight size={16} aria-hidden />
+							</a>
+							<Link
+								href="/"
+								className="inline-flex items-center gap-2 rounded-[var(--km-radius-lg)] border border-[var(--km-border)] px-6 py-3 text-sm font-semibold text-[var(--km-text)] no-underline hover:border-[var(--km-text-muted)]/40"
+							>
+								Back to {LEGAL_WEBSITE_URL.replace('https://', '')}
+							</Link>
+						</div>
+					</div>
+				</section>
+			</main>
+			<LandingFooter />
+		</>
 	);
 }

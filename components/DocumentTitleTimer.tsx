@@ -12,7 +12,6 @@ function modeShortLabel(mode: 'work' | 'break' | 'longBreak') {
 }
 
 const EXTRA_PAGE_TITLES: Record<string, string> = {
-	'/landing': 'Welcome',
 	'/login': 'Log in',
 	'/signin': 'Sign in',
 	'/subscribe': 'Upgrade',
@@ -23,12 +22,23 @@ const EXTRA_PAGE_TITLES: Record<string, string> = {
 	'/profile': 'Profile',
 	'/password': 'Password',
 	'/timer': 'Timer',
-	'/about': 'About',
-	'/contact': 'Contact',
-	'/privacy': 'Privacy Policy',
-	'/terms': 'Terms of Service',
-	'/refund': 'Refund Policy',
 };
+
+/** Public marketing/legal routes keep Next.js metadata titles (better for SEO). */
+const SEO_METADATA_PATHS = [
+	'/landing',
+	'/about',
+	'/contact',
+	'/privacy',
+	'/terms',
+	'/refund',
+] as const;
+
+function shouldPreserveMetadataTitle(pathname: string): boolean {
+	return SEO_METADATA_PATHS.some(
+		(path) => pathname === path || pathname.startsWith(`${path}/`),
+	);
+}
 
 function pageLabelForPath(pathname: string): string | null {
 	if (!pathname || pathname === '/') return 'Home';
@@ -63,6 +73,10 @@ export default function DocumentTitleTimer() {
 	const { remaining, running, format, mode } = usePomodoroTimer();
 
 	React.useEffect(() => {
+		if (shouldPreserveMetadataTitle(pathname)) {
+			return;
+		}
+
 		const pageTitle = kronaDocumentTitle(pathname);
 		if (running) {
 			document.title = `${format(remaining)} · ${modeShortLabel(mode)} | ${pageTitle}`;
