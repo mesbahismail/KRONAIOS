@@ -672,12 +672,10 @@ export default function App() {
 									display: 'grid',
 									gridTemplateColumns: {
 										xs: '1fr',
-										sm: 'repeat(2, 1fr)',
-										lg: 'repeat(3, 1fr)',
+										md: 'minmax(0, 2fr) minmax(0, 1fr)',
 									},
 									gridTemplateRows: {
-										md: 'repeat(3, minmax(0, 1fr))',
-										lg: 'repeat(2, minmax(0, 1fr))',
+										md: 'minmax(0, 1fr)',
 									},
 									gridAutoRows: { xs: 'auto' },
 									gap: 2,
@@ -687,9 +685,19 @@ export default function App() {
 							>
 								{chartLoading || !metrics ? (
 									<>
-										{Array.from({ length: 5 }, (_, i) => (
-											<PerformanceMetricSkeleton key={`metric-skel-${i}`} />
-										))}
+										<Box
+											sx={{
+												display: 'grid',
+												gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+												gridTemplateRows: { md: 'repeat(3, minmax(0, 1fr))' },
+												gap: 2,
+												minHeight: 0,
+											}}
+										>
+											{Array.from({ length: 6 }, (_, i) => (
+												<PerformanceMetricSkeleton key={`metric-skel-${i}`} />
+											))}
+										</Box>
 										<Sheet
 											sx={{
 												...kronaWidgetCardSx,
@@ -727,168 +735,197 @@ export default function App() {
 									</>
 								) : (
 									<>
-								{[
-									{
-										label: 'Time worked',
-										value: `${formatDecimalHours(metrics.totalWorkHours)}h`,
-										trend: metrics.trendWork,
-										loading: false,
-									},
-									{
-										label: 'Time rested',
-										value: `${formatDecimalHours(metrics.totalRestHours)}h`,
-										trend: metrics.trendRest,
-										loading: false,
-									},
-									{
-										label: 'Tasks finished',
-										value: String(metrics.tasksFinished),
-										trend: null,
-										loading: extendedLoading,
-									},
-									{
-										label: 'Average daily work hours',
-										value: `${formatDecimalHours(metrics.avgDailyWorkHours)}h`,
-										trend: metrics.trendAvgDaily,
-										loading: false,
-									},
-									{
-										label: 'Best focus time',
-										value: metrics.bestFocusPeriod,
-										trend: null,
-										loading: extendedLoading,
-									},
-								].map((card) =>
-									card.loading ? (
-										<PerformanceMetricSkeleton key={card.label} />
-									) : (
-									<Sheet
-										key={card.label}
-										sx={{
-											...kronaWidgetCardSx,
-											p: { xs: 1.75, md: 2.5 },
-											height: { xs: 'auto', md: '100%' },
-											minHeight: { xs: 'auto', md: 0 },
-											display: 'flex',
-											flexDirection: { xs: 'row', md: 'column' },
-											alignItems: { xs: 'center', md: 'stretch' },
-											justifyContent: { xs: 'space-between', md: 'flex-start' },
-											gap: { xs: 1.5, md: 0 },
-										}}
-									>
-										<Typography
-											level="body-sm"
-											sx={{
-												color: 'var(--krona-text-muted)',
-												flex: { xs: '1 1 auto', md: '0 0 auto' },
-												minWidth: 0,
-											}}
-										>
-											{card.label}
-										</Typography>
 										<Box
 											sx={{
+												display: 'grid',
+												gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+												gridTemplateRows: { md: 'repeat(3, minmax(0, 1fr))' },
+												gap: 2,
+												minHeight: 0,
+											}}
+										>
+											{[
+												{
+													label: 'Time worked',
+													value: `${formatDecimalHours(metrics.totalWorkHours)}h`,
+													trend: metrics.trendWork,
+													loading: false,
+												},
+												{
+													label: 'Time rested',
+													value: `${formatDecimalHours(metrics.totalRestHours)}h`,
+													trend: metrics.trendRest,
+													loading: false,
+												},
+												{
+													label: 'Tasks finished',
+													value: String(metrics.tasksFinished),
+													trend: null,
+													loading: extendedLoading,
+												},
+												{
+													label: 'Average daily work hours',
+													value: `${formatDecimalHours(metrics.avgDailyWorkHours)}h`,
+													trend: metrics.trendAvgDaily,
+													loading: false,
+												},
+												{
+													label: 'Average daily rest hours',
+													value: `${formatDecimalHours(metrics.avgDailyRestHours)}h`,
+													trend: metrics.trendAvgDailyRest,
+													loading: false,
+												},
+												{
+													label: 'Best focus time',
+													value: metrics.bestFocusPeriod,
+													trend: null,
+													loading: extendedLoading,
+												},
+											].map((card) =>
+												card.loading ? (
+													<PerformanceMetricSkeleton key={card.label} />
+												) : (
+													<Sheet
+														key={card.label}
+														sx={{
+															...kronaWidgetCardSx,
+															p: { xs: 1.75, md: 2.5 },
+															height: { xs: 'auto', md: '100%' },
+															minHeight: { xs: 'auto', md: 0 },
+															display: 'flex',
+															flexDirection: { xs: 'row', md: 'column' },
+															alignItems: { xs: 'center', md: 'stretch' },
+															justifyContent: {
+																xs: 'space-between',
+																md: 'center',
+															},
+															gap: { xs: 1.5, md: 0 },
+														}}
+													>
+														<Typography
+															level="body-sm"
+															sx={{
+																color: 'var(--krona-text-muted)',
+																flex: { xs: '1 1 auto', md: '0 0 auto' },
+																minWidth: 0,
+															}}
+														>
+															{card.label}
+														</Typography>
+														<Box
+															sx={{
+																display: 'flex',
+																alignItems: 'baseline',
+																mt: { xs: 0, md: 0.75 },
+																flexWrap: 'wrap',
+																flexShrink: 0,
+																justifyContent: {
+																	xs: 'flex-end',
+																	md: 'flex-start',
+																},
+															}}
+														>
+															<Typography
+																component="span"
+																sx={{
+																	...kronaWidgetMetricValueSx,
+																	fontSize: { xs: 20, sm: 26, md: 32 },
+																}}
+															>
+																{card.value}
+															</Typography>
+															<TrendBadge delta={card.trend} />
+														</Box>
+													</Sheet>
+												),
+											)}
+										</Box>
+										<Sheet
+											sx={{
+												...kronaWidgetCardSx,
+												p: { xs: 1.75, md: 2.5 },
+												height: { xs: 280, md: '100%' },
+												minHeight: { xs: 280, md: 0 },
 												display: 'flex',
-												alignItems: 'baseline',
-												mt: { xs: 0, md: 0.75 },
-												flexWrap: 'wrap',
-												flexShrink: 0,
-												justifyContent: { xs: 'flex-end', md: 'flex-start' },
+												flexDirection: 'column',
 											}}
 										>
 											<Typography
-												component="span"
-												sx={{
-													...kronaWidgetMetricValueSx,
-													fontSize: { xs: 22, sm: 28, md: 34 },
-												}}
+												level="body-sm"
+												sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
 											>
-												{card.value}
+												Tasks worked
 											</Typography>
-												<TrendBadge delta={card.trend} />
-										</Box>
-									</Sheet>
-									),
-								)}
-								<Sheet
-									sx={{
-										...kronaWidgetCardSx,
-										p: { xs: 1.75, md: 2.5 },
-										height: { xs: 'auto', md: '100%' },
-										minHeight: { xs: 'auto', md: 0 },
-										display: 'flex',
-										flexDirection: 'column',
-									}}
-								>
-									<Typography
-										level="body-sm"
-										sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
-									>
-										Tasks worked
-									</Typography>
-									{extendedLoading || metrics.taskBreakdown === null ? (
-										<Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-											{Array.from({ length: 4 }, (_, i) => (
-												<Skeleton
-													key={i}
-													variant="rectangular"
-													sx={{
-														...kronaSkeletonSx,
-														width: '100%',
-														height: 14,
-														borderRadius: 6,
-													}}
-												/>
-											))}
-										</Box>
-									) : metrics.taskBreakdown.length === 0 ? (
-										<Typography
-											level="body-sm"
-											sx={{ color: 'var(--krona-text-muted)', mt: 1 }}
-										>
-											No task time yet
-										</Typography>
-									) : (
-										<DashboardWidgetScrollArea
-											sx={{ ...kronaWidgetListScrollSx, mt: 1, gap: 0.75 }}
-										>
-											{metrics.taskBreakdown.map((task) => (
+											{extendedLoading || metrics.taskBreakdown === null ? (
 												<Box
-													key={task.taskId}
 													sx={{
+														mt: 1,
 														display: 'flex',
-														alignItems: 'center',
-														justifyContent: 'space-between',
-														gap: 1.5,
+														flexDirection: 'column',
+														gap: 1,
 													}}
 												>
-													<Typography
-														level="body-sm"
-														sx={{
-															color: 'var(--krona-text)',
-															fontWeight: 500,
-															overflow: 'hidden',
-															textOverflow: 'ellipsis',
-															whiteSpace: 'nowrap',
-															minWidth: 0,
-														}}
-													>
-														{task.name}
-													</Typography>
-													<Typography
-														level="body-sm"
-														sx={{
-															color: 'var(--krona-text-muted)',
-															flexShrink: 0,
-														}}
-													>
-														{formatDecimalHours(task.hours)}h
-													</Typography>
+													{Array.from({ length: 6 }, (_, i) => (
+														<Skeleton
+															key={i}
+															variant="rectangular"
+															sx={{
+																...kronaSkeletonSx,
+																width: '100%',
+																height: 14,
+																borderRadius: 6,
+															}}
+														/>
+													))}
 												</Box>
-											))}
-										</DashboardWidgetScrollArea>
-									)}
-								</Sheet>
+											) : metrics.taskBreakdown.length === 0 ? (
+												<Typography
+													level="body-sm"
+													sx={{ color: 'var(--krona-text-muted)', mt: 1 }}
+												>
+													No task time yet
+												</Typography>
+											) : (
+												<DashboardWidgetScrollArea
+													sx={{ ...kronaWidgetListScrollSx, mt: 1, gap: 0.75 }}
+												>
+													{metrics.taskBreakdown.map((task) => (
+														<Box
+															key={task.taskId}
+															sx={{
+																display: 'flex',
+																alignItems: 'center',
+																justifyContent: 'space-between',
+																gap: 1.5,
+															}}
+														>
+															<Typography
+																level="body-sm"
+																sx={{
+																	color: 'var(--krona-text)',
+																	fontWeight: 500,
+																	overflow: 'hidden',
+																	textOverflow: 'ellipsis',
+																	whiteSpace: 'nowrap',
+																	minWidth: 0,
+																}}
+															>
+																{task.name}
+															</Typography>
+															<Typography
+																level="body-sm"
+																sx={{
+																	color: 'var(--krona-text-muted)',
+																	flexShrink: 0,
+																}}
+															>
+																{formatDecimalHours(task.hours)}h
+															</Typography>
+														</Box>
+													))}
+												</DashboardWidgetScrollArea>
+											)}
+										</Sheet>
 									</>
 								)}
 							</Box>

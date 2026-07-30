@@ -27,10 +27,12 @@ export type PerformanceMetrics = {
 	totalRestHours: number;
 	tasksFinished: number;
 	avgDailyWorkHours: number;
+	avgDailyRestHours: number;
 	bestFocusPeriod: string;
 	trendWork: number | null;
 	trendRest: number | null;
 	trendAvgDaily: number | null;
+	trendAvgDailyRest: number | null;
 	chartDays: PerformanceChartDay[];
 	taskBreakdown: Array<{ taskId: string; name: string; hours: number }> | null;
 	/** False while tasks finished / focus / top tasks are still loading. */
@@ -47,7 +49,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 5;
+const PERFORMANCE_CACHE_VERSION = 6;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -486,6 +488,7 @@ function buildMetricsFromDayTotals(
 	const totalWorkHours = Number(formatDecimalHours(totalWorkSeconds / 3600));
 	const totalRestHours = Number(formatDecimalHours(totalRestSeconds / 3600));
 	const avgDailyWorkHours = totalWorkHours / dayCount;
+	const avgDailyRestHours = totalRestHours / dayCount;
 	const previousTotalWorkSeconds = totalSecondsFromTotals(
 		previousByDate,
 		'workSeconds',
@@ -497,19 +500,28 @@ function buildMetricsFromDayTotals(
 	const previousTotalWorkHours = Number(
 		formatDecimalHours(previousTotalWorkSeconds / 3600),
 	);
+	const previousTotalRestHours = Number(
+		formatDecimalHours(previousTotalRestSeconds / 3600),
+	);
 	const previousAvgDailyWorkHours = previousTotalWorkHours / dayCount;
+	const previousAvgDailyRestHours = previousTotalRestHours / dayCount;
 
 	return {
 		totalWorkHours,
 		totalRestHours,
 		tasksFinished: partial?.tasksFinished ?? 0,
 		avgDailyWorkHours,
+		avgDailyRestHours,
 		bestFocusPeriod: partial?.bestFocusPeriod ?? '--',
 		trendWork: pctDeltaVsPrevious(totalWorkSeconds, previousTotalWorkSeconds),
 		trendRest: pctDeltaVsPrevious(totalRestSeconds, previousTotalRestSeconds),
 		trendAvgDaily: pctDeltaVsPrevious(
 			avgDailyWorkHours,
 			previousAvgDailyWorkHours,
+		),
+		trendAvgDailyRest: pctDeltaVsPrevious(
+			avgDailyRestHours,
+			previousAvgDailyRestHours,
 		),
 		chartDays: buildChartDaysFromTotals(period, currentByDate, now),
 		taskBreakdown: partial?.taskBreakdown ?? null,
@@ -523,10 +535,12 @@ export function emptyMetricsForPeriod(period: PerformancePeriodKey): Performance
 		totalRestHours: 0,
 		tasksFinished: 0,
 		avgDailyWorkHours: 0,
+		avgDailyRestHours: 0,
 		bestFocusPeriod: '--',
 		trendWork: 0,
 		trendRest: 0,
 		trendAvgDaily: 0,
+		trendAvgDailyRest: 0,
 		chartDays: buildChartDaysFromTotals(period, new Map(), dayjs()),
 		taskBreakdown: [],
 		extendedReady: true,
