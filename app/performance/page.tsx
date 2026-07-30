@@ -22,7 +22,7 @@ import {
 	kronaWidgetMetricValueSx,
 } from '@/lib/kronaStyles';
 import dayjs from 'dayjs';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListTodo } from 'lucide-react';
 import { usePomodoroStats } from '@/components/PomodoroContext';
 import { isVacationModeActive } from '@/lib/vacationMode';
 import {
@@ -829,7 +829,7 @@ export default function App() {
 																component="span"
 																sx={{
 																	...kronaWidgetMetricValueSx,
-																	fontSize: { xs: 20, sm: 26, md: 32 },
+																	fontSize: { xs: 18, sm: 24, md: 30 },
 																}}
 															>
 																{card.value}
@@ -879,12 +879,36 @@ export default function App() {
 													))}
 												</Box>
 											) : metrics.taskBreakdown.length === 0 ? (
-												<Typography
-													level="body-sm"
-													sx={{ color: 'var(--krona-text-muted)', mt: 1 }}
+												<Box
+													sx={{
+														flex: 1,
+														minHeight: 0,
+														display: 'flex',
+														flexDirection: 'column',
+														alignItems: 'center',
+														justifyContent: 'center',
+														gap: 1.25,
+														textAlign: 'center',
+														px: 2,
+													}}
 												>
-													No task time yet
-												</Typography>
+													<ListTodo
+														size={32}
+														strokeWidth={1.6}
+														color="var(--krona-text-muted)"
+														aria-hidden
+													/>
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'var(--krona-text-muted)',
+															maxWidth: 260,
+														}}
+													>
+														Select a task before starting the work timer to
+														record its hours here.
+													</Typography>
+												</Box>
 											) : (
 												<DashboardWidgetScrollArea
 													sx={{ ...kronaWidgetListScrollSx, mt: 1, gap: 0.75 }}

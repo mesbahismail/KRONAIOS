@@ -9,7 +9,6 @@ import {
 	fetchMergedSessionsInRange,
 	localSessionsInRange,
 	readInProgressWorkSeconds,
-	sessionCompletedAt,
 	type SessionDayTotals,
 	type SessionRow,
 } from '@/lib/sessionSync';
@@ -49,7 +48,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 7;
+const PERFORMANCE_CACHE_VERSION = 8;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -568,28 +567,51 @@ export function buildWeekCoreFromPomodoro(
 
 function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
 	const focusBuckets = Array.from({ length: 24 }, () => 0);
+
+	const addWorkInterval = (startMs: number, endMs: number) => {
+		let cursorMs = startMs;
+		while (cursorMs < endMs) {
+			const cursor = dayjs(cursorMs);
+			const nextHourMs = cursor.startOf('hour').add(1, 'hour').valueOf();
+			const segmentEndMs = Math.min(endMs, nextHourMs);
+			focusBuckets[cursor.hour()] += (segmentEndMs - cursorMs) / 1000;
+			cursorMs = segmentEndMs;
+		}
+	};
+
 	sessionRows.forEach((row) => {
 		if (row.session_kind !== 'work') return;
-		const hour = dayjs(sessionCompletedAt(row)).hour();
-		focusBuckets[hour] += Number(row.duration_seconds || 0);
+		const startedAtMs = dayjs(row.started_at).valueOf();
+		const durationSeconds = Number(row.duration_seconds || 0);
+		if (!Number.isFinite(startedAtMs) || durationSeconds <= 0) return;
+		addWorkInterval(startedAtMs, startedAtMs + durationSeconds * 1000);
 	});
 
 	const inProgressWork = readInProgressWorkSeconds();
 	if (inProgressWork > 0) {
-		focusBuckets[dayjs().hour()] += inProgressWork;
+		const nowMs = Date.now();
+		addWorkInterval(nowMs - inProgressWork * 1000, nowMs);
 	}
 
 	const hasFocusData = focusBuckets.some((seconds) => seconds > 0);
 	if (!hasFocusData) return '--';
 
-	const bestHour = focusBuckets.reduce(
-		(bestIdx, seconds, idx, buckets) =>
-			seconds > buckets[bestIdx] ? idx : bestIdx,
-		0,
-	);
+	const windowHours = 3;
+	let bestStartHour = 0;
+	let bestWindowSeconds = -1;
+	for (let startHour = 0; startHour < 24; startHour += 1) {
+		let windowSeconds = 0;
+		for (let offset = 0; offset < windowHours; offset += 1) {
+			windowSeconds += focusBuckets[(startHour + offset) % 24];
+		}
+		if (windowSeconds > bestWindowSeconds) {
+			bestStartHour = startHour;
+			bestWindowSeconds = windowSeconds;
+		}
+	}
 
-	return `${String(bestHour).padStart(2, '0')}:00 to ${String(
-		(bestHour + 1) % 24,
+	return `${String(bestStartHour).padStart(2, '0')}:00 to ${String(
+		(bestStartHour + windowHours) % 24,
 	).padStart(2, '0')}:00`;
 }
 
