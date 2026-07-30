@@ -6,7 +6,11 @@ import { recordDailyWorkRest } from '@/lib/taskTimeSync';
 import { formatDecimalHours } from '@/lib/taskTime';
 import { supabase } from '@/lib/supabaseClient';
 
-export type LocalSessionEntry = { timestamp: number; duration: number };
+export type LocalSessionEntry = {
+	timestamp: number;
+	duration: number;
+	taskId?: string | null;
+};
 
 export const POMODORO_SESSIONS_KEY = 'pomodoro_sessions';
 export const POMODORO_REST_SESSIONS_KEY = 'pomodoro_rest_sessions';
@@ -17,6 +21,7 @@ export type SessionRow = {
 	session_kind: 'work' | 'rest';
 	started_at: string;
 	task_id?: string | null;
+	created_at?: string;
 };
 
 export function readLocalSessions(key: string): LocalSessionEntry[] {
@@ -84,7 +89,10 @@ export async function persistSessionToDb(
 
 	let taskId: string | null = null;
 	if (input.sessionKind === 'work') {
-		const rawTaskId = input.taskId ?? readSelectedTaskId();
+		// `null` explicitly means unassigned. Only omitted values may fall back
+		// to the currently selected task.
+		const rawTaskId =
+			input.taskId === undefined ? readSelectedTaskId() : input.taskId;
 		taskId = await resolveValidTaskId(userId, rawTaskId);
 	}
 
@@ -92,6 +100,17 @@ export async function persistSessionToDb(
 		timestamp: input.timestamp,
 		duration: input.duration,
 	});
+
+	const existing = await supabase
+		.from('sessions')
+		.select('id')
+		.eq('user_id', userId)
+		.eq('started_at', startedAt)
+		.eq('duration_seconds', input.duration)
+		.eq('session_kind', input.sessionKind)
+		.limit(1)
+		.maybeSingle();
+	if (existing.data?.id) return true;
 
 	const { error } = await supabase.from('sessions').insert({
 		user_id: userId,
@@ -101,6 +120,7 @@ export async function persistSessionToDb(
 		task_id: taskId,
 	});
 	if (error) {
+		if (error.code === '23505') return true;
 		console.warn('[sessionSync] session insert failed:', error.message);
 		return false;
 	}
@@ -131,14 +151,27 @@ async function backfillLocalSessionsToDbImpl(userId: string): Promise<void> {
 
 	const since = new Date();
 	since.setDate(since.getDate() - 365);
-	const { data: existing } = await supabase
-		.from('sessions')
-		.select('started_at,duration_seconds,session_kind')
-		.eq('user_id', userId)
-		.gte('started_at', since.toISOString());
+	const existing: Array<{
+		started_at: string;
+		duration_seconds: number;
+		session_kind: string;
+	}> = [];
+	const pageSize = 1000;
+	for (let offset = 0; ; offset += pageSize) {
+		const { data, error } = await supabase
+			.from('sessions')
+			.select('started_at,duration_seconds,session_kind')
+			.eq('user_id', userId)
+			.gte('started_at', since.toISOString())
+			.order('created_at', { ascending: true })
+			.range(offset, offset + pageSize - 1);
+		if (error || !data?.length) break;
+		existing.push(...data);
+		if (data.length < pageSize) break;
+	}
 
 	const existingKeys = new Set(
-		(existing || []).map((row) =>
+		existing.map((row) =>
 			sessionDedupeKey(
 				row.session_kind as 'work' | 'rest',
 				row.started_at,
@@ -157,7 +190,7 @@ async function backfillLocalSessionsToDbImpl(userId: string): Promise<void> {
 			timestamp: entry.timestamp,
 			duration: entry.duration,
 			sessionKind: 'work',
-			taskId: null,
+			taskId: entry.taskId ?? null,
 		});
 		if (ok) {
 			existingKeys.add(key);
@@ -208,21 +241,30 @@ export type SessionDayTotals = {
 	restSeconds: number;
 };
 
-/** Merge local + DB session rows; later sources win on duplicate keys (DB keeps task_id). */
+/**
+ * Merge local + DB session rows. The first row for a key within each source is
+ * authoritative; a later source replaces it (so DB still wins over local).
+ */
 export function mergeSessionRows(...sources: SessionRow[][]): SessionRow[] {
 	const map = new Map<string, SessionRow>();
 	for (const rows of sources) {
+		const sourceRows = new Map<string, SessionRow>();
 		for (const row of rows) {
 			const duration = Number(row.duration_seconds || 0);
 			if (duration <= 0 || duration > MAX_SESSION_DURATION_SECONDS) continue;
 			const kind = row.session_kind;
 			const key = sessionDedupeKey(kind, row.started_at, duration);
-			map.set(key, {
+			if (sourceRows.has(key)) continue;
+			sourceRows.set(key, {
 				duration_seconds: duration,
 				session_kind: kind,
 				started_at: row.started_at,
 				task_id: row.task_id ?? null,
+				created_at: row.created_at,
 			});
+		}
+		for (const [key, row] of sourceRows) {
+			map.set(key, row);
 		}
 	}
 	return [...map.values()];
@@ -479,9 +521,10 @@ export async function fetchMergedSessionsInRange(
 	while (true) {
 		let query = supabase
 			.from('sessions')
-			.select('duration_seconds,session_kind,started_at,task_id')
+			.select('duration_seconds,session_kind,started_at,task_id,created_at')
 			.eq('user_id', userId)
 			.gte('started_at', prefetchStartIso)
+			.order('created_at', { ascending: true })
 			.range(offset, offset + pageSize - 1);
 		if (options?.sessionKind) {
 			query = query.eq('session_kind', options.sessionKind);
@@ -509,6 +552,7 @@ export async function fetchMergedSessionsInRange(
 				session_kind: row.session_kind as 'work' | 'rest',
 				started_at: row.started_at,
 				task_id: row.task_id ?? null,
+				created_at: row.created_at,
 			});
 		}
 
@@ -549,6 +593,7 @@ export function localSessionsInRange(
 			duration_seconds: entry.duration,
 			session_kind: 'work',
 			started_at: sessionStartedAt(entry),
+			task_id: entry.taskId ?? null,
 		});
 	}
 

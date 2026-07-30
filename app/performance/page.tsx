@@ -448,12 +448,29 @@ export default function App() {
 				});
 				if (loadId !== loadIdRef.current[period]) return;
 
-				// Show chart + metric cards immediately; fill extended widgets after.
-				persistPeriodMetrics(
-					period,
-					{ ...core, extendedReady: false, taskBreakdown: null },
-					userId,
-				);
+				// Refresh core values without blanking extended widgets that have
+				// already loaded. Their previous values stay visible until the new
+				// extended query completes.
+				const visibleMetrics = metricsCacheRef.current[period];
+				if (visibleMetrics?.extendedReady) {
+					const coreWithVisibleExtended = mergePerformanceMetrics(core, {
+						tasksFinished: visibleMetrics.tasksFinished,
+						bestFocusPeriod: visibleMetrics.bestFocusPeriod,
+						taskBreakdown: visibleMetrics.taskBreakdown,
+						extendedReady: true,
+					});
+					setMetricsCache((prev) => ({
+						...prev,
+						[period]: coreWithVisibleExtended,
+					}));
+				} else {
+					// First load: show core cards while deferred metrics are fetched.
+					persistPeriodMetrics(
+						period,
+						{ ...core, extendedReady: false, taskBreakdown: null },
+						userId,
+					);
+				}
 				setLoadingPeriods((prev) => {
 					const next = new Set(prev);
 					next.delete(period);

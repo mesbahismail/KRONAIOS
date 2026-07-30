@@ -47,7 +47,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 4;
+const PERFORMANCE_CACHE_VERSION = 5;
 
 type PerformanceCacheEntry = {
 	userId: string;

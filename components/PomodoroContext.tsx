@@ -19,6 +19,7 @@ import {
 	POMODORO_REST_SESSIONS_KEY,
 	POMODORO_SESSIONS_KEY,
 	readLocalSessions,
+	type LocalSessionEntry,
 } from '@/lib/sessionSync';
 import { logEventSync } from '@/lib/telemetry';
 import {
@@ -41,7 +42,7 @@ import {
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
 	last7Days: Array<{ date: Date; work: number; rest: number; key: string }>;
-	sessions: Array<{ timestamp: number; duration: number }>;
+	sessions: LocalSessionEntry[];
 };
 
 export type PomodoroTimerState = {
@@ -143,13 +144,19 @@ function readPomodoroDurations(): PomodoroDurationsSeconds {
 	}
 }
 
-type SessionEntry = { timestamp: number; duration: number };
+type SessionEntry = LocalSessionEntry;
 
 function mergeSessions(...lists: SessionEntry[][]): SessionEntry[] {
 	const map = new Map<number, SessionEntry>();
 	for (const list of lists) {
+		const sourceEntries = new Map<number, SessionEntry>();
 		for (const entry of list) {
-			map.set(entry.timestamp, entry);
+			if (!sourceEntries.has(entry.timestamp)) {
+				sourceEntries.set(entry.timestamp, entry);
+			}
+		}
+		for (const [timestamp, entry] of sourceEntries) {
+			map.set(timestamp, entry);
 		}
 	}
 	return [...map.values()]
@@ -215,6 +222,7 @@ export const PomodoroProvider = ({
 	}, [running, mode, viewMode, durationsSeconds, remaining, workCycleCount]);
 
 	const activeStartAtRef = useRef<number | null>(null);
+	const activeTaskIdRef = useRef<string | null>(null);
 	const periodEndAtRef = useRef<number | null>(null);
 	const clientReadyRef = useRef(false);
 
@@ -239,9 +247,13 @@ export const PomodoroProvider = ({
 		}
 	};
 
-	const recordWorkSession = useCallback((duration: number, timestamp = Date.now()) => {
+	const recordWorkSession = useCallback((
+		duration: number,
+		timestamp = Date.now(),
+		taskId: string | null = getSelectedTaskId(),
+	) => {
 		if (duration <= 0 || isVacationModeActive()) return;
-		const entry: SessionEntry = { timestamp, duration };
+		const entry: SessionEntry = { timestamp, duration, taskId };
 		setSessions((s) => mergeSessions([entry], s));
 		window.dispatchEvent(new Event('krona:sessions-updated'));
 		logEventSync('session_completed', {
@@ -258,7 +270,7 @@ export const PomodoroProvider = ({
 					timestamp,
 					duration,
 					sessionKind: 'work',
-					taskId: getSelectedTaskId(),
+					taskId,
 				});
 			} catch {
 				/* ignore */
@@ -279,14 +291,14 @@ export const PomodoroProvider = ({
 			);
 		}
 		if (duration > 0 && !isVacationModeActive()) {
-			const taskId = getSelectedTaskId();
+			const taskId = activeTaskIdRef.current;
 			logEventSync('task_time_add', {
 				task_id: taskId,
 				duration_seconds: duration,
 				at: new Date().toISOString(),
 			});
 			if (typeof overrideSeconds !== 'number') {
-				recordWorkSession(duration, now);
+				recordWorkSession(duration, now, taskId);
 			}
 			void (async () => {
 				try {
@@ -300,6 +312,7 @@ export const PomodoroProvider = ({
 			})();
 		}
 		activeStartAtRef.current = null;
+		activeTaskIdRef.current = null;
 	};
 
 	const flushActiveWorkRef = useRef(flushActiveWork);
@@ -367,9 +380,10 @@ export const PomodoroProvider = ({
 			void scheduleBackfillLocalSessionsToDb(user.id);
 			const { data: rows } = await supabase
 				.from('sessions')
-				.select('duration_seconds,session_kind,started_at')
+				.select('duration_seconds,session_kind,started_at,task_id,created_at')
 				.eq('user_id', user.id)
 				.gte('started_at', since.toISOString())
+				.order('created_at', { ascending: true })
 				.order('started_at', { ascending: false });
 
 			const localWork = readLocalSessions(SESSIONS_KEY);
@@ -382,6 +396,7 @@ export const PomodoroProvider = ({
 					// Local sessions store completion time; align DB hydration with that shape.
 					timestamp: new Date(row.started_at).getTime() + duration * 1000,
 					duration,
+					taskId: row.task_id ?? null,
 				};
 				if (row.session_kind === 'work') work.push(entry);
 				else rest.push(entry);
@@ -509,6 +524,7 @@ export const PomodoroProvider = ({
 				setRemaining(clampedRemaining);
 				setRunning(shouldRun);
 				if (shouldRun && restoredMode === 'work') {
+					activeTaskIdRef.current = getSelectedTaskId();
 					if (
 						typeof workStartedAt === 'number' &&
 						Number.isFinite(workStartedAt)
@@ -686,6 +702,7 @@ export const PomodoroProvider = ({
 			setRemaining(currentDurations.work);
 			if (shouldAutoAdvance) {
 				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current = getSelectedTaskId();
 				periodEndAtRef.current = Date.now() + currentDurations.work * 1000;
 			} else {
 				activeStartAtRef.current = null;
@@ -706,15 +723,20 @@ export const PomodoroProvider = ({
 		if (typeof window === 'undefined') return;
 		const onSelectedTaskChanged = () => {
 			const taskId = getSelectedTaskId();
-			if (!taskId) return;
 
 			const currentMode = modeRef.current;
 			if (currentMode === 'work') {
+				if (runningRef.current && activeStartAtRef.current) {
+					flushActiveWorkRef.current();
+					activeStartAtRef.current = Date.now();
+				}
+				activeTaskIdRef.current = taskId;
 				if (viewModeRef.current !== 'work') {
 					setViewModeState('work');
 				}
 				return;
 			}
+			if (!taskId) return;
 
 			const wasRunning = runningRef.current;
 
@@ -739,10 +761,12 @@ export const PomodoroProvider = ({
 			if (wasRunning) {
 				periodEndAtRef.current = Date.now() + workSeconds * 1000;
 				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current = taskId;
 				setRunning(true);
 			} else {
 				periodEndAtRef.current = null;
 				activeStartAtRef.current = null;
+				activeTaskIdRef.current = null;
 				setRunning(false);
 			}
 		};
@@ -766,6 +790,7 @@ export const PomodoroProvider = ({
 			flushActiveWorkRef.current();
 			if (keepRunningWork) {
 				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current = null;
 			}
 			persistSelectedTimerTask(null, null);
 		};
@@ -853,6 +878,7 @@ export const PomodoroProvider = ({
 			setRemaining(seconds);
 			remainingRef.current = seconds;
 			activeStartAtRef.current = null;
+			activeTaskIdRef.current = null;
 		} else if (seconds <= 0) {
 			seconds = secondsForMode(targetMode, durationsRef.current);
 			setRemaining(seconds);
@@ -867,6 +893,7 @@ export const PomodoroProvider = ({
 		setRunning(true);
 		if (targetMode === 'work' && !activeStartAtRef.current) {
 			activeStartAtRef.current = Date.now();
+			activeTaskIdRef.current = getSelectedTaskId();
 		}
 	}, [commitActiveSession]);
 
