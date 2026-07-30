@@ -75,6 +75,10 @@ const PUBLIC_PATH_PREFIXES = [
 	'/contact',
 ] as const;
 
+function isGoogleSiteVerificationPath(pathname: string): boolean {
+	return /^\/google[0-9a-f]+\.html$/i.test(pathname);
+}
+
 const SUBSCRIPTION_EXEMPT_PREFIXES = [
 	'/subscribe',
 	'/billing',
@@ -152,7 +156,8 @@ export async function updateSession(request: NextRequest) {
 
 		const isPublicPath =
 			pathname === '/' ||
-			pathStartsWith(pathname, PUBLIC_PATH_PREFIXES);
+			pathStartsWith(pathname, PUBLIC_PATH_PREFIXES) ||
+			isGoogleSiteVerificationPath(pathname);
 
 		if (
 			!user &&
@@ -352,7 +357,9 @@ export async function updateSession(request: NextRequest) {
 		console.error('[middleware] updateSession failed:', err);
 		const pathname = request.nextUrl.pathname;
 		const isPublicPath =
-			pathname === '/' || pathStartsWith(pathname, PUBLIC_PATH_PREFIXES);
+			pathname === '/' ||
+			pathStartsWith(pathname, PUBLIC_PATH_PREFIXES) ||
+			isGoogleSiteVerificationPath(pathname);
 		if (!isPublicPath && !pathname.startsWith('/api')) {
 			return NextResponse.redirect(
 				new URL('/signin', request.nextUrl.origin),
