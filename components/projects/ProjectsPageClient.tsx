@@ -3358,6 +3358,11 @@ export default function App() {
 					anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
 					sx={{
 						bottom: '24px !important',
+						left: '50% !important',
+						right: 'auto !important',
+						transform: 'translateX(-50%) !important',
+						width: 'max-content',
+						maxWidth: 'calc(100vw - 32px)',
 						'& .MuiSnackbar-root': {
 							backgroundColor: 'transparent',
 						},

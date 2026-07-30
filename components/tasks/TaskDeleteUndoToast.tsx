@@ -26,7 +26,14 @@ export default function TaskDeleteUndoToast({
 			onClose={onClose}
 			anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
 			sx={{
-				bottom: `${bottomOffset}px !important`,
+				bottom: `${
+					typeof bottomOffset === 'number' ? `${bottomOffset}px` : bottomOffset
+				} !important`,
+				left: '50% !important',
+				right: 'auto !important',
+				transform: 'translateX(-50%) !important',
+				width: 'max-content',
+				maxWidth: 'calc(100vw - 32px)',
 				'& .MuiSnackbar-root': {
 					backgroundColor: 'transparent',
 				},
@@ -46,17 +53,19 @@ export default function TaskDeleteUndoToast({
 					display: 'flex',
 					alignItems: 'center',
 					gap: 2,
-					px: 3,
+					px: 2,
 					py: 1.5,
-					background: 'rgba(255, 255, 255, 0.24)',
-					backdropFilter: 'blur(16px)',
-					WebkitBackdropFilter: 'blur(16px)',
-					borderRadius: '100px',
-					border: '1px solid rgba(255, 255, 255, 0.48)',
-					color: '#fff',
+					background: 'var(--krona-dropdown-bg)',
+					borderRadius: '16px',
+					border: '1px solid rgba(255, 255, 255, 0.16)',
+					boxShadow: '0 12px 40px rgba(0, 0, 0, 0.18)',
+					color: 'var(--krona-text)',
 				}}
 			>
-				<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
+				<Typography
+					level="body-sm"
+					sx={{ color: 'var(--krona-text)', fontWeight: 500, fontSize: '14px' }}
+				>
 					{message}
 				</Typography>
 				<Button
@@ -65,14 +74,15 @@ export default function TaskDeleteUndoToast({
 					startDecorator={<Undo2 size={16} />}
 					onClick={onRevert}
 					sx={{
-						color: '#fff',
+						color: 'var(--krona-text)',
 						minHeight: '32px',
-						px: 2,
-						borderRadius: '100px',
+						px: 1.5,
+						borderRadius: '999px',
 						fontWeight: 500,
+						fontSize: '14px',
 						textTransform: 'none',
 						'&:hover': {
-							bgcolor: 'rgba(255, 255, 255, 0.12)',
+							bgcolor: 'var(--krona-secondary-bg)',
 						},
 					}}
 				>

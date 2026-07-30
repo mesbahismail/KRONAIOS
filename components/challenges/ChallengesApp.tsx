@@ -26,6 +26,7 @@ import {
 import { Check, Clock, Edit, ListChecks, Lock, Plus, Trash2, Trophy, X, ArrowUpRight } from 'lucide-react';
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
+import KronaSwitch from '@/components/krona/KronaSwitch';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
@@ -61,9 +62,10 @@ import {
 	type ChallengeType,
 	type DailyChallenge,
 } from '@/lib/challenges';
-import { notifyChallengesUpdated } from '@/lib/kronaDataEvents';
+import { notifyChallengesUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
 import { taskDeepLink } from '@/lib/reminderSync';
 import { showKronaSuccess } from '@/lib/kronaToast';
+import { setTaskPrioritized } from '@/lib/taskPriority';
 import { supabase } from '@/lib/supabaseClient';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import {
@@ -192,6 +194,8 @@ export default function ChallengesApp() {
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
 	const [taskSearchOpen, setTaskSearchOpen] = React.useState(false);
+	const [prioritizeSelectedTasks, setPrioritizeSelectedTasks] =
+		React.useState(true);
 	const taskSearchRef = React.useRef<HTMLDivElement>(null);
 
 	const loadTasksForPicker = React.useCallback(async () => {
@@ -327,6 +331,7 @@ export default function ChallengesApp() {
 		setFormError(null);
 		setTaskPickerSearch('');
 		setTaskSearchOpen(false);
+		setPrioritizeSelectedTasks(true);
 		setEditingChallenge(null);
 	};
 
@@ -344,6 +349,9 @@ export default function ChallengesApp() {
 		setSaving(true);
 		setFormError(null);
 		try {
+			const savedTaskIds =
+				form.challenge_type === 'tasks' ? form.task_ids : [];
+
 			const basePayload = {
 				challenge_type: form.challenge_type,
 				target_value:
@@ -371,6 +379,26 @@ export default function ChallengesApp() {
 
 			if (isEditing) {
 				await syncDailyChallengeProgress(todayKey);
+			}
+
+			if (prioritizeSelectedTasks && savedTaskIds.length > 0) {
+				for (const taskId of savedTaskIds) {
+					setTaskPrioritized(taskId, true);
+				}
+
+				const { data: userRes } = await supabase.auth.getUser();
+				const user = userRes.user;
+				if (user) {
+					const { error } = await supabase
+						.from('tasks')
+						.update({ prioritized: true })
+						.eq('user_id', user.id)
+						.in('id', savedTaskIds);
+					if (error) {
+						console.warn('[challenges] prioritize tasks failed', error.message);
+					}
+				}
+				notifyTasksUpdated();
 			}
 
 			notifyChallengesUpdated();
@@ -718,6 +746,7 @@ export default function ChallengesApp() {
 		setForm(nextForm);
 		setFormError(null);
 		setTaskPickerSearch('');
+		setPrioritizeSelectedTasks(true);
 		setModalOpen(true);
 	};
 
@@ -736,11 +765,6 @@ export default function ChallengesApp() {
 		if (!query) return [];
 		return tasks.filter((task) => !task.isDone && taskMatchesQuery(task, query));
 	}, [tasks, taskPickerSearch]);
-
-	const selectableTaskCount = React.useMemo(
-		() => tasks.filter((task) => !task.isDone).length,
-		[tasks],
-	);
 
 	const toggleTaskInForm = React.useCallback((taskId: string) => {
 		setForm((prev) => {
@@ -1176,7 +1200,7 @@ export default function ChallengesApp() {
 						</Sheet>
 					) : null}
 
-					<FormControl sx={{ mb: 2, position: 'relative', zIndex: 3 }}>
+					<FormControl sx={{ mb: '12px', position: 'relative', zIndex: 3 }}>
 						<FormLabel>Goal type</FormLabel>
 						<Select
 							value={form.challenge_type}
@@ -1221,7 +1245,7 @@ export default function ChallengesApp() {
 						) : null}
 					</FormControl>
 
-					<FormControl sx={{ mb: 2 }}>
+					<FormControl sx={{ mb: '12px' }}>
 						<FormLabel>
 							{form.challenge_type === 'tasks' ? 'Number of tasks' : 'Hours to work'}
 						</FormLabel>
@@ -1268,7 +1292,10 @@ export default function ChallengesApp() {
 
 					{form.challenge_type === 'tasks' ? (
 						<Box sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
-							<FormControl sx={{ mb: 1, position: 'relative' }} ref={taskSearchRef}>
+							<FormControl
+								sx={{ mb: '12px', position: 'relative' }}
+								ref={taskSearchRef}
+							>
 								<FormLabel>Search tasks</FormLabel>
 								<Input
 									placeholder={kronaPlaceholders.search.tasks}
@@ -1338,7 +1365,7 @@ export default function ChallengesApp() {
 									</Box>
 								) : null}
 							</FormControl>
-							<FormControl>
+							<FormControl sx={{ mb: '12px' }}>
 								<FormLabel>Tasks to complete</FormLabel>
 								<Select
 								multiple
@@ -1384,6 +1411,14 @@ export default function ChallengesApp() {
 												alignItems: 'center',
 												gap: 1.25,
 												py: 1,
+												backgroundColor: 'transparent',
+												'&.Mui-selected, &[aria-selected="true"]': {
+													backgroundColor: 'transparent',
+													color: 'var(--krona-text)',
+												},
+												'&.Mui-selected:hover, &[aria-selected="true"]:hover': {
+													backgroundColor: 'var(--krona-secondary-bg)',
+												},
 											}}
 										>
 											{renderTaskPickerRow(task, checked)}
@@ -1391,19 +1426,29 @@ export default function ChallengesApp() {
 									);
 								})}
 							</Select>
-							{tasksLoading ? (
-								<FormHelperText>Loading tasks…</FormHelperText>
-							) : tasks.length === 0 ? (
-								<FormHelperText>No tasks yet. Create tasks in Projects first.</FormHelperText>
-							) : selectableTaskCount === 0 ? (
-								<FormHelperText>No pending tasks. Reopen completed tasks in Projects to add them.</FormHelperText>
-							) : (
-								<FormHelperText>
-									{selectableTaskCount} task{selectableTaskCount === 1 ? '' : 's'} available — pick
-									which ones count toward this challenge.
-								</FormHelperText>
-							)}
 							</FormControl>
+							<Box
+								sx={{
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'space-between',
+									gap: 2,
+									px: 0.25,
+									py: 0.5,
+								}}
+							>
+								<Typography
+									level="body-sm"
+									sx={{ color: 'var(--krona-text)', fontWeight: 500 }}
+								>
+									Prioritize selected tasks
+								</Typography>
+								<KronaSwitch
+									checked={prioritizeSelectedTasks}
+									onChange={setPrioritizeSelectedTasks}
+									aria-label="Prioritize selected tasks"
+								/>
+							</Box>
 						</Box>
 					) : (
 						<FormControl sx={{ mb: 2 }}>
@@ -1717,6 +1762,7 @@ export default function ChallengesApp() {
 					</Box>
 				</ModalDialog>
 			</Modal>
+
 		</Box>
 	);
 }
