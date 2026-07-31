@@ -44,8 +44,10 @@ export default function NoteTextFormatMenu({
 				<MenuItem disabled sx={{ fontSize: 12, fontWeight: 600, opacity: 0.7 }}>
 					Text style
 				</MenuItem>
-				{NOTE_TEXT_FORMAT_OPTIONS.flatMap((option, index) => [
-					...(index === 4 ? [<ListDivider key="format-divider" />] : []),
+				{NOTE_TEXT_FORMAT_OPTIONS.flatMap((option) => [
+					...(option.dividerBefore
+						? [<ListDivider key={`${option.id}-divider`} />]
+						: []),
 					<MenuItem
 						key={option.id}
 						onMouseDown={(e) => {

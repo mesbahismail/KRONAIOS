@@ -1,22 +1,33 @@
-import type { PostgrestError } from '@supabase/supabase-js';
-
-const REMINDER_BASE_SELECT =
+export const REMINDER_BASE_SELECT =
 	'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, tasks(project_id)';
 
-export const REMINDER_EXTENDED_SELECT = `${REMINDER_BASE_SELECT.replace(
-	', tasks(project_id)',
-	'',
-)}, subscription_value, vacation_end_date, tasks(project_id)`;
+export const REMINDER_EXTENDED_SELECT =
+	'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, subscription_value, vacation_end_date, tasks(project_id)';
+
+export type ReminderSelectRow = {
+	id: string;
+	name: string;
+	type: string;
+	date_created: string;
+	due_date: string | null;
+	occurrence: string | null;
+	task_id?: string | null;
+	project_id?: string | null;
+	sort_order?: number | null;
+	subscription_value?: number | string | null;
+	vacation_end_date?: string | null;
+	tasks?: { project_id: string | null } | { project_id: string | null }[] | null;
+};
 
 export const REMINDER_SCHEMA_MIGRATION_HINT =
 	'Run the latest reminders migration to enable Subscription value and Vacation date ranges.';
 
 export function isMissingReminderColumnError(
-	error: PostgrestError | Error | null | undefined,
+	error: { message?: string; code?: string } | Error | null | undefined,
 ): boolean {
 	if (!error) return false;
 	const message = 'message' in error ? String(error.message ?? '') : String(error);
-	const code = 'code' in error ? String((error as PostgrestError).code ?? '') : '';
+	const code = 'code' in error ? String(error.code ?? '') : '';
 	return (
 		code === '42703' ||
 		code === 'PGRST204' ||
@@ -25,7 +36,7 @@ export function isMissingReminderColumnError(
 }
 
 export function reminderCreateErrorMessage(
-	error: PostgrestError | Error | null | undefined,
+	error: { message?: string; code?: string } | Error | null | undefined,
 	needsExtendedColumns: boolean,
 ): string {
 	if (isMissingReminderColumnError(error) && needsExtendedColumns) {
@@ -36,5 +47,3 @@ export function reminderCreateErrorMessage(
 	}
 	return 'Could not create reminder.';
 }
-
-export { REMINDER_BASE_SELECT };

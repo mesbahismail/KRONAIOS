@@ -3,6 +3,8 @@ export type NoteTextFormat =
 	| 'subheader1'
 	| 'subheader2'
 	| 'body'
+	| 'bulletList'
+	| 'numberedList'
 	| 'bold'
 	| 'italic'
 	| 'strikethrough';
@@ -11,6 +13,8 @@ export type NoteFormatOption = {
 	id: NoteTextFormat;
 	label: string;
 	hint?: string;
+	/** Render a menu divider before this option. */
+	dividerBefore?: boolean;
 };
 
 export const NOTE_TEXT_FORMAT_OPTIONS: NoteFormatOption[] = [
@@ -18,7 +22,9 @@ export const NOTE_TEXT_FORMAT_OPTIONS: NoteFormatOption[] = [
 	{ id: 'subheader1', label: 'Subheader 1', hint: '## Section' },
 	{ id: 'subheader2', label: 'Subheader 2', hint: '### Subsection' },
 	{ id: 'body', label: 'Body', hint: 'Plain text' },
-	{ id: 'bold', label: 'Bold', hint: '**text**' },
+	{ id: 'bulletList', label: 'Bullet list', hint: '- Item', dividerBefore: true },
+	{ id: 'numberedList', label: 'Numbered list', hint: '1. Item' },
+	{ id: 'bold', label: 'Bold', hint: '**text**', dividerBefore: true },
 	{ id: 'italic', label: 'Italic', hint: '*text*' },
 	{ id: 'strikethrough', label: 'Strikethrough', hint: '~~text~~' },
 ];
@@ -129,6 +135,49 @@ function toggleInlineWrap(
 	};
 }
 
+function stripListPrefix(line: string): string {
+	return line.replace(/^(\s*)([-*+]|\d+[.)])\s+/, '$1');
+}
+
+function applyListFormat(
+	text: string,
+	selectionStart: number,
+	selectionEnd: number,
+	style: 'bulletList' | 'numberedList',
+) {
+	const { lineStart, lineEnd, segment } = getAffectedLineRange(
+		text,
+		selectionStart,
+		selectionEnd,
+	);
+	const lines = segment.split('\n');
+	const allAlready =
+		lines.length > 0 &&
+		lines.every((line) => {
+			const trimmed = line.trim();
+			if (!trimmed) return true;
+			if (style === 'bulletList') return /^[-*+]\s+/.test(trimmed);
+			return /^\d+[.)]\s+/.test(trimmed);
+		});
+
+	const nextSegment = lines
+		.map((line, index) => {
+			const content = stripListPrefix(stripBlockPrefix(line));
+			if (!content.trim()) return content;
+			if (allAlready) return content;
+			if (style === 'bulletList') return `- ${content.trimStart()}`;
+			return `${index + 1}. ${content.trimStart()}`;
+		})
+		.join('\n');
+
+	const next = text.slice(0, lineStart) + nextSegment + text.slice(lineEnd);
+	return {
+		text: next,
+		selectionStart: lineStart,
+		selectionEnd: lineStart + nextSegment.length,
+	};
+}
+
 /** Apply a markdown-style format to a prose string and selection range. */
 export function applyNoteTextFormat(
 	text: string,
@@ -138,6 +187,10 @@ export function applyNoteTextFormat(
 ): { text: string; selectionStart: number; selectionEnd: number } {
 	if (format === 'header' || format === 'subheader1' || format === 'subheader2' || format === 'body') {
 		return applyBlockFormat(text, selectionStart, selectionEnd, format);
+	}
+
+	if (format === 'bulletList' || format === 'numberedList') {
+		return applyListFormat(text, selectionStart, selectionEnd, format);
 	}
 
 	const markers = INLINE_MARKERS[format];

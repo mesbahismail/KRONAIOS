@@ -175,6 +175,51 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 						case 'body':
 							chain.setParagraph().run();
 							break;
+						case 'bulletList': {
+							const exactList = getExactSelectedBulletList(editor);
+							if (exactList) {
+								convertBulletListToParagraphs(
+									editor,
+									exactList.pos,
+									exactList.node,
+								);
+								break;
+							}
+							if (editor.can().toggleBulletList()) {
+								chain.toggleBulletList().run();
+							} else {
+								chain
+									.insertContent({
+										type: 'bulletList',
+										content: [
+											{
+												type: 'listItem',
+												content: [{ type: 'paragraph' }],
+											},
+										],
+									})
+									.run();
+							}
+							break;
+						}
+						case 'numberedList': {
+							if (editor.can().toggleOrderedList()) {
+								chain.toggleOrderedList().run();
+							} else {
+								chain
+									.insertContent({
+										type: 'orderedList',
+										content: [
+											{
+												type: 'listItem',
+												content: [{ type: 'paragraph' }],
+											},
+										],
+									})
+									.run();
+							}
+							break;
+						}
 						case 'bold':
 							chain.toggleBold().run();
 							break;
@@ -206,8 +251,6 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				getSelection: () => selectionRef.current,
 				convertSelectionToBulletList: () => {
 					if (!editor) return;
-
-					// Fully selected bullet list → plain text rows (same order).
 					const exactList = getExactSelectedBulletList(editor);
 					if (exactList) {
 						convertBulletListToParagraphs(
@@ -217,7 +260,6 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 						);
 						return;
 					}
-
 					const chain = editor.chain().focus();
 					if (editor.can().toggleBulletList()) {
 						chain.toggleBulletList().run();

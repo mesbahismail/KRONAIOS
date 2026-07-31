@@ -62,6 +62,7 @@ import {
 	REMINDER_EXTENDED_SELECT,
 	REMINDER_SCHEMA_MIGRATION_HINT,
 	reminderCreateErrorMessage,
+	type ReminderSelectRow,
 } from '@/lib/reminderSchema';
 import {
 	kronaInputSx,
@@ -675,19 +676,24 @@ export default function RemindersPage() {
 			return;
 		}
 		setUserId(user.id);
-		let { data, error } = await supabase
+		const extended = await supabase
 			.from('reminders')
 			.select(REMINDER_EXTENDED_SELECT)
 			.eq('user_id', user.id)
 			.order('sort_order', { ascending: true, nullsFirst: false })
 			.order('due_date', { ascending: true });
+		let data: ReminderSelectRow[] | null =
+			(extended.data as ReminderSelectRow[] | null) ?? null;
+		let error = extended.error;
 		if (error && isMissingReminderColumnError(error)) {
-			({ data, error } = await supabase
+			const base = await supabase
 				.from('reminders')
 				.select(REMINDER_BASE_SELECT)
 				.eq('user_id', user.id)
 				.order('sort_order', { ascending: true, nullsFirst: false })
-				.order('due_date', { ascending: true }));
+				.order('due_date', { ascending: true });
+			data = (base.data as ReminderSelectRow[] | null) ?? null;
+			error = base.error;
 		}
 		if (error || !data) {
 			if (error) console.warn('[reminders] load failed', error.message);

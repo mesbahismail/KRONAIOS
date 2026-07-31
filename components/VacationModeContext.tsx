@@ -34,22 +34,31 @@ async function applyScheduledVacationReminders(
 	userId: string,
 	current: VacationSettings,
 ): Promise<VacationSettings> {
-	let { data, error } = await supabase
+	type VacationReminderRow = {
+		due_date: string | null;
+		vacation_end_date?: string | null;
+	};
+	const extended = await supabase
 		.from('reminders')
 		.select('due_date, vacation_end_date')
 		.eq('user_id', userId)
 		.eq('type', 'Vacation');
+	let data: VacationReminderRow[] | null =
+		(extended.data as VacationReminderRow[] | null) ?? null;
+	let error = extended.error;
 	if (error) {
 		const missingColumn =
 			error.code === '42703' ||
 			error.code === 'PGRST204' ||
 			/vacation_end_date|does not exist/i.test(error.message);
 		if (missingColumn) {
-			({ data, error } = await supabase
+			const base = await supabase
 				.from('reminders')
 				.select('due_date')
 				.eq('user_id', userId)
-				.eq('type', 'Vacation'));
+				.eq('type', 'Vacation');
+			data = (base.data as VacationReminderRow[] | null) ?? null;
+			error = base.error;
 		}
 	}
 	if (error) {
@@ -60,10 +69,7 @@ async function applyScheduledVacationReminders(
 	const nextScheduledDays = new Set<string>();
 	for (const row of data ?? []) {
 		const start = dayjs(row.due_date).startOf('day');
-		const endRaw =
-			'vacation_end_date' in row && row.vacation_end_date
-				? row.vacation_end_date
-				: row.due_date;
+		const endRaw = row.vacation_end_date ?? row.due_date;
 		const end = dayjs(endRaw).startOf('day');
 		if (!start.isValid() || !end.isValid() || end.isBefore(start)) continue;
 		const rangeDays = Math.min(730, end.diff(start, 'day'));

@@ -14,7 +14,6 @@ import {
 	Plus,
 	Search,
 	FileText,
-	List,
 	Table2,
 	PanelLeftClose,
 	PanelLeft,
@@ -268,11 +267,6 @@ export default function NotesApp() {
 	const insertBodyPrefix = (prefix: string) => {
 		editorRef.current?.saveSelection();
 		editorRef.current?.insertAtCursor(prefix);
-	};
-
-	const convertSelectionToBulletList = () => {
-		editorRef.current?.saveSelection();
-		editorRef.current?.convertSelectionToBulletList();
 	};
 
 	const insertTable = () => {
@@ -674,17 +668,6 @@ export default function NotesApp() {
 										</Box>
 									</Tooltip>
 									<NoteTodoListButton body={body} onBodyChange={onBodyChange} />
-									<Tooltip title="Bullet list (click again on a selected list to convert to text)">
-										<IconButton
-											size="sm"
-											aria-label="Bullet list"
-											onMouseDown={(e) => e.preventDefault()}
-											onClick={convertSelectionToBulletList}
-											sx={kronaSecondaryIconButtonSx}
-										>
-											<List size={16} />
-										</IconButton>
-									</Tooltip>
 									<Tooltip title="Insert table">
 										<IconButton
 											size="sm"
