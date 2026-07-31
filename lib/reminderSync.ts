@@ -228,6 +228,8 @@ export async function restoreUserReminder(
 		dateCreated: string;
 		dueDate: string;
 		occurrence: string;
+		subscriptionValue?: number | null;
+		vacationEndDate?: string | null;
 		taskId?: string | null;
 		projectId?: string | null;
 	},
@@ -242,6 +244,10 @@ export async function restoreUserReminder(
 				date_created: input.dateCreated,
 				due_date: input.dueDate,
 				occurrence: input.occurrence,
+				subscription_value:
+					input.type === 'Subscription' ? input.subscriptionValue ?? null : null,
+				vacation_end_date:
+					input.type === 'Vacation' ? input.vacationEndDate ?? null : null,
 				task_id: input.taskId ?? null,
 				project_id: input.projectId ?? null,
 			},

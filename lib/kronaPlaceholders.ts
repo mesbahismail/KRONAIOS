@@ -44,6 +44,7 @@ export const kronaPlaceholders = {
 	reminders: {
 		name: 'Reminder name',
 		date: 'Select date',
+		subscriptionValue: 'e.g. 9.99',
 	},
 	projects: {
 		name: 'Project name',

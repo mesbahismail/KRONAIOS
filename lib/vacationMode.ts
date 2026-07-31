@@ -13,11 +13,23 @@ export function normalizeVacationSettings(
 	const days = Array.isArray(raw?.days)
 		? [...new Set(raw.days.filter((day) => typeof day === 'string' && day.length > 0))]
 		: [];
+	const scheduledDays = Array.isArray(raw?.scheduledDays)
+		? [
+				...new Set(
+					raw.scheduledDays.filter(
+						(day) => typeof day === 'string' && day.length > 0,
+					),
+				),
+			]
+		: [];
 	days.sort();
+	scheduledDays.sort();
 	return {
 		active: Boolean(raw?.active),
 		days,
 		startedAt: typeof raw?.startedAt === 'string' ? raw.startedAt : undefined,
+		scheduledDays,
+		activatedBySchedule: Boolean(raw?.activatedBySchedule),
 	};
 }
 
@@ -78,11 +90,14 @@ export function buildVacationSettingsForToggle(
 			active: true,
 			days,
 			startedAt: current.startedAt ?? today,
+			scheduledDays: current.scheduledDays,
+			activatedBySchedule: false,
 		};
 	}
 	return {
 		...current,
 		active: false,
 		startedAt: undefined,
+		activatedBySchedule: false,
 	};
 }

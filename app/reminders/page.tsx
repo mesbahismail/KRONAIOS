@@ -21,8 +21,6 @@ import Modal from '@mui/joy/Modal';
 import ModalDialog from '@mui/joy/ModalDialog';
 import FormControl from '@mui/joy/FormControl';
 import FormLabel from '@mui/joy/FormLabel';
-import Select from '@mui/joy/Select';
-import Option from '@mui/joy/Option';
 import {
 	Plus,
 	Search,
@@ -59,7 +57,6 @@ import {
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError } from '@/lib/kronaToast';
 import {
-	kronaDropdownControlSx,
 	kronaInputSx,
 	kronaDeleteMenuItemProps,
 	kronaMenuSx,
@@ -69,7 +66,6 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
-	kronaSelectSlotProps,
 	kronaSideListToolbarRowSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
@@ -116,6 +112,8 @@ type Reminder = {
 	date: string;
 	created: string;
 	occurrence: string;
+	subscriptionValue?: number | null;
+	vacationEndDate?: string | null;
 	taskId?: string | null;
 	projectId?: string | null;
 	sortOrder?: number | null;
@@ -141,6 +139,8 @@ function mapReminderRow(row: {
 	date_created: string;
 	due_date: string | null;
 	occurrence: string | null;
+	subscription_value?: number | string | null;
+	vacation_end_date?: string | null;
 	task_id?: string | null;
 	project_id?: string | null;
 	sort_order?: number | null;
@@ -149,6 +149,11 @@ function mapReminderRow(row: {
 	const taskProjectId = Array.isArray(row.tasks)
 		? row.tasks[0]?.project_id
 		: row.tasks?.project_id;
+	const rawValue = row.subscription_value;
+	const subscriptionValue =
+		rawValue == null || rawValue === ''
+			? null
+			: Number(rawValue);
 	return {
 		id: row.id,
 		name: row.name,
@@ -156,6 +161,11 @@ function mapReminderRow(row: {
 		date: row.due_date ?? new Date(row.date_created).toISOString(),
 		created: new Date(row.date_created).toISOString(),
 		occurrence: fromDbOccurrence(row.occurrence),
+		subscriptionValue:
+			subscriptionValue != null && Number.isFinite(subscriptionValue)
+				? subscriptionValue
+				: null,
+		vacationEndDate: row.vacation_end_date ?? null,
 		taskId: row.task_id ?? null,
 		projectId: row.project_id ?? taskProjectId ?? null,
 		sortOrder: row.sort_order ?? null,
@@ -216,6 +226,43 @@ function reminderPickerDateFromIso(iso: string | undefined): string {
 	return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
 }
 
+const reminderTypeOptions = [
+	'Subscription',
+	'Personal',
+	'Work',
+	'Vacation',
+] as const;
+
+function normalizeReminderType(value: string | null | undefined): string {
+	if (
+		value === 'Subscription' ||
+		value === 'Personal' ||
+		value === 'Work' ||
+		value === 'Vacation'
+	) {
+		return value;
+	}
+	if (value === 'Health') return 'Subscription';
+	return 'Personal';
+}
+
+function formatSubscriptionValue(value: number | null | undefined): string | null {
+	if (value == null || !Number.isFinite(value)) return null;
+	return new Intl.NumberFormat('en-US', {
+		style: 'currency',
+		currency: 'USD',
+		maximumFractionDigits: 2,
+	}).format(value);
+}
+
+function parseSubscriptionValueInput(raw: string): number | null {
+	const cleaned = raw.trim().replace(/[^0-9.]/g, '');
+	if (!cleaned) return null;
+	const parsed = Number(cleaned);
+	if (!Number.isFinite(parsed) || parsed < 0) return null;
+	return Math.round(parsed * 100) / 100;
+}
+
 // Modal for adding or editing a reminder
 function AddEditReminderModal({
 	open,
@@ -229,25 +276,37 @@ function AddEditReminderModal({
 	initial?: Reminder;
 }) {
 	const [name, setName] = React.useState(initial?.name || '');
-	const [type, setType] = React.useState(initial?.type || 'Personal');
+	const [type, setType] = React.useState(normalizeReminderType(initial?.type));
 	const [date, setDate] = React.useState(reminderPickerDateFromIso(initial?.date));
+	const [vacationEndDate, setVacationEndDate] = React.useState(
+		reminderPickerDateFromIso(initial?.vacationEndDate ?? undefined),
+	);
 	const [occurrence, setOccurrence] = React.useState(
 		initial?.occurrence || 'One time',
+	);
+	const [subscriptionValue, setSubscriptionValue] = React.useState(
+		initial?.subscriptionValue != null ? String(initial.subscriptionValue) : '',
 	);
 	const [formErrors, setFormErrors] = React.useState<{
 		name?: string;
 		date?: string;
+		vacationEndDate?: string;
+		subscriptionValue?: string;
 	}>({});
 
 	React.useEffect(() => {
 		setName(initial?.name || '');
-		setType(initial?.type || 'Personal');
+		setType(normalizeReminderType(initial?.type));
 		setDate(reminderPickerDateFromIso(initial?.date));
+		setVacationEndDate(
+			reminderPickerDateFromIso(initial?.vacationEndDate ?? undefined),
+		);
 		setOccurrence(initial?.occurrence || 'One time');
+		setSubscriptionValue(
+			initial?.subscriptionValue != null ? String(initial.subscriptionValue) : '',
+		);
 		setFormErrors({});
 	}, [open, initial]);
-
-	const typeOptions = ['Health', 'Work', 'Personal', 'Family', 'Finance'];
 
 	const occurrenceOptions = [
 		'One time',
@@ -259,14 +318,30 @@ function AddEditReminderModal({
 
 	const linked = isLinkedReminder(initial);
 	const linkedLabel = linkedReminderLabel(initial);
+	const showSubscriptionValue = !linked && type === 'Subscription';
+	const isVacationReminder = !linked && type === 'Vacation';
 
 	const handleSave = () => {
-		const errors: { name?: string; date?: string } = {};
+		const errors: {
+			name?: string;
+			date?: string;
+			vacationEndDate?: string;
+			subscriptionValue?: string;
+		} = {};
 		if (!name.trim()) {
 			errors.name = 'Name is required.';
 		}
 		if (!date.trim()) {
 			errors.date = 'Date is required.';
+		}
+		if (isVacationReminder && !vacationEndDate.trim()) {
+			errors.vacationEndDate = 'End date is required.';
+		}
+		const parsedSubscriptionValue = showSubscriptionValue
+			? parseSubscriptionValueInput(subscriptionValue)
+			: null;
+		if (showSubscriptionValue && subscriptionValue.trim() && parsedSubscriptionValue == null) {
+			errors.subscriptionValue = 'Enter a valid amount.';
 		}
 		setFormErrors(errors);
 		if (Object.keys(errors).length > 0) return;
@@ -276,14 +351,37 @@ function AddEditReminderModal({
 			setFormErrors({ date: 'Enter a valid date.' });
 			return;
 		}
+		const vacationEndDueDate = isVacationReminder
+			? reminderDueDateFromPicker(vacationEndDate)
+			: null;
+		if (isVacationReminder && !vacationEndDueDate) {
+			setFormErrors({ vacationEndDate: 'Enter a valid end date.' });
+			return;
+		}
+		if (
+			isVacationReminder &&
+			vacationEndDueDate &&
+			dayjs(vacationEndDueDate).isBefore(dayjs(dueDate), 'day')
+		) {
+			setFormErrors({ vacationEndDate: 'End date must be after the start date.' });
+			return;
+		}
 
+		const nextType = linked ? initial?.type || 'Personal' : type;
 		onSave({
 			...initial,
 			name: name.trim(),
-			type: linked ? initial?.type || 'Personal' : type,
+			type: nextType,
 			date: dueDate,
 			created: initial?.created || new Date().toISOString(),
-			occurrence: linked ? initial?.occurrence || 'One time' : occurrence,
+			occurrence:
+				linked || isVacationReminder
+					? initial?.occurrence || 'One time'
+					: occurrence,
+			subscriptionValue:
+				nextType === 'Subscription' ? parsedSubscriptionValue : null,
+			vacationEndDate:
+				nextType === 'Vacation' ? vacationEndDueDate : null,
 		});
 		onClose();
 	};
@@ -342,41 +440,150 @@ function AddEditReminderModal({
 					<>
 						<FormControl sx={{ mb: 1.25 }}>
 							<FormLabel sx={{ color: 'var(--krona-text)' }}>Type</FormLabel>
-							<Select
-								value={type}
-								onChange={(_, v) => setType(v || 'Personal')}
-								sx={kronaDropdownControlSx}
-								slotProps={kronaSelectSlotProps}
+							<Box
+								role="group"
+								aria-label="Reminder type"
+								sx={{
+									display: 'grid',
+									gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+									gap: 1,
+								}}
 							>
-								{typeOptions.map((opt) => (
-									<Option key={opt} value={opt}>
-										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-											<ReminderTypeIcon type={opt} size={16} />
-											{opt}
-										</Box>
-									</Option>
+								{reminderTypeOptions.map((option) => (
+									<Button
+										key={option}
+										type="button"
+										variant="plain"
+										aria-pressed={type === option}
+										onClick={() => {
+											setType(option);
+											if (option !== 'Subscription') {
+												setSubscriptionValue('');
+												if (formErrors.subscriptionValue) {
+													setFormErrors((prev) => ({
+														...prev,
+														subscriptionValue: undefined,
+													}));
+												}
+											}
+											if (option !== 'Vacation') {
+												setVacationEndDate('');
+												if (formErrors.vacationEndDate) {
+													setFormErrors((prev) => ({
+														...prev,
+														vacationEndDate: undefined,
+													}));
+												}
+											}
+										}}
+										startDecorator={<ReminderTypeIcon type={option} size={15} />}
+										sx={{
+											...kronaTabButtonSx(type === option),
+											minHeight: 38,
+											border: 'none',
+											boxShadow:
+												type === option
+													? 'none'
+													: 'inset 0 0 0 1px var(--krona-surface-border)',
+											overflow: 'hidden',
+											fontSize: '12px',
+										}}
+									>
+										{option}
+									</Button>
 								))}
-							</Select>
+							</Box>
 						</FormControl>
-						<FormControl sx={{ mb: 1.25 }}>
-							<FormLabel sx={{ color: 'var(--krona-text)' }}>Occurrence</FormLabel>
-							<Select
-								value={occurrence}
-								onChange={(_, v) => setOccurrence(v || 'One time')}
-								sx={kronaDropdownControlSx}
-								slotProps={kronaSelectSlotProps}
+						{showSubscriptionValue ? (
+							<FormControl
+								sx={{ mb: 1.25 }}
+								error={Boolean(formErrors.subscriptionValue)}
 							>
-								{occurrenceOptions.map((opt) => (
-									<Option key={opt} value={opt}>
-										{opt}
-									</Option>
-								))}
-							</Select>
-						</FormControl>
+								<FormLabel sx={{ color: 'var(--krona-text)' }}>
+									Subscription value
+								</FormLabel>
+								<Input
+									type="number"
+									placeholder={kronaPlaceholders.reminders.subscriptionValue}
+									value={subscriptionValue}
+									slotProps={{
+										input: {
+											min: 0,
+											step: 0.01,
+										},
+									}}
+									onChange={(e) => {
+										setSubscriptionValue(e.target.value);
+										if (formErrors.subscriptionValue) {
+											setFormErrors((prev) => ({
+												...prev,
+												subscriptionValue: undefined,
+											}));
+										}
+									}}
+									sx={kronaInputSx}
+									startDecorator={
+										<Typography
+											level="body-sm"
+											sx={{ color: 'var(--krona-text-muted)' }}
+										>
+											$
+										</Typography>
+									}
+								/>
+								{formErrors.subscriptionValue ? (
+									<FormHelperText>{formErrors.subscriptionValue}</FormHelperText>
+								) : null}
+							</FormControl>
+						) : null}
+						{!isVacationReminder ? (
+							<FormControl sx={{ mb: 1.25 }}>
+								<FormLabel sx={{ color: 'var(--krona-text)' }}>
+									Occurrence
+								</FormLabel>
+								<Box
+									role="group"
+									aria-label="Reminder occurrence"
+									sx={{
+										display: 'grid',
+										gridTemplateColumns: {
+											xs: 'repeat(2, minmax(0, 1fr))',
+											sm: 'repeat(3, minmax(0, 1fr))',
+										},
+										gap: 1,
+									}}
+								>
+									{occurrenceOptions.map((option) => (
+										<Button
+											key={option}
+											type="button"
+											variant="plain"
+											aria-pressed={occurrence === option}
+											onClick={() => setOccurrence(option)}
+											sx={{
+												...kronaTabButtonSx(occurrence === option),
+												minHeight: 38,
+												border: 'none',
+												boxShadow:
+													occurrence === option
+														? 'none'
+														: 'inset 0 0 0 1px var(--krona-surface-border)',
+												overflow: 'hidden',
+												fontSize: '12px',
+											}}
+										>
+											{option}
+										</Button>
+									))}
+								</Box>
+							</FormControl>
+						) : null}
 					</>
 				) : null}
 				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.date)}>
-					<FormLabel sx={{ color: 'var(--krona-text)' }}>Date</FormLabel>
+					<FormLabel sx={{ color: 'var(--krona-text)' }}>
+						{isVacationReminder ? 'From' : 'Date'}
+					</FormLabel>
 					<KronaDatePickerButton
 						width="100%"
 						placeholder={kronaPlaceholders.reminders.date}
@@ -392,6 +599,31 @@ function AddEditReminderModal({
 						<FormHelperText>{formErrors.date}</FormHelperText>
 					) : null}
 				</FormControl>
+				{isVacationReminder ? (
+					<FormControl
+						sx={{ mb: 1.25 }}
+						error={Boolean(formErrors.vacationEndDate)}
+					>
+						<FormLabel sx={{ color: 'var(--krona-text)' }}>To</FormLabel>
+						<KronaDatePickerButton
+							width="100%"
+							placeholder="Select end date"
+							value={vacationEndDate}
+							onChange={(value) => {
+								setVacationEndDate(value);
+								if (formErrors.vacationEndDate) {
+									setFormErrors((prev) => ({
+										...prev,
+										vacationEndDate: undefined,
+									}));
+								}
+							}}
+						/>
+						{formErrors.vacationEndDate ? (
+							<FormHelperText>{formErrors.vacationEndDate}</FormHelperText>
+						) : null}
+					</FormControl>
+				) : null}
 				<Button onClick={handleSave} fullWidth sx={kronaPrimaryButtonSx}>
 					{initial ? 'Save changes' : 'Create reminder'}
 				</Button>
@@ -439,7 +671,7 @@ export default function RemindersPage() {
 		const { data } = await supabase
 			.from('reminders')
 			.select(
-				'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, tasks(project_id)',
+				'id, name, type, date_created, due_date, occurrence, subscription_value, vacation_end_date, task_id, project_id, sort_order, tasks(project_id)',
 			)
 			.eq('user_id', user.id)
 			.order('sort_order', { ascending: true, nullsFirst: false })
@@ -581,6 +813,8 @@ export default function RemindersPage() {
 						dateCreated: snapshot.created.slice(0, 10),
 						dueDate: snapshot.date,
 						occurrence: toDbOccurrence(snapshot.occurrence),
+						subscriptionValue: snapshot.subscriptionValue ?? null,
+						vacationEndDate: snapshot.vacationEndDate ?? null,
 						taskId: snapshot.taskId,
 						projectId: snapshot.projectId,
 					});
@@ -628,6 +862,14 @@ export default function RemindersPage() {
 									date_created: reminder.created.slice(0, 10),
 									due_date: reminder.date,
 									occurrence: toDbOccurrence(reminder.occurrence),
+									subscription_value:
+										reminder.type === 'Subscription'
+											? reminder.subscriptionValue ?? null
+											: null,
+									vacation_end_date:
+										reminder.type === 'Vacation'
+											? reminder.vacationEndDate ?? null
+											: null,
 								})
 								.eq('id', existing.id)
 								.eq('user_id', userId);
@@ -676,6 +918,14 @@ export default function RemindersPage() {
 									date_created: created.created.slice(0, 10),
 									due_date: created.date,
 									occurrence: toDbOccurrence(created.occurrence),
+									subscription_value:
+										created.type === 'Subscription'
+											? created.subscriptionValue ?? null
+											: null,
+									vacation_end_date:
+										created.type === 'Vacation'
+											? created.vacationEndDate ?? null
+											: null,
 									sort_order: created.sortOrder ?? withTimes.length - 1,
 								},
 							])
@@ -1063,7 +1313,14 @@ export default function RemindersPage() {
 										level="body-xs"
 										sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
 									>
-										{linked ? linkedReminderLabel(rem) : rem.occurrence}
+										{linked
+											? linkedReminderLabel(rem)
+											: rem.type === 'Vacation' && rem.vacationEndDate
+												? `Until ${formatReminderDateTime(rem.vacationEndDate)}`
+											: rem.type === 'Subscription' &&
+												  rem.subscriptionValue != null
+												? `${rem.occurrence} · ${formatSubscriptionValue(rem.subscriptionValue)}`
+												: rem.occurrence}
 									</Typography>
 								</Box>
 								<Dropdown>

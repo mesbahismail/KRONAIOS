@@ -360,10 +360,12 @@ export type Database = {
           occurrence: Database["public"]["Enums"]["krona_occurrence"]
           project_id: string | null
           sort_order: number | null
+          subscription_value: number | null
           task_id: string | null
           type: string
           updated_at: string
           user_id: string
+          vacation_end_date: string | null
         }
         Insert: {
           created_at?: string
@@ -374,10 +376,12 @@ export type Database = {
           occurrence?: Database["public"]["Enums"]["krona_occurrence"]
           project_id?: string | null
           sort_order?: number | null
+          subscription_value?: number | null
           task_id?: string | null
           type: string
           updated_at?: string
           user_id: string
+          vacation_end_date?: string | null
         }
         Update: {
           created_at?: string
@@ -388,10 +392,12 @@ export type Database = {
           occurrence?: Database["public"]["Enums"]["krona_occurrence"]
           project_id?: string | null
           sort_order?: number | null
+          subscription_value?: number | null
           task_id?: string | null
           type?: string
           updated_at?: string
           user_id?: string
+          vacation_end_date?: string | null
         }
         Relationships: [
           {

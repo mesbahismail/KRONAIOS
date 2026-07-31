@@ -20,6 +20,10 @@ export type VacationSettings = {
 	/** Local calendar days (YYYY-MM-DD) recorded as vacation. */
 	days: string[];
 	startedAt?: string;
+	/** Days currently supplied by scheduled Vacation reminders. */
+	scheduledDays?: string[];
+	/** True when Vacation Mode was automatically enabled by a reminder range. */
+	activatedBySchedule?: boolean;
 };
 
 export type UserAppSettings = {
