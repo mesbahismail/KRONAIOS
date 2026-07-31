@@ -34,11 +34,24 @@ async function applyScheduledVacationReminders(
 	userId: string,
 	current: VacationSettings,
 ): Promise<VacationSettings> {
-	const { data, error } = await supabase
+	let { data, error } = await supabase
 		.from('reminders')
 		.select('due_date, vacation_end_date')
 		.eq('user_id', userId)
 		.eq('type', 'Vacation');
+	if (error) {
+		const missingColumn =
+			error.code === '42703' ||
+			error.code === 'PGRST204' ||
+			/vacation_end_date|does not exist/i.test(error.message);
+		if (missingColumn) {
+			({ data, error } = await supabase
+				.from('reminders')
+				.select('due_date')
+				.eq('user_id', userId)
+				.eq('type', 'Vacation'));
+		}
+	}
 	if (error) {
 		console.warn('[vacation] scheduled reminder lookup failed', error.message);
 		return current;
@@ -47,7 +60,11 @@ async function applyScheduledVacationReminders(
 	const nextScheduledDays = new Set<string>();
 	for (const row of data ?? []) {
 		const start = dayjs(row.due_date).startOf('day');
-		const end = dayjs(row.vacation_end_date ?? row.due_date).startOf('day');
+		const endRaw =
+			'vacation_end_date' in row && row.vacation_end_date
+				? row.vacation_end_date
+				: row.due_date;
+		const end = dayjs(endRaw).startOf('day');
 		if (!start.isValid() || !end.isValid() || end.isBefore(start)) continue;
 		const rangeDays = Math.min(730, end.diff(start, 'day'));
 		for (let offset = 0; offset <= rangeDays; offset += 1) {

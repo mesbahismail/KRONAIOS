@@ -57,6 +57,13 @@ import {
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError } from '@/lib/kronaToast';
 import {
+	isMissingReminderColumnError,
+	REMINDER_BASE_SELECT,
+	REMINDER_EXTENDED_SELECT,
+	REMINDER_SCHEMA_MIGRATION_HINT,
+	reminderCreateErrorMessage,
+} from '@/lib/reminderSchema';
+import {
 	kronaInputSx,
 	kronaDeleteMenuItemProps,
 	kronaMenuSx,
@@ -668,15 +675,24 @@ export default function RemindersPage() {
 			return;
 		}
 		setUserId(user.id);
-		const { data } = await supabase
+		let { data, error } = await supabase
 			.from('reminders')
-			.select(
-				'id, name, type, date_created, due_date, occurrence, subscription_value, vacation_end_date, task_id, project_id, sort_order, tasks(project_id)',
-			)
+			.select(REMINDER_EXTENDED_SELECT)
 			.eq('user_id', user.id)
 			.order('sort_order', { ascending: true, nullsFirst: false })
 			.order('due_date', { ascending: true });
-		if (!data) return;
+		if (error && isMissingReminderColumnError(error)) {
+			({ data, error } = await supabase
+				.from('reminders')
+				.select(REMINDER_BASE_SELECT)
+				.eq('user_id', user.id)
+				.order('sort_order', { ascending: true, nullsFirst: false })
+				.order('due_date', { ascending: true }));
+		}
+		if (error || !data) {
+			if (error) console.warn('[reminders] load failed', error.message);
+			return;
+		}
 		const seen = new Set<string>();
 		const uniqueRows = data.filter((row) => {
 			if (seen.has(row.id)) return false;
@@ -854,25 +870,44 @@ export default function RemindersPage() {
 								projectId: existing.projectId,
 							});
 						} else {
-							const { error } = await supabase
+							const payload: Record<string, unknown> = {
+								name: reminder.name,
+								type: reminder.type,
+								date_created: reminder.created.slice(0, 10),
+								due_date: reminder.date,
+								occurrence: toDbOccurrence(reminder.occurrence),
+							};
+							if (reminder.type === 'Subscription') {
+								payload.subscription_value =
+									reminder.subscriptionValue ?? null;
+							}
+							if (reminder.type === 'Vacation') {
+								payload.vacation_end_date =
+									reminder.vacationEndDate ?? null;
+							}
+							let { error } = await supabase
 								.from('reminders')
-								.update({
-									name: reminder.name,
-									type: reminder.type,
-									date_created: reminder.created.slice(0, 10),
-									due_date: reminder.date,
-									occurrence: toDbOccurrence(reminder.occurrence),
-									subscription_value:
-										reminder.type === 'Subscription'
-											? reminder.subscriptionValue ?? null
-											: null,
-									vacation_end_date:
-										reminder.type === 'Vacation'
-											? reminder.vacationEndDate ?? null
-											: null,
-								})
+								.update(payload)
 								.eq('id', existing.id)
 								.eq('user_id', userId);
+							if (error && isMissingReminderColumnError(error)) {
+								const needsExtended =
+									reminder.type === 'Subscription' ||
+									reminder.type === 'Vacation';
+								const {
+									subscription_value: _subscriptionValue,
+									vacation_end_date: _vacationEndDate,
+									...basePayload
+								} = payload;
+								({ error } = await supabase
+									.from('reminders')
+									.update(basePayload)
+									.eq('id', existing.id)
+									.eq('user_id', userId));
+								if (!error && needsExtended) {
+									showKronaError(REMINDER_SCHEMA_MIGRATION_HINT);
+								}
+							}
 							if (error) throw error;
 							notifyRemindersUpdated();
 						}
@@ -908,29 +943,45 @@ export default function RemindersPage() {
 			if (userId) {
 				void (async () => {
 					try {
-						const { data, error } = await supabase
+						const payload: Record<string, unknown> = {
+							user_id: userId,
+							name: created.name,
+							type: created.type,
+							date_created: created.created.slice(0, 10),
+							due_date: created.date,
+							occurrence: toDbOccurrence(created.occurrence),
+							sort_order: created.sortOrder ?? withTimes.length - 1,
+						};
+						if (created.type === 'Subscription') {
+							payload.subscription_value =
+								created.subscriptionValue ?? null;
+						}
+						if (created.type === 'Vacation') {
+							payload.vacation_end_date =
+								created.vacationEndDate ?? null;
+						}
+						const needsExtended =
+							created.type === 'Subscription' || created.type === 'Vacation';
+						let { data, error } = await supabase
 							.from('reminders')
-							.insert([
-								{
-									user_id: userId,
-									name: created.name,
-									type: created.type,
-									date_created: created.created.slice(0, 10),
-									due_date: created.date,
-									occurrence: toDbOccurrence(created.occurrence),
-									subscription_value:
-										created.type === 'Subscription'
-											? created.subscriptionValue ?? null
-											: null,
-									vacation_end_date:
-										created.type === 'Vacation'
-											? created.vacationEndDate ?? null
-											: null,
-									sort_order: created.sortOrder ?? withTimes.length - 1,
-								},
-							])
+							.insert([payload])
 							.select('id')
 							.single();
+						if (error && isMissingReminderColumnError(error)) {
+							const {
+								subscription_value: _subscriptionValue,
+								vacation_end_date: _vacationEndDate,
+								...basePayload
+							} = payload;
+							({ data, error } = await supabase
+								.from('reminders')
+								.insert([basePayload])
+								.select('id')
+								.single());
+							if (!error && needsExtended) {
+								showKronaError(REMINDER_SCHEMA_MIGRATION_HINT);
+							}
+						}
 						if (error || !data?.id) throw error ?? new Error('Insert failed');
 						const finalList = withTimes.map((item) =>
 							item.id === pendingId ? { ...item, id: data.id } : item,
@@ -941,7 +992,13 @@ export default function RemindersPage() {
 						notifyRemindersUpdated();
 					} catch (err) {
 						console.error('[reminders] create failed:', err);
-						showKronaError('Could not create reminder.');
+						showKronaError(
+							reminderCreateErrorMessage(
+								err as { message?: string; code?: string } | null,
+								created.type === 'Subscription' ||
+									created.type === 'Vacation',
+							),
+						);
 						void reloadReminders();
 					}
 				})();

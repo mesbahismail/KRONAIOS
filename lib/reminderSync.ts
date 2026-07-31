@@ -234,26 +234,46 @@ export async function restoreUserReminder(
 		projectId?: string | null;
 	},
 ): Promise<string | undefined> {
-	const { data, error } = await supabase
+	const payload: Record<string, unknown> = {
+		user_id: userId,
+		name: input.name,
+		type: input.type,
+		date_created: input.dateCreated,
+		due_date: input.dueDate,
+		occurrence: input.occurrence,
+		task_id: input.taskId ?? null,
+		project_id: input.projectId ?? null,
+	};
+	if (input.type === 'Subscription') {
+		payload.subscription_value = input.subscriptionValue ?? null;
+	}
+	if (input.type === 'Vacation') {
+		payload.vacation_end_date = input.vacationEndDate ?? null;
+	}
+	let { data, error } = await supabase
 		.from('reminders')
-		.insert([
-			{
-				user_id: userId,
-				name: input.name,
-				type: input.type,
-				date_created: input.dateCreated,
-				due_date: input.dueDate,
-				occurrence: input.occurrence,
-				subscription_value:
-					input.type === 'Subscription' ? input.subscriptionValue ?? null : null,
-				vacation_end_date:
-					input.type === 'Vacation' ? input.vacationEndDate ?? null : null,
-				task_id: input.taskId ?? null,
-				project_id: input.projectId ?? null,
-			},
-		])
+		.insert([payload])
 		.select('id')
 		.single();
+	if (
+		error &&
+		(error.code === '42703' ||
+			error.code === 'PGRST204' ||
+			/subscription_value|vacation_end_date|schema cache|does not exist/i.test(
+				error.message,
+			))
+	) {
+		const {
+			subscription_value: _subscriptionValue,
+			vacation_end_date: _vacationEndDate,
+			...basePayload
+		} = payload;
+		({ data, error } = await supabase
+			.from('reminders')
+			.insert([basePayload])
+			.select('id')
+			.single());
+	}
 	if (error) throw new Error(error.message);
 
 	if (input.taskId) {
