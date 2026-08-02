@@ -92,32 +92,44 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		if (!window.isSecureContext) return 'unavailable';
 		if (!navigator.mediaDevices?.getUserMedia) return 'unavailable';
 
+		// Permissions API can lag after the user flips site settings in the
+		// address-bar lock menu. Only trust an explicit "granted"; always verify
+		// with getUserMedia otherwise (that is what actually triggers the prompt).
+		let alreadyGranted = false;
 		try {
 			const permissions = navigator.permissions;
 			if (permissions?.query) {
 				const status = await permissions.query({
 					name: 'microphone' as PermissionName,
 				});
-				if (status.state === 'granted') {
-					return 'granted';
-				}
-				if (status.state === 'denied') {
-					return 'denied';
-				}
+				alreadyGranted = status.state === 'granted';
 			}
 		} catch {
 			/* Permissions API unavailable — fall through to getUserMedia */
 		}
 
-		showKronaToast(
-			'Your browser will ask to use the microphone — tap Allow.',
-			{ duration: 7000 },
-		);
-
-		// Yield so the toast paints before the browser permission dialog blocks the UI.
-		await new Promise<void>((resolve) => {
-			window.setTimeout(resolve, 150);
-		});
+		if (alreadyGranted) {
+			try {
+				const stream = await navigator.mediaDevices.getUserMedia({
+					audio: {
+						echoCancellation: true,
+						noiseSuppression: true,
+					},
+				});
+				stream.getTracks().forEach((track) => track.stop());
+				return 'granted';
+			} catch {
+				// Site setting says granted but OS or hardware blocked access.
+			}
+		} else {
+			showKronaToast(
+				'Your browser will ask to use the microphone — tap Allow.',
+				{ duration: 7000 },
+			);
+			await new Promise<void>((resolve) => {
+				window.setTimeout(resolve, 150);
+			});
+		}
 
 		try {
 			const stream = await navigator.mediaDevices.getUserMedia({
@@ -152,12 +164,13 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 			const mic = await requestMicrophoneForWake();
 			if (mic === 'granted') {
 				setWakeWordEnabled(true);
+				showKronaSuccess('Wake word on. Keep this tab open and say the wake phrase anytime.');
 				return;
 			}
 			setWakeWordEnabled(false);
 			if (mic === 'denied') {
 				showKronaError(
-					'Microphone blocked. Click the lock icon in the address bar → Site settings → allow Microphone, then try again.',
+					'Microphone access was denied. In the address bar lock icon, set Microphone to Allow. On Mac also check System Settings → Privacy & Security → Microphone for your browser, then try again.',
 				);
 				return;
 			}
