@@ -20,7 +20,10 @@ import Modal from '@mui/joy/Modal';
 import KronaSwitch from '@/components/krona/KronaSwitch';
 import ModalDialog from '@mui/joy/ModalDialog';
 
-import { SettingsPageSkeleton, SubscriptionPanelSkeleton } from '@/components/krona/KronaPageSkeletons';
+import {
+	SettingsPageSkeleton,
+	SubscriptionPanelSkeleton,
+} from '@/components/krona/KronaPageSkeletons';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
@@ -36,7 +39,10 @@ import {
 } from '@/lib/notificationPreferences';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { passwordPageHref } from '@/lib/kronaNestedNav';
-import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
+import {
+	playTimerPeriodBell,
+	primeTimerAlertAudio,
+} from '@/lib/timerAlertSound';
 import {
 	playNotificationSoundPreview,
 	primeNotificationAudio,
@@ -59,7 +65,11 @@ import {
 	loadPersonalProfile,
 	savePersonalProfile,
 } from '@/lib/userAppSettings';
-import { showKronaError, showKronaSuccess, showKronaToast } from '@/lib/kronaToast';
+import {
+	showKronaError,
+	showKronaSuccess,
+	showKronaToast,
+} from '@/lib/kronaToast';
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import { CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
 
@@ -90,7 +100,11 @@ const joyTheme = extendTheme({
 });
 
 const SETTINGS_TABS = [
-	{ label: 'Notifications', mobileLabel: 'Notifications', icon: <Bell size={18} /> },
+	{
+		label: 'Notifications',
+		mobileLabel: 'Notifications',
+		icon: <Bell size={18} />,
+	},
 	{
 		label: 'My Subscription',
 		mobileLabel: 'Subscription',
@@ -118,7 +132,8 @@ function settingsTabIndexFromQuery(tabParam: string | null): number | null {
 	if (!tabParam) return null;
 	if (tabParam === 'notifications') return 0;
 	if (tabParam === 'subscription' || tabParam === 'plans') return 1;
-	if (tabParam === 'account' || tabParam === 'profile') return SETTINGS_ACCOUNT_TAB_INDEX;
+	if (tabParam === 'account' || tabParam === 'profile')
+		return SETTINGS_ACCOUNT_TAB_INDEX;
 	if (tabParam === 'timer') return SETTINGS_TIMER_TAB_INDEX;
 	return null;
 }
@@ -135,7 +150,10 @@ function SettingsField({
 }) {
 	return (
 		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}>
+			<Typography
+				level="body-sm"
+				sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}
+			>
 				{label}
 			</Typography>
 			{children}
@@ -188,10 +206,12 @@ export default function App() {
 	const [autoAdvance, setAutoAdvance] = React.useState(true);
 	const [accountSaving, setAccountSaving] = React.useState(false);
 	const [accountLoaded, setAccountLoaded] = React.useState(false);
-	const [accountBaseline, setAccountBaseline] = React.useState<AccountBaseline>({
-		name: '',
-		email: '',
-	});
+	const [accountBaseline, setAccountBaseline] = React.useState<AccountBaseline>(
+		{
+			name: '',
+			email: '',
+		},
+	);
 	const [unsavedModalOpen, setUnsavedModalOpen] = React.useState(false);
 	const [unsavedAction, setUnsavedAction] =
 		React.useState<AccountUnsavedAction>('tab');
@@ -287,7 +307,9 @@ export default function App() {
 			}
 
 			if (email.trim() && email.trim() !== user.email) {
-				const { error } = await supabase.auth.updateUser({ email: email.trim() });
+				const { error } = await supabase.auth.updateUser({
+					email: email.trim(),
+				});
 				if (error) {
 					showKronaError(error.message);
 					return;
@@ -554,521 +576,566 @@ export default function App() {
 						{!accountLoaded ? (
 							<SettingsPageSkeleton />
 						) : (
-						<Box
-							sx={{
-								display: 'flex',
-								flexDirection: { xs: 'column', md: 'row' },
-								width: '100%',
-								maxWidth: SETTINGS_PAGE_MAX_WIDTH,
-								alignItems: { xs: 'stretch', md: 'stretch' },
-								gap: { xs: 2, md: 3 },
-							}}
-						>
-						{/* Menu */}
-						<Sheet
-							sx={{
-								width: { xs: '100%', md: 240 },
-								minWidth: { md: 220 },
-								maxWidth: { md: 280 },
-								flexShrink: 0,
-								alignSelf: 'stretch',
-								p: 0,
-								bgcolor: 'transparent',
-								border: 'none',
-								boxShadow: 'none',
-								display: 'flex',
-								flexDirection: 'column',
-							}}
-						>
-							<List sx={kronaSettingsNavListSx}>
-								{SETTINGS_TABS.map((tabItem, idx) => (
-									<ListItem
-										key={tabItem.label}
-										sx={{
-											p: 0,
-											borderRadius: '999px',
-											overflow: 'hidden',
-											flex: { xs: '1 1 25%', md: 'unset' },
-											width: { xs: '25%', md: 'auto' },
-											maxWidth: { xs: '25%', md: 'none' },
-											minWidth: 0,
-											alignSelf: { xs: 'stretch', md: 'flex-start' },
-										}}
-									>
-										<ListItemButton
-											selected={tab === idx}
-											onClick={() => requestTabChange(idx)}
-											sx={{
-												...kronaSettingsTabButtonSx(tab === idx),
-												fontSize: {
-													xs: 10,
-													md: 'calc(var(--krona-control-font-size) * 1.1)',
-												},
-												'--ListItemButton-radius': '999px',
-											}}
-										>
-											<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
-											<ListItemContent>
-												<Box
-													component="span"
-													sx={{ display: { xs: 'none', md: 'inline' } }}
-												>
-													{tabItem.label}
-												</Box>
-												<Box
-													component="span"
-													sx={{ display: { xs: 'inline', md: 'none' } }}
-												>
-													{tabItem.mobileLabel}
-												</Box>
-											</ListItemContent>
-										</ListItemButton>
-									</ListItem>
-								))}
-							</List>
-						</Sheet>
-
-						{/* Settings Content */}
-						<Sheet
-							sx={{
-								...kronaSettingsPanelSx,
-								flex: 1,
-								minWidth: 0,
-								width: '100%',
-								p: { xs: 2, md: 4 },
-								display: 'flex',
-								flexDirection: 'column',
-								gap: 3,
-								alignSelf: 'stretch',
-							}}
-						>
-							{/* Notifications Settings (first tab) */}
-							{tab === 0 && (
-								<>
-									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
-										Notification Settings
-									</Typography>
-
-									{/* Allow Notifications */}
-									<Box
-										sx={{
-											p: 2,
-											bgcolor: 'var(--krona-accent-16)',
-											borderRadius: '20px',
-											border: '1px solid var(--krona-accent-28)',
-											display: 'flex',
-											justifyContent: 'space-between',
-											alignItems: 'center',
-										}}
-									>
-										<Box>
-											<Typography
-												level="body-md"
-												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+							<Box
+								sx={{
+									display: 'flex',
+									flexDirection: { xs: 'column', md: 'row' },
+									width: '100%',
+									maxWidth: SETTINGS_PAGE_MAX_WIDTH,
+									alignItems: { xs: 'stretch', md: 'stretch' },
+									gap: { xs: 2, md: 3 },
+								}}
+							>
+								{/* Menu */}
+								<Sheet
+									sx={{
+										width: { xs: '100%', md: 240 },
+										minWidth: { md: 220 },
+										maxWidth: { md: 280 },
+										flexShrink: 0,
+										alignSelf: 'stretch',
+										p: 0,
+										bgcolor: 'transparent',
+										border: 'none',
+										boxShadow: 'none',
+										display: 'flex',
+										flexDirection: 'column',
+									}}
+								>
+									<List sx={kronaSettingsNavListSx}>
+										{SETTINGS_TABS.map((tabItem, idx) => (
+											<ListItem
+												key={tabItem.label}
+												sx={{
+													p: 0,
+													borderRadius: '999px',
+													overflow: 'hidden',
+													flex: { xs: '1 1 25%', md: 'unset' },
+													width: { xs: '25%', md: 'auto' },
+													maxWidth: { xs: '25%', md: 'none' },
+													minWidth: 0,
+													alignSelf: { xs: 'stretch', md: 'flex-start' },
+												}}
 											>
-												Allow Notifications
-											</Typography>
+												<ListItemButton
+													selected={tab === idx}
+													onClick={() => requestTabChange(idx)}
+													sx={{
+														...kronaSettingsTabButtonSx(tab === idx),
+														fontSize: {
+															xs: 10,
+															md: 'calc(var(--krona-control-font-size) * 1.1)',
+														},
+														'--ListItemButton-radius': '999px',
+													}}
+												>
+													<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
+													<ListItemContent>
+														<Box
+															component="span"
+															sx={{ display: { xs: 'none', md: 'inline' } }}
+														>
+															{tabItem.label}
+														</Box>
+														<Box
+															component="span"
+															sx={{ display: { xs: 'inline', md: 'none' } }}
+														>
+															{tabItem.mobileLabel}
+														</Box>
+													</ListItemContent>
+												</ListItemButton>
+											</ListItem>
+										))}
+									</List>
+								</Sheet>
+
+								{/* Settings Content */}
+								<Sheet
+									sx={{
+										...kronaSettingsPanelSx,
+										flex: 1,
+										minWidth: 0,
+										width: '100%',
+										p: { xs: 2, md: 4 },
+										display: 'flex',
+										flexDirection: 'column',
+										gap: 3,
+										alignSelf: 'stretch',
+									}}
+								>
+									{/* Notifications Settings (first tab) */}
+									{tab === 0 && (
+										<>
 											<Typography
-												level="body-sm"
-												sx={{ color: 'var(--krona-text-muted)' }}
+												level="h4"
+												sx={{ mb: 2, color: 'var(--krona-text)' }}
 											>
-												Enable or disable all notifications at once
+												Notification Settings
 											</Typography>
-										</Box>
-										<KronaSwitch
-											checked={allowAllNotifications}
-											onChange={handleAllowAllNotificationsChange}
-										/>
-									</Box>
 
-									<Divider sx={{ my: 1 }} />
-
-									{/* Toggles */}
-									<Box
-										sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-									>
-										{[
-											{
-												label: 'Allow Sound',
-												desc: 'Play notification chimes and timer bells',
-												value: allowSound,
-												onToggle: () =>
-													handleAllowSoundChange(!allowSound),
-											},
-											{
-												label: 'Timer Alerts',
-												desc: 'Play a bell when a work or rest period finishes',
-												value: notifyTimer,
-												onToggle: () =>
-													handleNotifyTimerChange(!notifyTimer),
-											},
-											{
-												label: 'Reminders',
-												desc: 'Chime when a reminder becomes due',
-												value: notifyReminders,
-												onToggle: () =>
-													handleNotifyRemindersChange(!notifyReminders),
-											},
-											{
-												label: 'Routine',
-												desc: 'Chime when a routine block starts',
-												value: notifyRoutine,
-												onToggle: () =>
-													handleNotifyRoutineChange(!notifyRoutine),
-											},
-											{
-												label: 'Deadlines',
-												desc: 'Chime when a task deadline is due',
-												value: notifyDeadlines,
-												onToggle: () =>
-													handleNotifyDeadlinesChange(!notifyDeadlines),
-											},
-											{
-												label: 'Task completion',
-												desc: 'Chime when you check a task as done',
-												value: notifyTaskComplete,
-												onToggle: () =>
-													handleNotifyTaskCompleteChange(!notifyTaskComplete),
-											},
-										].map((row) => (
+											{/* Allow Notifications */}
 											<Box
-												key={row.label}
 												sx={{
 													p: 2,
-													bgcolor: 'rgba(255,255,255,0.04)',
+													bgcolor: 'var(--krona-accent-16)',
 													borderRadius: '20px',
-													border: '1px solid rgba(255,255,255,0.1)',
+													border: '1px solid var(--krona-accent-28)',
 													display: 'flex',
 													justifyContent: 'space-between',
 													alignItems: 'center',
-													opacity: allowAllNotifications ? 1 : 0.5,
-													pointerEvents: allowAllNotifications
-														? 'auto'
-														: 'none',
 												}}
 											>
 												<Box>
 													<Typography
 														level="body-md"
-														sx={{ color: 'var(--krona-text)', fontWeight: 600, mb: 0.5 }}
+														sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 													>
-														{row.label}
+														Allow Notifications
 													</Typography>
 													<Typography
 														level="body-sm"
 														sx={{ color: 'var(--krona-text-muted)' }}
 													>
-														{row.desc}
+														Enable or disable all notifications at once
 													</Typography>
 												</Box>
 												<KronaSwitch
-													checked={row.value}
-													onChange={() => row.onToggle()}
-													disabled={!allowAllNotifications}
+													checked={allowAllNotifications}
+													onChange={handleAllowAllNotificationsChange}
 												/>
 											</Box>
-										))}
-									</Box>
-									<Button
-										variant="outlined"
-										onClick={() => {
-											primeNotificationAudio();
-											playNotificationSoundPreview();
-										}}
-										sx={{
-											mt: 2,
-											alignSelf: 'flex-start',
-											borderRadius: '999px',
-											color: 'var(--krona-text)',
-											border: '1px solid var(--krona-surface-border)',
-											'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-										}}
-									>
-										Test notification sound
-									</Button>
-								</>
-							)}
 
-							{/* Notifications Tab (disabled - moved to first tab) */}
-							{tab === -1 && (
-								<>
-									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
-										Notifications
-									</Typography>
+											<Divider sx={{ my: 1 }} />
 
-									{/* Allow All Toggle */}
-									<Box
-										sx={{
-											p: 2,
-											bgcolor: 'var(--krona-accent-16)',
-											borderRadius: '20px', // Fully round
-											border: '1px solid var(--krona-accent-28)',
-											display: 'flex',
-											justifyContent: 'space-between',
-											alignItems: 'center',
-										}}
-									>
-										<Box>
-											<Typography
-												level="body-md"
-												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-											>
-												Allow All Notifications
-											</Typography>
-											<Typography
-												level="body-sm"
-												sx={{ color: 'var(--krona-text-muted)' }}
-											>
-												Enable or disable all notifications at once
-											</Typography>
-										</Box>
-										<KronaSwitch
-											checked={allowAllNotifications}
-											onChange={handleAllowAllNotificationsChange}
-										/>
-									</Box>
-
-									<Divider sx={{ my: 1 }} />
-
-									{/* Disabled old Notifications content */}
-									<Box />
-								</>
-							)}
-
-							{/* My Subscription Tab */}
-							{tab === 1 && (
-								<Suspense fallback={<SubscriptionPanelSkeleton />}>
-									<SubscriptionPanel />
-								</Suspense>
-							)}
-							{/* Account Tab */}
-							{tab === 2 && (
-								<>
-									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
-										Account Settings
-									</Typography>
-									<Box
-										sx={{
-											display: 'flex',
-											flexDirection: 'column',
-											gap: 1.5,
-											maxWidth: 340,
-										}}
-									>
-										<SettingsField label="Name">
-											<Input
-												placeholder={kronaPlaceholders.settings.name}
-												value={name}
-												onChange={(e) => setName(e.target.value)}
+											{/* Toggles */}
+											<Box
 												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
-												}}
-											/>
-										</SettingsField>
-										<SettingsField label="Email">
-											<Input
-												placeholder={kronaPlaceholders.settings.email}
-												value={email}
-												onChange={(e) => setEmail(e.target.value)}
-												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
-												}}
-											/>
-										</SettingsField>
-										<Box
-											sx={{
-												display: 'flex',
-												flexDirection: 'column',
-												gap: 0.5,
-											}}
-										>
-											<Typography
-												level="body-sm"
-												sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}
-											>
-												Password
-											</Typography>
-											<Typography
-												level="body-sm"
-												sx={{ color: 'var(--krona-text-muted)', mb: 0.5 }}
-											>
-												Update your password on a separate secure page.
-											</Typography>
-											<Button
-												component={NextLink}
-												href={passwordPageHref()}
-												sx={{
-													...kronaSecondaryButtonSx,
-													alignSelf: 'flex-start',
+													display: 'flex',
+													flexDirection: 'column',
+													gap: 2,
 												}}
 											>
-												Change password
-											</Button>
-										</Box>
-										<Button
-											variant="solid"
-											loading={accountSaving}
-											disabled={!accountLoaded}
-											onClick={() => void handleSaveAccount()}
-											sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
-										>
-											Save Changes
-										</Button>
-
-										<Button
-											variant="plain"
-											color="neutral"
-											onClick={requestSignOut}
-											sx={{
-												mt: 0.5,
-												borderRadius: '999px',
-												color: 'var(--krona-text)',
-												border: '1px solid var(--krona-surface-border)',
-												'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-											}}
-										>
-											Sign out
-										</Button>
-									</Box>
-								</>
-							)}
-
-							{/* Timer Tab */}
-							{tab === 3 && (
-								<>
-									<Typography level="h4" sx={{ mb: 2, color: 'var(--krona-text)' }}>
-										Timer Settings
-									</Typography>
-									<Box
-										sx={{
-											display: 'flex',
-											flexDirection: 'column',
-											gap: 1.5,
-											maxWidth: 360,
-										}}
-									>
-										<SettingsField label="Work (minutes)">
-											<Input
-												type="number"
-												placeholder={kronaPlaceholders.settings.workMinutes}
-												value={workMinutes}
-												onChange={(e) => setWorkMinutes(Number(e.target.value))}
-												slotProps={{ input: { min: 1 } }}
-												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
-												}}
-											/>
-										</SettingsField>
-										<SettingsField label="Short break (minutes)">
-											<Input
-												type="number"
-												placeholder={kronaPlaceholders.settings.shortBreakMinutes}
-												value={shortBreakMinutes}
-												onChange={(e) =>
-													setShortBreakMinutes(Number(e.target.value))
-												}
-												slotProps={{ input: { min: 1 } }}
-												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
-												}}
-											/>
-										</SettingsField>
-										<SettingsField label="Long break (minutes)">
-											<Input
-												type="number"
-												placeholder={kronaPlaceholders.settings.longBreakMinutes}
-												value={longBreakMinutes}
-												onChange={(e) => setLongBreakMinutes(Number(e.target.value))}
-												slotProps={{ input: { min: 1 } }}
-												sx={{
-													...kronaSettingsInputSx,
-													color: 'var(--krona-text)',
-													'& input': { color: 'var(--krona-text)' },
-												}}
-											/>
-										</SettingsField>
-										<Box
-											sx={{
-												p: 2,
-												bgcolor: 'rgba(255,255,255,0.04)',
-												borderRadius: '20px',
-												border: '1px solid rgba(255,255,255,0.1)',
-												display: 'flex',
-												justifyContent: 'space-between',
-												alignItems: 'center',
-												gap: 2,
-											}}
-										>
-											<Box sx={{ minWidth: 0 }}>
-												<Typography
-													level="title-sm"
-													sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-												>
-													Auto-start next period
-												</Typography>
-												<Typography
-													level="body-sm"
-													sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-												>
-													When off, a bell rings at the end of work or rest and
-													you press play to begin the next period.
-												</Typography>
+												{[
+													{
+														label: 'Allow Sound',
+														desc: 'Play notification chimes and timer bells',
+														value: allowSound,
+														onToggle: () => handleAllowSoundChange(!allowSound),
+													},
+													{
+														label: 'Timer Alerts',
+														desc: 'Play a bell when a work or rest period finishes',
+														value: notifyTimer,
+														onToggle: () =>
+															handleNotifyTimerChange(!notifyTimer),
+													},
+													{
+														label: 'Reminders',
+														desc: 'Chime when a reminder becomes due',
+														value: notifyReminders,
+														onToggle: () =>
+															handleNotifyRemindersChange(!notifyReminders),
+													},
+													{
+														label: 'Routine',
+														desc: 'Chime when a routine block starts',
+														value: notifyRoutine,
+														onToggle: () =>
+															handleNotifyRoutineChange(!notifyRoutine),
+													},
+													{
+														label: 'Deadlines',
+														desc: 'Chime when a task deadline is due',
+														value: notifyDeadlines,
+														onToggle: () =>
+															handleNotifyDeadlinesChange(!notifyDeadlines),
+													},
+													{
+														label: 'Task completion',
+														desc: 'Chime when you check a task as done',
+														value: notifyTaskComplete,
+														onToggle: () =>
+															handleNotifyTaskCompleteChange(
+																!notifyTaskComplete,
+															),
+													},
+												].map((row) => (
+													<Box
+														key={row.label}
+														sx={{
+															p: 2,
+															bgcolor: 'rgba(255,255,255,0.04)',
+															borderRadius: '20px',
+															border: '1px solid rgba(255,255,255,0.1)',
+															display: 'flex',
+															justifyContent: 'space-between',
+															alignItems: 'center',
+															opacity: allowAllNotifications ? 1 : 0.5,
+															pointerEvents: allowAllNotifications
+																? 'auto'
+																: 'none',
+														}}
+													>
+														<Box>
+															<Typography
+																level="body-md"
+																sx={{
+																	color: 'var(--krona-text)',
+																	fontWeight: 600,
+																	mb: 0.5,
+																}}
+															>
+																{row.label}
+															</Typography>
+															<Typography
+																level="body-sm"
+																sx={{ color: 'var(--krona-text-muted)' }}
+															>
+																{row.desc}
+															</Typography>
+														</Box>
+														<KronaSwitch
+															checked={row.value}
+															onChange={() => row.onToggle()}
+															disabled={!allowAllNotifications}
+														/>
+													</Box>
+												))}
 											</Box>
-											<KronaSwitch
-												checked={autoAdvance}
-												onChange={handleAutoAdvanceChange}
-											/>
-										</Box>
-										<Button
-											variant="outlined"
-											onClick={() => {
-												primeTimerAlertAudio();
-												playTimerPeriodBell();
-											}}
-											sx={{
-												alignSelf: 'flex-start',
-												borderRadius: '999px',
-												color: 'var(--krona-text)',
-												border: '1px solid var(--krona-surface-border)',
-												'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-											}}
-										>
-											Test bell sound
-										</Button>
-										<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
 											<Button
-												variant="solid"
-												onClick={handleSaveTimerSettings}
-												sx={kronaPrimaryButtonSx}
+												variant="outlined"
+												onClick={() => {
+													primeNotificationAudio();
+													playNotificationSoundPreview();
+												}}
+												sx={{
+													mt: 2,
+													alignSelf: 'flex-start',
+													borderRadius: '999px',
+													color: 'var(--krona-text)',
+													border: '1px solid var(--krona-surface-border)',
+													'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+												}}
 											>
-												Save Timer
+												Test notification sound
 											</Button>
-											{timerSaved && (
-												<Typography
-													level="body-sm"
-													sx={{ color: 'rgba(134, 239, 172, 0.95)' }}
+										</>
+									)}
+
+									{/* Notifications Tab (disabled - moved to first tab) */}
+									{tab === -1 && (
+										<>
+											<Typography
+												level="h4"
+												sx={{ mb: 2, color: 'var(--krona-text)' }}
+											>
+												Notifications
+											</Typography>
+
+											{/* Allow All Toggle */}
+											<Box
+												sx={{
+													p: 2,
+													bgcolor: 'var(--krona-accent-16)',
+													borderRadius: '20px', // Fully round
+													border: '1px solid var(--krona-accent-28)',
+													display: 'flex',
+													justifyContent: 'space-between',
+													alignItems: 'center',
+												}}
+											>
+												<Box>
+													<Typography
+														level="body-md"
+														sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+													>
+														Allow All Notifications
+													</Typography>
+													<Typography
+														level="body-sm"
+														sx={{ color: 'var(--krona-text-muted)' }}
+													>
+														Enable or disable all notifications at once
+													</Typography>
+												</Box>
+												<KronaSwitch
+													checked={allowAllNotifications}
+													onChange={handleAllowAllNotificationsChange}
+												/>
+											</Box>
+
+											<Divider sx={{ my: 1 }} />
+
+											{/* Disabled old Notifications content */}
+											<Box />
+										</>
+									)}
+
+									{/* My Subscription Tab */}
+									{tab === 1 && (
+										<Suspense fallback={<SubscriptionPanelSkeleton />}>
+											<SubscriptionPanel />
+										</Suspense>
+									)}
+									{/* Account Tab */}
+									{tab === 2 && (
+										<>
+											<Typography
+												level="h4"
+												sx={{ mb: 2, color: 'var(--krona-text)' }}
+											>
+												Account Settings
+											</Typography>
+											<Box
+												sx={{
+													display: 'flex',
+													flexDirection: 'column',
+													gap: 1.5,
+													maxWidth: 340,
+												}}
+											>
+												<SettingsField label="Name">
+													<Input
+														placeholder={kronaPlaceholders.settings.name}
+														value={name}
+														onChange={(e) => setName(e.target.value)}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<SettingsField label="Email">
+													<Input
+														placeholder={kronaPlaceholders.settings.email}
+														value={email}
+														onChange={(e) => setEmail(e.target.value)}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<Box
+													sx={{
+														display: 'flex',
+														flexDirection: 'column',
+														gap: 0.5,
+													}}
 												>
-													Saved
-												</Typography>
-											)}
-										</Box>
-									</Box>
-								</>
-							)}
-						</Sheet>
-						</Box>
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'var(--krona-text-muted)',
+															fontWeight: 500,
+														}}
+													>
+														Password
+													</Typography>
+													<Typography
+														level="body-sm"
+														sx={{ color: 'var(--krona-text-muted)', mb: 0.5 }}
+													>
+														Update your password on a separate secure page.
+													</Typography>
+													<Button
+														component={NextLink}
+														href={passwordPageHref()}
+														sx={{
+															...kronaSecondaryButtonSx,
+															alignSelf: 'flex-start',
+														}}
+													>
+														Change password
+													</Button>
+												</Box>
+												<Button
+													variant="solid"
+													loading={accountSaving}
+													disabled={!accountLoaded}
+													onClick={() => void handleSaveAccount()}
+													sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
+												>
+													Save Changes
+												</Button>
+
+												<Button
+													variant="plain"
+													color="neutral"
+													onClick={requestSignOut}
+													sx={{
+														mt: 0.5,
+														borderRadius: '999px',
+														color: 'var(--krona-text)',
+														border: '1px solid var(--krona-surface-border)',
+														'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+													}}
+												>
+													Sign out
+												</Button>
+											</Box>
+										</>
+									)}
+
+									{/* Timer Tab */}
+									{tab === 3 && (
+										<>
+											<Typography
+												level="h4"
+												sx={{ mb: 2, color: 'var(--krona-text)' }}
+											>
+												Timer Settings
+											</Typography>
+											<Box
+												sx={{
+													display: 'flex',
+													flexDirection: 'column',
+													gap: 1.5,
+													maxWidth: 360,
+												}}
+											>
+												<SettingsField label="Work (minutes)">
+													<Input
+														type="number"
+														placeholder={kronaPlaceholders.settings.workMinutes}
+														value={workMinutes}
+														onChange={(e) =>
+															setWorkMinutes(Number(e.target.value))
+														}
+														slotProps={{ input: { min: 1 } }}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<SettingsField label="Short break (minutes)">
+													<Input
+														type="number"
+														placeholder={
+															kronaPlaceholders.settings.shortBreakMinutes
+														}
+														value={shortBreakMinutes}
+														onChange={(e) =>
+															setShortBreakMinutes(Number(e.target.value))
+														}
+														slotProps={{ input: { min: 1 } }}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<SettingsField label="Long break (minutes)">
+													<Input
+														type="number"
+														placeholder={
+															kronaPlaceholders.settings.longBreakMinutes
+														}
+														value={longBreakMinutes}
+														onChange={(e) =>
+															setLongBreakMinutes(Number(e.target.value))
+														}
+														slotProps={{ input: { min: 1 } }}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<Box
+													sx={{
+														p: 2,
+														bgcolor: 'rgba(255,255,255,0.04)',
+														borderRadius: '20px',
+														border: '1px solid rgba(255,255,255,0.1)',
+														display: 'flex',
+														justifyContent: 'space-between',
+														alignItems: 'center',
+														gap: 2,
+													}}
+												>
+													<Box sx={{ minWidth: 0 }}>
+														<Typography
+															level="title-sm"
+															sx={{
+																color: 'var(--krona-text)',
+																fontWeight: 600,
+															}}
+														>
+															Auto-start next period
+														</Typography>
+														<Typography
+															level="body-sm"
+															sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+														>
+															When off, a bell rings at the end of work or rest
+															and you press play to begin the next period.
+														</Typography>
+													</Box>
+													<KronaSwitch
+														checked={autoAdvance}
+														onChange={handleAutoAdvanceChange}
+													/>
+												</Box>
+												<Button
+													variant="outlined"
+													onClick={() => {
+														primeTimerAlertAudio();
+														playTimerPeriodBell();
+													}}
+													sx={{
+														alignSelf: 'flex-start',
+														borderRadius: '999px',
+														color: 'var(--krona-text)',
+														border: '1px solid var(--krona-surface-border)',
+														'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+													}}
+												>
+													Test bell sound
+												</Button>
+												<Box
+													sx={{
+														display: 'flex',
+														alignItems: 'center',
+														gap: 1.5,
+														mt: 0.5,
+													}}
+												>
+													<Button
+														variant="solid"
+														onClick={handleSaveTimerSettings}
+														sx={kronaPrimaryButtonSx}
+													>
+														Save Timer
+													</Button>
+													{timerSaved && (
+														<Typography
+															level="body-sm"
+															sx={{ color: 'rgba(134, 239, 172, 0.95)' }}
+														>
+															Saved
+														</Typography>
+													)}
+												</Box>
+											</Box>
+										</>
+									)}
+								</Sheet>
+							</Box>
 						)}
 					</Box>
 
-					<Modal open={unsavedModalOpen} onClose={() => setUnsavedModalOpen(false)}>
+					<Modal
+						open={unsavedModalOpen}
+						onClose={() => setUnsavedModalOpen(false)}
+					>
 						<ModalDialog
 							sx={{
 								...kronaModalDialogSx,
@@ -1085,10 +1152,16 @@ export default function App() {
 							>
 								<X size={18} />
 							</IconButton>
-							<Typography level="h4" sx={{ mb: 0.5, pr: 4, color: 'var(--krona-text)' }}>
+							<Typography
+								level="h4"
+								sx={{ mb: 0.5, pr: 4, color: 'var(--krona-text)' }}
+							>
 								Unsaved changes
 							</Typography>
-							<Typography level="body-sm" sx={{ mb: 2, color: 'var(--krona-text-muted)' }}>
+							<Typography
+								level="body-sm"
+								sx={{ mb: 2, color: 'var(--krona-text-muted)' }}
+							>
 								Leaving without saving will discard your account changes.
 							</Typography>
 							<Box sx={{ display: 'flex', gap: 1 }}>

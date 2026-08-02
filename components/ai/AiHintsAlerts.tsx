@@ -96,8 +96,10 @@ function speakHint(hint: AiHint) {
 		utterance.volume = 0.9;
 		const voices = window.speechSynthesis.getVoices();
 		const preferred =
-			voices.find((v) => /en(-|_)US/i.test(v.lang) && /female|samantha|google/i.test(v.name)) ||
-			voices.find((v) => /^en/i.test(v.lang));
+			voices.find(
+				(v) =>
+					/en(-|_)US/i.test(v.lang) && /female|samantha|google/i.test(v.name),
+			) || voices.find((v) => /^en/i.test(v.lang));
 		if (preferred) utterance.voice = preferred;
 		window.speechSynthesis.speak(utterance);
 	} catch {
