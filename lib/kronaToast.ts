@@ -1,4 +1,5 @@
 import toast, { type ToastOptions } from 'react-hot-toast';
+import type { ReactElement } from 'react';
 
 const kronaToastBaseStyle: Record<string, string | number> = {
 	background: 'rgba(255, 255, 255, 0.08)',
@@ -50,5 +51,16 @@ export function showKronaToast(message: string, options?: ToastOptions) {
 		...defaultOptions,
 		...options,
 		style: { ...kronaToastBaseStyle, ...options?.style },
+	});
+}
+
+export function showKronaAiToast(
+	render: (t: { id: string }) => ReactElement,
+	options?: ToastOptions,
+) {
+	return toast.custom((t) => render({ id: t.id }), {
+		duration: 12_000,
+		position: 'bottom-center',
+		...options,
 	});
 }

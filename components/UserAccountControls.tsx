@@ -11,8 +11,9 @@ import {
 	MenuItem,
 	Typography,
 } from '@mui/joy';
-import { CircleHelp, LogOut, Settings, Share2 } from 'lucide-react';
+import { CircleHelp, LogOut, MessageSquare, Settings, Share2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import FeedbackModal from '@/components/FeedbackModal';
 import ShareKronaModal from '@/components/ShareKronaModal';
 import ThemeToggle from '@/components/ThemeToggle';
 import KronaSwitch from '@/components/krona/KronaSwitch';
@@ -75,6 +76,7 @@ export default function UserAccountControls({
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
 	const [shareOpen, setShareOpen] = React.useState(false);
+	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
 	const close = React.useCallback(() => setAnchorEl(null), []);
@@ -221,6 +223,20 @@ export default function UserAccountControls({
 					<MenuItem
 						onClick={() => {
 							close();
+							setFeedbackOpen(true);
+						}}
+						sx={{
+							...kronaMenuItemSx,
+							color: 'var(--krona-text)',
+							fontSize: '14px',
+						}}
+					>
+						<MessageSquare size={14} style={{ marginRight: 8 }} />
+						Feedback
+					</MenuItem>
+					<MenuItem
+						onClick={() => {
+							close();
 							setShareOpen(true);
 						}}
 						sx={{
@@ -293,6 +309,10 @@ export default function UserAccountControls({
 				<ShareKronaModal
 					open={shareOpen}
 					onClose={() => setShareOpen(false)}
+				/>
+				<FeedbackModal
+					open={feedbackOpen}
+					onClose={() => setFeedbackOpen(false)}
 				/>
 		</Box>
 	);

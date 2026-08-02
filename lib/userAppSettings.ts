@@ -26,6 +26,15 @@ export type VacationSettings = {
 	activatedBySchedule?: boolean;
 };
 
+export type AiAssistantSettings = {
+	/** Free-form preferences the AI should remember across chats. */
+	preferences?: string;
+	/** Prefer concise vs detailed replies. */
+	tone?: 'concise' | 'detailed';
+	/** Default voice input preference. */
+	voiceEnabled?: boolean;
+};
+
 export type UserAppSettings = {
 	pomodoro?: Partial<PomodoroPreferences>;
 	timer?: Partial<TimerDurationSettings>;
@@ -33,6 +42,7 @@ export type UserAppSettings = {
 	theme?: 'light' | 'dark';
 	onboardingDone?: boolean;
 	vacation?: VacationSettings;
+	ai?: AiAssistantSettings;
 };
 
 const DEFAULT_NOTIFICATIONS: NotificationPreferences = {
@@ -73,6 +83,7 @@ export async function saveUserAppSettings(
 		timer: { ...current.timer, ...patch.timer },
 		notifications: { ...current.notifications, ...patch.notifications },
 		vacation: patch.vacation ?? current.vacation,
+		ai: { ...current.ai, ...patch.ai },
 	};
 
 	const { error } = await supabase.from('personal').upsert(

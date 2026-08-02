@@ -1,0 +1,241 @@
+import type { OpenAiToolDefinition } from '@/lib/ai/openai';
+
+export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
+	{
+		type: 'function',
+		function: {
+			name: 'create_project',
+			description:
+				'Create a project for the user, optionally with an initial set of tasks.',
+			parameters: {
+				type: 'object',
+				properties: {
+					name: { type: 'string', description: 'Project name' },
+					deadline: {
+						type: 'string',
+						description: 'Optional deadline as YYYY-MM-DD',
+					},
+					tasks: {
+						type: 'array',
+						items: { type: 'string' },
+						description: 'Optional task names to create inside the project',
+					},
+				},
+				required: ['name'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'create_task',
+			description:
+				'Create a task, optionally linked to a project by id or name.',
+			parameters: {
+				type: 'object',
+				properties: {
+					name: { type: 'string' },
+					project_id: { type: 'string' },
+					project_name: {
+						type: 'string',
+						description: 'Find or match an existing project by name',
+					},
+					deadline: {
+						type: 'string',
+						description: 'Optional deadline ISO date or YYYY-MM-DD',
+					},
+					time_assigned_minutes: { type: 'number' },
+				},
+				required: ['name'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'create_note',
+			description: 'Create a new note with title and markdown body.',
+			parameters: {
+				type: 'object',
+				properties: {
+					title: { type: 'string' },
+					body: { type: 'string' },
+				},
+				required: ['title'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'append_to_note',
+			description:
+				'Append markdown content to an existing note by id or title.',
+			parameters: {
+				type: 'object',
+				properties: {
+					note_id: { type: 'string' },
+					note_title: { type: 'string' },
+					content: { type: 'string' },
+				},
+				required: ['content'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'set_routine',
+			description:
+				'Create or replace the user routine for selected weekdays. Day numbers: 0=Sun … 6=Sat.',
+			parameters: {
+				type: 'object',
+				properties: {
+					title: { type: 'string' },
+					days: {
+						type: 'array',
+						items: { type: 'integer', minimum: 0, maximum: 6 },
+						description: 'Weekdays to apply (0=Sunday … 6=Saturday)',
+					},
+					activities: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								name: { type: 'string' },
+								start: {
+									type: 'string',
+									description: 'HH:mm 24h start time',
+								},
+								end: {
+									type: 'string',
+									description: 'HH:mm 24h end time',
+								},
+							},
+							required: ['name', 'start'],
+						},
+					},
+				},
+				required: ['days', 'activities'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'generate_routine',
+			description:
+				'Generate a sensible daily routine from a goal or lifestyle hint, then save it.',
+			parameters: {
+				type: 'object',
+				properties: {
+					goal: {
+						type: 'string',
+						description:
+							'e.g. productive deep work day, morning workout focus, balanced day',
+					},
+					days: {
+						type: 'array',
+						items: { type: 'integer', minimum: 0, maximum: 6 },
+					},
+					wake_time: { type: 'string', description: 'HH:mm wake time' },
+					sleep_time: { type: 'string', description: 'HH:mm sleep time' },
+				},
+				required: ['goal', 'days'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'create_reminder',
+			description: 'Create a personal reminder.',
+			parameters: {
+				type: 'object',
+				properties: {
+					name: { type: 'string' },
+					type: {
+						type: 'string',
+						enum: ['Personal', 'Work', 'Subscription', 'Vacation'],
+					},
+					due_date: {
+						type: 'string',
+						description: 'YYYY-MM-DD',
+					},
+					occurrence: {
+						type: 'string',
+						enum: ['Once', 'Daily', 'Weekly', 'Monthly', 'Yearly'],
+					},
+				},
+				required: ['name', 'due_date'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'list_workspace',
+			description:
+				'List a snapshot of the user workspace (projects, recent tasks, notes, routine).',
+			parameters: {
+				type: 'object',
+				properties: {
+					include: {
+						type: 'array',
+						items: {
+							type: 'string',
+							enum: ['projects', 'tasks', 'notes', 'routine', 'reminders'],
+						},
+					},
+				},
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'remember_preference',
+			description:
+				'Save or merge a lasting user preference the assistant should remember.',
+			parameters: {
+				type: 'object',
+				properties: {
+					preference: {
+						type: 'string',
+						description: 'Clear preference statement to remember',
+					},
+					replace_all: {
+						type: 'boolean',
+						description: 'If true, replace all stored preferences',
+					},
+				},
+				required: ['preference'],
+			},
+		},
+	},
+];
+
+export function buildKronaAiSystemPrompt(input: {
+	preferences?: string;
+	tone?: 'concise' | 'detailed';
+	today: string;
+}): string {
+	const tone =
+		input.tone === 'detailed'
+			? 'Be thorough and explain what you did.'
+			: 'Be concise and action-oriented.';
+
+	return [
+		'You are Krona AI, the in-app assistant for Krona — a productivity app for projects, tasks, routines, notes, reminders, timer focus, and daily challenges.',
+		'You can take real actions in the user workspace using tools. Prefer doing the work over only explaining how.',
+		'When the user asks to add, create, generate, update, or remember something, call the appropriate tool.',
+		'Ask a brief clarifying question only when required details are missing (e.g. project name completely unknown).',
+		`Today's local date context: ${input.today}.`,
+		tone,
+		input.preferences?.trim()
+			? `User preferences to honor:\n${input.preferences.trim()}`
+			: 'No saved preferences yet. If the user states lasting preferences, call remember_preference.',
+		'Never invent that an action succeeded without a successful tool result.',
+		'After tools run, summarize what changed in plain language.',
+	].join('\n');
+}

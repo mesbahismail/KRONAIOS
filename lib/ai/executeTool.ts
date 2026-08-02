@@ -1,0 +1,523 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+	routineItemsToInsertRows,
+	type RoutineDbRow,
+} from '@/lib/routineDb';
+import type { RoutineItem } from '@/lib/routine';
+import {
+	viewNote,
+	viewProject,
+	viewReminder,
+	viewRoutine,
+	viewTask,
+	type AiChatViewLink,
+} from '@/lib/ai/viewLinks';
+
+type ToolResult = {
+	ok: boolean;
+	summary: string;
+	data?: unknown;
+	view?: AiChatViewLink;
+};
+
+function asString(value: unknown): string {
+	return typeof value === 'string' ? value.trim() : '';
+}
+
+function asNumber(value: unknown): number | null {
+	return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function asStringArray(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((item) => (typeof item === 'string' ? item.trim() : ''))
+		.filter(Boolean);
+}
+
+function asDayArray(value: unknown): number[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((item) => (typeof item === 'number' ? item : Number(item)))
+		.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+}
+
+function parseHhmm(value: string): string | null {
+	const m = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+	if (!m) return null;
+	const h = Number(m[1]);
+	const min = Number(m[2]);
+	if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+	return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function addMinutes(hhmm: string, minutes: number): string {
+	const [h, m] = hhmm.split(':').map(Number);
+	const total = ((h ?? 0) * 60 + (m ?? 0) + minutes + 24 * 60) % (24 * 60);
+	const nh = Math.floor(total / 60);
+	const nm = total % 60;
+	return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+}
+
+function generateRoutineActivities(input: {
+	goal: string;
+	wake: string;
+	sleep: string;
+}): RoutineItem[] {
+	const wake = input.wake;
+	const sleep = input.sleep;
+	const goal = input.goal.toLowerCase();
+	const deep = /deep|focus|work|code|study/.test(goal);
+	const fitness = /gym|workout|run|fit|sport/.test(goal);
+
+	const items: RoutineItem[] = [
+		{ time: wake, endTime: addMinutes(wake, 30), activity: 'Morning start' },
+	];
+	if (fitness) {
+		items.push({
+			time: addMinutes(wake, 30),
+			endTime: addMinutes(wake, 90),
+			activity: 'Workout',
+		});
+	}
+	items.push({
+		time: addMinutes(wake, fitness ? 100 : 45),
+		endTime: addMinutes(wake, fitness ? 160 : 105),
+		activity: 'Breakfast / prepare',
+	});
+	items.push({
+		time: addMinutes(wake, fitness ? 170 : 120),
+		endTime: addMinutes(wake, fitness ? 290 : 240),
+		activity: deep ? 'Deep work block' : 'Focus block',
+	});
+	items.push({
+		time: addMinutes(wake, fitness ? 300 : 250),
+		endTime: addMinutes(wake, fitness ? 360 : 310),
+		activity: 'Lunch / break',
+	});
+	items.push({
+		time: addMinutes(wake, fitness ? 370 : 320),
+		endTime: addMinutes(wake, fitness ? 490 : 440),
+		activity: deep ? 'Deep work block 2' : 'Afternoon work',
+	});
+	items.push({
+		time: addMinutes(sleep, -90),
+		endTime: addMinutes(sleep, -30),
+		activity: 'Wind down',
+	});
+	items.push({
+		time: addMinutes(sleep, -30),
+		endTime: sleep,
+		activity: 'Prepare for sleep',
+	});
+	return items;
+}
+
+async function findProjectId(
+	db: SupabaseClient,
+	userId: string,
+	projectId?: string,
+	projectName?: string,
+): Promise<string | null> {
+	if (projectId) {
+		const { data } = await db
+			.from('projects')
+			.select('id')
+			.eq('user_id', userId)
+			.eq('id', projectId)
+			.maybeSingle();
+		return data?.id ?? null;
+	}
+	if (!projectName) return null;
+	const { data } = await db
+		.from('projects')
+		.select('id, name')
+		.eq('user_id', userId)
+		.ilike('name', `%${projectName}%`)
+		.limit(5);
+	if (!data?.length) return null;
+	const exact = data.find(
+		(row) => row.name.toLowerCase() === projectName.toLowerCase(),
+	);
+	return (exact ?? data[0])?.id ?? null;
+}
+
+async function saveRoutineForDays(
+	db: SupabaseClient,
+	userId: string,
+	days: number[],
+	items: RoutineItem[],
+	title: string,
+): Promise<ToolResult> {
+	if (!days.length) {
+		return { ok: false, summary: 'Select at least one weekday.' };
+	}
+	if (!items.length) {
+		return { ok: false, summary: 'Routine needs at least one activity.' };
+	}
+
+	for (const day of days) {
+		const { error: delError } = await db
+			.from('routine')
+			.delete()
+			.eq('user_id', userId)
+			.eq('day_of_week', day);
+		if (delError) return { ok: false, summary: delError.message };
+
+		const inserts = routineItemsToInsertRows(items, userId, day);
+		if (inserts.length) {
+			const { error } = await db.from('routine').insert(inserts);
+			if (error) return { ok: false, summary: error.message };
+		}
+
+		const { error: scheduleError } = await db.from('routine_schedule').upsert(
+			{
+				user_id: userId,
+				day_of_week: day,
+				title: title.trim() || 'My routine',
+			},
+			{ onConflict: 'user_id,day_of_week' },
+		);
+		if (scheduleError) return { ok: false, summary: scheduleError.message };
+	}
+
+	return {
+		ok: true,
+		summary: `Saved routine "${title || 'My routine'}" for ${days.length} day(s) with ${items.length} activities.`,
+		data: { days, activities: items },
+		view: viewRoutine(),
+	};
+}
+
+export async function executeKronaAiTool(input: {
+	db: SupabaseClient;
+	userId: string;
+	email?: string | null;
+	name: string;
+	argsJson: string;
+}): Promise<ToolResult> {
+	let args: Record<string, unknown> = {};
+	try {
+		args = JSON.parse(input.argsJson || '{}') as Record<string, unknown>;
+	} catch {
+		return { ok: false, summary: 'Invalid tool arguments JSON.' };
+	}
+
+	const { db, userId, email } = input;
+
+	switch (input.name) {
+		case 'create_project': {
+			const name = asString(args.name);
+			if (!name) return { ok: false, summary: 'Project name is required.' };
+			const deadline = asString(args.deadline) || null;
+			const tasks = asStringArray(args.tasks);
+			const { data, error } = await db
+				.from('projects')
+				.insert([
+					{
+						user_id: userId,
+						name,
+						deadline: deadline ? new Date(deadline).toISOString() : null,
+						reminder: false,
+					},
+				])
+				.select('id, name')
+				.single();
+			if (error || !data) {
+				return { ok: false, summary: error?.message ?? 'Could not create project.' };
+			}
+			const createdTasks: string[] = [];
+			for (const taskName of tasks) {
+				const { data: task, error: taskError } = await db
+					.from('tasks')
+					.insert([
+						{
+							user_id: userId,
+							project_id: data.id,
+							name: taskName,
+							status: 'pending',
+							time_assigned_minutes: 0,
+						},
+					])
+					.select('id, name')
+					.single();
+				if (!taskError && task) createdTasks.push(task.name);
+			}
+			return {
+				ok: true,
+				summary: `Created project "${data.name}"${
+					createdTasks.length
+						? ` with ${createdTasks.length} task(s)`
+						: ''
+				}.`,
+				data: { projectId: data.id, tasks: createdTasks },
+				view: viewProject(data.id, data.name),
+			};
+		}
+		case 'create_task': {
+			const name = asString(args.name);
+			if (!name) return { ok: false, summary: 'Task name is required.' };
+			const projectId = await findProjectId(
+				db,
+				userId,
+				asString(args.project_id) || undefined,
+				asString(args.project_name) || undefined,
+			);
+			const deadline = asString(args.deadline);
+			const minutes = asNumber(args.time_assigned_minutes) ?? 0;
+			const { data, error } = await db
+				.from('tasks')
+				.insert([
+					{
+						user_id: userId,
+						project_id: projectId,
+						name,
+						status: 'pending',
+						deadline: deadline ? new Date(deadline).toISOString() : null,
+						time_assigned_minutes: Math.max(0, Math.round(minutes)),
+					},
+				])
+				.select('id, name, project_id')
+				.single();
+			if (error || !data) {
+				return { ok: false, summary: error?.message ?? 'Could not create task.' };
+			}
+			return {
+				ok: true,
+				summary: `Created task "${data.name}"${
+					projectId ? ' in the selected project' : ''
+				}.`,
+				data,
+				view: viewTask(data.id, data.project_id ?? projectId, data.name),
+			};
+		}
+		case 'create_note': {
+			const title = asString(args.title) || 'Untitled';
+			const body = asString(args.body);
+			const { data, error } = await db
+				.from('notes')
+				.insert([{ user_id: userId, title, body }])
+				.select('id, title')
+				.single();
+			if (error || !data) {
+				return { ok: false, summary: error?.message ?? 'Could not create note.' };
+			}
+			return {
+				ok: true,
+				summary: `Created note "${data.title}".`,
+				data,
+				view: viewNote(data.id, data.title),
+			};
+		}
+		case 'append_to_note': {
+			const content = asString(args.content);
+			if (!content) return { ok: false, summary: 'Content is required.' };
+			const noteId = asString(args.note_id);
+			const noteTitle = asString(args.note_title);
+			let note: { id: string; title: string; body: string } | null = null;
+			if (noteId) {
+				const { data } = await db
+					.from('notes')
+					.select('id, title, body')
+					.eq('user_id', userId)
+					.eq('id', noteId)
+					.maybeSingle();
+				note = data;
+			} else if (noteTitle) {
+				const { data } = await db
+					.from('notes')
+					.select('id, title, body')
+					.eq('user_id', userId)
+					.ilike('title', `%${noteTitle}%`)
+					.order('updated_at', { ascending: false })
+					.limit(1)
+					.maybeSingle();
+				note = data;
+			}
+			if (!note) return { ok: false, summary: 'Could not find that note.' };
+			const nextBody = note.body?.trim()
+				? `${note.body.trimEnd()}\n\n${content}`
+				: content;
+			const { error } = await db
+				.from('notes')
+				.update({ body: nextBody })
+				.eq('id', note.id)
+				.eq('user_id', userId);
+			if (error) return { ok: false, summary: error.message };
+			return {
+				ok: true,
+				summary: `Appended content to note "${note.title}".`,
+				data: { noteId: note.id },
+				view: viewNote(note.id, note.title),
+			};
+		}
+		case 'set_routine': {
+			const days = asDayArray(args.days);
+			const title = asString(args.title) || 'My routine';
+			const rawActivities = Array.isArray(args.activities) ? args.activities : [];
+			const items: RoutineItem[] = [];
+			for (const raw of rawActivities) {
+				if (!raw || typeof raw !== 'object') continue;
+				const row = raw as Record<string, unknown>;
+				const name = asString(row.name);
+				const start = parseHhmm(asString(row.start));
+				if (!name || !start) continue;
+				const end = parseHhmm(asString(row.end)) ?? addMinutes(start, 60);
+				items.push({ time: start, endTime: end, activity: name });
+			}
+			return saveRoutineForDays(db, userId, days, items, title);
+		}
+		case 'generate_routine': {
+			const goal = asString(args.goal) || 'balanced productive day';
+			const days = asDayArray(args.days);
+			const wake = parseHhmm(asString(args.wake_time)) ?? '07:00';
+			const sleep = parseHhmm(asString(args.sleep_time)) ?? '23:00';
+			const items = generateRoutineActivities({ goal, wake, sleep });
+			return saveRoutineForDays(db, userId, days, items, `AI: ${goal}`);
+		}
+		case 'create_reminder': {
+			const name = asString(args.name);
+			const dueDate = asString(args.due_date);
+			if (!name || !dueDate) {
+				return { ok: false, summary: 'Reminder name and due_date are required.' };
+			}
+			const type = asString(args.type) || 'Personal';
+			const occurrence = asString(args.occurrence) || 'Once';
+			const { data, error } = await db
+				.from('reminders')
+				.insert([
+					{
+						user_id: userId,
+						name,
+						type,
+						date_created: new Date().toISOString().slice(0, 10),
+						due_date: dueDate,
+						occurrence,
+					},
+				])
+				.select('id, name')
+				.single();
+			if (error || !data) {
+				return {
+					ok: false,
+					summary: error?.message ?? 'Could not create reminder.',
+				};
+			}
+			return {
+				ok: true,
+				summary: `Created reminder "${data.name}" for ${dueDate}.`,
+				data,
+				view: viewReminder(data.id, data.name),
+			};
+		}
+		case 'list_workspace': {
+			const include = asStringArray(args.include);
+			const want = (key: string) =>
+				include.length === 0 || include.includes(key);
+			const snapshot: Record<string, unknown> = {};
+			if (want('projects')) {
+				const { data } = await db
+					.from('projects')
+					.select('id, name, deadline')
+					.eq('user_id', userId)
+					.order('updated_at', { ascending: false })
+					.limit(20);
+				snapshot.projects = data ?? [];
+			}
+			if (want('tasks')) {
+				const { data } = await db
+					.from('tasks')
+					.select('id, name, status, project_id, deadline')
+					.eq('user_id', userId)
+					.order('updated_at', { ascending: false })
+					.limit(30);
+				snapshot.tasks = data ?? [];
+			}
+			if (want('notes')) {
+				const { data } = await db
+					.from('notes')
+					.select('id, title, updated_at')
+					.eq('user_id', userId)
+					.order('updated_at', { ascending: false })
+					.limit(20);
+				snapshot.notes = data ?? [];
+			}
+			if (want('routine')) {
+				const { data } = await db
+					.from('routine')
+					.select(
+						'activity_name, activity_start_time, activity_end_time, day_of_week',
+					)
+					.eq('user_id', userId)
+					.order('activity_start_time', { ascending: true })
+					.limit(80);
+				snapshot.routine = (data ?? []) as RoutineDbRow[];
+			}
+			if (want('reminders')) {
+				const { data } = await db
+					.from('reminders')
+					.select('id, name, type, due_date, occurrence')
+					.eq('user_id', userId)
+					.order('due_date', { ascending: true })
+					.limit(20);
+				snapshot.reminders = data ?? [];
+			}
+			return {
+				ok: true,
+				summary: 'Loaded workspace snapshot.',
+				data: snapshot,
+			};
+		}
+		case 'remember_preference': {
+			const preference = asString(args.preference);
+			if (!preference) {
+				return { ok: false, summary: 'Preference text is required.' };
+			}
+			const replaceAll = Boolean(args.replace_all);
+			const { data: personal } = await db
+				.from('personal')
+				.select('app_settings')
+				.eq('user_id', userId)
+				.maybeSingle();
+			const currentSettings =
+				personal?.app_settings && typeof personal.app_settings === 'object'
+					? (personal.app_settings as Record<string, unknown>)
+					: {};
+			const currentAi =
+				currentSettings.ai && typeof currentSettings.ai === 'object'
+					? (currentSettings.ai as Record<string, unknown>)
+					: {};
+			const existing =
+				typeof currentAi.preferences === 'string'
+					? currentAi.preferences.trim()
+					: '';
+			const nextPreferences = replaceAll
+				? preference
+				: existing
+					? `${existing}\n- ${preference}`
+					: preference;
+			const nextSettings = {
+				...currentSettings,
+				ai: { ...currentAi, preferences: nextPreferences },
+			};
+			const { error } = await db.from('personal').upsert(
+				{
+					user_id: userId,
+					email_address: email ?? '',
+					app_settings: nextSettings,
+				},
+				{ onConflict: 'user_id' },
+			);
+			if (error) {
+				return { ok: false, summary: error.message };
+			}
+			return {
+				ok: true,
+				summary: 'Saved preference for future chats.',
+				data: { preferences: nextPreferences },
+			};
+		}
+		default:
+			return { ok: false, summary: `Unknown tool: ${input.name}` };
+	}
+}

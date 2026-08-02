@@ -12,16 +12,16 @@ import { useRouter, usePathname } from 'next/navigation';
 import {
 	ChevronLeft,
 	CalendarDays,
-	MessageSquare,
+	BotMessageSquare,
 } from 'lucide-react';
 import KronaChallengeNavProgress from '@/components/krona/KronaChallengeNavProgress';
-import FeedbackModal from '@/components/FeedbackModal';
 import Logo from '@/components/Logo';
 import MobileAppTabBar from '@/components/MobileAppTabBar';
 import KronaPageNavDropdown from '@/components/krona/KronaPageNavDropdown';
 import NavBarTimer from '@/components/NavBarTimer';
 import NavBarTimerCenter from '@/components/NavBarTimerCenter';
 import UserAccountControls from '@/components/UserAccountControls';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import { useTopBarWidth } from '@/hooks/useTopBarWidth';
 import {
 	kronaDateChipSx,
@@ -52,11 +52,12 @@ const topBarShellSx = {
 	position: 'fixed',
 	top: 0,
 	left: 0,
-	right: 0,
+	right: 'var(--krona-ai-panel-width, 0px)',
 	height: 'var(--krona-top-height, 60px)',
 	minHeight: 'var(--krona-top-height, 60px)',
 	maxHeight: 'var(--krona-top-height, 60px)',
-	transition: 'left 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+	transition:
+		'left 0.36s cubic-bezier(0.22, 1, 0.36, 1), right 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
 	zIndex: 1300,
 	...kronaNavBarSx,
 } as const;
@@ -71,7 +72,7 @@ export default function Top({
 	const router = useRouter();
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
-	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
+	const { open: aiOpen, toggle: toggleAiChat } = useAiChat();
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
@@ -164,8 +165,19 @@ export default function Top({
 							...kronaHeaderActionsSx,
 							justifyContent: 'flex-end',
 							gridColumn: '3',
+							gap: 0.5,
 						}}
 					>
+						<IconButton
+							size="sm"
+							variant="plain"
+							aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+							aria-pressed={aiOpen}
+							onClick={toggleAiChat}
+							sx={kronaNavTimerControlSx}
+						>
+							<BotMessageSquare size={18} />
+						</IconButton>
 						<UserAccountControls />
 					</Box>
 				</Box>
@@ -265,11 +277,12 @@ export default function Top({
 								<IconButton
 									size="sm"
 									variant="plain"
-									aria-label="Send feedback"
-									onClick={() => setFeedbackOpen(true)}
+									aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+									aria-pressed={aiOpen}
+									onClick={toggleAiChat}
 									sx={kronaNavTimerControlSx}
 								>
-									<MessageSquare size={18} />
+									<BotMessageSquare size={18} />
 								</IconButton>
 								<UserAccountControls />
 							</Box>
@@ -279,11 +292,12 @@ export default function Top({
 								<IconButton
 									size="sm"
 									variant="plain"
-									aria-label="Send feedback"
-									onClick={() => setFeedbackOpen(true)}
+									aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+									aria-pressed={aiOpen}
+									onClick={toggleAiChat}
 									sx={kronaNavTimerControlSx}
 								>
-									<MessageSquare size={18} />
+									<BotMessageSquare size={18} />
 								</IconButton>
 								<UserAccountControls />
 							</>
@@ -293,7 +307,6 @@ export default function Top({
 			</Box>
 
 			<MobileAppTabBar />
-			<FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 		</>
 	);
 }

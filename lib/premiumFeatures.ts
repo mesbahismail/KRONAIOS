@@ -6,6 +6,7 @@ export const PREMIUM_FEATURE_KEYS = [
 	'challenges',
 	'performance',
 	'notes',
+	'ai',
 ] as const;
 
 export type PremiumFeatureKey = (typeof PREMIUM_FEATURE_KEYS)[number];
@@ -15,6 +16,7 @@ export const PREMIUM_FEATURE_LABELS: Record<PremiumFeatureKey, string> = {
 	challenges: DAILY_CHALLENGES_NAME,
 	performance: 'Performance',
 	notes: 'Notes',
+	ai: 'Krona AI',
 };
 
 const PREMIUM_PATH_PREFIXES: { prefix: string; feature: PremiumFeatureKey }[] = [

@@ -27,7 +27,7 @@ function pageCopy(): {
 } {
 	return {
 		title: 'Upgrade to Pro',
-		body: 'Unlock Krona Pro to access Notes, Routines, Daily Challenges, and Performance Insights.',
+		body: 'Unlock Krona Pro to access Notes, Routines, Daily Challenges, Performance Insights, and Krona AI.',
 	};
 }
 

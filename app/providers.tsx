@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { PomodoroProvider } from '@/components/PomodoroContext';
 import { VacationModeProvider } from '@/components/VacationModeContext';
+import { AiChatProvider } from '@/components/ai/AiChatProvider';
+import AiHintsAlerts from '@/components/ai/AiHintsAlerts';
 import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import NotificationAlerts from '@/components/NotificationAlerts';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
@@ -20,7 +22,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 					<NotificationAlerts />
 					<ThemeRegistry options={{ key: 'joy' }}>
 						<KronaThemeSync />
-						<ChallengesSyncProvider>{children}</ChallengesSyncProvider>
+						<ChallengesSyncProvider>
+							<AiChatProvider>
+								{children}
+								<AiHintsAlerts />
+							</AiChatProvider>
+						</ChallengesSyncProvider>
 					</ThemeRegistry>
 				</PomodoroProvider>
 				<Toaster
