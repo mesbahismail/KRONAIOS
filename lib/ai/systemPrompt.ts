@@ -71,12 +71,20 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 		function: {
 			name: 'append_to_note',
 			description:
-				'Append markdown content to an existing note by id or title.',
+				'Append markdown content to an existing note. Prefer note_title matching the user\'s exact note name (e.g. "Journal"). Only pass note_id when it came from a prior tool result in this conversation — never invent ids. If unsure which note, call list_workspace for notes first or ask.',
 			parameters: {
 				type: 'object',
 				properties: {
-					note_id: { type: 'string' },
-					note_title: { type: 'string' },
+					note_id: {
+						type: 'string',
+						description:
+							'Only use an id returned by a previous tool call in this chat. Never invent one.',
+					},
+					note_title: {
+						type: 'string',
+						description:
+							'Exact or close note title the user named (e.g. "Journal", "Meeting notes"). Required when you do not have a verified note_id.',
+					},
 					content: { type: 'string' },
 				},
 				required: ['content'],
@@ -273,10 +281,17 @@ export function buildKronaAiSystemPrompt(input: {
 		`Today's local date context: ${input.today}.`,
 		tone,
 		'Writing rules (strict):',
-		'- Never use markdown. No *, **, #, ###, -, or backtick code fences.',
+		'- Never use markdown. No *, **, #, ###, -, backtick code fences, or [label](url) links.',
+		'- Never invent or write URLs, deep links, or “click here” links (including app.krona.com or /notes?id=…). The app already shows tappable entity rows from tool results.',
+		'- After creating or updating something, say what you did in plain language and name the entity. Do not tell the user to open a URL.',
 		'- Write plain sentences. Use simple numbered lines like "1. Name" if you must list.',
 		'- Keep answers uncrowded. Max a few short lines unless the user asks for detail.',
 		'- Be direct. Lead with the useful answer, not a preamble.',
+		'Notes rules (strict):',
+		'- When the user names a note (e.g. “add this to my journal note”), pass that name as note_title on append_to_note. Do not guess a different note.',
+		'- Never invent note_id values. Only reuse an id from a tool result in this conversation.',
+		'- If several notes could match, call list_workspace with notes (or ask which title) before appending.',
+		'- Confirm the note title you updated in your reply (e.g. Updated “Journal”).',
 		'Conversation rules:',
 		'- Ask the user more questions when intent is broad (e.g. “what should I focus on today?”).',
 		'- Prefer one clear follow-up question over dumping the whole workspace.',

@@ -27,6 +27,25 @@ export const dynamic = 'force-dynamic';
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 24;
 
+/** Strip invented markdown/URL links — the app uses entity rows instead. */
+function sanitizeAiReply(text: string): string {
+	let out = text
+		.replace(/\[([^\]]*)\]\((https?:\/\/[^)]+|\/[^)]*)\)/gi, (_, label) => {
+			const l = String(label ?? '').trim();
+			if (!l || /^(here|link|this|click here|open|view)$/i.test(l)) return '';
+			return l;
+		})
+		.replace(/https?:\/\/[^\s)<]+/gi, '')
+		.replace(/\b(?:app\.)?krona\.com\/[^\s)<]*/gi, '')
+		.replace(/[ \t]+\n/g, '\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.replace(/[ \t]{2,}/g, ' ')
+		.replace(/\s+([.,!?])/g, '$1')
+		.trim();
+	out = out.replace(/You can view[^.?!]*[.?!]/gi, '').trim();
+	return out || 'Done.';
+}
+
 export async function POST(request: Request) {
 	if (!isOpenAiConfigured()) {
 		return NextResponse.json(
@@ -179,7 +198,9 @@ export async function POST(request: Request) {
 			const toolCalls = message.tool_calls ?? [];
 			if (!toolCalls.length) {
 				await finalizeUsage();
-				const reply = (message.content ?? '').trim() || 'Done.';
+				const reply = sanitizeAiReply(
+					(message.content ?? '').trim() || 'Done.',
+				);
 				return NextResponse.json({
 					reply,
 					actions: actions.length ? actions : undefined,

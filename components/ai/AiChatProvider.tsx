@@ -46,6 +46,7 @@ import {
 	unlockAssistantAudio,
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
+import { buildSpokenAssistantLine } from '@/lib/ai/spokenReply';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
@@ -652,6 +653,9 @@ function AiChatSidebar() {
 			return;
 		}
 
+		// Keep sendAfterVoiceRef true across recognition.stop() → onend so the
+		// onend handler does not treat this as a mid-capture glitch and restart.
+		// sendMessage clears the flag when the turn is accepted (or rejected).
 		sendAfterVoiceRef.current = true;
 		capturingRef.current = false;
 		const recognition = recognitionRef.current;
@@ -663,7 +667,6 @@ function AiChatSidebar() {
 		}
 		setListening(false);
 		setInput(full);
-		sendAfterVoiceRef.current = false;
 		speakNextReplyRef.current = true;
 		void sendMessageRef.current(full);
 	}, [clearSilenceTimer, isVoiceSessionActive, setCommandListening]);
@@ -897,12 +900,17 @@ function AiChatSidebar() {
 	const sendMessage = React.useCallback(
 		async (raw?: string) => {
 			const text = (raw ?? input).trim();
-			if (!text || sending) return;
+			if (!text || sending) {
+				sendAfterVoiceRef.current = false;
+				return;
+			}
 			if (hasAccess === false) {
+				sendAfterVoiceRef.current = false;
 				router.push('/subscribe?feature=ai');
 				return;
 			}
 			if (usage?.limitReached) {
+				sendAfterVoiceRef.current = false;
 				setError(
 					'Your monthly AI allowance is empty. It resets at the start of next month.',
 				);
@@ -919,7 +927,12 @@ function AiChatSidebar() {
 			unlockAssistantAudio();
 			setError(null);
 			setInput('');
-			sendAfterVoiceRef.current = false;
+			// Clear after the send is accepted. Defer one macrotask so a
+			// recognition.onend queued by stop() above (or in commitVoiceUtterance)
+			// still sees sendAfterVoiceRef=true and skips restart.
+			window.setTimeout(() => {
+				sendAfterVoiceRef.current = false;
+			}, 0);
 			stopListening({
 				abort: true,
 				releaseWake: !isVoiceSessionActive(),
@@ -994,14 +1007,20 @@ function AiChatSidebar() {
 					if (isVoiceSessionActive()) setCommandListening(true);
 					speakingRef.current = true;
 					interruptArmAtRef.current = Date.now() + 600;
-					const watchMs = Math.min(45000, 10000 + reply.length * 70);
+					const spoken = buildSpokenAssistantLine({
+						reply,
+						actions: json.actions,
+						views: json.views,
+						effects: json.effects,
+					});
+					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
 					const speakWatch = window.setTimeout(() => {
 						if (!speakingRef.current) return;
 						console.warn('[krona-ai] speech watchdog — forcing mic resume');
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, watchMs);
-					void speakAssistantReply(reply).finally(() => {
+					void speakAssistantReply(spoken).finally(() => {
 						window.clearTimeout(speakWatch);
 						resumeAfterSpeech();
 					});

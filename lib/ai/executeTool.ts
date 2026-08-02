@@ -147,6 +147,135 @@ async function findProjectId(
 	return (exact ?? data[0])?.id ?? null;
 }
 
+function normalizeNoteQuery(value: string): string {
+	return value
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^\p{L}\p{N}\s]/gu, ' ')
+		.replace(/\b(the|my|a|an|note|notes)\b/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Higher is better. 0 = not a match. */
+function scoreNoteTitle(title: string, query: string): number {
+	const rawTitle = title.toLowerCase().trim();
+	const rawQuery = query.toLowerCase().trim();
+	const nTitle = normalizeNoteQuery(title);
+	const nQuery = normalizeNoteQuery(query);
+	if (!nQuery || !nTitle) return 0;
+
+	if (rawTitle === rawQuery) return 100;
+	if (nTitle === nQuery) return 95;
+	if (nTitle.startsWith(`${nQuery} `) || nTitle.startsWith(nQuery)) return 85;
+	if (rawTitle.startsWith(rawQuery)) return 80;
+
+	const titleTokens = nTitle.split(' ').filter(Boolean);
+	const queryTokens = nQuery.split(' ').filter(Boolean);
+	const titleSet = new Set(titleTokens);
+	if (queryTokens.length && queryTokens.every((tok) => titleSet.has(tok))) {
+		// Prefer tighter titles (e.g. "Journal" over "Travel journal scrapbook").
+		const extra = Math.max(0, titleTokens.length - queryTokens.length);
+		return Math.max(55, 75 - extra * 5);
+	}
+	if (nTitle.includes(nQuery)) {
+		const extra = Math.max(0, nTitle.length - nQuery.length);
+		return Math.max(35, 50 - Math.min(15, Math.floor(extra / 4)));
+	}
+	if (queryTokens.length && queryTokens.every((tok) => nTitle.includes(tok))) {
+		return 30;
+	}
+	return 0;
+}
+
+type NoteRow = { id: string; title: string; body: string };
+
+/**
+ * Resolve a note by id and/or title. Never picks an arbitrary fuzzy hit:
+ * requires a strong title score, and fails closed when multiple notes tie.
+ */
+async function findNoteForAppend(
+	db: SupabaseClient,
+	userId: string,
+	noteId?: string,
+	noteTitle?: string,
+): Promise<{ note: NoteRow } | { error: string }> {
+	if (noteId) {
+		const { data } = await db
+			.from('notes')
+			.select('id, title, body')
+			.eq('user_id', userId)
+			.eq('id', noteId)
+			.maybeSingle();
+		if (data) {
+			// If a title was also given, reject id mismatches so a wrong/hallucinated
+			// id cannot silently append to the wrong note.
+			if (noteTitle) {
+				const score = scoreNoteTitle(data.title, noteTitle);
+				if (score < 55) {
+					// Fall through to title search instead of trusting the bad id.
+				} else {
+					return { note: data };
+				}
+			} else {
+				return { note: data };
+			}
+		} else if (!noteTitle) {
+			return {
+				error: 'That note id was not found. List notes and use an exact title.',
+			};
+		}
+	}
+
+	if (!noteTitle) {
+		return { error: 'Provide note_title (preferred) or a valid note_id.' };
+	}
+
+	const { data: notes } = await db
+		.from('notes')
+		.select('id, title, body')
+		.eq('user_id', userId)
+		.order('updated_at', { ascending: false })
+		.limit(80);
+
+	if (!notes?.length) {
+		return { error: 'You have no notes yet.' };
+	}
+
+	const ranked = notes
+		.map((note) => ({ note, score: scoreNoteTitle(note.title, noteTitle) }))
+		.filter((row) => row.score > 0)
+		.sort((a, b) => {
+			if (b.score !== a.score) return b.score - a.score;
+			return a.note.title.length - b.note.title.length;
+		});
+
+	if (!ranked.length || ranked[0].score < 55) {
+		const suggestions = notes
+			.slice(0, 8)
+			.map((n) => `"${n.title}"`)
+			.join(', ');
+		return {
+			error: `Could not confidently match note "${noteTitle}". Closest titles: ${suggestions || 'none'}. Ask which note, or call list_workspace for notes.`,
+		};
+	}
+
+	const best = ranked[0];
+	const runnerUp = ranked[1];
+	if (
+		runnerUp &&
+		runnerUp.score >= 55 &&
+		best.score - runnerUp.score < 15 &&
+		normalizeNoteQuery(best.note.title) !== normalizeNoteQuery(runnerUp.note.title)
+	) {
+		return {
+			error: `Multiple notes match "${noteTitle}": "${best.note.title}" and "${runnerUp.note.title}". Ask which one.`,
+		};
+	}
+
+	return { note: best.note };
+}
+
 async function saveRoutineForDays(
 	db: SupabaseClient,
 	userId: string,
@@ -345,27 +474,16 @@ export async function executeKronaAiTool(input: {
 			if (!content) return { ok: false, summary: 'Content is required.' };
 			const noteId = asString(args.note_id);
 			const noteTitle = asString(args.note_title);
-			let note: { id: string; title: string; body: string } | null = null;
-			if (noteId) {
-				const { data } = await db
-					.from('notes')
-					.select('id, title, body')
-					.eq('user_id', userId)
-					.eq('id', noteId)
-					.maybeSingle();
-				note = data;
-			} else if (noteTitle) {
-				const { data } = await db
-					.from('notes')
-					.select('id, title, body')
-					.eq('user_id', userId)
-					.ilike('title', `%${noteTitle}%`)
-					.order('updated_at', { ascending: false })
-					.limit(1)
-					.maybeSingle();
-				note = data;
+			const resolved = await findNoteForAppend(
+				db,
+				userId,
+				noteId || undefined,
+				noteTitle || undefined,
+			);
+			if ('error' in resolved) {
+				return { ok: false, summary: resolved.error };
 			}
-			if (!note) return { ok: false, summary: 'Could not find that note.' };
+			const note = resolved.note;
 			const nextBody = note.body?.trim()
 				? `${note.body.trimEnd()}\n\n${content}`
 				: content;
@@ -379,7 +497,7 @@ export async function executeKronaAiTool(input: {
 			return {
 				ok: true,
 				summary: `Appended content to note "${note.title}".`,
-				data: { noteId: note.id },
+				data: { noteId: note.id, title: note.title },
 				view: appendedNoteView,
 				views: [appendedNoteView],
 			};
