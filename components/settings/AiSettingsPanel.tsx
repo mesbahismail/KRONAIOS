@@ -117,43 +117,41 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		[userId, userEmail],
 	);
 
-	const handleWakeWordToggle = React.useCallback(
+	/** Voice commands = mic in chat + background “Hey Krona” while this tab is open. */
+	const handleVoiceToggle = React.useCallback(
 		async (next: boolean) => {
 			if (!next) {
+				setVoiceEnabled(false);
 				setWakeWordEnabled(false);
 				const saved = await persistAiPatch(
-					buildAiPatch({ wakeWordEnabled: false }),
+					buildAiPatch({ voiceEnabled: false, wakeWordEnabled: false }),
 				);
-				if (saved) showKronaSuccess('Wake word off.');
+				if (saved) showKronaSuccess('Voice commands off.');
 				return;
 			}
 
 			if (!getSpeechRecognitionCtor()) {
 				showKronaError(
-					'Wake word needs Chrome, Edge, or Safari with speech recognition.',
+					'Voice commands need Chrome, Edge, or Safari with speech recognition.',
 				);
 				return;
 			}
 
-			// Do not hard-block on getUserMedia — mic can already work in chat
-			// while that check still fails. Prime speech from this click, enable,
-			// and persist so the background listener starts.
 			primeSpeechRecognitionFromGesture();
 
-			const nextVoice = true;
 			const name = resolveAssistantName(assistantName);
-			setVoiceEnabled(nextVoice);
+			setVoiceEnabled(true);
 			setWakeWordEnabled(true);
 			const saved = await persistAiPatch(
 				buildAiPatch({
-					voiceEnabled: nextVoice,
+					voiceEnabled: true,
 					wakeWordEnabled: true,
 					assistantName: name,
 				}),
 			);
 			if (saved) {
 				showKronaSuccess(
-					`Wake word on. Keep this tab open and say “Hey ${name}”.`,
+					`Voice on. Keep this Krona tab open — say “Hey ${name}” from any page.`,
 				);
 			}
 		},
@@ -172,19 +170,20 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		}
 		setSaving(true);
 		try {
-			if (voiceEnabled && wakeWordEnabled) {
+			const handsFree = voiceEnabled && wakeWordEnabled;
+			if (handsFree) {
 				primeSpeechRecognitionFromGesture();
 			}
 			const patch = buildAiPatch({
 				assistantName: name,
-				wakeWordEnabled: voiceEnabled ? wakeWordEnabled : false,
+				wakeWordEnabled: handsFree,
 			});
 			const saved = await persistAiPatch(patch);
 			if (!saved) return;
 			setAssistantName(name);
-			if (patch.wakeWordEnabled) {
+			if (handsFree) {
 				showKronaSuccess(
-					`Saved. Say “Hey ${name}” anytime to talk to your AI.`,
+					`Saved. Keep this tab open and say “Hey ${name}” from any page.`,
 				);
 				return;
 			}
@@ -353,55 +352,17 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 							level="body-sm"
 							sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
 						>
-							Allow microphone input in AI chat.
+							While this Krona browser tab is open, the mic listens in the
+							background. Say “{wakeExample}” on any page (Projects, Notes, …)
+							to open AI and record your command.
 						</Typography>
 					</Box>
 					<KronaSwitch
-						checked={voiceEnabled}
+						checked={voiceEnabled && wakeWordEnabled}
 						onChange={(next) => {
-							setVoiceEnabled(next);
-							if (!next) setWakeWordEnabled(false);
+							void handleVoiceToggle(next);
 						}}
 						aria-label="Voice commands"
-					/>
-				</Box>
-
-				<Box
-					sx={{
-						p: 2,
-						bgcolor: 'rgba(255,255,255,0.04)',
-						borderRadius: '20px',
-						border: '1px solid rgba(255,255,255,0.1)',
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						gap: 2,
-						width: '100%',
-						opacity: voiceEnabled ? 1 : 0.55,
-					}}
-				>
-					<Box sx={{ flex: 1, minWidth: 0 }}>
-						<Typography
-							level="title-sm"
-							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-						>
-							Wake word
-						</Typography>
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-						>
-							Say “{wakeExample}” anytime in Krona to open AI and capture your
-							command. Keep this tab open and allow the microphone.
-						</Typography>
-					</Box>
-					<KronaSwitch
-						checked={wakeWordEnabled && voiceEnabled}
-						onChange={(next) => {
-							void handleWakeWordToggle(next);
-						}}
-						disabled={!voiceEnabled}
-						aria-label="Wake word"
 					/>
 				</Box>
 

@@ -12,8 +12,9 @@ import { loadUserAppSettings } from '@/lib/userAppSettings';
 import { supabase } from '@/lib/supabaseClient';
 
 /**
- * Always-on wake-word listener (e.g. "Hey Carmen").
- * Opens AI chat if collapsed, then records or sends the spoken command.
+ * Background wake-word listener while the Krona browser tab is visible.
+ * Requires Voice commands ON. Saying “Hey Krona” (or Hey {AI name}) from any
+ * page opens the AI panel and records / runs the spoken command.
  */
 export default function AiWakeWordListener() {
 	const {
@@ -24,9 +25,11 @@ export default function AiWakeWordListener() {
 		setAssistantName,
 	} = useAiChat();
 
-	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
-	const [wakeWordEnabled, setWakeWordEnabled] = React.useState(false);
+	const [voiceEnabled, setVoiceEnabled] = React.useState(false);
 	const [settingsReady, setSettingsReady] = React.useState(false);
+	const [tabVisible, setTabVisible] = React.useState(
+		() => typeof document !== 'undefined' && document.visibilityState === 'visible',
+	);
 
 	const recognitionRef = React.useRef<{
 		stop: () => void;
@@ -47,7 +50,7 @@ export default function AiWakeWordListener() {
 				data: { user },
 			} = await supabase.auth.getUser();
 			if (!user) {
-				setWakeWordEnabled(false);
+				setVoiceEnabled(false);
 				setSettingsReady(true);
 				return;
 			}
@@ -55,8 +58,8 @@ export default function AiWakeWordListener() {
 			const ai = settings.ai ?? {};
 			const name = resolveAssistantName(ai.assistantName);
 			setAssistantName(name);
-			setVoiceEnabled(ai.voiceEnabled !== false);
-			setWakeWordEnabled(Boolean(ai.wakeWordEnabled));
+			// Hands-free listening requires Voice commands enabled in settings.
+			setVoiceEnabled(ai.voiceEnabled !== false && Boolean(ai.wakeWordEnabled));
 		} catch {
 			/* ignore */
 		} finally {
@@ -71,6 +74,15 @@ export default function AiWakeWordListener() {
 		return () =>
 			window.removeEventListener('krona:ai-settings-updated', onUpdate);
 	}, [loadSettings]);
+
+	React.useEffect(() => {
+		const sync = () => {
+			setTabVisible(document.visibilityState === 'visible');
+		};
+		sync();
+		document.addEventListener('visibilitychange', sync);
+		return () => document.removeEventListener('visibilitychange', sync);
+	}, []);
 
 	const stopWake = React.useCallback((opts?: { abort?: boolean }) => {
 		if (restartTimerRef.current) {
@@ -91,7 +103,7 @@ export default function AiWakeWordListener() {
 		settingsReady &&
 		hasAccess === true &&
 		voiceEnabled &&
-		wakeWordEnabled &&
+		tabVisible &&
 		!commandListening;
 
 	shouldListenRef.current = shouldListen;
@@ -125,9 +137,7 @@ export default function AiWakeWordListener() {
 				return;
 			}
 			pausedRef.current = false;
-			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-				return;
-			}
+			if (document.visibilityState === 'hidden') return;
 
 			stopWake({ abort: true });
 			const recognition = new Ctor();
@@ -160,8 +170,9 @@ export default function AiWakeWordListener() {
 				if (match.command) {
 					showKronaToast(`${name} got your command…`, { duration: 2500 });
 				} else {
-					showKronaToast(`Listening for ${name}…`, { duration: 3000 });
+					showKronaToast(`Listening…`, { duration: 3000 });
 				}
+				// Opens AI from any page (projects, etc.) then records / runs command.
 				queueWakeActivation(match.command);
 				scheduleStart(2500);
 			};
@@ -171,9 +182,7 @@ export default function AiWakeWordListener() {
 				recognitionRef.current = null;
 				if (cancelled || !shouldListenRef.current) return;
 				if (code === 'not-allowed' || code === 'service-not-allowed') {
-					// Don't permanently kill listening — retry quietly. Hard blocks
-					// here were showing false "mic denied" toasts while chat mic worked.
-					scheduleStart(2500);
+					scheduleStart(4000);
 					return;
 				}
 				if (code === 'aborted') return;
@@ -198,20 +207,10 @@ export default function AiWakeWordListener() {
 			}
 		};
 
-		const onVisibility = () => {
-			if (document.visibilityState === 'hidden') {
-				stopWake({ abort: true });
-				return;
-			}
-			if (shouldListenRef.current) start();
-		};
-
 		start();
-		document.addEventListener('visibilitychange', onVisibility);
 
 		return () => {
 			cancelled = true;
-			document.removeEventListener('visibilitychange', onVisibility);
 			stopWake({ abort: true });
 		};
 	}, [shouldListen, queueWakeActivation, stopWake]);

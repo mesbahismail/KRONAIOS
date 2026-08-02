@@ -658,6 +658,7 @@ function AiChatSidebar() {
 		if (!open || wakeTick < 1) return;
 		const pending = takeWakePending();
 		if (!pending) return;
+		// Let the panel mount, then record or run the spoken command.
 		const timer = window.setTimeout(() => {
 			const command = pending.command.trim();
 			if (command) {
@@ -665,7 +666,7 @@ function AiChatSidebar() {
 			} else {
 				void startListeningRef.current();
 			}
-		}, 350);
+		}, 450);
 		return () => window.clearTimeout(timer);
 	}, [open, takeWakePending, wakeTick]);
 

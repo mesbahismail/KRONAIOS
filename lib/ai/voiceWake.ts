@@ -16,11 +16,21 @@ export function resolveAssistantName(name?: string | null): string {
 	return trimmed || DEFAULT_AI_ASSISTANT_NAME;
 }
 
-/** Wake phrases derived from the assistant name, e.g. "hey carmen". */
+/** Wake phrases derived from the assistant name, e.g. "hey carmen".
+ * Always includes “hey krona” so the product wake phrase works even with a custom name.
+ */
 export function buildWakePhrases(assistantName: string): string[] {
-	const name = normalizeSpeechText(assistantName);
-	if (!name) return [];
-	return [`hey ${name}`, `hi ${name}`, `okay ${name}`, `ok ${name}`, name];
+	const names = new Set<string>();
+	const primary = normalizeSpeechText(assistantName);
+	const krona = normalizeSpeechText(DEFAULT_AI_ASSISTANT_NAME);
+	if (primary) names.add(primary);
+	if (krona) names.add(krona);
+
+	const phrases: string[] = [];
+	for (const name of names) {
+		phrases.push(`hey ${name}`, `hi ${name}`, `okay ${name}`, `ok ${name}`, name);
+	}
+	return phrases;
 }
 
 /**
