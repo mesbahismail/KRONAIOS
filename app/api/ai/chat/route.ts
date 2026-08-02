@@ -21,6 +21,7 @@ import { fetchUserAccessContextForUser, userHasAppAccess } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
 import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
 import { createClient } from '@/utils/supabase/server';
+import { extractClosingQuestion } from '@/lib/ai/spokenReply';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,6 +111,11 @@ function toAssistantPostActionReply(input: {
 
 	lead = lead.replace(/\s+/g, ' ').trim();
 	if (/what should i do next/i.test(lead)) return lead;
+
+	const question = extractClosingQuestion(sanitizeAiReply(input.modelReply));
+	if (question && !/what should i do next/i.test(question)) {
+		return `${lead}\n${question}`;
+	}
 	return `${lead}\nWhat should I do next?`;
 }
 

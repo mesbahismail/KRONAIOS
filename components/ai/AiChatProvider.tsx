@@ -13,6 +13,7 @@ import { ArrowUpRight, BotMessageSquare, Mic, MicOff, Send, Settings2, X } from 
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
 import AiChatEntityRow from '@/components/ai/AiChatEntityRow';
+import KronaSwitch from '@/components/krona/KronaSwitch';
 import type { AiChatMessage, AiChatResponseBody, AiClientEffect, AiUsageMeter } from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
 import {
@@ -1632,42 +1633,104 @@ function AiChatSidebar() {
 							sx={{
 								display: 'flex',
 								alignItems: 'center',
-								justifyContent: 'flex-end',
+								justifyContent: 'space-between',
 								gap: 0.75,
 								flexShrink: 0,
+								minHeight: 32,
 							}}
 						>
-							{voiceSupported ? (
-								<IconButton
-									size="sm"
-									aria-label={micLabel}
-									disabled={micDisabled}
-									onClick={() => {
-										if (listening) {
-											sendAfterVoiceRef.current = false;
-											stopListening({ abort: true });
-											return;
-										}
-										void startListening();
-									}}
+							{voiceCommandsAllowed && voiceSupported ? (
+								<Box
 									sx={{
-										...kronaSecondaryIconButtonSx,
-										color: listening ? '#f87171' : undefined,
-										opacity: micDisabled ? 0.45 : 1,
+										display: 'flex',
+										alignItems: 'center',
+										gap: 0.75,
+										minWidth: 0,
 									}}
 								>
-									{listening ? <MicOff size={16} /> : <Mic size={16} />}
-								</IconButton>
-							) : null}
-							<IconButton
-								size="sm"
-								aria-label="Send"
-								disabled={sending || !input.trim() || usageExhausted}
-								onClick={() => void sendMessage()}
-								sx={kronaSecondaryIconButtonSx}
+									<KronaSwitch
+										checked={voiceEnabled}
+										disabled={sending}
+										aria-label={
+											voiceEnabled
+												? 'Turn off voice commands'
+												: 'Turn on voice commands'
+										}
+										checkedIcon={<Mic size={12} strokeWidth={2.25} />}
+										uncheckedIcon={<MicOff size={12} strokeWidth={2.25} />}
+										onChange={(next) => {
+											if (!next) {
+												sendAfterVoiceRef.current = false;
+												speakNextReplyRef.current = false;
+												stopListening({ abort: true, releaseWake: true });
+												endVoiceSession();
+												void stopAssistantSpeech({ settle: false });
+												speakingRef.current = false;
+											} else {
+												unlockAssistantAudio();
+											}
+											void persistAiSettings({ voiceEnabled: next });
+										}}
+									/>
+									<Typography
+										level="body-xs"
+										sx={{
+											color: voiceEnabled
+												? 'var(--krona-text)'
+												: 'var(--krona-text-muted)',
+											fontWeight: 600,
+											letterSpacing: '0.01em',
+											userSelect: 'none',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										Voice {voiceEnabled ? 'on' : 'off'}
+									</Typography>
+								</Box>
+							) : (
+								<Box aria-hidden sx={{ width: 1, height: 1 }} />
+							)}
+							<Box
+								sx={{
+									display: 'flex',
+									alignItems: 'center',
+									justifyContent: 'flex-end',
+									gap: 0.75,
+									flexShrink: 0,
+								}}
 							>
-								<Send size={16} />
-							</IconButton>
+								{voiceSupported ? (
+									<IconButton
+										size="sm"
+										aria-label={micLabel}
+										disabled={micDisabled}
+										onClick={() => {
+											if (listening) {
+												sendAfterVoiceRef.current = false;
+												stopListening({ abort: true });
+												return;
+											}
+											void startListening();
+										}}
+										sx={{
+											...kronaSecondaryIconButtonSx,
+											color: listening ? '#f87171' : undefined,
+											opacity: micDisabled ? 0.45 : 1,
+										}}
+									>
+										{listening ? <MicOff size={16} /> : <Mic size={16} />}
+									</IconButton>
+								) : null}
+								<IconButton
+									size="sm"
+									aria-label="Send"
+									disabled={sending || !input.trim() || usageExhausted}
+									onClick={() => void sendMessage()}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<Send size={16} />
+								</IconButton>
+							</Box>
 						</Box>
 					</Box>
 				</>

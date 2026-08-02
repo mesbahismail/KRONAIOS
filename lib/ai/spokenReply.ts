@@ -1,7 +1,8 @@
 import type { AiClientEffect } from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
 
-const CONVO_SPEAK_MAX_CHARS = 320;
+const CONVO_SPEAK_MAX_CHARS = 360;
+const QUESTION_MAX_CHARS = 220;
 
 function cleanSpoken(text: string): string {
 	return text
@@ -11,9 +12,44 @@ function cleanSpoken(text: string): string {
 }
 
 /**
+ * Pull the last real question from a reply (e.g. “Would you like me to…?”).
+ * Used so Lauren speaks the offer, not only a generic closer.
+ */
+export function extractClosingQuestion(reply: string): string | null {
+	const cleaned = cleanSpoken(reply);
+	if (!cleaned.includes('?')) return null;
+
+	const matches = cleaned.match(/[^.!?]*\?/g);
+	if (!matches?.length) return null;
+
+	for (let i = matches.length - 1; i >= 0; i -= 1) {
+		const q = matches[i]?.trim() ?? '';
+		if (q.length < 10 || q.length > QUESTION_MAX_CHARS) continue;
+		// Skip tiny rhetorical fragments.
+		if (/^(huh|right|ok|okay)\?$/i.test(q)) continue;
+		return q;
+	}
+	return null;
+}
+
+function withClosingQuestion(lead: string, reply: string): string {
+	const question = extractClosingQuestion(reply);
+	const base = lead.replace(/\s+/g, ' ').trim();
+	if (!question) {
+		if (/what should i do next/i.test(base)) return base;
+		return `${base} What should I do next?`;
+	}
+	if (base.toLowerCase().includes(question.toLowerCase())) return base;
+	if (/what should i do next/i.test(question)) {
+		return /what should i do next/i.test(base) ? base : `${base} ${question}`;
+	}
+	return `${base} ${question}`;
+}
+
+/**
  * Lauren speech:
- * - Action / result turns → short confirm + “what next?”
- * - Pure conversation → speak the reply (capped), no forced productivity closer
+ * - Action / result turns → short confirm + the reply’s closing question (or “what next?”)
+ * - Pure conversation → speak the reply; if truncated, keep the closing question
  */
 export function buildSpokenAssistantLine(input: {
 	reply: string;
@@ -33,8 +69,23 @@ export function buildSpokenAssistantLine(input: {
 	if (!isActionTurn) {
 		const cleaned = cleanSpoken(input.reply);
 		if (!cleaned) return 'Okay.';
+		const question = extractClosingQuestion(cleaned);
 		if (cleaned.length <= CONVO_SPEAK_MAX_CHARS) return cleaned;
-		// Prefer cutting on a sentence boundary so Lauren doesn’t trail off mid-thought.
+
+		if (question) {
+			const before = cleaned
+				.slice(0, Math.max(0, cleaned.toLowerCase().lastIndexOf(question.toLowerCase())))
+				.trim();
+			const opener =
+				before
+					.split(/(?<=[.!?])\s+/)
+					.map((s) => s.trim())
+					.find(Boolean) || "Here's what I've got.";
+			const spokenOpener =
+				opener.length <= 120 ? opener : "Here's what I've got.";
+			return withClosingQuestion(spokenOpener, question);
+		}
+
 		const cut = cleaned.slice(0, CONVO_SPEAK_MAX_CHARS);
 		const lastStop = Math.max(
 			cut.lastIndexOf('. '),
@@ -81,6 +132,5 @@ export function buildSpokenAssistantLine(input: {
 		lead = 'Done — take a look.';
 	}
 
-	if (/what should i do next/i.test(lead)) return lead;
-	return `${lead} What should I do next?`;
+	return withClosingQuestion(lead, input.reply);
 }
