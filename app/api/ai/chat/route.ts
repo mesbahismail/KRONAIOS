@@ -46,6 +46,73 @@ function sanitizeAiReply(text: string): string {
 	return out || 'Done.';
 }
 
+/**
+ * After tools run, the UI already presents entity rows. Rewrite the model’s
+ * essay into a short assistant confirmation + “what next?”.
+ */
+function toAssistantPostActionReply(input: {
+	modelReply: string;
+	actions: string[];
+	views: AiChatViewLink[];
+}): string {
+	const { actions, views } = input;
+	let lead = '';
+
+	if (views.length > 1) {
+		lead = "Here's what you asked for.";
+	} else if (views.length === 1) {
+		const view = views[0];
+		const name = (view.title || view.label || '').trim();
+		const quoted = name ? ` “${name}”` : '';
+		switch (view.kind) {
+			case 'note':
+				lead = `Updated${quoted}.`;
+				break;
+			case 'task':
+				lead = `Task ready${quoted}.`;
+				break;
+			case 'project':
+				lead = `Project ready${quoted}.`;
+				break;
+			case 'reminder':
+				lead = `Reminder set${quoted}.`;
+				break;
+			case 'challenge':
+				lead = `Challenge ready${quoted}.`;
+				break;
+			case 'routine':
+				lead = 'Routine updated.';
+				break;
+			default:
+				lead = name ? `Done —${quoted}.` : 'Done.';
+		}
+	} else if (actions.length) {
+		const summary = actions[0] ?? '';
+		const named = summary.match(/"([^"]+)"/)?.[1];
+		if (/append/i.test(summary) && named) {
+			lead = `Added that to “${named}”.`;
+		} else if (/creat/i.test(summary) && named) {
+			lead = `Created “${named}”.`;
+		} else if (/remind/i.test(summary) && named) {
+			lead = `Reminder set — “${named}”.`;
+		} else if (named) {
+			lead = `Done — “${named}”.`;
+		} else {
+			lead = 'Done.';
+		}
+	} else {
+		const sanitized = sanitizeAiReply(input.modelReply);
+		const first =
+			sanitized.split(/(?<=[.!?])\s+/).find((s) => s.trim())?.trim() ||
+			'Done.';
+		lead = first.length <= 110 ? first : 'Done.';
+	}
+
+	lead = lead.replace(/\s+/g, ' ').trim();
+	if (/what should i do next/i.test(lead)) return lead;
+	return `${lead}\nWhat should I do next?`;
+}
+
 export async function POST(request: Request) {
 	if (!isOpenAiConfigured()) {
 		return NextResponse.json(
@@ -198,9 +265,15 @@ export async function POST(request: Request) {
 			const toolCalls = message.tool_calls ?? [];
 			if (!toolCalls.length) {
 				await finalizeUsage();
-				const reply = sanitizeAiReply(
-					(message.content ?? '').trim() || 'Done.',
-				);
+				const raw = (message.content ?? '').trim() || 'Done.';
+				const reply =
+					actions.length || views.length
+						? toAssistantPostActionReply({
+								modelReply: raw,
+								actions,
+								views,
+							})
+						: sanitizeAiReply(raw);
 				return NextResponse.json({
 					reply,
 					actions: actions.length ? actions : undefined,

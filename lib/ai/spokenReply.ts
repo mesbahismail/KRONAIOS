@@ -1,37 +1,19 @@
 import type { AiClientEffect } from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
 
-const SHORT_REPLY_MAX_CHARS = 140;
-const SHORT_REPLY_MAX_WORDS = 28;
+const CONVO_SPEAK_MAX_CHARS = 320;
 
-function cleanForSpeech(text: string): string {
+function cleanSpoken(text: string): string {
 	return text
-		.replace(/^#{1,6}\s+/gm, '')
-		.replace(/\*\*([^*]+)\*\*/g, '$1')
-		.replace(/__([^_]+)__/g, '$1')
-		.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1$2')
-		.replace(/^[ \t]*[-*+]\s+/gm, '')
-		.replace(/`([^`]+)`/g, '$1')
 		.replace(/\s*\n+\s*/g, ' ')
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 }
 
-function looksLikeListOrDump(text: string): boolean {
-	const lines = text
-		.split(/\n/)
-		.map((line) => line.trim())
-		.filter(Boolean);
-	if (lines.length >= 3) return true;
-	const bulletLines = lines.filter((line) =>
-		/^([-*•]|\d+[.)])\s+/.test(line),
-	).length;
-	return bulletLines >= 2;
-}
-
 /**
- * Lauren should confirm, not recite. Chat still shows the full reply;
- * spoken audio is a short assistant line.
+ * Lauren speech:
+ * - Action / result turns → short confirm + “what next?”
+ * - Pure conversation → speak the reply (capped), no forced productivity closer
  */
 export function buildSpokenAssistantLine(input: {
 	reply: string;
@@ -39,55 +21,66 @@ export function buildSpokenAssistantLine(input: {
 	views?: AiChatViewLink[];
 	effects?: AiClientEffect[];
 }): string {
-	const reply = input.reply.trim();
 	const views = input.views ?? [];
 	const actions = input.actions ?? [];
 	const effects = input.effects ?? [];
 
 	const hasNavigate = effects.some((effect) => effect.type === 'navigate');
 	const hasTheme = effects.some((effect) => effect.type === 'theme');
+	const isActionTurn =
+		hasNavigate || hasTheme || views.length > 0 || actions.length > 0;
 
+	if (!isActionTurn) {
+		const cleaned = cleanSpoken(input.reply);
+		if (!cleaned) return 'Okay.';
+		if (cleaned.length <= CONVO_SPEAK_MAX_CHARS) return cleaned;
+		// Prefer cutting on a sentence boundary so Lauren doesn’t trail off mid-thought.
+		const cut = cleaned.slice(0, CONVO_SPEAK_MAX_CHARS);
+		const lastStop = Math.max(
+			cut.lastIndexOf('. '),
+			cut.lastIndexOf('? '),
+			cut.lastIndexOf('! '),
+		);
+		if (lastStop > 80) return cut.slice(0, lastStop + 1).trim();
+		return `${cut.trim()}…`;
+	}
+
+	let lead: string;
 	if (hasNavigate && hasTheme) {
-		return 'Done — I updated that and opened it for you.';
-	}
-	if (hasNavigate) return 'On it — taking you there.';
-	if (hasTheme) return 'Done — theme updated.';
-
-	if (views.length > 1 || (views.length === 0 && looksLikeListOrDump(reply))) {
-		return "Here's the list you asked for.";
-	}
-
-	if (views.length === 1) {
+		lead = 'Done — updated and opened for you.';
+	} else if (hasNavigate) {
+		lead = 'Taking you there now.';
+	} else if (hasTheme) {
+		lead = 'Theme updated.';
+	} else if (views.length > 1) {
+		lead = "Here's what you asked for.";
+	} else if (views.length === 1) {
 		switch (views[0]?.kind) {
 			case 'project':
-				return 'I did that — check out your project.';
+				lead = 'Project is ready — take a look.';
+				break;
 			case 'task':
-				return 'I did that — check out the task.';
+				lead = 'Task is ready — take a look.';
+				break;
 			case 'note':
-				return 'I did that — check out the note.';
+				lead = 'Note updated — take a look.';
+				break;
 			case 'reminder':
-				return 'I did that — check out the reminder.';
+				lead = 'Reminder set — take a look.';
+				break;
 			case 'challenge':
-				return 'I did that — check out the challenge.';
+				lead = 'Challenge is ready — take a look.';
+				break;
 			case 'routine':
-				return 'I did that — check out your routine.';
+				lead = 'Routine updated — take a look.';
+				break;
 			default:
-				return 'I did that — check it out.';
+				lead = 'Done — take a look.';
 		}
+	} else {
+		lead = 'Done — take a look.';
 	}
 
-	if (actions.length > 0) return 'Done — check it out.';
-
-	const cleaned = cleanForSpeech(reply);
-	if (!cleaned) return 'Done.';
-
-	const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
-	if (
-		cleaned.length <= SHORT_REPLY_MAX_CHARS &&
-		wordCount <= SHORT_REPLY_MAX_WORDS
-	) {
-		return cleaned;
-	}
-
-	return 'All set — check the chat for the details.';
+	if (/what should i do next/i.test(lead)) return lead;
+	return `${lead} What should I do next?`;
 }

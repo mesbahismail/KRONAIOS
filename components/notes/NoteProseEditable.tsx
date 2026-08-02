@@ -17,6 +17,7 @@ import {
 	getExactSelectedBulletList,
 	convertBulletListToParagraphs,
 } from '@/lib/noteTiptap';
+import NoteAiRefineChip from '@/components/notes/NoteAiRefineChip';
 
 export type NoteProseEditableHandle = {
 	applyFormat: (format: NoteTextFormat) => void;
@@ -311,6 +312,7 @@ const NoteProseEditable = React.forwardRef<NoteProseEditableHandle, NoteProseEdi
 				}}
 			>
 				<EditorContent editor={editor} />
+				<NoteAiRefineChip editor={editor} />
 			</Box>
 		);
 	},
