@@ -61,6 +61,79 @@ export function matchWakeCommand(
 	return { matched: false };
 }
 
+export type MicrophoneAccessResult =
+	| { ok: true }
+	| {
+			ok: false;
+			reason: 'denied' | 'unavailable' | 'not-found' | 'insecure';
+			message: string;
+	  };
+
+/**
+ * Request mic access. Must be called directly from a user gesture
+ * (click/tap) — do not delay with setTimeout first or browsers may
+ * block the permission prompt and return NotAllowedError.
+ */
+export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult> {
+	if (typeof window === 'undefined') {
+		return {
+			ok: false,
+			reason: 'unavailable',
+			message: 'Microphone is only available in the browser.',
+		};
+	}
+	if (!window.isSecureContext) {
+		return {
+			ok: false,
+			reason: 'insecure',
+			message: 'Microphone needs HTTPS (or localhost).',
+		};
+	}
+	if (!navigator.mediaDevices?.getUserMedia) {
+		return {
+			ok: false,
+			reason: 'unavailable',
+			message: 'This browser cannot access the microphone.',
+		};
+	}
+
+	try {
+		const stream = await navigator.mediaDevices.getUserMedia({
+			audio: {
+				echoCancellation: true,
+				noiseSuppression: true,
+			},
+		});
+		stream.getTracks().forEach((track) => track.stop());
+		return { ok: true };
+	} catch (err) {
+		const errName =
+			err && typeof err === 'object' && 'name' in err
+				? String((err as { name?: string }).name)
+				: '';
+		if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+			return {
+				ok: false,
+				reason: 'denied',
+				message:
+					'Microphone permission denied. Tap Allow when the browser asks, or set Microphone to Allow in the address-bar lock menu. On Mac also allow your browser under System Settings → Privacy & Security → Microphone.',
+			};
+		}
+		if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+			return {
+				ok: false,
+				reason: 'not-found',
+				message: 'No microphone was found on this device.',
+			};
+		}
+		return {
+			ok: false,
+			reason: 'unavailable',
+			message: 'Could not access the microphone. Try again.',
+		};
+	}
+}
+
 export function getSpeechRecognitionCtor():
 	| (new () => {
 			continuous: boolean;

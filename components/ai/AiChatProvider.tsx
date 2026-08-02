@@ -33,6 +33,7 @@ import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
 	getSpeechRecognitionCtor,
+	requestMicrophoneAccess as requestMicAccess,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 
@@ -439,80 +440,19 @@ function AiChatSidebar() {
 
 	const requestMicrophoneAccess = React.useCallback(async (): Promise<boolean> => {
 		if (typeof window === 'undefined') return false;
-		if (!window.isSecureContext) {
-			setError('Voice needs a secure (HTTPS) connection to use the microphone.');
-			return false;
-		}
-		if (!navigator.mediaDevices?.getUserMedia) {
-			setError('This browser cannot access the microphone.');
-			return false;
-		}
-
-		try {
-			const permissions = navigator.permissions;
-			if (permissions?.query) {
-				const status = await permissions.query({
-					name: 'microphone' as PermissionName,
-				});
-				if (status.state === 'denied') {
-					setError(
-						'Microphone is blocked. Click the lock icon in the address bar → Site settings → allow Microphone, then try again.',
-					);
-					showKronaToast(
-						'Allow the microphone in your browser site settings to use voice commands.',
-						{ duration: 7000 },
-					);
-					return false;
-				}
-				if (status.state === 'prompt') {
-					showKronaToast(
-						'Allow microphone access in the browser prompt to use voice commands.',
-						{ duration: 5000 },
-					);
-				}
-			} else {
-				showKronaToast(
-					'Allow microphone access in the browser prompt to use voice commands.',
-					{ duration: 5000 },
-				);
-			}
-		} catch {
-			showKronaToast(
-				'Allow microphone access in the browser prompt to use voice commands.',
-				{ duration: 5000 },
-			);
-		}
-
-		try {
-			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: {
-					echoCancellation: true,
-					noiseSuppression: true,
-				},
-			});
-			stream.getTracks().forEach((track) => track.stop());
+		const result = await requestMicAccess();
+		if (result.ok) {
 			setError(null);
 			return true;
-		} catch (err) {
-			const name =
-				err && typeof err === 'object' && 'name' in err
-					? String((err as { name?: string }).name)
-					: '';
-			if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-				setError(
-					'Microphone permission denied. Allow mic access when your browser asks, or enable it in site settings.',
-				);
-				showKronaToast(
-					'Your browser will ask to use the microphone — tap Allow to enable voice commands.',
-					{ duration: 7000 },
-				);
-			} else if (name === 'NotFoundError') {
-				setError('No microphone was found on this device.');
-			} else {
-				setError('Could not access the microphone. Try again.');
-			}
-			return false;
 		}
+		if (result.reason === 'denied') {
+			showKronaToast(
+				'Allow microphone access when your browser asks, or enable it in the address-bar lock menu.',
+				{ duration: 7000 },
+			);
+		}
+		setError(result.message);
+		return false;
 	}, []);
 
 	const startListening = React.useCallback(async () => {

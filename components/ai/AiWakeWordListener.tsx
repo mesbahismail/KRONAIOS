@@ -37,6 +37,7 @@ export default function AiWakeWordListener() {
 	const pausedRef = React.useRef(false);
 	const assistantNameRef = React.useRef(assistantName);
 	const cooldownUntilRef = React.useRef(0);
+	const shouldListenRef = React.useRef(false);
 
 	assistantNameRef.current = assistantName;
 
@@ -93,6 +94,8 @@ export default function AiWakeWordListener() {
 		wakeWordEnabled &&
 		!commandListening;
 
+	shouldListenRef.current = shouldListen;
+
 	React.useEffect(() => {
 		pausedRef.current = !shouldListen;
 		if (!shouldListen) {
@@ -105,15 +108,27 @@ export default function AiWakeWordListener() {
 
 		let cancelled = false;
 
+		const scheduleStart = (delayMs: number) => {
+			if (restartTimerRef.current) {
+				window.clearTimeout(restartTimerRef.current);
+			}
+			restartTimerRef.current = window.setTimeout(() => {
+				restartTimerRef.current = null;
+				start();
+			}, delayMs);
+		};
+
 		const start = () => {
-			if (cancelled || pausedRef.current) return;
-			if (Date.now() < cooldownUntilRef.current) {
-				restartTimerRef.current = window.setTimeout(start, 400);
+			if (cancelled || !shouldListenRef.current) return;
+			if (pausedRef.current && Date.now() < cooldownUntilRef.current) {
+				scheduleStart(Math.max(200, cooldownUntilRef.current - Date.now()));
 				return;
 			}
+			pausedRef.current = false;
 			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
 				return;
 			}
+
 			stopWake({ abort: true });
 			const recognition = new Ctor();
 			recognition.continuous = true;
@@ -124,7 +139,7 @@ export default function AiWakeWordListener() {
 					: 'en-US';
 
 			recognition.onresult = (event) => {
-				if (pausedRef.current) return;
+				if (pausedRef.current || !shouldListenRef.current) return;
 				let finalText = '';
 				for (let i = event.resultIndex; i < event.results.length; i += 1) {
 					const result = event.results[i];
@@ -137,7 +152,6 @@ export default function AiWakeWordListener() {
 				const match = matchWakeCommand(finalText, assistantNameRef.current);
 				if (!match.matched) return;
 
-				// Pause only for the cooldown, then resume wake listening.
 				pausedRef.current = true;
 				cooldownUntilRef.current = Date.now() + 2500;
 				stopWake({ abort: true });
@@ -149,37 +163,43 @@ export default function AiWakeWordListener() {
 					showKronaToast(`Listening for ${name}…`, { duration: 3000 });
 				}
 				queueWakeActivation(match.command);
-
-				if (restartTimerRef.current) {
-					window.clearTimeout(restartTimerRef.current);
-				}
-				restartTimerRef.current = window.setTimeout(() => {
-					pausedRef.current = false;
-					if (!cancelled) start();
-				}, Math.max(0, cooldownUntilRef.current - Date.now()));
+				scheduleStart(2500);
 			};
 
 			recognition.onerror = (event) => {
 				const code = event?.error ?? '';
+				recognitionRef.current = null;
+				if (cancelled || !shouldListenRef.current) return;
 				if (code === 'not-allowed' || code === 'service-not-allowed') {
 					pausedRef.current = true;
 					stopWake({ abort: true });
+					showKronaToast(
+						'Wake word needs microphone access. Turn Wake word off/on in Settings → AI.',
+						{ duration: 6000 },
+					);
 					return;
 				}
-				recognitionRef.current = null;
+				// Chrome often ends continuous recognition with no-speech / network —
+				// keep listening.
+				if (code === 'aborted') return;
+				scheduleStart(code === 'no-speech' ? 400 : 800);
 			};
 
 			recognition.onend = () => {
 				recognitionRef.current = null;
-				if (cancelled || pausedRef.current) return;
-				restartTimerRef.current = window.setTimeout(start, 280);
+				if (cancelled || !shouldListenRef.current) return;
+				if (pausedRef.current && Date.now() < cooldownUntilRef.current) {
+					scheduleStart(Math.max(200, cooldownUntilRef.current - Date.now()));
+					return;
+				}
+				scheduleStart(280);
 			};
 
 			recognitionRef.current = recognition;
 			try {
 				recognition.start();
 			} catch {
-				restartTimerRef.current = window.setTimeout(start, 600);
+				scheduleStart(600);
 			}
 		};
 
@@ -188,7 +208,7 @@ export default function AiWakeWordListener() {
 				stopWake({ abort: true });
 				return;
 			}
-			if (!pausedRef.current) start();
+			if (shouldListenRef.current) start();
 		};
 
 		start();

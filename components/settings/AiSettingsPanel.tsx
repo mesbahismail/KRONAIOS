@@ -6,6 +6,8 @@ import KronaSwitch from '@/components/krona/KronaSwitch';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
+	getSpeechRecognitionCtor,
+	requestMicrophoneAccess,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 import {
@@ -13,7 +15,7 @@ import {
 	saveUserAppSettings,
 	type AiAssistantSettings,
 } from '@/lib/userAppSettings';
-import { showKronaError, showKronaSuccess, showKronaToast } from '@/lib/kronaToast';
+import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import { kronaPrimaryButtonSx, kronaSettingsInputSx } from '@/lib/kronaStyles';
 
 type AiSettingsPanelProps = {
@@ -85,98 +87,81 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 
 	const wakeExample = `Hey ${resolveAssistantName(assistantName)}`;
 
-	const requestMicrophoneForWake = React.useCallback(async (): Promise<
-		'granted' | 'denied' | 'unavailable'
-	> => {
-		if (typeof window === 'undefined') return 'unavailable';
-		if (!window.isSecureContext) return 'unavailable';
-		if (!navigator.mediaDevices?.getUserMedia) return 'unavailable';
+	const buildAiPatch = React.useCallback(
+		(overrides?: Partial<AiAssistantSettings>): AiAssistantSettings => ({
+			assistantName: resolveAssistantName(assistantName),
+			preferences: preferences.trim(),
+			tone,
+			voiceEnabled,
+			wakeWordEnabled,
+			hintsEnabled,
+			...overrides,
+		}),
+		[assistantName, preferences, tone, voiceEnabled, wakeWordEnabled, hintsEnabled],
+	);
 
-		// Permissions API can lag after the user flips site settings in the
-		// address-bar lock menu. Only trust an explicit "granted"; always verify
-		// with getUserMedia otherwise (that is what actually triggers the prompt).
-		let alreadyGranted = false;
-		try {
-			const permissions = navigator.permissions;
-			if (permissions?.query) {
-				const status = await permissions.query({
-					name: 'microphone' as PermissionName,
-				});
-				alreadyGranted = status.state === 'granted';
+	const persistAiPatch = React.useCallback(
+		async (patch: AiAssistantSettings): Promise<boolean> => {
+			if (!userId) {
+				showKronaError('Sign in to save AI settings.');
+				return false;
 			}
-		} catch {
-			/* Permissions API unavailable — fall through to getUserMedia */
-		}
-
-		if (alreadyGranted) {
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({
-					audio: {
-						echoCancellation: true,
-						noiseSuppression: true,
-					},
-				});
-				stream.getTracks().forEach((track) => track.stop());
-				return 'granted';
-			} catch {
-				// Site setting says granted but OS or hardware blocked access.
+			const saved = await saveUserAppSettings(userId, { ai: patch }, userEmail);
+			if (!saved) {
+				showKronaError('Could not save AI settings.');
+				return false;
 			}
-		} else {
-			showKronaToast(
-				'Your browser will ask to use the microphone — tap Allow.',
-				{ duration: 7000 },
-			);
-			await new Promise<void>((resolve) => {
-				window.setTimeout(resolve, 150);
-			});
-		}
-
-		try {
-			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: {
-					echoCancellation: true,
-					noiseSuppression: true,
-				},
-			});
-			stream.getTracks().forEach((track) => track.stop());
-			return 'granted';
-		} catch (err) {
-			const errName =
-				err && typeof err === 'object' && 'name' in err
-					? String((err as { name?: string }).name)
-					: '';
-			if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-				return 'denied';
-			}
-			return 'unavailable';
-		}
-	}, []);
+			window.dispatchEvent(new Event('krona:ai-settings-updated'));
+			return true;
+		},
+		[userId, userEmail],
+	);
 
 	const handleWakeWordToggle = React.useCallback(
 		async (next: boolean) => {
 			if (!next) {
 				setWakeWordEnabled(false);
+				const saved = await persistAiPatch(
+					buildAiPatch({ wakeWordEnabled: false }),
+				);
+				if (saved) showKronaSuccess('Wake word off.');
 				return;
 			}
-			if (!voiceEnabled) {
-				setVoiceEnabled(true);
-			}
-			const mic = await requestMicrophoneForWake();
-			if (mic === 'granted') {
-				setWakeWordEnabled(true);
-				showKronaSuccess('Wake word on. Keep this tab open and say the wake phrase anytime.');
-				return;
-			}
-			setWakeWordEnabled(false);
-			if (mic === 'denied') {
+
+			if (!getSpeechRecognitionCtor()) {
 				showKronaError(
-					'Microphone access was denied. In the address bar lock icon, set Microphone to Allow. On Mac also check System Settings → Privacy & Security → Microphone for your browser, then try again.',
+					'Wake word needs Chrome, Edge, or Safari with speech recognition.',
 				);
 				return;
 			}
-			showKronaError('This browser cannot access the microphone for wake word.');
+
+			// getUserMedia must run immediately from this click (no timeouts /
+			// permission-API awaits first) or the browser hides the mic prompt.
+			const mic = await requestMicrophoneAccess();
+			if (!mic.ok) {
+				setWakeWordEnabled(false);
+				showKronaError(mic.message);
+				return;
+			}
+
+			const nextVoice = true;
+			setVoiceEnabled(nextVoice);
+			setWakeWordEnabled(true);
+			const name = resolveAssistantName(assistantName);
+			const saved = await persistAiPatch(
+				buildAiPatch({
+					voiceEnabled: nextVoice,
+					wakeWordEnabled: true,
+					assistantName: name,
+				}),
+			);
+			if (saved) {
+				showKronaSuccess(
+					`Wake word on. Keep this tab open and say “Hey ${name}”.`,
+				);
+			}
 		},
-		[requestMicrophoneForWake, voiceEnabled],
+		[assistantName, buildAiPatch, persistAiPatch],
 	);
 
 	const handleSave = async () => {
@@ -193,49 +178,35 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		try {
 			const intendedWake = voiceEnabled && wakeWordEnabled;
 			let effectiveWake = intendedWake;
-			let micStatus: 'granted' | 'denied' | 'unavailable' | 'skipped' =
-				'skipped';
 
-			// Ask for mic before enabling wake listening, so the browser prompt shows.
+			// Mic prompt must stay tied to this Save click (no prior awaits that
+			// schedule timeouts). Persist path below can await freely afterward.
 			if (intendedWake) {
-				micStatus = await requestMicrophoneForWake();
-				if (micStatus !== 'granted') {
+				const mic = await requestMicrophoneAccess();
+				if (!mic.ok) {
 					effectiveWake = false;
 					setWakeWordEnabled(false);
+					const patch = buildAiPatch({
+						assistantName: name,
+						wakeWordEnabled: false,
+					});
+					const saved = await persistAiPatch(patch);
+					if (saved) showKronaError(mic.message);
+					return;
 				}
 			}
 
-			const patch: AiAssistantSettings = {
+			const patch = buildAiPatch({
 				assistantName: name,
-				preferences: preferences.trim(),
-				tone,
-				voiceEnabled,
 				wakeWordEnabled: effectiveWake,
-				hintsEnabled,
-			};
-			const saved = await saveUserAppSettings(userId, { ai: patch }, userEmail);
-			if (!saved) {
-				showKronaError('Could not save AI settings.');
-				return;
-			}
+			});
+			const saved = await persistAiPatch(patch);
+			if (!saved) return;
 			setAssistantName(name);
-			window.dispatchEvent(new Event('krona:ai-settings-updated'));
 
 			if (effectiveWake) {
 				showKronaSuccess(
 					`Saved. Say “Hey ${name}” anytime to talk to your AI.`,
-				);
-				return;
-			}
-			if (intendedWake && micStatus === 'denied') {
-				showKronaError(
-					'Settings saved without wake word. Click the lock icon in the address bar → allow Microphone, then turn Wake word on again.',
-				);
-				return;
-			}
-			if (intendedWake && micStatus === 'unavailable') {
-				showKronaError(
-					'Settings saved without wake word — this browser cannot use the microphone.',
 				);
 				return;
 			}
