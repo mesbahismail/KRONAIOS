@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Button, Input, Textarea, Typography } from '@mui/joy';
+import { Box, Button, Textarea, Typography } from '@mui/joy';
+import { Mic } from 'lucide-react';
 import KronaSwitch from '@/components/krona/KronaSwitch';
 import { supabase } from '@/lib/supabaseClient';
 import {
@@ -10,6 +11,7 @@ import {
 	primeVoiceFromGesture,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
+import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import {
 	loadUserAppSettings,
 	saveUserAppSettings,
@@ -25,12 +27,16 @@ type AiSettingsPanelProps = {
 	}>;
 };
 
-export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps) {
+export default function AiSettingsPanel({
+	SettingsField,
+}: AiSettingsPanelProps) {
 	const [loaded, setLoaded] = React.useState(false);
 	const [saving, setSaving] = React.useState(false);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [userEmail, setUserEmail] = React.useState<string | null>(null);
-	const [assistantName, setAssistantName] = React.useState(DEFAULT_AI_ASSISTANT_NAME);
+	const [assistantName, setAssistantName] = React.useState(
+		DEFAULT_AI_ASSISTANT_NAME,
+	);
 	const [preferences, setPreferences] = React.useState('');
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
 	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
@@ -85,6 +91,7 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		})();
 	}, []);
 
+	const canUseVoiceCommands = canUseAiVoiceCommands(userEmail);
 	const wakeExample = `Hey ${resolveAssistantName(assistantName)}`;
 
 	const buildAiPatch = React.useCallback(
@@ -97,7 +104,14 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 			hintsEnabled,
 			...overrides,
 		}),
-		[assistantName, preferences, tone, voiceEnabled, wakeWordEnabled, hintsEnabled],
+		[
+			assistantName,
+			preferences,
+			tone,
+			voiceEnabled,
+			wakeWordEnabled,
+			hintsEnabled,
+		],
 	);
 
 	const persistAiPatch = React.useCallback(
@@ -169,27 +183,22 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 			showKronaError('Sign in to save AI settings.');
 			return;
 		}
-		const name = resolveAssistantName(assistantName);
-		if (name.length < 2) {
-			showKronaError('Give your AI a name with at least 2 letters.');
-			return;
-		}
 		setSaving(true);
 		try {
-			const handsFree = voiceEnabled && wakeWordEnabled;
+			const handsFree =
+				canUseVoiceCommands && voiceEnabled && wakeWordEnabled;
 			if (handsFree) {
 				await primeVoiceFromGesture();
 			}
 			const patch = buildAiPatch({
-				assistantName: name,
+				assistantName: resolveAssistantName(assistantName),
 				wakeWordEnabled: handsFree,
 			});
 			const saved = await persistAiPatch(patch);
 			if (!saved) return;
-			setAssistantName(name);
 			if (handsFree) {
 				showKronaSuccess(
-					`Saved. Keep this tab open and say “Hey ${name}” from any page.`,
+					`Saved. Keep this tab open and say “Hey ${resolveAssistantName(assistantName)}” from any page.`,
 				);
 				return;
 			}
@@ -216,8 +225,7 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 				level="body-sm"
 				sx={{ color: 'var(--krona-text-muted)', mb: 2, width: '100%' }}
 			>
-				Name your assistant, set voice controls, and choose how Krona AI helps
-				you.
+				Set voice controls and choose how Krona AI helps you.
 				{hasProAccess === false
 					? ' Upgrade to Pro to use chat and wake-word commands.'
 					: ''}
@@ -231,19 +239,6 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 					width: '100%',
 				}}
 			>
-				<SettingsField label="AI name">
-					<Input
-						value={assistantName}
-						onChange={(e) => setAssistantName(e.target.value)}
-						placeholder={DEFAULT_AI_ASSISTANT_NAME}
-						sx={{
-							...kronaSettingsInputSx,
-							color: 'var(--krona-text)',
-							'& input': { color: 'var(--krona-text)' },
-						}}
-					/>
-				</SettingsField>
-
 				<SettingsField label="Things Krona AI should remember">
 					<Textarea
 						minRows={4}
@@ -334,43 +329,90 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 					/>
 				</Box>
 
-				<Box
-					sx={{
-						p: 2,
-						bgcolor: 'rgba(255,255,255,0.04)',
-						borderRadius: '20px',
-						border: '1px solid rgba(255,255,255,0.1)',
-						display: 'flex',
-						justifyContent: 'space-between',
-						alignItems: 'center',
-						gap: 2,
-						width: '100%',
-					}}
-				>
-					<Box sx={{ flex: 1, minWidth: 0 }}>
-						<Typography
-							level="title-sm"
-							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-						>
-							Voice commands
-						</Typography>
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-						>
-							While this Krona browser tab is open, the mic listens in the
-							background. Say “{wakeExample}” on any page (Projects, Notes, …)
-							to open AI and record your command.
-						</Typography>
-					</Box>
-					<KronaSwitch
-						checked={voiceEnabled && wakeWordEnabled}
-						onChange={(next) => {
-							void handleVoiceToggle(next);
+				{canUseVoiceCommands ? (
+					<Box
+						sx={{
+							p: 2,
+							bgcolor: 'rgba(255,255,255,0.04)',
+							borderRadius: '20px',
+							border: '1px solid rgba(255,255,255,0.1)',
+							display: 'flex',
+							justifyContent: 'space-between',
+							alignItems: 'center',
+							gap: 2,
+							width: '100%',
 						}}
-						aria-label="Voice commands"
-					/>
-				</Box>
+					>
+						<Box sx={{ flex: 1, minWidth: 0 }}>
+							<Typography
+								level="title-sm"
+								sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+							>
+								Voice commands
+							</Typography>
+							<Typography
+								level="body-sm"
+								sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+							>
+								While this Krona browser tab is open, the mic listens in the
+								background. Say “{wakeExample}” on any page (Projects, Notes,
+								…) to open AI and record your command.
+							</Typography>
+						</Box>
+						<KronaSwitch
+							checked={voiceEnabled && wakeWordEnabled}
+							onChange={(next) => {
+								void handleVoiceToggle(next);
+							}}
+							aria-label="Voice commands"
+						/>
+					</Box>
+				) : hasProAccess ? (
+					<Box
+						sx={{
+							p: 2,
+							bgcolor: 'rgba(255,255,255,0.04)',
+							borderRadius: '20px',
+							border: '1px solid rgba(255,255,255,0.1)',
+							display: 'flex',
+							alignItems: 'flex-start',
+							gap: 1.5,
+							width: '100%',
+						}}
+					>
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								flexShrink: 0,
+								width: 36,
+								height: 36,
+								borderRadius: '12px',
+								bgcolor: 'rgba(255,255,255,0.08)',
+								color: 'var(--krona-text)',
+							}}
+						>
+							<Mic size={18} />
+						</Box>
+						<Box sx={{ flex: 1, minWidth: 0 }}>
+							<Typography
+								level="title-sm"
+								sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+							>
+								Voice typing
+							</Typography>
+							<Typography
+								level="body-sm"
+								sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+							>
+								Use the microphone button inside the AI chat to dictate your
+								messages instead of typing. Hands-free wake word commands are
+								rolling out gradually to more accounts.
+							</Typography>
+						</Box>
+					</Box>
+				) : null}
 
 				<Button
 					variant="solid"

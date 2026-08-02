@@ -1,6 +1,18 @@
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
+import type { AiUsageMeter } from '@/lib/ai/pricing';
+import type { KronaThemeMode } from '@/lib/kronaTheme';
+
+export type { AiUsageMeter };
 
 export type AiChatRole = 'user' | 'assistant' | 'system' | 'tool';
+
+/**
+ * Side effects the server asks the client to perform alongside a chat reply
+ * (e.g. a "switch to dark mode" or "take me to Projects" voice command).
+ */
+export type AiClientEffect =
+	| { type: 'theme'; mode: KronaThemeMode | 'toggle' }
+	| { type: 'navigate'; href: string };
 
 export type AiChatMessage = {
 	id: string;
@@ -11,6 +23,8 @@ export type AiChatMessage = {
 	actions?: string[];
 	/** Deep links to view created/updated entities. */
 	views?: AiChatViewLink[];
+	/** Client-side side effects (theme change, navigation) tied to this reply. */
+	effects?: AiClientEffect[];
 };
 
 export type AiChatApiMessage = {
@@ -27,7 +41,11 @@ export type AiChatResponseBody = {
 	reply?: string;
 	actions?: string[];
 	views?: AiChatViewLink[];
+	/** Client-side side effects (theme change, navigation) to apply. */
+	effects?: AiClientEffect[];
 	preferences?: string;
+	/** Krona AI spend meter for the current month, when available. */
+	usage?: AiUsageMeter;
 	error?: string;
 	code?: string;
 };

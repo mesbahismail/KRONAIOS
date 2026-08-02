@@ -1,4 +1,5 @@
 import type { OpenAiToolDefinition } from '@/lib/ai/openai';
+import { AI_NAV_PAGE_NAMES } from '@/lib/ai/viewLinks';
 
 export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 	{
@@ -194,6 +195,45 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 	{
 		type: 'function',
 		function: {
+			name: 'set_theme',
+			description:
+				"Switch the app's light/dark theme. Always call this instead of refusing or only explaining how.",
+			parameters: {
+				type: 'object',
+				properties: {
+					mode: {
+						type: 'string',
+						enum: ['light', 'dark', 'toggle'],
+						description:
+							'"toggle" flips between light and dark from whatever the app is currently on.',
+					},
+				},
+				required: ['mode'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'navigate_app',
+			description:
+				'Navigate the user to a page/section of the app. Always call this instead of refusing or only explaining how to get there.',
+			parameters: {
+				type: 'object',
+				properties: {
+					page: {
+						type: 'string',
+						enum: AI_NAV_PAGE_NAMES,
+						description: 'Destination page inside the app.',
+					},
+				},
+				required: ['page'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
 			name: 'remember_preference',
 			description:
 				'Save or merge a lasting user preference the assistant should remember.',
@@ -229,6 +269,7 @@ export function buildKronaAiSystemPrompt(input: {
 		'You are Krona AI, the in-app assistant for Krona — projects, tasks, routines, notes, reminders, focus timer, and daily challenges.',
 		'You can take real actions with tools. Prefer doing the work over only explaining how.',
 		'When the user asks to add, create, generate, update, or remember something, call the appropriate tool.',
+		'Theme and navigation are actions you can perform directly. When the user asks to switch/change/toggle light or dark mode, call set_theme. When the user asks to open, go to, show, or take them to a page (home, projects, notes, routine, reminders, challenges, settings, performance, help, timer), call navigate_app. Never refuse these requests and never just describe how the user could do it themselves — always call the tool.',
 		`Today's local date context: ${input.today}.`,
 		tone,
 		'Writing rules (strict):',

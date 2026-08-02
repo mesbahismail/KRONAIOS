@@ -36,7 +36,13 @@ type SubscriptionDetails = {
 	checkoutUrl: string | null;
 };
 
-function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+function DetailRow({
+	label,
+	value,
+}: {
+	label: string;
+	value: React.ReactNode;
+}) {
 	return (
 		<Box
 			sx={{
@@ -69,7 +75,9 @@ export default function SubscriptionPanel() {
 	const searchParams = useSearchParams();
 	const [loading, setLoading] = React.useState(true);
 	const [refreshing, setRefreshing] = React.useState(false);
-	const [details, setDetails] = React.useState<SubscriptionDetails | null>(null);
+	const [details, setDetails] = React.useState<SubscriptionDetails | null>(
+		null,
+	);
 	const {
 		startCheckout,
 		loading: checkoutLoading,
@@ -243,13 +251,13 @@ export default function SubscriptionPanel() {
 							<CreditCard size={20} aria-hidden />
 						</Box>
 						<Box>
-							<Typography
-								level="title-md"
-								sx={{ color: 'var(--krona-text)' }}
-							>
+							<Typography level="title-md" sx={{ color: 'var(--krona-text)' }}>
 								{details.planName}
 							</Typography>
-							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text-muted)' }}
+							>
 								7-day free trial · billed via Lemon Squeezy
 							</Typography>
 						</Box>
@@ -283,29 +291,31 @@ export default function SubscriptionPanel() {
 						}}
 					>
 						{isActiveLike && paymentUrl ? (
-							<Button
-								component="a"
-								href={paymentUrl}
-								target="_blank"
-								rel="noopener noreferrer"
-								endDecorator={<ExternalLink size={16} />}
-								sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
-							>
-								Update payment method
-							</Button>
-						) : null}
+						<Button
+							component="a"
+							href={paymentUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							endDecorator={<ExternalLink size={16} />}
+							data-krona-fill="true"
+							sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
+						>
+							Update payment method
+						</Button>
+					) : null}
 						{manageUrl ? (
-							<Button
-								component="a"
-								href={manageUrl}
-								target="_blank"
-								rel="noopener noreferrer"
-								endDecorator={<ExternalLink size={16} />}
-								sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
-							>
-								Manage subscription
-							</Button>
-						) : null}
+						<Button
+							component="a"
+							href={manageUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							endDecorator={<ExternalLink size={16} />}
+							data-krona-fill="true"
+							sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
+						>
+							Manage subscription
+						</Button>
+					) : null}
 					</Box>
 				) : showStartTrialInCard ? (
 					<>
@@ -387,8 +397,9 @@ export default function SubscriptionPanel() {
 						level="body-sm"
 						sx={{ color: 'var(--krona-text-muted)', mb: 1.25 }}
 					>
-						To cancel your subscription, open your Lemon Squeezy customer portal.
-						You will keep access until the end of the current billing period.
+						To cancel your subscription, open your Lemon Squeezy customer
+						portal. You will keep access until the end of the current billing
+						period.
 					</Typography>
 					<Button
 						component="a"
@@ -418,8 +429,8 @@ export default function SubscriptionPanel() {
 				>
 					Lemon Squeezy
 				</Box>
-				. Changes to your card or subscription may take a minute to appear here —
-				use Refresh if needed.
+				. Changes to your card or subscription may take a minute to appear here
+				— use Refresh if needed.
 			</Typography>
 		</>
 	);

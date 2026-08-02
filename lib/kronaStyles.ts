@@ -145,7 +145,9 @@ export const kronaTaskRowMoreMenuButtonSx: SxProps = {
 	...kronaTaskRowActionButtonBaseSx,
 };
 
-export const kronaTaskPriorityStarButtonSx = (prioritized: boolean): SxProps => ({
+export const kronaTaskPriorityStarButtonSx = (
+	prioritized: boolean,
+): SxProps => ({
 	...kronaTaskRowActionButtonBaseSx,
 	...(prioritized
 		? {
@@ -332,11 +334,12 @@ export const kronaWidgetListItemSx: SxProps = {
 const kronaTaskListRowBgBleedX = 12;
 
 /** Timer-selected task — border + fill only (matches dashboard timer task chip). */
-export const kronaTimerSelectedTaskBorder =
-	`1px solid ${kronaAccentColorMix(36)}`;
+export const kronaTimerSelectedTaskBorder = `1px solid ${kronaAccentColorMix(36)}`;
 
-export const kronaTimerSelectedTaskBg =
-	kronaAccentColorMix(12, 'var(--krona-widget-bg)');
+export const kronaTimerSelectedTaskBg = kronaAccentColorMix(
+	12,
+	'var(--krona-widget-bg)',
+);
 
 /** Border + background only — same as the active task chip in the timer widget. */
 export const kronaTimerSelectedTaskAccentSx: SxProps = {
@@ -741,6 +744,16 @@ export const kronaSettingsPanelSx: SxProps = {
 	height: 'auto',
 	minHeight: 0,
 	overflow: 'visible',
+	'& .MuiButton-root': {
+		width: 'fit-content',
+		maxWidth: '100%',
+		alignSelf: 'flex-start',
+	},
+	'& .MuiButton-root[data-krona-fill="true"]': {
+		width: '100%',
+		alignSelf: 'stretch',
+		minWidth: 0,
+	},
 };
 
 export const kronaSettingsInputSx: SxProps = {

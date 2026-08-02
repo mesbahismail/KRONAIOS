@@ -1,0 +1,80 @@
+/**
+ * Krona AI cost tracking. We only call OpenAI's gpt-4o-mini today, so pricing
+ * is kept simple and centralized here; extend PRICING_PER_MODEL if more
+ * models are added.
+ */
+
+/** Hard monthly spend cap per user, in USD, across all Krona AI features. */
+export const AI_MONTHLY_SPEND_CAP_USD = 3;
+
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+
+type ModelPricing = {
+	/** USD per 1,000,000 input (prompt) tokens. */
+	inputPerMillion: number;
+	/** USD per 1,000,000 output (completion) tokens. */
+	outputPerMillion: number;
+};
+
+const PRICING_PER_MODEL: Record<string, ModelPricing> = {
+	'gpt-4o-mini': { inputPerMillion: 0.15, outputPerMillion: 0.6 },
+};
+
+function resolveModelPricing(model: string): ModelPricing {
+	return PRICING_PER_MODEL[model] ?? PRICING_PER_MODEL[DEFAULT_OPENAI_MODEL];
+}
+
+/** Estimate USD cost for a completion given token usage. */
+export function estimateOpenAiCostUsd(input: {
+	model?: string;
+	promptTokens: number;
+	completionTokens: number;
+}): number {
+	const pricing = resolveModelPricing(input.model ?? DEFAULT_OPENAI_MODEL);
+	const promptTokens = Math.max(0, input.promptTokens || 0);
+	const completionTokens = Math.max(0, input.completionTokens || 0);
+
+	const cost =
+		(promptTokens / 1_000_000) * pricing.inputPerMillion +
+		(completionTokens / 1_000_000) * pricing.outputPerMillion;
+
+	return Math.round(cost * 1_000_000) / 1_000_000;
+}
+
+/** UTC month key (e.g. "2026-08") used to bucket AI spend per user. */
+export function aiUsageMonthKey(date: Date = new Date()): string {
+	const year = date.getUTCFullYear();
+	const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+	return `${year}-${month}`;
+}
+
+export type AiUsageMeter = {
+	monthKey: string;
+	spentUsd: number;
+	capUsd: number;
+	remainingUsd: number;
+	percentUsed: number;
+	limitReached: boolean;
+};
+
+/** Build a normalized usage snapshot from a raw spend total. */
+export function buildAiUsageSnapshot(
+	spentUsd: number,
+	options: { capUsd?: number; monthKey?: string } = {},
+): AiUsageMeter {
+	const capUsd = options.capUsd ?? AI_MONTHLY_SPEND_CAP_USD;
+	const monthKey = options.monthKey ?? aiUsageMonthKey();
+	const safeSpent = Math.max(0, spentUsd || 0);
+	const remainingUsd = Math.max(0, Math.round((capUsd - safeSpent) * 1e6) / 1e6);
+	const percentUsed =
+		capUsd > 0 ? Math.min(100, Math.round((safeSpent / capUsd) * 1000) / 10) : 0;
+
+	return {
+		monthKey,
+		spentUsd: Math.round(safeSpent * 1e6) / 1e6,
+		capUsd,
+		remainingUsd,
+		percentUsed,
+		limitReached: safeSpent >= capUsd,
+	};
+}

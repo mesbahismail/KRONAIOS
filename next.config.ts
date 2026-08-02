@@ -23,7 +23,8 @@ const securityHeaders = [
 	},
 	{
 		key: 'Permissions-Policy',
-		value: 'camera=(), microphone=(), geolocation=(), payment=()',
+		value:
+			'camera=(), microphone=(self), autoplay=(self), geolocation=(), payment=()',
 	},
 	{
 		key: 'X-Permitted-Cross-Domain-Policies',

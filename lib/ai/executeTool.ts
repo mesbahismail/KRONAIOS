@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-	routineItemsToInsertRows,
-	type RoutineDbRow,
-} from '@/lib/routineDb';
+import { routineItemsToInsertRows, type RoutineDbRow } from '@/lib/routineDb';
 import type { RoutineItem } from '@/lib/routine';
+import type { AiClientEffect } from '@/lib/ai/types';
 import {
+	resolveAiNavPage,
 	viewNote,
+	viewPage,
 	viewProject,
 	viewReminder,
 	viewRoutine,
@@ -17,7 +17,12 @@ type ToolResult = {
 	ok: boolean;
 	summary: string;
 	data?: unknown;
+	/** Single deep link to the entity this tool created/updated. */
 	view?: AiChatViewLink;
+	/** Multiple deep links, for tools that touch more than one entity. */
+	views?: AiChatViewLink[];
+	/** Client-side side effects (theme change, navigation) to apply. */
+	effects?: AiClientEffect[];
 };
 
 function asString(value: unknown): string {
@@ -181,11 +186,13 @@ async function saveRoutineForDays(
 		if (scheduleError) return { ok: false, summary: scheduleError.message };
 	}
 
+	const routineView = viewRoutine();
 	return {
 		ok: true,
 		summary: `Saved routine "${title || 'My routine'}" for ${days.length} day(s) with ${items.length} activities.`,
 		data: { days, activities: items },
-		view: viewRoutine(),
+		view: routineView,
+		views: [routineView],
 	};
 }
 
@@ -224,9 +231,12 @@ export async function executeKronaAiTool(input: {
 				.select('id, name')
 				.single();
 			if (error || !data) {
-				return { ok: false, summary: error?.message ?? 'Could not create project.' };
+				return {
+					ok: false,
+					summary: error?.message ?? 'Could not create project.',
+				};
 			}
-			const createdTasks: string[] = [];
+			const createdTasks: { id: string; name: string }[] = [];
 			for (const taskName of tasks) {
 				const { data: task, error: taskError } = await db
 					.from('tasks')
@@ -241,17 +251,23 @@ export async function executeKronaAiTool(input: {
 					])
 					.select('id, name')
 					.single();
-				if (!taskError && task) createdTasks.push(task.name);
+				if (!taskError && task) createdTasks.push(task);
 			}
+			const projectView = viewProject(data.id, data.name);
 			return {
 				ok: true,
 				summary: `Created project "${data.name}"${
-					createdTasks.length
-						? ` with ${createdTasks.length} task(s)`
-						: ''
+					createdTasks.length ? ` with ${createdTasks.length} task(s)` : ''
 				}.`,
-				data: { projectId: data.id, tasks: createdTasks },
-				view: viewProject(data.id, data.name),
+				data: {
+					projectId: data.id,
+					tasks: createdTasks.map((t) => t.name),
+				},
+				view: projectView,
+				views: [
+					projectView,
+					...createdTasks.map((t) => viewTask(t.id, data.id, t.name)),
+				],
 			};
 		}
 		case 'create_task': {
@@ -280,15 +296,25 @@ export async function executeKronaAiTool(input: {
 				.select('id, name, project_id')
 				.single();
 			if (error || !data) {
-				return { ok: false, summary: error?.message ?? 'Could not create task.' };
+				return {
+					ok: false,
+					summary: error?.message ?? 'Could not create task.',
+				};
 			}
+			const taskView = viewTask(data.id, data.project_id ?? projectId, data.name);
 			return {
 				ok: true,
 				summary: `Created task "${data.name}"${
 					projectId ? ' in the selected project' : ''
 				}.`,
 				data,
-				view: viewTask(data.id, data.project_id ?? projectId, data.name),
+				view: taskView,
+				views: [
+					taskView,
+					...(data.project_id
+						? [viewProject(data.project_id)]
+						: []),
+				],
 			};
 		}
 		case 'create_note': {
@@ -300,13 +326,18 @@ export async function executeKronaAiTool(input: {
 				.select('id, title')
 				.single();
 			if (error || !data) {
-				return { ok: false, summary: error?.message ?? 'Could not create note.' };
+				return {
+					ok: false,
+					summary: error?.message ?? 'Could not create note.',
+				};
 			}
+			const noteView = viewNote(data.id, data.title);
 			return {
 				ok: true,
 				summary: `Created note "${data.title}".`,
 				data,
-				view: viewNote(data.id, data.title),
+				view: noteView,
+				views: [noteView],
 			};
 		}
 		case 'append_to_note': {
@@ -344,17 +375,21 @@ export async function executeKronaAiTool(input: {
 				.eq('id', note.id)
 				.eq('user_id', userId);
 			if (error) return { ok: false, summary: error.message };
+			const appendedNoteView = viewNote(note.id, note.title);
 			return {
 				ok: true,
 				summary: `Appended content to note "${note.title}".`,
 				data: { noteId: note.id },
-				view: viewNote(note.id, note.title),
+				view: appendedNoteView,
+				views: [appendedNoteView],
 			};
 		}
 		case 'set_routine': {
 			const days = asDayArray(args.days);
 			const title = asString(args.title) || 'My routine';
-			const rawActivities = Array.isArray(args.activities) ? args.activities : [];
+			const rawActivities = Array.isArray(args.activities)
+				? args.activities
+				: [];
 			const items: RoutineItem[] = [];
 			for (const raw of rawActivities) {
 				if (!raw || typeof raw !== 'object') continue;
@@ -379,7 +414,10 @@ export async function executeKronaAiTool(input: {
 			const name = asString(args.name);
 			const dueDate = asString(args.due_date);
 			if (!name || !dueDate) {
-				return { ok: false, summary: 'Reminder name and due_date are required.' };
+				return {
+					ok: false,
+					summary: 'Reminder name and due_date are required.',
+				};
 			}
 			const type = asString(args.type) || 'Personal';
 			const occurrence = asString(args.occurrence) || 'Once';
@@ -403,11 +441,13 @@ export async function executeKronaAiTool(input: {
 					summary: error?.message ?? 'Could not create reminder.',
 				};
 			}
+			const reminderView = viewReminder(data.id, data.name);
 			return {
 				ok: true,
 				summary: `Created reminder "${data.name}" for ${dueDate}.`,
 				data,
-				view: viewReminder(data.id, data.name),
+				view: reminderView,
+				views: [reminderView],
 			};
 		}
 		case 'list_workspace': {
@@ -415,6 +455,8 @@ export async function executeKronaAiTool(input: {
 			const want = (key: string) =>
 				include.length === 0 || include.includes(key);
 			const snapshot: Record<string, unknown> = {};
+			const views: AiChatViewLink[] = [];
+			const MAX_VIEWS_PER_CATEGORY = 5;
 			if (want('projects')) {
 				const { data } = await db
 					.from('projects')
@@ -423,6 +465,9 @@ export async function executeKronaAiTool(input: {
 					.order('updated_at', { ascending: false })
 					.limit(20);
 				snapshot.projects = data ?? [];
+				for (const project of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
+					views.push(viewProject(project.id, project.name));
+				}
 			}
 			if (want('tasks')) {
 				const { data } = await db
@@ -432,6 +477,9 @@ export async function executeKronaAiTool(input: {
 					.order('updated_at', { ascending: false })
 					.limit(30);
 				snapshot.tasks = data ?? [];
+				for (const task of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
+					views.push(viewTask(task.id, task.project_id, task.name));
+				}
 			}
 			if (want('notes')) {
 				const { data } = await db
@@ -441,6 +489,9 @@ export async function executeKronaAiTool(input: {
 					.order('updated_at', { ascending: false })
 					.limit(20);
 				snapshot.notes = data ?? [];
+				for (const note of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
+					views.push(viewNote(note.id, note.title));
+				}
 			}
 			if (want('routine')) {
 				const { data } = await db
@@ -452,6 +503,7 @@ export async function executeKronaAiTool(input: {
 					.order('activity_start_time', { ascending: true })
 					.limit(80);
 				snapshot.routine = (data ?? []) as RoutineDbRow[];
+				if (data?.length) views.push(viewRoutine());
 			}
 			if (want('reminders')) {
 				const { data } = await db
@@ -461,11 +513,48 @@ export async function executeKronaAiTool(input: {
 					.order('due_date', { ascending: true })
 					.limit(20);
 				snapshot.reminders = data ?? [];
+				for (const reminder of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
+					views.push(viewReminder(reminder.id, reminder.name));
+				}
 			}
 			return {
 				ok: true,
 				summary: 'Loaded workspace snapshot.',
 				data: snapshot,
+				views,
+			};
+		}
+		case 'set_theme': {
+			const requested = asString(args.mode).toLowerCase();
+			if (requested !== 'light' && requested !== 'dark' && requested !== 'toggle') {
+				return {
+					ok: false,
+					summary: 'Theme mode must be light, dark, or toggle.',
+				};
+			}
+			return {
+				ok: true,
+				summary:
+					requested === 'toggle'
+						? 'Toggled the theme.'
+						: `Switched to ${requested} mode.`,
+				data: { mode: requested },
+				effects: [{ type: 'theme', mode: requested }],
+			};
+		}
+		case 'navigate_app': {
+			const requested = resolveAiNavPage(asString(args.page));
+			if (!requested) {
+				return { ok: false, summary: 'Unknown page to navigate to.' };
+			}
+			const page = viewPage(requested);
+			return {
+				ok: true,
+				summary: `Opened ${page.title}.`,
+				data: { page: requested, href: page.href },
+				view: page,
+				views: [page],
+				effects: [{ type: 'navigate', href: page.href }],
 			};
 		}
 		case 'remember_preference': {

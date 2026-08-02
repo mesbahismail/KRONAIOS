@@ -404,16 +404,28 @@ body {
 	.krona-note-prose-editable .krona-note-tiptap-surface > * + * {
 		margin-top: 0;
 	}
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface > * + * {
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface
+		> *
+		+ * {
 		margin-top: 0;
 	}
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface {
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface {
 		min-height: 0 !important;
 	}
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface p,
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h1,
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h2,
-	.krona-note-prose-editable.krona-note-prose-compact .krona-note-tiptap-surface h3 {
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface
+		p,
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface
+		h1,
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface
+		h2,
+	.krona-note-prose-editable.krona-note-prose-compact
+		.krona-note-tiptap-surface
+		h3 {
 		min-height: calc(var(--krona-note-editor-font-size) * 1.7);
 	}
 	.krona-note-prose-editable .krona-note-tiptap-surface h1,
@@ -477,10 +489,18 @@ body {
 	.krona-note-prose-editable .krona-note-tiptap-surface s {
 		text-decoration: line-through;
 	}
-	.krona-note-prose-editable .krona-note-tiptap-surface p.is-empty[data-placeholder]::before,
-	.krona-note-prose-editable .krona-note-tiptap-surface h1.is-empty[data-placeholder]::before,
-	.krona-note-prose-editable .krona-note-tiptap-surface h2.is-empty[data-placeholder]::before,
-	.krona-note-prose-editable .krona-note-tiptap-surface h3.is-empty[data-placeholder]::before {
+	.krona-note-prose-editable
+		.krona-note-tiptap-surface
+		p.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable
+		.krona-note-tiptap-surface
+		h1.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable
+		.krona-note-tiptap-surface
+		h2.is-empty[data-placeholder]::before,
+	.krona-note-prose-editable
+		.krona-note-tiptap-surface
+		h3.is-empty[data-placeholder]::before {
 		content: attr(data-placeholder);
 		color: var(--krona-text-muted);
 		float: left;
@@ -558,7 +578,8 @@ body {
 		color: var(--krona-note-title-placeholder-color) !important;
 		opacity: 1 !important;
 	}
-	.krona-note-title[class*='MuiInput-root'] input:not(:placeholder-shown)::placeholder {
+	.krona-note-title[class*='MuiInput-root']
+		input:not(:placeholder-shown)::placeholder {
 		opacity: 0 !important;
 	}
 	.krona-note-inline[class*='MuiInput-root'] {
@@ -697,17 +718,24 @@ body {
 		stroke: currentColor;
 	}
 
-	[class*='MuiMenuItem-root']:not([aria-disabled='true']):not(.krona-menu-item-delete):hover,
+	[class*='MuiMenuItem-root']:not([aria-disabled='true']):not(
+			.krona-menu-item-delete
+		):hover,
 	[class*='MuiOption-root']:not([aria-disabled='true']):hover {
 		background: var(--krona-secondary-bg) !important;
 	}
 
-	[class*='MuiMenuItem-root'].krona-menu-item-delete:not([aria-disabled='true']):hover {
+	[class*='MuiMenuItem-root'].krona-menu-item-delete:not(
+			[aria-disabled='true']
+		):hover {
 		background: rgba(248, 113, 113, 0.12) !important;
 		color: #ef4444 !important;
 	}
 
-	[class*='MuiMenuItem-root'].krona-menu-item-delete:not([aria-disabled='true']):hover svg {
+	[class*='MuiMenuItem-root'].krona-menu-item-delete:not(
+			[aria-disabled='true']
+		):hover
+		svg {
 		color: #ef4444 !important;
 	}
 

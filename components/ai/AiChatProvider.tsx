@@ -9,11 +9,16 @@ import {
 	Typography,
 	CircularProgress,
 } from '@mui/joy';
-import { ArrowUpRight, BotMessageSquare, ExternalLink, Mic, MicOff, Send, Settings2, X } from 'lucide-react';
+import { ArrowUpRight, BotMessageSquare, Mic, MicOff, Send, Settings2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
-import type { AiChatMessage, AiChatResponseBody } from '@/lib/ai/types';
+import AiChatEntityRow from '@/components/ai/AiChatEntityRow';
+import type { AiChatMessage, AiChatResponseBody, AiClientEffect, AiUsageMeter } from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
+import {
+	applyKronaTheme,
+	toggleKronaTheme,
+} from '@/lib/kronaTheme';
 import {
 	loadPersonalProfile,
 	loadUserAppSettings,
@@ -32,10 +37,15 @@ import { showKronaToast } from '@/lib/kronaToast';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
+	LAUREN_TTS_FAILED_EVENT,
 	getSpeechRecognitionCtor,
 	requestMicrophoneAccess as requestMicAccess,
 	resolveAssistantName,
+	speakAssistantReply,
+	stopAssistantSpeech,
+	unlockAssistantAudio,
 } from '@/lib/ai/voiceWake';
+import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
@@ -193,9 +203,18 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	const queueWakeActivation = React.useCallback((command: string) => {
-		wakePendingRef.current = { command };
-		setOpen(true);
-		setWakeTick((n) => n + 1);
+		// Wake / hands-free voice commands are allowlisted only — everyone
+		// else stays text-only even if the wake listener somehow fires.
+		void (async () => {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (!canUseAiVoiceCommands(user?.email)) return;
+			unlockAssistantAudio();
+			wakePendingRef.current = { command };
+			setOpen(true);
+			setWakeTick((n) => n + 1);
+		})();
 	}, []);
 
 	const takeWakePending = React.useCallback((): WakePending | null => {
@@ -299,6 +318,7 @@ function AiChatSidebar() {
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
 	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
 	const [voiceSupported, setVoiceSupported] = React.useState(true);
+	const [usage, setUsage] = React.useState<AiUsageMeter | null>(null);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [userEmail, setUserEmail] = React.useState<string | null>(null);
 	const [firstName, setFirstName] = React.useState('');
@@ -307,11 +327,97 @@ function AiChatSidebar() {
 	const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
 	const voiceBaseRef = React.useRef('');
 	const voiceFinalRef = React.useRef('');
+	const voiceInterimRef = React.useRef('');
 	const sendAfterVoiceRef = React.useRef(false);
+	/** Dictation-only (Pro) vs full voice commands (allowlisted admin). */
+	const dictationOnlyRef = React.useRef(false);
+	/** When true, the next assistant reply is spoken aloud (mic / wake turn). */
+	const speakNextReplyRef = React.useRef(false);
+	/** Keep a hands-free conversation open after “Hey Krona”. */
+	const voiceSessionUntilRef = React.useRef(0);
+	const voiceSessionTimerRef = React.useRef<number | null>(null);
+	const silenceTimerRef = React.useRef<number | null>(null);
+	const capturingRef = React.useRef(false);
 	const sendMessageRef = React.useRef<(raw?: string) => Promise<void>>(
 		async () => undefined,
 	);
-	const startListeningRef = React.useRef<() => Promise<void>>(async () => undefined);
+	const startListeningRef = React.useRef<() => Promise<void>>(
+		async () => undefined,
+	);
+	/** True while Lauren's spoken reply is playing. */
+	const speakingRef = React.useRef(false);
+	/** Grace window (ms timestamp) before a mic activation is allowed to interrupt Lauren. */
+	const interruptArmAtRef = React.useRef(0);
+
+	const VOICE_SILENCE_MS = 2000;
+	const VOICE_SESSION_MS = 3 * 60 * 1000;
+	const voiceCommandsAllowed = canUseAiVoiceCommands(userEmail);
+	dictationOnlyRef.current = !voiceCommandsAllowed;
+
+	const clearSilenceTimer = React.useCallback(() => {
+		if (silenceTimerRef.current) {
+			window.clearTimeout(silenceTimerRef.current);
+			silenceTimerRef.current = null;
+		}
+	}, []);
+
+	const clearVoiceSessionTimer = React.useCallback(() => {
+		if (voiceSessionTimerRef.current) {
+			window.clearTimeout(voiceSessionTimerRef.current);
+			voiceSessionTimerRef.current = null;
+		}
+	}, []);
+
+	const isVoiceSessionActive = React.useCallback(() => {
+		return Date.now() < voiceSessionUntilRef.current;
+	}, []);
+
+	const endVoiceSession = React.useCallback(() => {
+		voiceSessionUntilRef.current = 0;
+		clearVoiceSessionTimer();
+		clearSilenceTimer();
+		capturingRef.current = false;
+	}, [clearSilenceTimer, clearVoiceSessionTimer]);
+
+	const beginVoiceSession = React.useCallback(() => {
+		voiceSessionUntilRef.current = Date.now() + VOICE_SESSION_MS;
+		clearVoiceSessionTimer();
+		voiceSessionTimerRef.current = window.setTimeout(() => {
+			voiceSessionTimerRef.current = null;
+			voiceSessionUntilRef.current = 0;
+			capturingRef.current = false;
+			clearSilenceTimer();
+			const recognition = recognitionRef.current;
+			recognitionRef.current = null;
+			try {
+				recognition?.abort();
+			} catch {
+				/* ignore */
+			}
+			setListening(false);
+			setCommandListening(false);
+			showKronaToast('Voice conversation ended.', { duration: 2500 });
+		}, VOICE_SESSION_MS);
+		setCommandListening(true);
+	}, [VOICE_SESSION_MS, clearSilenceTimer, clearVoiceSessionTimer, setCommandListening]);
+
+	React.useEffect(() => {
+		if (open) return;
+		void stopAssistantSpeech({ settle: false });
+		speakingRef.current = false;
+		speakNextReplyRef.current = false;
+		sendAfterVoiceRef.current = false;
+		endVoiceSession();
+		const recognition = recognitionRef.current;
+		recognitionRef.current = null;
+		try {
+			recognition?.abort();
+		} catch {
+			/* ignore */
+		}
+		setListening(false);
+		setCommandListening(false);
+	}, [open, setCommandListening, endVoiceSession]);
 
 	React.useEffect(() => {
 		const supported = Boolean(getSpeechRecognitionCtor());
@@ -337,6 +443,17 @@ function AiChatSidebar() {
 		}
 		void refreshAccess();
 		void (async () => {
+			try {
+				const usageRes = await fetch('/api/ai/usage');
+				if (usageRes.ok) {
+					const usageJson = (await usageRes.json()) as {
+						usage?: AiUsageMeter;
+					};
+					if (usageJson.usage) setUsage(usageJson.usage);
+				}
+			} catch {
+				/* ignore */
+			}
 			const {
 				data: { user },
 			} = await supabase.auth.getUser();
@@ -357,10 +474,15 @@ function AiChatSidebar() {
 			setPreferences(ai.preferences ?? '');
 			setTone(ai.tone === 'detailed' ? 'detailed' : 'concise');
 			setAssistantName(resolveAssistantName(ai.assistantName));
-			// Voice commands are on by default.
-			const enabled = ai.voiceEnabled !== false;
+			// Voice commands (spoken replies / wake) default on for allowlisted admin only.
+			const enabled = canUseAiVoiceCommands(user.email)
+				? ai.voiceEnabled !== false
+				: false;
 			setVoiceEnabled(enabled);
-			if (ai.voiceEnabled === undefined) {
+			if (
+				canUseAiVoiceCommands(user.email) &&
+				ai.voiceEnabled === undefined
+			) {
 				void saveUserAppSettings(
 					user.id,
 					{ ai: { ...ai, voiceEnabled: true } },
@@ -375,10 +497,29 @@ function AiChatSidebar() {
 		listRef.current.scrollTop = listRef.current.scrollHeight;
 	}, [messages, sending, open]);
 
+	React.useEffect(() => {
+		const onLaurenFail = (event: Event) => {
+			const reason =
+				(event as CustomEvent<{ reason?: string }>).detail?.reason ?? '';
+			const msg =
+				reason === 'http-503'
+					? 'Lauren voice is not configured on the server.'
+					: reason.includes('quota') ||
+						  reason.includes('credit') ||
+						  reason.includes('limit')
+						? 'Lauren voice hit ElevenLabs quota — check your plan usage.'
+						: 'Lauren voice failed — using browser voice for now.';
+			showKronaToast(msg, { duration: 6000 });
+		};
+		window.addEventListener(LAUREN_TTS_FAILED_EVENT, onLaurenFail);
+		return () =>
+			window.removeEventListener(LAUREN_TTS_FAILED_EVENT, onLaurenFail);
+	}, []);
+
 	const openView = React.useCallback(
 		(view: AiChatViewLink) => {
-			if (view.projectId) {
-				try {
+			try {
+				if (view.projectId) {
 					sessionStorage.setItem(
 						'krona:projects-focus',
 						JSON.stringify({
@@ -386,9 +527,21 @@ function AiChatSidebar() {
 							taskId: view.taskId ?? null,
 						}),
 					);
-				} catch {
-					/* ignore */
 				}
+				if (view.reminderId) {
+					sessionStorage.setItem(
+						'krona:reminders-focus',
+						JSON.stringify({ reminderId: view.reminderId }),
+					);
+				}
+				if (view.challengeId) {
+					sessionStorage.setItem(
+						'krona:challenges-focus',
+						JSON.stringify({ challengeId: view.challengeId }),
+					);
+				}
+			} catch {
+				/* ignore */
 			}
 			router.push(view.href);
 		},
@@ -423,7 +576,9 @@ function AiChatSidebar() {
 	);
 
 	const stopListening = React.useCallback(
-		(opts?: { abort?: boolean }) => {
+		(opts?: { abort?: boolean; releaseWake?: boolean }) => {
+			clearSilenceTimer();
+			capturingRef.current = false;
 			const recognition = recognitionRef.current;
 			recognitionRef.current = null;
 			try {
@@ -433,9 +588,11 @@ function AiChatSidebar() {
 				/* ignore */
 			}
 			setListening(false);
-			setCommandListening(false);
+			const releaseWake =
+				opts?.releaseWake === true || !isVoiceSessionActive();
+			if (releaseWake) setCommandListening(false);
 		},
-		[setCommandListening],
+		[clearSilenceTimer, isVoiceSessionActive, setCommandListening],
 	);
 
 	const requestMicrophoneAccess = React.useCallback(async (): Promise<boolean> => {
@@ -455,119 +612,287 @@ function AiChatSidebar() {
 		return false;
 	}, []);
 
+	const commitVoiceUtterance = React.useCallback(() => {
+		clearSilenceTimer();
+		const spoken = voiceFinalRef.current.trim();
+		const full = [voiceBaseRef.current, spoken].filter(Boolean).join(' ').trim();
+		const dictationOnly = dictationOnlyRef.current;
+
+		if (!spoken) {
+			// Still in conversation — keep listening for the next thing they say.
+			if (
+				!dictationOnly &&
+				isVoiceSessionActive() &&
+				capturingRef.current
+			) {
+				return;
+			}
+			capturingRef.current = false;
+			setListening(false);
+			if (dictationOnly || !isVoiceSessionActive()) {
+				setCommandListening(false);
+			}
+			return;
+		}
+
+		// Pro dictation: fill the composer only — user sends manually.
+		if (dictationOnly) {
+			sendAfterVoiceRef.current = false;
+			capturingRef.current = false;
+			const recognition = recognitionRef.current;
+			recognitionRef.current = null;
+			try {
+				recognition?.stop();
+			} catch {
+				/* ignore */
+			}
+			setListening(false);
+			setCommandListening(false);
+			setInput(full);
+			return;
+		}
+
+		sendAfterVoiceRef.current = true;
+		capturingRef.current = false;
+		const recognition = recognitionRef.current;
+		recognitionRef.current = null;
+		try {
+			recognition?.stop();
+		} catch {
+			/* ignore */
+		}
+		setListening(false);
+		setInput(full);
+		sendAfterVoiceRef.current = false;
+		speakNextReplyRef.current = true;
+		void sendMessageRef.current(full);
+	}, [clearSilenceTimer, isVoiceSessionActive, setCommandListening]);
+
+	const armSilenceCommit = React.useCallback(() => {
+		clearSilenceTimer();
+		silenceTimerRef.current = window.setTimeout(() => {
+			silenceTimerRef.current = null;
+			commitVoiceUtterance();
+		}, VOICE_SILENCE_MS);
+	}, [VOICE_SILENCE_MS, clearSilenceTimer, commitVoiceUtterance]);
+
 	const startListening = React.useCallback(async () => {
-		if (!voiceEnabled) {
+		// Give Lauren a short grace window before a mic activation can cut her off.
+		if (speakingRef.current && Date.now() < interruptArmAtRef.current) {
+			return;
+		}
+
+		const dictationOnly = dictationOnlyRef.current;
+		if (!dictationOnly && !voiceEnabled) {
 			setError('Turn on voice commands in Settings → AI Configuration.');
 			return;
 		}
 		const SpeechRecognitionCtor = getSpeechRecognitionCtor();
 		if (!SpeechRecognitionCtor) {
 			setVoiceSupported(false);
-			setError('Voice commands need Chrome, Edge, or Safari.');
+			setError(
+				dictationOnly
+					? 'Voice typing needs Chrome, Edge, or Safari.'
+					: 'Voice commands need Chrome, Edge, or Safari.',
+			);
 			return;
 		}
 
-		stopListening({ abort: true });
+		// Never listen over Lauren — echo was cutting her off mid-sentence.
+		// A manual mic tap past the arm delay above interrupts her here.
+		void stopAssistantSpeech({ settle: false });
+		speakingRef.current = false;
+		unlockAssistantAudio();
+		clearSilenceTimer();
+		// Soft-stop previous capture without ending a hands-free session.
+		const prev = recognitionRef.current;
+		recognitionRef.current = null;
+		try {
+			prev?.abort();
+		} catch {
+			/* ignore */
+		}
+		setListening(false);
 		setError(null);
 
-		// Pause background “Hey Krona” listening BEFORE asking for the mic.
-		// If wake still holds SpeechRecognition, Chrome often returns NotAllowedError
-		// and it looks like permission was denied even when mic is allowed.
-		setCommandListening(true);
+		if (!dictationOnly) setCommandListening(true);
 		await new Promise<void>((resolve) => {
 			window.setTimeout(resolve, 220);
 		});
 
 		const allowed = await requestMicrophoneAccess();
 		if (!allowed) {
-			setCommandListening(false);
+			if (dictationOnly || !isVoiceSessionActive()) {
+				setCommandListening(false);
+			}
 			return;
 		}
 
-		voiceBaseRef.current = input.trim();
+		// Fresh turn — don't prepend leftover draft text into the spoken command.
+		voiceBaseRef.current = '';
 		voiceFinalRef.current = '';
-		sendAfterVoiceRef.current = true;
+		voiceInterimRef.current = '';
+		setInput('');
+		sendAfterVoiceRef.current = false;
+		capturingRef.current = true;
+		interruptArmAtRef.current = 0;
 
-		const recognition = new SpeechRecognitionCtor();
-		recognition.continuous = false;
-		recognition.interimResults = true;
-		recognition.lang =
-			typeof navigator !== 'undefined' && navigator.language
-				? navigator.language
-				: 'en-US';
+		const startRecognition = () => {
+			if (!capturingRef.current) return;
+			const recognition = new SpeechRecognitionCtor();
+			recognition.continuous = true;
+			recognition.interimResults = true;
+			recognition.lang =
+				typeof navigator !== 'undefined' &&
+				navigator.language?.toLowerCase().startsWith('en')
+					? navigator.language
+					: 'en-US';
 
-		recognition.onresult = (event) => {
-			let finalChunk = '';
-			let interim = '';
-			for (let i = event.resultIndex; i < event.results.length; i += 1) {
-				const result = event.results[i];
-				const text = result?.[0]?.transcript?.trim() ?? '';
-				if (!text) continue;
-				if (result.isFinal) finalChunk = `${finalChunk} ${text}`.trim();
-				else interim = text;
+			recognition.onresult = (event) => {
+				if (!capturingRef.current) return;
+				// Lauren is talking — ignore mic input from her own audio.
+				if (speakingRef.current) return;
+				let finalChunk = '';
+				let interim = '';
+				for (let i = event.resultIndex; i < event.results.length; i += 1) {
+					const result = event.results[i];
+					const text = result?.[0]?.transcript?.trim() ?? '';
+					if (!text) continue;
+					if (result.isFinal) finalChunk = `${finalChunk} ${text}`.trim();
+					else interim = text;
+				}
+				if (finalChunk) {
+					voiceFinalRef.current =
+						`${voiceFinalRef.current} ${finalChunk}`.trim();
+				}
+				voiceInterimRef.current = interim;
+				const composed = [
+					voiceBaseRef.current,
+					voiceFinalRef.current,
+					interim,
+				]
+					.filter(Boolean)
+					.join(' ')
+					.trim();
+				setInput(composed);
+				if (finalChunk || interim) armSilenceCommit();
+			};
+
+			recognition.onerror = (event) => {
+				const code = event?.error ?? '';
+				if (code === 'not-allowed' || code === 'service-not-allowed') {
+					setError(
+						'Microphone is blocked for this site. Click the lock icon in the address bar → Microphone → Allow, then reload.',
+					);
+					showKronaToast(
+						'Mic blocked in browser site settings — set Microphone to Allow, then reload.',
+						{ duration: 8000 },
+					);
+					capturingRef.current = false;
+					clearSilenceTimer();
+					setListening(false);
+					if (!isVoiceSessionActive()) setCommandListening(false);
+					recognitionRef.current = null;
+					return;
+				}
+				if (code === 'aborted') return;
+				if (capturingRef.current && isVoiceSessionActive()) {
+					recognitionRef.current = null;
+					window.setTimeout(() => {
+						if (capturingRef.current) startRecognition();
+					}, 280);
+					return;
+				}
+				if (code && code !== 'no-speech') {
+					setError('Could not capture voice. Try again.');
+				}
+				recognitionRef.current = null;
+				setListening(false);
+				if (!isVoiceSessionActive()) setCommandListening(false);
+			};
+
+			recognition.onend = () => {
+				if (recognitionRef.current === recognition) {
+					recognitionRef.current = null;
+				}
+				if (capturingRef.current && !sendAfterVoiceRef.current) {
+					window.setTimeout(() => {
+						if (capturingRef.current && !recognitionRef.current) {
+							startRecognition();
+						}
+					}, 180);
+					return;
+				}
+				setListening(false);
+			};
+
+			recognitionRef.current = recognition;
+			try {
+				recognition.start();
+				setListening(true);
+			} catch {
+				recognitionRef.current = null;
+				if (capturingRef.current) {
+					window.setTimeout(() => {
+						if (capturingRef.current) startRecognition();
+					}, 400);
+				}
 			}
-			if (finalChunk) {
-				voiceFinalRef.current = `${voiceFinalRef.current} ${finalChunk}`.trim();
-			}
-			const composed = [voiceBaseRef.current, voiceFinalRef.current, interim]
-				.filter(Boolean)
-				.join(' ')
-				.trim();
-			setInput(composed);
 		};
 
-		recognition.onerror = (event) => {
-			const code = event?.error ?? '';
-			if (code === 'not-allowed' || code === 'service-not-allowed') {
-				setError(
-					'Microphone is blocked for this site. Click the lock icon in the address bar → Microphone → Allow, then reload.',
-				);
-				showKronaToast(
-					'Mic blocked in browser site settings — set Microphone to Allow, then reload.',
-					{ duration: 8000 },
-				);
-			} else if (code && code !== 'aborted' && code !== 'no-speech') {
-				setError('Could not capture voice. Try again.');
-			}
-			sendAfterVoiceRef.current =
-				code === 'no-speech' ? false : sendAfterVoiceRef.current;
-			setListening(false);
-			setCommandListening(false);
-			recognitionRef.current = null;
-		};
-
-		recognition.onend = () => {
-			recognitionRef.current = null;
-			setListening(false);
-			setCommandListening(false);
-			const spoken = voiceFinalRef.current.trim();
-			const full = [voiceBaseRef.current, spoken].filter(Boolean).join(' ').trim();
-			if (spoken) setInput(full);
-			if (sendAfterVoiceRef.current && full) {
-				sendAfterVoiceRef.current = false;
-				void sendMessageRef.current(full);
-			}
-		};
-
-		recognitionRef.current = recognition;
-		try {
-			recognition.start();
-			setListening(true);
-		} catch {
-			setError('Could not start voice capture. Try again.');
-			setListening(false);
-			setCommandListening(false);
-			recognitionRef.current = null;
-		}
+		startRecognition();
 	}, [
-		input,
+		armSilenceCommit,
+		clearSilenceTimer,
+		isVoiceSessionActive,
 		requestMicrophoneAccess,
 		setCommandListening,
-		stopListening,
 		voiceEnabled,
 	]);
 
 	startListeningRef.current = startListening;
+
+	const resumeAfterSpeech = React.useCallback(() => {
+		speakingRef.current = false;
+		if (!open) {
+			setCommandListening(false);
+			return;
+		}
+		// Dictation-only users never enter hands-free voice chat.
+		if (dictationOnlyRef.current) {
+			setCommandListening(false);
+			return;
+		}
+		// User already interrupted / mic is live.
+		if (capturingRef.current) return;
+		if (isVoiceSessionActive()) {
+			beginVoiceSession(); // refresh the 3-minute window
+			window.setTimeout(() => {
+				if (!open || !isVoiceSessionActive()) return;
+				if (capturingRef.current) return;
+				// A newer Lauren reply started — don't steal the mic yet.
+				if (speakingRef.current) return;
+				void startListeningRef.current();
+			}, 350);
+			return;
+		}
+		setCommandListening(false);
+	}, [beginVoiceSession, isVoiceSessionActive, open, setCommandListening]);
+
+	const applyClientEffects = React.useCallback(
+		(effects?: AiClientEffect[]) => {
+			if (!effects?.length) return;
+			for (const effect of effects) {
+				if (effect.type === 'theme') {
+					if (effect.mode === 'toggle') toggleKronaTheme();
+					else applyKronaTheme(effect.mode);
+				} else if (effect.type === 'navigate' && effect.href) {
+					router.push(effect.href);
+				}
+			}
+		},
+		[router],
+	);
 
 	const sendMessage = React.useCallback(
 		async (raw?: string) => {
@@ -577,10 +902,28 @@ function AiChatSidebar() {
 				router.push('/subscribe?feature=ai');
 				return;
 			}
+			if (usage?.limitReached) {
+				setError(
+					'Your monthly AI allowance is empty. It resets at the start of next month.',
+				);
+				return;
+			}
+			// Speak Lauren only for allowlisted voice-command turns.
+			const shouldSpeakReply =
+				voiceCommandsAllowed &&
+				voiceEnabled &&
+				(speakNextReplyRef.current || isVoiceSessionActive());
+			speakNextReplyRef.current = false;
+			void stopAssistantSpeech({ settle: false });
+			speakingRef.current = false;
+			unlockAssistantAudio();
 			setError(null);
 			setInput('');
 			sendAfterVoiceRef.current = false;
-			stopListening({ abort: true });
+			stopListening({
+				abort: true,
+				releaseWake: !isVoiceSessionActive(),
+			});
 			const userMessage = newMessage('user', text);
 			const history = [...messages, userMessage];
 			setMessages(history);
@@ -600,7 +943,24 @@ function AiChatSidebar() {
 				const json = (await res.json()) as AiChatResponseBody & {
 					code?: string;
 				};
+				if (json.usage) setUsage(json.usage);
 				if (!res.ok) {
+					if (json.code === 'ai_spend_cap') {
+						setUsage(
+							json.usage ?? {
+								monthKey: '',
+								spentUsd: 3,
+								capUsd: 3,
+								remainingUsd: 0,
+								percentUsed: 100,
+								limitReached: true,
+							},
+						);
+						throw new Error(
+							json.error ||
+								'Your monthly AI allowance is empty. It resets next month.',
+						);
+					}
 					if (res.status === 403 || json.code === 'premium_required') {
 						void refreshAccess();
 						router.push('/subscribe?feature=ai');
@@ -617,14 +977,10 @@ function AiChatSidebar() {
 						);
 					}
 				}
+				const reply = json.reply || 'Done.';
 				setMessages((prev) => [
 					...prev,
-					newMessage(
-						'assistant',
-						json.reply || 'Done.',
-						json.actions,
-						json.views,
-					),
+					newMessage('assistant', reply, json.actions, json.views),
 				]);
 				if (json.actions?.length || json.views?.length) {
 					notifyTasksUpdated();
@@ -633,15 +989,46 @@ function AiChatSidebar() {
 					notifyRoutinesUpdated();
 					notifyChallengesUpdated();
 				}
+				applyClientEffects(json.effects);
+				if (shouldSpeakReply) {
+					if (isVoiceSessionActive()) setCommandListening(true);
+					speakingRef.current = true;
+					interruptArmAtRef.current = Date.now() + 600;
+					const watchMs = Math.min(45000, 10000 + reply.length * 70);
+					const speakWatch = window.setTimeout(() => {
+						if (!speakingRef.current) return;
+						console.warn('[krona-ai] speech watchdog — forcing mic resume');
+						void stopAssistantSpeech({ settle: false });
+						resumeAfterSpeech();
+					}, watchMs);
+					void speakAssistantReply(reply).finally(() => {
+						window.clearTimeout(speakWatch);
+						resumeAfterSpeech();
+					});
+				} else {
+					resumeAfterSpeech();
+				}
 			} catch (err) {
+				const failReply =
+					'I could not complete that request. Please try again.';
 				setError(err instanceof Error ? err.message : 'Something went wrong.');
-				setMessages((prev) => [
-					...prev,
-					newMessage(
-						'assistant',
-						'I could not complete that request. Please try again.',
-					),
-				]);
+				setMessages((prev) => [...prev, newMessage('assistant', failReply)]);
+				if (shouldSpeakReply) {
+					if (isVoiceSessionActive()) setCommandListening(true);
+					speakingRef.current = true;
+					interruptArmAtRef.current = Date.now() + 600;
+					const speakWatch = window.setTimeout(() => {
+						if (!speakingRef.current) return;
+						void stopAssistantSpeech({ settle: false });
+						resumeAfterSpeech();
+					}, 20000);
+					void speakAssistantReply(failReply).finally(() => {
+						window.clearTimeout(speakWatch);
+						resumeAfterSpeech();
+					});
+				} else {
+					resumeAfterSpeech();
+				}
 			} finally {
 				setSending(false);
 			}
@@ -658,7 +1045,13 @@ function AiChatSidebar() {
 			userEmail,
 			tone,
 			voiceEnabled,
+			voiceCommandsAllowed,
 			refreshAccess,
+			setCommandListening,
+			isVoiceSessionActive,
+			resumeAfterSpeech,
+			applyClientEffects,
+			usage,
 		],
 	);
 
@@ -666,25 +1059,37 @@ function AiChatSidebar() {
 
 	React.useEffect(() => {
 		if (!open || wakeTick < 1) return;
+		if (!voiceCommandsAllowed) return;
 		const pending = takeWakePending();
 		if (!pending) return;
-		// Ensure mic path is allowed for this wake session.
 		setVoiceEnabled(true);
+		beginVoiceSession();
 		const timer = window.setTimeout(() => {
 			const command = pending.command.trim();
 			if (command) {
+				speakNextReplyRef.current = true;
 				void sendMessageRef.current(command);
 			} else {
 				void startListeningRef.current();
 			}
-		}, 500);
+		}, 450);
 		return () => window.clearTimeout(timer);
-	}, [open, takeWakePending, wakeTick]);
+	}, [open, takeWakePending, wakeTick, beginVoiceSession, voiceCommandsAllowed]);
 
 	if (!open) return null;
 
 	const locked = hasAccess === false;
+	const usageExhausted = Boolean(usage?.limitReached);
 	const displayName = resolveAssistantName(assistantName);
+	const micDisabled =
+		sending || (voiceCommandsAllowed && !voiceEnabled);
+	const micLabel = voiceCommandsAllowed
+		? listening
+			? 'Stop voice command'
+			: 'Voice command'
+		: listening
+			? 'Stop voice typing'
+			: 'Voice typing';
 
 	return (
 		<Box
@@ -744,6 +1149,60 @@ function AiChatSidebar() {
 					>
 						PRO
 					</Typography>
+					{usage ? (
+						<Box
+							sx={{
+								display: 'flex',
+								alignItems: 'center',
+								gap: 0.75,
+								minWidth: 0,
+								ml: 0.25,
+							}}
+							title={
+								usage.limitReached
+									? 'Monthly AI allowance empty — resets next month'
+									: `$${usage.remainingUsd.toFixed(2)} of $${usage.capUsd.toFixed(0)} left this month`
+							}
+						>
+							<Box
+								sx={{
+									width: 44,
+									height: 4,
+									borderRadius: 999,
+									bgcolor: 'var(--krona-secondary-bg)',
+									overflow: 'hidden',
+									flexShrink: 0,
+								}}
+							>
+								<Box
+									sx={{
+										width: `${usage.limitReached ? 0 : 100 - usage.percentUsed}%`,
+										height: '100%',
+										borderRadius: 999,
+										background: usage.limitReached
+											? 'rgba(248, 113, 113, 0.85)'
+											: 'var(--krona-accent-gradient)',
+										transition: 'width 0.35s ease',
+									}}
+								/>
+							</Box>
+							<Typography
+								level="body-xs"
+								sx={{
+									color: usage.limitReached
+										? 'rgba(248, 113, 113, 0.95)'
+										: 'var(--krona-text-muted)',
+									fontWeight: 600,
+									fontSize: 11,
+									whiteSpace: 'nowrap',
+								}}
+							>
+								{usage.limitReached
+									? 'Empty'
+									: `${Math.round(100 - usage.percentUsed)}% left`}
+							</Typography>
+						</Box>
+					) : null}
 				</Box>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 					<IconButton
@@ -804,16 +1263,18 @@ function AiChatSidebar() {
 						>
 							Detailed
 						</Button>
-						<Button
-							size="sm"
-							variant={voiceEnabled ? 'solid' : 'plain'}
-							disabled={!voiceSupported}
-							onClick={() =>
-								void persistAiSettings({ voiceEnabled: !voiceEnabled })
-							}
-						>
-							Voice {voiceEnabled ? 'on' : 'off'}
-						</Button>
+						{voiceCommandsAllowed ? (
+							<Button
+								size="sm"
+								variant={voiceEnabled ? 'solid' : 'plain'}
+								disabled={!voiceSupported}
+								onClick={() =>
+									void persistAiSettings({ voiceEnabled: !voiceEnabled })
+								}
+							>
+								Voice {voiceEnabled ? 'on' : 'off'}
+							</Button>
+						) : null}
 						<Button
 							size="sm"
 							variant="soft"
@@ -1055,32 +1516,16 @@ function AiChatSidebar() {
 										sx={{
 											mt: 1,
 											display: 'flex',
-											flexWrap: 'wrap',
+											flexDirection: 'column',
 											gap: 0.75,
 										}}
 									>
 										{message.views.map((view) => (
-											<Button
+											<AiChatEntityRow
 												key={`${view.kind}-${view.href}`}
-												size="sm"
-												variant="soft"
-												onClick={() => openView(view)}
-												startDecorator={<ExternalLink size={12} />}
-												sx={{
-													fontSize: 12,
-													fontWeight: 600,
-													color: 'var(--krona-text)',
-													bgcolor: 'rgba(255,255,255,0.06)',
-													border: '1px solid var(--krona-surface-border)',
-													'&:hover': {
-														bgcolor: 'rgba(255,255,255,0.1)',
-													},
-												}}
-											>
-												{view.label.startsWith('View ')
-													? view.label
-													: `View ${view.label}`}
-											</Button>
+												view={view}
+												onNavigate={openView}
+											/>
 										))}
 									</Box>
 								) : null}
@@ -1176,8 +1621,8 @@ function AiChatSidebar() {
 							{voiceSupported ? (
 								<IconButton
 									size="sm"
-									aria-label={listening ? 'Stop voice' : 'Voice command'}
-									disabled={sending || !voiceEnabled}
+									aria-label={micLabel}
+									disabled={micDisabled}
 									onClick={() => {
 										if (listening) {
 											sendAfterVoiceRef.current = false;
@@ -1189,7 +1634,7 @@ function AiChatSidebar() {
 									sx={{
 										...kronaSecondaryIconButtonSx,
 										color: listening ? '#f87171' : undefined,
-										opacity: voiceEnabled ? 1 : 0.45,
+										opacity: micDisabled ? 0.45 : 1,
 									}}
 								>
 									{listening ? <MicOff size={16} /> : <Mic size={16} />}
@@ -1198,7 +1643,7 @@ function AiChatSidebar() {
 							<IconButton
 								size="sm"
 								aria-label="Send"
-								disabled={sending || !input.trim()}
+								disabled={sending || !input.trim() || usageExhausted}
 								onClick={() => void sendMessage()}
 								sx={kronaSecondaryIconButtonSx}
 							>

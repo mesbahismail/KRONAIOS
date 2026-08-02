@@ -28,6 +28,12 @@ export function isOpenAiConfigured(): boolean {
 	return Boolean(process.env.OPENAI_API_KEY?.trim());
 }
 
+export type OpenAiUsage = {
+	promptTokens: number;
+	completionTokens: number;
+	totalTokens: number;
+};
+
 export async function createOpenAiChatCompletion(input: {
 	messages: OpenAiChatMessage[];
 	tools?: OpenAiToolDefinition[];
@@ -38,11 +44,16 @@ export async function createOpenAiChatCompletion(input: {
 		content: string | null;
 		tool_calls?: OpenAiToolCall[];
 	};
+	usage: OpenAiUsage;
+	model: string;
 }> {
 	const apiKey = process.env.OPENAI_API_KEY?.trim();
 	if (!apiKey) {
 		throw new Error('OPENAI_API_KEY is not configured');
 	}
+
+	const requestedModel =
+		input.model ?? process.env.OPENAI_MODEL?.trim() ?? 'gpt-4o-mini';
 
 	const res = await fetch(OPENAI_URL, {
 		method: 'POST',
@@ -51,7 +62,7 @@ export async function createOpenAiChatCompletion(input: {
 			'Content-Type': 'application/json',
 		},
 		body: JSON.stringify({
-			model: input.model ?? process.env.OPENAI_MODEL?.trim() ?? 'gpt-4o-mini',
+			model: requestedModel,
 			messages: input.messages,
 			tools: input.tools,
 			tool_choice: input.tools?.length ? 'auto' : undefined,
@@ -65,6 +76,7 @@ export async function createOpenAiChatCompletion(input: {
 	}
 
 	const json = (await res.json()) as {
+		model?: string;
 		choices?: Array<{
 			message?: {
 				role: 'assistant';
@@ -72,11 +84,23 @@ export async function createOpenAiChatCompletion(input: {
 				tool_calls?: OpenAiToolCall[];
 			};
 		}>;
+		usage?: {
+			prompt_tokens?: number;
+			completion_tokens?: number;
+			total_tokens?: number;
+		};
 	};
 
 	const message = json.choices?.[0]?.message;
 	if (!message) {
 		throw new Error('OpenAI returned an empty response');
 	}
-	return { message };
+
+	const usage: OpenAiUsage = {
+		promptTokens: json.usage?.prompt_tokens ?? 0,
+		completionTokens: json.usage?.completion_tokens ?? 0,
+		totalTokens: json.usage?.total_tokens ?? 0,
+	};
+
+	return { message, usage, model: json.model ?? requestedModel };
 }

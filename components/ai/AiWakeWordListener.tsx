@@ -7,6 +7,7 @@ import {
 	matchWakeCommand,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
+import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import { showKronaToast } from '@/lib/kronaToast';
 import { loadUserAppSettings } from '@/lib/userAppSettings';
 import { supabase } from '@/lib/supabaseClient';
@@ -18,13 +19,15 @@ type RecognitionLike = {
 	start: () => void;
 	stop: () => void;
 	abort: () => void;
-	onresult: ((event: {
-		resultIndex: number;
-		results: ArrayLike<{
-			isFinal: boolean;
-			0?: { transcript: string };
-		}>;
-	}) => void) | null;
+	onresult:
+		| ((event: {
+				resultIndex: number;
+				results: ArrayLike<{
+					isFinal: boolean;
+					0?: { transcript: string };
+				}>;
+		  }) => void)
+		| null;
 	onerror: ((event?: { error?: string }) => void) | null;
 	onend: (() => void) | null;
 };
@@ -44,6 +47,7 @@ export default function AiWakeWordListener() {
 	} = useAiChat();
 
 	const [handsFreeOn, setHandsFreeOn] = React.useState(false);
+	const [voiceAccessAllowed, setVoiceAccessAllowed] = React.useState(false);
 	const [settingsReady, setSettingsReady] = React.useState(false);
 	const [tabVisible, setTabVisible] = React.useState(true);
 	const [listeningActive, setListeningActive] = React.useState(false);
@@ -66,15 +70,15 @@ export default function AiWakeWordListener() {
 			} = await supabase.auth.getUser();
 			if (!user) {
 				setHandsFreeOn(false);
+				setVoiceAccessAllowed(false);
 				setSettingsReady(true);
 				return;
 			}
+			setVoiceAccessAllowed(canUseAiVoiceCommands(user.email));
 			const settings = await loadUserAppSettings(user.id);
 			const ai = settings.ai ?? {};
 			setAssistantName(resolveAssistantName(ai.assistantName));
-			setHandsFreeOn(
-				ai.voiceEnabled !== false && Boolean(ai.wakeWordEnabled),
-			);
+			setHandsFreeOn(ai.voiceEnabled !== false && Boolean(ai.wakeWordEnabled));
 		} catch {
 			/* ignore */
 		} finally {
@@ -104,6 +108,7 @@ export default function AiWakeWordListener() {
 	const shouldListen =
 		settingsReady &&
 		hasAccess === true &&
+		voiceAccessAllowed &&
 		handsFreeOn &&
 		tabVisible &&
 		!commandListening;
@@ -131,10 +136,9 @@ export default function AiWakeWordListener() {
 
 		const Ctor = getSpeechRecognitionCtor();
 		if (!Ctor) {
-			showKronaToast(
-				'Voice wake needs Chrome or Edge (speech recognition).',
-				{ duration: 5000 },
-			);
+			showKronaToast('Voice wake needs Chrome or Edge (speech recognition).', {
+				duration: 5000,
+			});
 			return;
 		}
 
@@ -284,7 +288,7 @@ export default function AiWakeWordListener() {
 	}, [shouldListen, queueWakeActivation]);
 
 	// Tiny status pill so users can see wake listening is actually on.
-	if (!handsFreeOn || hasAccess !== true) return null;
+	if (!voiceAccessAllowed || !handsFreeOn || hasAccess !== true) return null;
 
 	return (
 		<div

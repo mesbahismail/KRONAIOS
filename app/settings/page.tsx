@@ -66,7 +66,14 @@ import {
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import AiSettingsPanel from '@/components/settings/AiSettingsPanel';
 import SettingsAccountMoreMenu from '@/components/settings/SettingsAccountMoreMenu';
-import { BotMessageSquare, CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
+import {
+	BotMessageSquare,
+	CreditCard,
+	User,
+	X,
+	Bell,
+	Clock3,
+} from 'lucide-react';
 
 // Rename the MUI theme constant to avoid conflict
 const joyTheme = extendTheme({

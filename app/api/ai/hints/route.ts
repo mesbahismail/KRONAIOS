@@ -5,11 +5,13 @@ import {
 	type AiHint,
 	type AiHintsWorkspaceSnapshot,
 } from '@/lib/ai/hints';
-import { isOpenAiConfigured, createOpenAiChatCompletion } from '@/lib/ai/openai';
 import {
-	fetchUserAccessContextForUser,
-	userHasAppAccess,
-} from '@/lib/access';
+	isOpenAiConfigured,
+	createOpenAiChatCompletion,
+} from '@/lib/ai/openai';
+import { estimateOpenAiCostUsd } from '@/lib/ai/pricing';
+import { getAiUsageForUser, recordAiSpendForUser } from '@/lib/ai/usage';
+import { fetchUserAccessContextForUser, userHasAppAccess } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
 import { localDateKey, localDayStart } from '@/lib/localDate';
 import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
@@ -21,13 +23,20 @@ type HintsBody = {
 	seenIds?: unknown;
 };
 
+/**
+ * Polish a candidate hint via OpenAI. Only called when the user can still
+ * spend (admin, or under their monthly cap) — otherwise the raw hint is
+ * returned untouched and no cost is recorded.
+ */
 async function maybePolishHint(
 	hint: AiHint,
 	preferences: string,
+	canSpend: boolean,
+	userId: string,
 ): Promise<AiHint> {
-	if (!isOpenAiConfigured()) return hint;
+	if (!isOpenAiConfigured() || !canSpend) return hint;
 	try {
-		const { message } = await createOpenAiChatCompletion({
+		const { message, usage, model } = await createOpenAiChatCompletion({
 			messages: [
 				{
 					role: 'system',
@@ -45,6 +54,16 @@ async function maybePolishHint(
 				},
 			],
 		});
+
+		const costUsd = estimateOpenAiCostUsd({
+			model,
+			promptTokens: usage.promptTokens,
+			completionTokens: usage.completionTokens,
+		});
+		if (costUsd > 0) {
+			void recordAiSpendForUser(userId, costUsd).catch(() => undefined);
+		}
+
 		const raw = (message.content ?? '').trim();
 		const jsonMatch = raw.match(/\{[\s\S]*\}/);
 		if (!jsonMatch) return hint;
@@ -76,9 +95,8 @@ export async function POST(request: Request) {
 	}
 
 	const access = await fetchUserAccessContextForUser(supabase, user);
-	const allowed =
-		userIsAdmin({ email: access.email, role: access.role }) ||
-		userHasAppAccess(access);
+	const isAdmin = userIsAdmin({ email: access.email, role: access.role });
+	const allowed = isAdmin || userHasAppAccess(access);
 	if (!allowed) {
 		return NextResponse.json(
 			{ error: 'Pro required', code: 'premium_required' },
@@ -86,10 +104,13 @@ export async function POST(request: Request) {
 		);
 	}
 
-	const rate = checkRateLimit(`ai-hints:${user.id}:${clientIpFromRequest(request)}`, {
-		limit: 40,
-		windowMs: 60 * 60 * 1000,
-	});
+	const rate = checkRateLimit(
+		`ai-hints:${user.id}:${clientIpFromRequest(request)}`,
+		{
+			limit: 40,
+			windowMs: 60 * 60 * 1000,
+		},
+	);
 	if (!rate.allowed) {
 		return NextResponse.json({ hint: null }, { status: 200 });
 	}
@@ -98,7 +119,9 @@ export async function POST(request: Request) {
 	try {
 		const body = (await request.json()) as HintsBody;
 		if (Array.isArray(body.seenIds)) {
-			seenIds = body.seenIds.filter((id): id is string => typeof id === 'string');
+			seenIds = body.seenIds.filter(
+				(id): id is string => typeof id === 'string',
+			);
 		}
 	} catch {
 		/* empty body ok */
@@ -147,9 +170,7 @@ export async function POST(request: Request) {
 			.maybeSingle(),
 		supabase
 			.from('daily_challenges')
-			.select(
-				'id, title, status, challenge_type, target_value, progress_value',
-			)
+			.select('id, title, status, challenge_type, target_value, progress_value')
 			.eq('user_id', user.id)
 			.eq('challenge_date', localDate)
 			.neq('status', 'archived')
@@ -216,6 +237,15 @@ export async function POST(request: Request) {
 		return NextResponse.json({ hint: null });
 	}
 
-	const hint = await maybePolishHint(picked, settings.ai?.preferences ?? '');
+	// Admins always get polish; everyone else only while under their cap.
+	const usage = isAdmin ? null : await getAiUsageForUser(user.id);
+	const canSpend = isAdmin || !usage?.limitReached;
+
+	const hint = await maybePolishHint(
+		picked,
+		settings.ai?.preferences ?? '',
+		canSpend,
+		user.id,
+	);
 	return NextResponse.json({ hint });
 }

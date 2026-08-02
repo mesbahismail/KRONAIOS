@@ -2,43 +2,31 @@
 
 import * as React from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { useColorScheme } from '@mui/joy/styles';
 import KronaSwitch from '@/components/krona/KronaSwitch';
+import {
+	applyKronaTheme,
+	getKronaTheme,
+	KRONA_THEME_CHANGE_EVENT,
+	type KronaThemeChangeDetail,
+} from '@/lib/kronaTheme';
 
 export default function ThemeToggle() {
-	const { setMode } = useColorScheme();
 	const [dark, setDark] = React.useState(true);
 
 	React.useEffect(() => {
-		const root = document.documentElement;
-		try {
-			const saved = localStorage.getItem('krona-theme');
-			if (saved === 'light') {
-				root.classList.remove('dark');
-				setDark(false);
-				return;
-			}
-			if (saved === 'dark') {
-				root.classList.add('dark');
-				setDark(true);
-				return;
-			}
-		} catch {
-			/* ignore */
-		}
-		setDark(root.classList.contains('dark'));
+		setDark(getKronaTheme() === 'dark');
+
+		const onThemeChange = (event: Event) => {
+			const detail = (event as CustomEvent<KronaThemeChangeDetail>).detail;
+			setDark((detail?.theme ?? getKronaTheme()) === 'dark');
+		};
+		window.addEventListener(KRONA_THEME_CHANGE_EVENT, onThemeChange);
+		return () =>
+			window.removeEventListener(KRONA_THEME_CHANGE_EVENT, onThemeChange);
 	}, []);
 
 	const toggle = (next: boolean) => {
-		const root = document.documentElement;
-		root.classList.toggle('dark', next);
-		setDark(next);
-		setMode(next ? 'dark' : 'light');
-		try {
-			localStorage.setItem('krona-theme', next ? 'dark' : 'light');
-		} catch {
-			/* ignore */
-		}
+		applyKronaTheme(next ? 'dark' : 'light');
 	};
 
 	return (

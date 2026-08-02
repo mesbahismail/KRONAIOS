@@ -23,7 +23,18 @@ import {
 	Sheet,
 	Typography,
 } from '@mui/joy';
-import { Check, Clock, Edit, ListChecks, Lock, Plus, Trash2, Trophy, X, ArrowUpRight } from 'lucide-react';
+import {
+	Check,
+	Clock,
+	Edit,
+	ListChecks,
+	Lock,
+	Plus,
+	Trash2,
+	Trophy,
+	X,
+	ArrowUpRight,
+} from 'lucide-react';
 import dayjs from 'dayjs';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaSwitch from '@/components/krona/KronaSwitch';
@@ -106,7 +117,11 @@ async function withChallengeSaveTimeout<T>(
 		promise,
 		new Promise<T>((_, reject) => {
 			setTimeout(() => {
-				reject(new Error(`${actionLabel} timed out. Check your connection and try again.`));
+				reject(
+					new Error(
+						`${actionLabel} timed out. Check your connection and try again.`,
+					),
+				);
 			}, CHALLENGE_SAVE_TIMEOUT_MS);
 		}),
 	]);
@@ -136,7 +151,9 @@ const goalTypeOptions: { value: ChallengeType; label: string }[] = [
 ];
 
 function taskOptionLabel(task: TaskOption): string {
-	const base = task.projectName ? `${task.projectName} · ${task.name}` : task.name;
+	const base = task.projectName
+		? `${task.projectName} · ${task.name}`
+		: task.name;
 	return task.isDone ? `${base} (done)` : base;
 }
 
@@ -188,13 +205,25 @@ export default function ChallengesApp() {
 	const [rewardModalOpen, setRewardModalOpen] = React.useState(false);
 	const [deleteGoalPending, setDeleteGoalPending] =
 		React.useState<DailyChallenge | null>(null);
-	const [rewardGiftKey, setRewardGiftKey] = React.useState(CHALLENGE_GIFTS[0]?.key ?? 'coffee');
+	const [rewardGiftKey, setRewardGiftKey] = React.useState(
+		CHALLENGE_GIFTS[0]?.key ?? 'coffee',
+	);
 	const [customRewardName, setCustomRewardName] = React.useState('');
-	const [rewardPickerTab, setRewardPickerTab] = React.useState<'preset' | 'custom'>('preset');
-	const [rewardFormError, setRewardFormError] = React.useState<string | null>(null);
+	const [rewardPickerTab, setRewardPickerTab] = React.useState<
+		'preset' | 'custom'
+	>('preset');
+	const [rewardFormError, setRewardFormError] = React.useState<string | null>(
+		null,
+	);
 	const [savingReward, setSavingReward] = React.useState(false);
 	const prevGoalsWonRef = React.useRef<boolean | null>(null);
-	const [editingChallenge, setEditingChallenge] = React.useState<DailyChallenge | null>(null);
+	const [highlightChallengeId, setHighlightChallengeId] = React.useState<
+		string | null
+	>(null);
+	const challengesFocusAppliedRef = React.useRef(false);
+	const challengeHighlightTimeoutRef = React.useRef<number | null>(null);
+	const [editingChallenge, setEditingChallenge] =
+		React.useState<DailyChallenge | null>(null);
 	const [form, setForm] = React.useState(emptyForm);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
@@ -230,7 +259,9 @@ export default function ChallengesApp() {
 				name: row.name,
 				projectId: row.project_id ?? null,
 				projectName:
-					row.projects && typeof row.projects === 'object' && 'name' in row.projects
+					row.projects &&
+					typeof row.projects === 'object' &&
+					'name' in row.projects
 						? String((row.projects as { name: string }).name)
 						: null,
 				isDone: row.status === 'done',
@@ -257,7 +288,8 @@ export default function ChallengesApp() {
 			void loadTasksForPicker();
 		};
 		window.addEventListener('krona:tasks-updated', onTasksUpdated);
-		return () => window.removeEventListener('krona:tasks-updated', onTasksUpdated);
+		return () =>
+			window.removeEventListener('krona:tasks-updated', onTasksUpdated);
 	}, [loadTasksForPicker]);
 
 	React.useEffect(() => {
@@ -290,7 +322,56 @@ export default function ChallengesApp() {
 	const hasRewardSelected = Boolean(rewardDisplay);
 	const goalsWon = allTodayGoalsCompleted(challenges, todayKey);
 	const goalTypeLabel =
-		goalTypeOptions.find((o) => o.value === form.challenge_type)?.label ?? 'Select goal type';
+		goalTypeOptions.find((o) => o.value === form.challenge_type)?.label ??
+		'Select goal type';
+
+	// Consume a `krona:challenges-focus` deep link from the AI chat (or
+	// elsewhere) at most once per mount — read it, clear it immediately, and
+	// never retry so a missing/stale id can't cause an infinite loop.
+	React.useEffect(() => {
+		if (loading || challengesFocusAppliedRef.current) return;
+
+		let pending: { challengeId?: string } | null = null;
+		try {
+			const raw = sessionStorage.getItem('krona:challenges-focus');
+			if (raw) {
+				sessionStorage.removeItem('krona:challenges-focus');
+				pending = JSON.parse(raw) as { challengeId?: string };
+			}
+		} catch {
+			/* ignore */
+		}
+
+		challengesFocusAppliedRef.current = true;
+		const challengeId = pending?.challengeId;
+		if (!challengeId) return;
+
+		const match = todayChallenges.find((c) => c.id === challengeId);
+		if (!match) return;
+
+		if (challengeHighlightTimeoutRef.current !== null) {
+			window.clearTimeout(challengeHighlightTimeoutRef.current);
+		}
+		setHighlightChallengeId(challengeId);
+		challengeHighlightTimeoutRef.current = window.setTimeout(() => {
+			setHighlightChallengeId(null);
+			challengeHighlightTimeoutRef.current = null;
+		}, 4000);
+		window.requestAnimationFrame(() => {
+			document
+				.getElementById(`challenge-${challengeId}`)
+				?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		});
+	}, [loading, todayChallenges]);
+
+	React.useEffect(
+		() => () => {
+			if (challengeHighlightTimeoutRef.current !== null) {
+				window.clearTimeout(challengeHighlightTimeoutRef.current);
+			}
+		},
+		[],
+	);
 
 	const openRewardModal = React.useCallback(() => {
 		setRewardFormError(null);
@@ -299,14 +380,19 @@ export default function ChallengesApp() {
 			setCustomRewardName(customRewardNameFromKey(persistedRewardKey) ?? '');
 		} else {
 			setRewardPickerTab('preset');
-			setRewardGiftKey(persistedRewardKey ?? CHALLENGE_GIFTS[0]?.key ?? 'coffee');
+			setRewardGiftKey(
+				persistedRewardKey ?? CHALLENGE_GIFTS[0]?.key ?? 'coffee',
+			);
 			setCustomRewardName('');
 		}
 		setRewardModalOpen(true);
 	}, [persistedRewardKey]);
 
 	React.useEffect(() => {
-		if ((hasTodayGoals && !hasRewardSelected) || (goalsWon && !hasRewardSelected)) {
+		if (
+			(hasTodayGoals && !hasRewardSelected) ||
+			(goalsWon && !hasRewardSelected)
+		) {
 			openRewardModal();
 		}
 	}, [hasTodayGoals, hasRewardSelected, goalsWon, openRewardModal]);
@@ -324,9 +410,12 @@ export default function ChallengesApp() {
 					duration: 6000,
 				});
 			} else {
-				showKronaSuccess('All goals completed! Pick your reward to celebrate.', {
-					duration: 6000,
-				});
+				showKronaSuccess(
+					'All goals completed! Pick your reward to celebrate.',
+					{
+						duration: 6000,
+					},
+				);
 			}
 		}
 		prevGoalsWonRef.current = goalsWon;
@@ -355,8 +444,7 @@ export default function ChallengesApp() {
 		setSaving(true);
 		setFormError(null);
 		try {
-			const savedTaskIds =
-				form.challenge_type === 'tasks' ? form.task_ids : [];
+			const savedTaskIds = form.challenge_type === 'tasks' ? form.task_ids : [];
 
 			const basePayload = {
 				challenge_type: form.challenge_type,
@@ -365,7 +453,8 @@ export default function ChallengesApp() {
 						? form.task_ids.length
 						: form.target_value,
 				task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
-				repeat_daily: form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
+				repeat_daily:
+					form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
 			};
 
 			const result = isEditing
@@ -547,14 +636,22 @@ export default function ChallengesApp() {
 		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
 		const progressPct = challengeProgressPercent(challenge);
 
+		const highlighted = challenge.id === highlightChallengeId;
 		return (
 			<Sheet
 				key={challenge.id}
+				id={`challenge-${challenge.id}`}
 				sx={{
 					...kronaWidgetCardSx,
 					position: 'relative',
 					p: 2,
 					height: 'auto',
+					...(highlighted
+						? {
+								borderColor: 'rgba(96, 97, 243, 0.6)',
+								boxShadow: '0 0 0 2px rgba(96, 97, 243, 0.35)',
+							}
+						: null),
 				}}
 			>
 				<Box
@@ -589,7 +686,10 @@ export default function ChallengesApp() {
 									},
 								}}
 							/>
-							<Menu placement="bottom-end" sx={{ ...kronaMenuSx, zIndex: 1500 }}>
+							<Menu
+								placement="bottom-end"
+								sx={{ ...kronaMenuSx, zIndex: 1500 }}
+							>
 								<MenuItem onClick={() => openEdit(challenge)}>
 									<Edit size={16} style={{ marginRight: 8 }} />
 									Edit
@@ -606,7 +706,9 @@ export default function ChallengesApp() {
 					)}
 				</Box>
 
-				<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, pr: 4 }}>
+				<Box
+					sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, pr: 4 }}
+				>
 					<Box
 						sx={{
 							width: 40,
@@ -622,7 +724,10 @@ export default function ChallengesApp() {
 						<GoalIcon size={20} color="var(--krona-text)" aria-hidden />
 					</Box>
 					<Box sx={{ flex: 1, minWidth: 0 }}>
-						<Typography level="title-sm" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
+						<Typography
+							level="title-sm"
+							sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+						>
 							{challengeGoalTitle(challenge)}
 						</Typography>
 						<Typography
@@ -649,12 +754,19 @@ export default function ChallengesApp() {
 								mb: 0.5,
 							}}
 						>
-							<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text-muted)' }}
+							>
 								{challengeProgressLabel(challenge)}
 							</Typography>
 							<Typography
 								level="body-xs"
-								sx={{ color: 'var(--krona-text)', fontWeight: 700, flexShrink: 0 }}
+								sx={{
+									color: 'var(--krona-text)',
+									fontWeight: 700,
+									flexShrink: 0,
+								}}
 							>
 								{progressPct}%
 							</Typography>
@@ -676,7 +788,8 @@ export default function ChallengesApp() {
 					</Box>
 				) : null}
 
-				{challenge.challenge_type === 'tasks' && challenge.task_ids.length > 0 ? (
+				{challenge.challenge_type === 'tasks' &&
+				challenge.task_ids.length > 0 ? (
 					<Box
 						sx={{
 							mt: 1.25,
@@ -777,12 +890,7 @@ export default function ChallengesApp() {
 							}
 
 							return (
-								<Box
-									key={taskId}
-									component={NextLink}
-									href={href}
-									sx={rowSx}
-								>
+								<Box key={taskId} component={NextLink} href={href} sx={rowSx}>
 									{rowBody}
 								</Box>
 							);
@@ -823,7 +931,9 @@ export default function ChallengesApp() {
 	const searchTaskMatches = React.useMemo(() => {
 		const query = taskPickerSearch.trim();
 		if (!query) return [];
-		return tasks.filter((task) => !task.isDone && taskMatchesQuery(task, query));
+		return tasks.filter(
+			(task) => !task.isDone && taskMatchesQuery(task, query),
+		);
 	}, [tasks, taskPickerSearch]);
 
 	const toggleTaskInForm = React.useCallback((taskId: string) => {
@@ -851,7 +961,8 @@ export default function ChallengesApp() {
 					height: 18,
 					flexShrink: 0,
 					borderRadius: '4px',
-					border: '1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
+					border:
+						'1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
 					background: checked ? 'var(--krona-accent-gradient)' : 'transparent',
 					display: 'flex',
 					alignItems: 'center',
@@ -924,14 +1035,22 @@ export default function ChallengesApp() {
 				) : hasRewardSelected ? (
 					<Typography
 						level="body-sm"
-						sx={{ color: 'var(--krona-text-muted)', mb: 4, textAlign: 'center' }}
+						sx={{
+							color: 'var(--krona-text-muted)',
+							mb: 4,
+							textAlign: 'center',
+						}}
 					>
 						Complete all of today&apos;s goals to unlock this reward.
 					</Typography>
 				) : (
 					<Typography
 						level="body-sm"
-						sx={{ color: 'var(--krona-text-muted)', mb: 4, textAlign: 'center' }}
+						sx={{
+							color: 'var(--krona-text-muted)',
+							mb: 4,
+							textAlign: 'center',
+						}}
 					>
 						Pick what you earn when you finish every goal today.
 					</Typography>
@@ -1126,99 +1245,114 @@ export default function ChallengesApp() {
 					</Box>
 				</Box>
 			) : (
-			<Box
-				sx={{
-					flex: 1,
-					minHeight: 0,
-					overflowY: { xs: 'auto', lg: 'hidden' },
-					overflowX: 'hidden',
-				}}
-			>
-			<Box
-				sx={{
-					display: 'grid',
-					gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 40%) minmax(0, 1fr)' },
-					gap: { xs: 3, lg: 4 },
-					alignItems: { xs: 'start', lg: 'stretch' },
-					height: { xs: 'auto', lg: '100%' },
-					minHeight: 0,
-				}}
-			>
 				<Box
 					sx={{
-						minWidth: 0,
-						alignSelf: 'start',
-						height: { xs: 'auto', lg: '100%' },
+						flex: 1,
 						minHeight: 0,
-						overflowY: { xs: 'visible', lg: 'auto' },
+						overflowY: { xs: 'auto', lg: 'hidden' },
 						overflowX: 'hidden',
-						pb: 0,
 					}}
 				>
-					<Box sx={{ mb: 2 }}>
-						<Typography level="title-lg" sx={{ color: 'var(--krona-text)' }}>
-							{DAILY_CHALLENGE_TITLE}
-						</Typography>
-						<Typography
-							level="body-sm"
+					<Box
+						sx={{
+							display: 'grid',
+							gridTemplateColumns: {
+								xs: '1fr',
+								lg: 'minmax(0, 40%) minmax(0, 1fr)',
+							},
+							gap: { xs: 3, lg: 4 },
+							alignItems: { xs: 'start', lg: 'stretch' },
+							height: { xs: 'auto', lg: '100%' },
+							minHeight: 0,
+						}}
+					>
+						<Box
 							sx={{
-								color: 'var(--krona-text-muted)',
-								mt: 1,
-								lineHeight: 1.65,
-								maxWidth: 480,
+								minWidth: 0,
+								alignSelf: 'start',
+								height: { xs: 'auto', lg: '100%' },
+								minHeight: 0,
+								overflowY: { xs: 'visible', lg: 'auto' },
+								overflowX: 'hidden',
+								pb: 0,
 							}}
 						>
-							{DAILY_CHALLENGE_DESCRIPTION}
-						</Typography>
-					</Box>
-
-					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-						{todayChallenges.map(renderGoalCard)}
-						{canAddGoal ? (
-							<Box sx={{ mt: 1 }}>
+							<Box sx={{ mb: 2 }}>
+								<Typography
+									level="title-lg"
+									sx={{ color: 'var(--krona-text)' }}
+								>
+									{DAILY_CHALLENGE_TITLE}
+								</Typography>
 								<Typography
 									level="body-sm"
-									sx={{ color: 'var(--krona-text-muted)', mb: 1, lineHeight: 1.55 }}
-								>
-									Add another goal for today — pick tasks to finish or a focus-time target.
-									You can have up to {MAX_DAILY_CHALLENGES} goals per day, with only one
-									work time goal.
-								</Typography>
-								<Button
-									size="sm"
-									startDecorator={<Plus size={16} />}
-									onClick={openCreate}
 									sx={{
-										...kronaSecondaryButtonSx,
-										width: 'auto',
-										alignSelf: 'flex-start',
+										color: 'var(--krona-text-muted)',
+										mt: 1,
+										lineHeight: 1.65,
+										maxWidth: 480,
 									}}
 								>
-									Add goal ({todayChallenges.length}/{MAX_DAILY_CHALLENGES})
-								</Button>
+									{DAILY_CHALLENGE_DESCRIPTION}
+								</Typography>
 							</Box>
-						) : null}
+
+							<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+								{todayChallenges.map(renderGoalCard)}
+								{canAddGoal ? (
+									<Box sx={{ mt: 1 }}>
+										<Typography
+											level="body-sm"
+											sx={{
+												color: 'var(--krona-text-muted)',
+												mb: 1,
+												lineHeight: 1.55,
+											}}
+										>
+											Add another goal for today — pick tasks to finish or a
+											focus-time target. You can have up to{' '}
+											{MAX_DAILY_CHALLENGES} goals per day, with only one work
+											time goal.
+										</Typography>
+										<Button
+											size="sm"
+											startDecorator={<Plus size={16} />}
+											onClick={openCreate}
+											sx={{
+												...kronaSecondaryButtonSx,
+												width: 'auto',
+												alignSelf: 'flex-start',
+											}}
+										>
+											Add goal ({todayChallenges.length}/{MAX_DAILY_CHALLENGES})
+										</Button>
+									</Box>
+								) : null}
+							</Box>
+						</Box>
+
+						<Box
+							sx={{
+								display: 'flex',
+								flexDirection: 'column',
+								minHeight: { lg: '100%' },
+								height: { xs: 'auto', lg: '100%' },
+								minWidth: 0,
+								overflow: 'hidden',
+								alignSelf: 'stretch',
+							}}
+						>
+							{renderRewardPanel()}
+						</Box>
 					</Box>
 				</Box>
-
-				<Box
-					sx={{
-						display: 'flex',
-						flexDirection: 'column',
-						minHeight: { lg: '100%' },
-						height: { xs: 'auto', lg: '100%' },
-						minWidth: 0,
-						overflow: 'hidden',
-						alignSelf: 'stretch',
-					}}
-				>
-					{renderRewardPanel()}
-				</Box>
-			</Box>
-			</Box>
 			)}
 
-			<Modal open={modalOpen} onClose={closeModal} sx={{ zIndex: CHALLENGE_MODAL_Z_INDEX }}>
+			<Modal
+				open={modalOpen}
+				onClose={closeModal}
+				sx={{ zIndex: CHALLENGE_MODAL_Z_INDEX }}
+			>
 				<ModalDialog
 					sx={{
 						...kronaModalDialogSx,
@@ -1228,7 +1362,12 @@ export default function ChallengesApp() {
 				>
 					<IconButton
 						onClick={closeModal}
-						sx={{ ...kronaModalCloseButtonSx, position: 'absolute', top: 12, right: 12 }}
+						sx={{
+							...kronaModalCloseButtonSx,
+							position: 'absolute',
+							top: 12,
+							right: 12,
+						}}
 						aria-label="Close"
 					>
 						<X size={18} />
@@ -1236,7 +1375,10 @@ export default function ChallengesApp() {
 					<Typography level="h4" sx={{ color: 'var(--krona-text)', mb: 0.5 }}>
 						{isEditing ? 'Edit goal' : 'Add goal'}
 					</Typography>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2.5 }}>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 2.5 }}
+					>
 						{isEditing
 							? 'Changing your goal may affect progress already tracked today.'
 							: `Add up to ${MAX_DAILY_CHALLENGES} goals per day — task goals or focus time.`}
@@ -1307,7 +1449,9 @@ export default function ChallengesApp() {
 
 					<FormControl sx={{ mb: '12px' }}>
 						<FormLabel>
-							{form.challenge_type === 'tasks' ? 'Number of tasks' : 'Hours to work'}
+							{form.challenge_type === 'tasks'
+								? 'Number of tasks'
+								: 'Hours to work'}
 						</FormLabel>
 						<Input
 							type="number"
@@ -1428,64 +1572,68 @@ export default function ChallengesApp() {
 							<FormControl sx={{ mb: '12px' }}>
 								<FormLabel>Tasks to complete</FormLabel>
 								<Select
-								multiple
-								value={form.task_ids}
-								disabled={tasksLoading}
-								onChange={(_, value) =>
-									setForm((prev) => {
-										const task_ids = (value ?? []) as string[];
-										return {
-											...prev,
-											task_ids,
-											target_value:
-												prev.challenge_type === 'tasks' && task_ids.length > 0
-													? task_ids.length
-													: prev.target_value,
-										};
-									})
-								}
-								sx={kronaDropdownControlSx}
-								placeholder="Select tasks"
-								renderValue={() => {
-									if (form.task_ids.length === 0) {
-										return (
-											<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-												Select tasks
-											</Typography>
-										);
+									multiple
+									value={form.task_ids}
+									disabled={tasksLoading}
+									onChange={(_, value) =>
+										setForm((prev) => {
+											const task_ids = (value ?? []) as string[];
+											return {
+												...prev,
+												task_ids,
+												target_value:
+													prev.challenge_type === 'tasks' && task_ids.length > 0
+														? task_ids.length
+														: prev.target_value,
+											};
+										})
 									}
-									return `${form.task_ids.length} task${form.task_ids.length === 1 ? '' : 's'} selected`;
-								}}
-								slotProps={challengeSelectSlotProps}
-							>
-								{filteredTasksForPicker.map((task) => {
-									const checked = form.task_ids.includes(task.id);
-									return (
-										<Option
-											key={task.id}
-											value={task.id}
-											label={taskOptionLabel(task)}
-											sx={{
-												...kronaMenuItemSx,
-												display: 'flex',
-												alignItems: 'center',
-												gap: 1.25,
-												py: 1,
-												backgroundColor: 'transparent',
-												'&.Mui-selected, &[aria-selected="true"]': {
+									sx={kronaDropdownControlSx}
+									placeholder="Select tasks"
+									renderValue={() => {
+										if (form.task_ids.length === 0) {
+											return (
+												<Typography
+													level="body-sm"
+													sx={{ color: 'var(--krona-text-muted)' }}
+												>
+													Select tasks
+												</Typography>
+											);
+										}
+										return `${form.task_ids.length} task${form.task_ids.length === 1 ? '' : 's'} selected`;
+									}}
+									slotProps={challengeSelectSlotProps}
+								>
+									{filteredTasksForPicker.map((task) => {
+										const checked = form.task_ids.includes(task.id);
+										return (
+											<Option
+												key={task.id}
+												value={task.id}
+												label={taskOptionLabel(task)}
+												sx={{
+													...kronaMenuItemSx,
+													display: 'flex',
+													alignItems: 'center',
+													gap: 1.25,
+													py: 1,
 													backgroundColor: 'transparent',
-													color: 'var(--krona-text)',
-												},
-												'&.Mui-selected:hover, &[aria-selected="true"]:hover': {
-													backgroundColor: 'var(--krona-secondary-bg)',
-												},
-											}}
-										>
-											{renderTaskPickerRow(task, checked)}
-										</Option>
-									);
-								})}
-							</Select>
+													'&.Mui-selected, &[aria-selected="true"]': {
+														backgroundColor: 'transparent',
+														color: 'var(--krona-text)',
+													},
+													'&.Mui-selected:hover, &[aria-selected="true"]:hover':
+														{
+															backgroundColor: 'var(--krona-secondary-bg)',
+														},
+												}}
+											>
+												{renderTaskPickerRow(task, checked)}
+											</Option>
+										);
+									})}
+								</Select>
 							</FormControl>
 							<Box
 								sx={{
@@ -1525,16 +1673,24 @@ export default function ChallengesApp() {
 									label="Repeat this focus goal daily"
 									checked={form.repeat_daily}
 									onChange={(e) =>
-										setForm((prev) => ({ ...prev, repeat_daily: e.target.checked }))
+										setForm((prev) => ({
+											...prev,
+											repeat_daily: e.target.checked,
+										}))
 									}
 									sx={{ color: 'var(--krona-text)', alignItems: 'flex-start' }}
 								/>
 								<Typography
 									level="body-xs"
-									sx={{ color: 'var(--krona-text-muted)', mt: 1, pl: 3.5, lineHeight: 1.5 }}
+									sx={{
+										color: 'var(--krona-text-muted)',
+										mt: 1,
+										pl: 3.5,
+										lineHeight: 1.5,
+									}}
 								>
-									We&apos;ll set up the same focus goal for you each day so you can build
-									a streak.
+									We&apos;ll set up the same focus goal for you each day so you
+									can build a streak.
 								</Typography>
 							</Box>
 						</FormControl>
@@ -1547,7 +1703,11 @@ export default function ChallengesApp() {
 					) : null}
 
 					<Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-						<Button variant="plain" onClick={closeModal} sx={kronaSecondaryButtonSx}>
+						<Button
+							variant="plain"
+							onClick={closeModal}
+							sx={kronaSecondaryButtonSx}
+						>
 							Cancel
 						</Button>
 						<Button
@@ -1584,7 +1744,12 @@ export default function ChallengesApp() {
 							setRewardModalOpen(false);
 							setRewardFormError(null);
 						}}
-						sx={{ ...kronaModalCloseButtonSx, position: 'absolute', top: 12, right: 12 }}
+						sx={{
+							...kronaModalCloseButtonSx,
+							position: 'absolute',
+							top: 12,
+							right: 12,
+						}}
 						aria-label="Close"
 						disabled={!hasRewardSelected}
 					>
@@ -1593,8 +1758,12 @@ export default function ChallengesApp() {
 					<Typography level="h4" sx={{ color: 'var(--krona-text)', mb: 0.5 }}>
 						{hasRewardSelected ? 'Change your reward' : 'Choose your reward'}
 					</Typography>
-					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
-						Pick a preset reward or name your own — your reward card shows the full image.
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mb: 2 }}
+					>
+						Pick a preset reward or name your own — your reward card shows the
+						full image.
 					</Typography>
 
 					<Box sx={{ ...kronaTabBarSx, mb: 2 }}>
@@ -1602,7 +1771,10 @@ export default function ChallengesApp() {
 							component="button"
 							type="button"
 							onClick={() => setRewardPickerTab('preset')}
-							sx={{ ...kronaTabButtonSx(rewardPickerTab === 'preset'), flex: 1 }}
+							sx={{
+								...kronaTabButtonSx(rewardPickerTab === 'preset'),
+								flex: 1,
+							}}
 						>
 							Preset rewards
 						</Box>
@@ -1610,7 +1782,10 @@ export default function ChallengesApp() {
 							component="button"
 							type="button"
 							onClick={() => setRewardPickerTab('custom')}
-							sx={{ ...kronaTabButtonSx(rewardPickerTab === 'custom'), flex: 1 }}
+							sx={{
+								...kronaTabButtonSx(rewardPickerTab === 'custom'),
+								flex: 1,
+							}}
 						>
 							Custom name
 						</Box>
@@ -1788,8 +1963,8 @@ export default function ChallengesApp() {
 								<strong style={{ color: 'var(--krona-text)' }}>
 									{challengeGoalTitle(deleteGoalPending)}
 								</strong>{' '}
-								will be permanently deleted. Today&apos;s progress for this
-								goal will be cancelled
+								will be permanently deleted. Today&apos;s progress for this goal
+								will be cancelled
 								{deleteGoalPending.repeat_daily
 									? ', and it will no longer repeat automatically each day'
 									: ''}
@@ -1822,7 +1997,6 @@ export default function ChallengesApp() {
 					</Box>
 				</ModalDialog>
 			</Modal>
-
 		</Box>
 	);
 }

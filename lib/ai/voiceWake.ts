@@ -1,9 +1,25 @@
-/** Shared helpers for Krona AI voice / wake-word. */
+/** Shared helpers for Krona AI voice / wake-word + spoken replies. */
 
 export const DEFAULT_AI_ASSISTANT_NAME = 'Krona';
 
+/** Fired on `window` when ElevenLabs TTS fails and we fall back (or can't). */
+export const LAUREN_TTS_FAILED_EVENT = 'krona:lauren-tts-failed';
+
 /** Common mis-hearings of “Krona” from Web Speech. */
-const KRONA_ALIASES = ['krona', 'corona', 'chrona', 'crowna', 'crona', 'khrona'];
+const KRONA_ALIASES = [
+	'krona',
+	'corona',
+	'chrona',
+	'crowna',
+	'crona',
+	'khrona',
+	'kroona',
+	'krohna',
+	'krowna',
+	'cronna',
+	'krona ai',
+	'corona ai',
+];
 
 export function normalizeSpeechText(value: string): string {
 	return value
@@ -33,6 +49,7 @@ export function buildWakePhrases(assistantName: string): string[] {
 			`okay ${name}`,
 			`ok ${name}`,
 			`hello ${name}`,
+			`yo ${name}`,
 		);
 	}
 	return phrases;
@@ -145,10 +162,12 @@ export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult>
 
 /**
  * Warm up mic + speech from a click so background listening can start.
+ * Also unlocks the `<audio>` element used for spoken replies.
  */
 export async function primeVoiceFromGesture(): Promise<boolean> {
 	const mic = await requestMicrophoneAccess();
 	if (!mic.ok) return false;
+	unlockAssistantAudio();
 	const Ctor = getSpeechRecognitionCtor();
 	if (!Ctor) return false;
 	try {
@@ -190,13 +209,15 @@ export function getSpeechRecognitionCtor():
 			start: () => void;
 			stop: () => void;
 			abort: () => void;
-			onresult: ((event: {
-				resultIndex: number;
-				results: ArrayLike<{
-					isFinal: boolean;
-					0?: { transcript: string };
-				}>;
-			}) => void) | null;
+			onresult:
+				| ((event: {
+						resultIndex: number;
+						results: ArrayLike<{
+							isFinal: boolean;
+							0?: { transcript: string };
+						}>;
+				  }) => void)
+				| null;
 			onerror: ((event?: { error?: string }) => void) | null;
 			onend: (() => void) | null;
 	  })
@@ -214,15 +235,316 @@ export function getSpeechRecognitionCtor():
 				start: () => void;
 				stop: () => void;
 				abort: () => void;
-				onresult: ((event: {
-					resultIndex: number;
-					results: ArrayLike<{
-						isFinal: boolean;
-						0?: { transcript: string };
-					}>;
-				}) => void) | null;
+				onresult:
+					| ((event: {
+							resultIndex: number;
+							results: ArrayLike<{
+								isFinal: boolean;
+								0?: { transcript: string };
+							}>;
+					  }) => void)
+					| null;
 				onerror: ((event?: { error?: string }) => void) | null;
 				onend: (() => void) | null;
 		  })
 		| null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Assistant speech (spoken replies)                                          */
+/* -------------------------------------------------------------------------- */
+
+let assistantAudioEl: HTMLAudioElement | null = null;
+let assistantAudioUnlocked = false;
+/** Bumped every time we start/stop a reply so stale async work is ignored. */
+let speechGeneration = 0;
+let currentObjectUrl: string | null = null;
+
+function getAssistantAudioEl(): HTMLAudioElement | null {
+	if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+		return null;
+	}
+	if (!assistantAudioEl) {
+		assistantAudioEl = new Audio();
+		assistantAudioEl.preload = 'auto';
+	}
+	return assistantAudioEl;
+}
+
+function revokeCurrentObjectUrl(): void {
+	if (currentObjectUrl) {
+		try {
+			URL.revokeObjectURL(currentObjectUrl);
+		} catch {
+			/* ignore */
+		}
+		currentObjectUrl = null;
+	}
+}
+
+function stopBrowserTts(): void {
+	if (typeof window === 'undefined') return;
+	try {
+		window.speechSynthesis?.cancel();
+	} catch {
+		/* ignore */
+	}
+}
+
+export type StopAssistantSpeechOptions = {
+	/**
+	 * When true, waits a tick for the audio element to fully settle (pause +
+	 * reset currentTime) before resolving — useful right before starting a
+	 * fresh utterance so old `onended`/`onerror` handlers don't race the new one.
+	 */
+	settle?: boolean;
+};
+
+/** Stop any in-flight ElevenLabs audio or browser speech synthesis. */
+export async function stopAssistantSpeech(
+	options: StopAssistantSpeechOptions = {},
+): Promise<void> {
+	speechGeneration += 1;
+	stopBrowserTts();
+
+	const audio = getAssistantAudioEl();
+	if (audio) {
+		try {
+			audio.onended = null;
+			audio.onerror = null;
+			audio.oncanplaythrough = null;
+			audio.pause();
+			audio.removeAttribute('src');
+			audio.load();
+		} catch {
+			/* ignore */
+		}
+	}
+	revokeCurrentObjectUrl();
+
+	if (options.settle) {
+		await new Promise<void>((resolve) => {
+			window.setTimeout(resolve, 30);
+		});
+	}
+}
+
+/**
+ * Unlock the shared `<audio>` element (and browser speech synthesis) from a
+ * user gesture, so later programmatic playback (e.g. after a wake word) is
+ * allowed by autoplay policies.
+ */
+export function unlockAssistantAudio(): void {
+	if (typeof window === 'undefined') return;
+	if (assistantAudioUnlocked) return;
+	assistantAudioUnlocked = true;
+
+	const audio = getAssistantAudioEl();
+	if (audio) {
+		try {
+			audio.muted = true;
+			const playPromise = audio.play();
+			if (playPromise && typeof playPromise.then === 'function') {
+				playPromise
+					.then(() => {
+						audio.pause();
+						audio.currentTime = 0;
+						audio.muted = false;
+					})
+					.catch(() => {
+						audio.muted = false;
+					});
+			} else {
+				audio.pause();
+				audio.muted = false;
+			}
+		} catch {
+			assistantAudioUnlocked = false;
+		}
+	}
+
+	try {
+		if (window.speechSynthesis) {
+			const warm = new SpeechSynthesisUtterance('');
+			warm.volume = 0;
+			window.speechSynthesis.speak(warm);
+			window.speechSynthesis.cancel();
+		}
+	} catch {
+		/* ignore */
+	}
+}
+
+function speakWithBrowserTts(text: string, generation: number): Promise<void> {
+	return new Promise((resolve) => {
+		if (
+			typeof window === 'undefined' ||
+			!window.speechSynthesis ||
+			typeof SpeechSynthesisUtterance === 'undefined'
+		) {
+			resolve();
+			return;
+		}
+		try {
+			window.speechSynthesis.cancel();
+			const utterance = new SpeechSynthesisUtterance(text);
+			utterance.rate = 1;
+			utterance.pitch = 1;
+			utterance.onend = () => resolve();
+			utterance.onerror = () => resolve();
+			if (generation !== speechGeneration) {
+				resolve();
+				return;
+			}
+			window.speechSynthesis.speak(utterance);
+		} catch {
+			resolve();
+		}
+	});
+}
+
+export type SpeakAssistantReplyOptions = {
+	voiceId?: string;
+	/** Called if ElevenLabs fails and we fall back to (or skip) browser TTS. */
+	onFallback?: (reason: string) => void;
+};
+
+/**
+ * Speak a Krona AI reply out loud: fetches ElevenLabs audio from
+ * `/api/ai/elevenlabs/tts`, plays it, and falls back to the browser's
+ * built-in speech synthesis (or silently gives up) on failure.
+ *
+ * Safe to call repeatedly — each call stops any previous utterance first and
+ * uses a generation token so a late-resolving previous call can't clobber a
+ * newer one.
+ */
+export async function speakAssistantReply(
+	text: string,
+	options: SpeakAssistantReplyOptions = {},
+): Promise<void> {
+	const trimmed = text.trim();
+	if (!trimmed || typeof window === 'undefined') return;
+
+	await stopAssistantSpeech({ settle: true });
+	const generation = speechGeneration;
+
+	const emitFallback = (reason: string) => {
+		options.onFallback?.(reason);
+		try {
+			window.dispatchEvent(
+				new CustomEvent(LAUREN_TTS_FAILED_EVENT, { detail: { reason } }),
+			);
+		} catch {
+			/* ignore */
+		}
+	};
+
+	let res: Response;
+	try {
+		res = await fetch('/api/ai/elevenlabs/tts', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				text: trimmed,
+				voiceId: options.voiceId,
+			}),
+		});
+	} catch {
+		if (generation !== speechGeneration) return;
+		emitFallback('network');
+		await speakWithBrowserTts(trimmed, generation);
+		return;
+	}
+
+	if (generation !== speechGeneration) return;
+
+	if (!res.ok) {
+		emitFallback(`http-${res.status}`);
+		await speakWithBrowserTts(trimmed, generation);
+		return;
+	}
+
+	let blob: Blob;
+	try {
+		blob = await res.blob();
+	} catch {
+		if (generation !== speechGeneration) return;
+		emitFallback('decode');
+		await speakWithBrowserTts(trimmed, generation);
+		return;
+	}
+
+	if (generation !== speechGeneration) return;
+
+	const audio = getAssistantAudioEl();
+	if (!audio) {
+		emitFallback('no-audio-element');
+		await speakWithBrowserTts(trimmed, generation);
+		return;
+	}
+
+	const objectUrl = URL.createObjectURL(blob);
+
+	await new Promise<void>((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			audio.onended = null;
+			audio.onerror = null;
+			audio.oncanplaythrough = null;
+			resolve();
+		};
+
+		const timeoutId = window.setTimeout(() => {
+			if (generation !== speechGeneration) {
+				finish();
+				return;
+			}
+			emitFallback('canplaythrough-timeout');
+			finish();
+			void speakWithBrowserTts(trimmed, generation).then(resolve);
+		}, 8000);
+
+		audio.oncanplaythrough = () => {
+			window.clearTimeout(timeoutId);
+			if (generation !== speechGeneration) {
+				finish();
+				return;
+			}
+			audio.play().catch(() => {
+				emitFallback('play-rejected');
+				finish();
+				void speakWithBrowserTts(trimmed, generation).then(resolve);
+			});
+		};
+
+		audio.onended = () => {
+			window.clearTimeout(timeoutId);
+			finish();
+		};
+
+		audio.onerror = () => {
+			window.clearTimeout(timeoutId);
+			if (generation !== speechGeneration) {
+				finish();
+				return;
+			}
+			emitFallback('audio-error');
+			finish();
+			void speakWithBrowserTts(trimmed, generation).then(resolve);
+		};
+
+		revokeCurrentObjectUrl();
+		currentObjectUrl = objectUrl;
+		try {
+			audio.src = objectUrl;
+			audio.load();
+		} catch {
+			window.clearTimeout(timeoutId);
+			emitFallback('load-failed');
+			finish();
+			void speakWithBrowserTts(trimmed, generation).then(resolve);
+		}
+	});
 }

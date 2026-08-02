@@ -5,16 +5,19 @@ import {
 	isOpenAiConfigured,
 	type OpenAiChatMessage,
 } from '@/lib/ai/openai';
+import { estimateOpenAiCostUsd } from '@/lib/ai/pricing';
 import {
 	buildKronaAiSystemPrompt,
 	KRONA_AI_TOOLS,
 } from '@/lib/ai/systemPrompt';
-import type { AiChatRequestBody, AiChatResponseBody } from '@/lib/ai/types';
+import type {
+	AiChatRequestBody,
+	AiChatResponseBody,
+	AiClientEffect,
+} from '@/lib/ai/types';
+import { getAiUsageForUser, recordAiSpendForUser, toAiUsageApiPayload } from '@/lib/ai/usage';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
-import {
-	fetchUserAccessContextForUser,
-	userHasAppAccess,
-} from '@/lib/access';
+import { fetchUserAccessContextForUser, userHasAppAccess } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
 import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
 import { createClient } from '@/utils/supabase/server';
@@ -28,8 +31,7 @@ export async function POST(request: Request) {
 	if (!isOpenAiConfigured()) {
 		return NextResponse.json(
 			{
-				error:
-					'Krona AI is not configured. Set OPENAI_API_KEY on the server.',
+				error: 'Krona AI is not configured. Set OPENAI_API_KEY on the server.',
 			} satisfies AiChatResponseBody,
 			{ status: 503 },
 		);
@@ -46,9 +48,8 @@ export async function POST(request: Request) {
 	}
 
 	const access = await fetchUserAccessContextForUser(supabase, user);
-	const allowed =
-		userIsAdmin({ email: access.email, role: access.role }) ||
-		userHasAppAccess(access);
+	const isAdmin = userIsAdmin({ email: access.email, role: access.role });
+	const allowed = isAdmin || userHasAppAccess(access);
 	if (!allowed) {
 		return NextResponse.json(
 			{ error: 'Krona AI is a Pro feature.', code: 'premium_required' },
@@ -56,10 +57,13 @@ export async function POST(request: Request) {
 		);
 	}
 
-	const rate = checkRateLimit(`ai-chat:${user.id}:${clientIpFromRequest(request)}`, {
-		limit: 60,
-		windowMs: 60 * 60 * 1000,
-	});
+	const rate = checkRateLimit(
+		`ai-chat:${user.id}:${clientIpFromRequest(request)}`,
+		{
+			limit: 60,
+			windowMs: 60 * 60 * 1000,
+		},
+	);
 	if (!rate.allowed) {
 		return NextResponse.json(
 			{ error: 'Too many AI requests. Please try again later.' },
@@ -67,11 +71,28 @@ export async function POST(request: Request) {
 		);
 	}
 
+	// Admins bypass the monthly spend cap; everyone else is gated on it.
+	let usage = await getAiUsageForUser(user.id);
+	if (!isAdmin && usage.limitReached) {
+		return NextResponse.json(
+			{
+				error:
+					'Krona AI has reached its monthly usage cap for your account. It resumes next month.',
+				code: 'ai_spend_cap',
+				usage: toAiUsageApiPayload(usage),
+			} satisfies AiChatResponseBody,
+			{ status: 403 },
+		);
+	}
+
 	let body: AiChatRequestBody;
 	try {
 		body = (await request.json()) as AiChatRequestBody;
 	} catch {
-		return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+		return NextResponse.json(
+			{ error: 'Invalid request body' },
+			{ status: 400 },
+		);
 	}
 
 	const incoming = Array.isArray(body.messages) ? body.messages : [];
@@ -122,23 +143,50 @@ export async function POST(request: Request) {
 
 	const actions: string[] = [];
 	const views: AiChatViewLink[] = [];
+	const effects: AiClientEffect[] = [];
 	let latestPreferences = preferences;
+	let pendingCostUsd = 0;
+
+	const mergeView = (view: AiChatViewLink) => {
+		const exists = views.some(
+			(v) => v.href === view.href && v.kind === view.kind,
+		);
+		if (!exists) views.push(view);
+	};
+
+	/** Persist any cost accrued so far and refresh the usage snapshot. */
+	const finalizeUsage = async (): Promise<void> => {
+		if (pendingCostUsd > 0) {
+			usage = await recordAiSpendForUser(user.id, pendingCostUsd);
+			pendingCostUsd = 0;
+		}
+	};
 
 	try {
 		for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-			const { message } = await createOpenAiChatCompletion({
-				messages: openaiMessages,
-				tools: KRONA_AI_TOOLS,
+			const { message, usage: roundUsage, model } =
+				await createOpenAiChatCompletion({
+					messages: openaiMessages,
+					tools: KRONA_AI_TOOLS,
+				});
+
+			pendingCostUsd += estimateOpenAiCostUsd({
+				model,
+				promptTokens: roundUsage.promptTokens,
+				completionTokens: roundUsage.completionTokens,
 			});
 
 			const toolCalls = message.tool_calls ?? [];
 			if (!toolCalls.length) {
+				await finalizeUsage();
 				const reply = (message.content ?? '').trim() || 'Done.';
 				return NextResponse.json({
 					reply,
 					actions: actions.length ? actions : undefined,
 					views: views.length ? views : undefined,
+					effects: effects.length ? effects : undefined,
 					preferences: latestPreferences || undefined,
+					usage: toAiUsageApiPayload(usage),
 				} satisfies AiChatResponseBody);
 			}
 
@@ -157,11 +205,12 @@ export async function POST(request: Request) {
 					argsJson: call.function.arguments,
 				});
 				if (result.ok) actions.push(result.summary);
-				if (result.ok && result.view) {
-					const exists = views.some(
-						(v) => v.href === result.view!.href && v.kind === result.view!.kind,
-					);
-					if (!exists) views.push(result.view);
+				if (result.ok && result.view) mergeView(result.view);
+				if (result.ok && result.views) {
+					for (const v of result.views) mergeView(v);
+				}
+				if (result.ok && result.effects?.length) {
+					effects.push(...result.effects);
 				}
 				if (
 					call.function.name === 'remember_preference' &&
@@ -182,14 +231,18 @@ export async function POST(request: Request) {
 			}
 		}
 
+		await finalizeUsage();
 		return NextResponse.json({
 			reply:
 				'I ran several actions but need another message to continue. What should I do next?',
 			actions: actions.length ? actions : undefined,
 			views: views.length ? views : undefined,
+			effects: effects.length ? effects : undefined,
 			preferences: latestPreferences || undefined,
+			usage: toAiUsageApiPayload(usage),
 		} satisfies AiChatResponseBody);
 	} catch (err) {
+		await finalizeUsage().catch(() => undefined);
 		console.error('[ai/chat]', err);
 		return NextResponse.json(
 			{
