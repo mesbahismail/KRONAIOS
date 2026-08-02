@@ -232,38 +232,40 @@ export default function Top({
 							pl: 0.5,
 						}}
 					>
-						<Chip
-							component={NextLink}
-							href="/reminders"
-							variant="soft"
-							color="neutral"
-							startDecorator={<CalendarDays size={16} aria-hidden />}
-							aria-label={`Reminders — ${dateLabel || 'today'}`}
-							sx={{
-								...kronaDateChipSx,
-								background: 'none',
-								boxShadow: 'none',
-								color: 'var(--krona-text)',
-								display: { xs: 'none', lg: 'inline-flex' },
-								fontFamily: 'Poppins, sans-serif',
-								fontSize: 16,
-								fontWeight: 600,
-								textDecoration: 'none',
-								cursor: 'pointer',
-								'&:hover': {
-									background: 'rgba(255, 255, 255, 0.08)',
+						{!aiOpen ? (
+							<Chip
+								component={NextLink}
+								href="/reminders"
+								variant="soft"
+								color="neutral"
+								startDecorator={<CalendarDays size={16} aria-hidden />}
+								aria-label={`Reminders — ${dateLabel || 'today'}`}
+								sx={{
+									...kronaDateChipSx,
+									background: 'none',
+									boxShadow: 'none',
 									color: 'var(--krona-text)',
-								},
-								'& .MuiChip-label': {
-									pl: 0,
+									display: { xs: 'none', lg: 'inline-flex' },
 									fontFamily: 'Poppins, sans-serif',
 									fontSize: 16,
 									fontWeight: 600,
-								},
-							}}
-						>
-							{dateLabel || '—'}
-						</Chip>
+									textDecoration: 'none',
+									cursor: 'pointer',
+									'&:hover': {
+										background: 'rgba(255, 255, 255, 0.08)',
+										color: 'var(--krona-text)',
+									},
+									'& .MuiChip-label': {
+										pl: 0,
+										fontFamily: 'Poppins, sans-serif',
+										fontSize: 16,
+										fontWeight: 600,
+									},
+								}}
+							>
+								{dateLabel || '—'}
+							</Chip>
+						) : null}
 
 						{isHome ? (
 							<Box

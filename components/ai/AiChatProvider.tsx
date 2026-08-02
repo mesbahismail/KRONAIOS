@@ -92,6 +92,18 @@ function newMessage(
 	};
 }
 
+function formatAssistantText(text: string): string {
+	return text
+		.replace(/^#{1,6}\s+/gm, '')
+		.replace(/\*\*([^*]+)\*\*/g, '$1')
+		.replace(/__([^_]+)__/g, '$1')
+		.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1$2')
+		.replace(/^[ \t]*[-*+]\s+/gm, '')
+		.replace(/`([^`]+)`/g, '$1')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}
+
 function loadHistory(): AiChatMessage[] {
 	if (typeof window === 'undefined') return [];
 	try {
@@ -924,14 +936,20 @@ function AiChatSidebar() {
 									alignSelf:
 										message.role === 'user' ? 'flex-end' : 'flex-start',
 									maxWidth: '92%',
-									px: 1.5,
-									py: 1,
-									borderRadius: '14px',
-									bgcolor:
-										message.role === 'user'
-											? 'rgba(99, 140, 255, 0.22)'
-											: 'var(--krona-secondary-bg)',
-									border: '1px solid var(--krona-surface-border)',
+									...(message.role === 'user'
+										? {
+												px: 1.5,
+												py: 1,
+												borderRadius: '14px',
+												bgcolor: 'rgba(99, 140, 255, 0.22)',
+												border: '1px solid var(--krona-surface-border)',
+											}
+										: {
+												px: 0.25,
+												py: 0.25,
+												bgcolor: 'transparent',
+												border: 'none',
+											}),
 								}}
 							>
 								<Typography
@@ -940,9 +958,14 @@ function AiChatSidebar() {
 										color: 'var(--krona-text)',
 										whiteSpace: 'pre-wrap',
 										wordBreak: 'break-word',
+										...(message.role === 'assistant'
+											? { opacity: 0.95, lineHeight: 1.5 }
+											: null),
 									}}
 								>
-									{message.content}
+									{message.role === 'assistant'
+										? formatAssistantText(message.content)
+										: message.content}
 								</Typography>
 								{message.actions?.length ? (
 									<Box sx={{ mt: 0.75 }}>
