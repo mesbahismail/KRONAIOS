@@ -7,11 +7,6 @@ import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Typography from '@mui/joy/Typography';
 import Button from '@mui/joy/Button';
-import List from '@mui/joy/List';
-import ListItem from '@mui/joy/ListItem';
-import ListItemButton from '@mui/joy/ListItemButton';
-import ListItemDecorator from '@mui/joy/ListItemDecorator';
-import ListItemContent from '@mui/joy/ListItemContent';
 import Sheet from '@mui/joy/Sheet';
 import IconButton from '@mui/joy/IconButton';
 import Input from '@mui/joy/Input';
@@ -53,10 +48,8 @@ import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 	kronaSettingsInputSx,
-	kronaSettingsNavListSx,
 	kronaSettingsPanelSx,
 	kronaSettingsTabButtonSx,
-	SETTINGS_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
 import { createClient } from '@/utils/supabase/client';
 import NextLink from 'next/link';
@@ -71,7 +64,9 @@ import {
 	showKronaToast,
 } from '@/lib/kronaToast';
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
-import { CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
+import AiSettingsPanel from '@/components/settings/AiSettingsPanel';
+import SettingsAccountMoreMenu from '@/components/settings/SettingsAccountMoreMenu';
+import { BotMessageSquare, CreditCard, User, X, Bell, Clock3 } from 'lucide-react';
 
 // Rename the MUI theme constant to avoid conflict
 const joyTheme = extendTheme({
@@ -115,16 +110,23 @@ const SETTINGS_TABS = [
 		mobileLabel: 'Account',
 		icon: <User size={18} />,
 	},
+	{
+		label: 'AI Configuration',
+		mobileLabel: 'AI',
+		icon: <BotMessageSquare size={18} />,
+	},
 	{ label: 'Timer', mobileLabel: 'Timer', icon: <Clock3 size={18} /> },
 ];
 
-const SETTINGS_TIMER_TAB_INDEX = 3;
 const SETTINGS_ACCOUNT_TAB_INDEX = 2;
+const SETTINGS_AI_TAB_INDEX = 3;
+const SETTINGS_TIMER_TAB_INDEX = 4;
 
 const SETTINGS_TAB_QUERY_PARAMS = [
 	'notifications',
 	'subscription',
 	'account',
+	'ai',
 	'timer',
 ] as const;
 
@@ -134,6 +136,7 @@ function settingsTabIndexFromQuery(tabParam: string | null): number | null {
 	if (tabParam === 'subscription' || tabParam === 'plans') return 1;
 	if (tabParam === 'account' || tabParam === 'profile')
 		return SETTINGS_ACCOUNT_TAB_INDEX;
+	if (tabParam === 'ai') return SETTINGS_AI_TAB_INDEX;
 	if (tabParam === 'timer') return SETTINGS_TIMER_TAB_INDEX;
 	return null;
 }
@@ -567,7 +570,8 @@ export default function App() {
 						sx={{
 							flex: 1,
 							display: 'flex',
-							justifyContent: 'center',
+							justifyContent: 'flex-start',
+							alignItems: 'stretch',
 							width: '100%',
 							px: { xs: 2, md: 3 },
 							py: { xs: 2, md: 3 },
@@ -579,76 +583,52 @@ export default function App() {
 							<Box
 								sx={{
 									display: 'flex',
-									flexDirection: { xs: 'column', md: 'row' },
+									flexDirection: 'column',
 									width: '100%',
-									maxWidth: SETTINGS_PAGE_MAX_WIDTH,
-									alignItems: { xs: 'stretch', md: 'stretch' },
-									gap: { xs: 2, md: 3 },
+									alignItems: 'stretch',
+									gap: { xs: 2, md: 2.5 },
 								}}
 							>
-								{/* Menu */}
-								<Sheet
+								{/* Horizontal tabs */}
+								<Box
 									sx={{
-										width: { xs: '100%', md: 240 },
-										minWidth: { md: 220 },
-										maxWidth: { md: 280 },
+										width: '100%',
 										flexShrink: 0,
-										alignSelf: 'stretch',
-										p: 0,
-										bgcolor: 'transparent',
-										border: 'none',
-										boxShadow: 'none',
 										display: 'flex',
-										flexDirection: 'column',
+										justifyContent: 'flex-start',
+										alignItems: 'center',
+										gap: 1,
+										flexWrap: 'wrap',
 									}}
 								>
-									<List sx={kronaSettingsNavListSx}>
-										{SETTINGS_TABS.map((tabItem, idx) => (
-											<ListItem
-												key={tabItem.label}
-												sx={{
-													p: 0,
-													borderRadius: '999px',
-													overflow: 'hidden',
-													flex: { xs: '1 1 25%', md: 'unset' },
-													width: { xs: '25%', md: 'auto' },
-													maxWidth: { xs: '25%', md: 'none' },
-													minWidth: 0,
-													alignSelf: { xs: 'stretch', md: 'flex-start' },
-												}}
+									{SETTINGS_TABS.map((tabItem, idx) => (
+										<Button
+											key={tabItem.label}
+											size="sm"
+											variant={tab === idx ? 'solid' : 'plain'}
+											startDecorator={tabItem.icon}
+											onClick={() => requestTabChange(idx)}
+											sx={{
+												...kronaSettingsTabButtonSx(tab === idx),
+												'--Button-gap': '8px',
+												ml: 0,
+											}}
+										>
+											<Box
+												component="span"
+												sx={{ display: { xs: 'none', sm: 'inline' } }}
 											>
-												<ListItemButton
-													selected={tab === idx}
-													onClick={() => requestTabChange(idx)}
-													sx={{
-														...kronaSettingsTabButtonSx(tab === idx),
-														fontSize: {
-															xs: 10,
-															md: 'calc(var(--krona-control-font-size) * 1.1)',
-														},
-														'--ListItemButton-radius': '999px',
-													}}
-												>
-													<ListItemDecorator>{tabItem.icon}</ListItemDecorator>
-													<ListItemContent>
-														<Box
-															component="span"
-															sx={{ display: { xs: 'none', md: 'inline' } }}
-														>
-															{tabItem.label}
-														</Box>
-														<Box
-															component="span"
-															sx={{ display: { xs: 'inline', md: 'none' } }}
-														>
-															{tabItem.mobileLabel}
-														</Box>
-													</ListItemContent>
-												</ListItemButton>
-											</ListItem>
-										))}
-									</List>
-								</Sheet>
+												{tabItem.label}
+											</Box>
+											<Box
+												component="span"
+												sx={{ display: { xs: 'inline', sm: 'none' } }}
+											>
+												{tabItem.mobileLabel}
+											</Box>
+										</Button>
+									))}
+								</Box>
 
 								{/* Settings Content */}
 								<Sheet
@@ -657,11 +637,12 @@ export default function App() {
 										flex: 1,
 										minWidth: 0,
 										width: '100%',
-										p: { xs: 2, md: 4 },
+										p: { xs: 2, md: 3 },
 										display: 'flex',
 										flexDirection: 'column',
 										gap: 3,
 										alignSelf: 'stretch',
+										alignItems: 'stretch',
 									}}
 								>
 									{/* Notifications Settings (first tab) */}
@@ -881,18 +862,29 @@ export default function App() {
 									{/* Account Tab */}
 									{tab === 2 && (
 										<>
-											<Typography
-												level="h4"
-												sx={{ mb: 2, color: 'var(--krona-text)' }}
+											<Box
+												sx={{
+													display: 'flex',
+													alignItems: 'center',
+													justifyContent: 'space-between',
+													gap: 1,
+													mb: 2,
+												}}
 											>
-												Account Settings
-											</Typography>
+												<Typography
+													level="h4"
+													sx={{ color: 'var(--krona-text)', m: 0 }}
+												>
+													Account Settings
+												</Typography>
+												<SettingsAccountMoreMenu onSignOut={requestSignOut} />
+											</Box>
 											<Box
 												sx={{
 													display: 'flex',
 													flexDirection: 'column',
 													gap: 1.5,
-													maxWidth: 340,
+													width: '100%',
 												}}
 											>
 												<SettingsField label="Name">
@@ -961,27 +953,17 @@ export default function App() {
 												>
 													Save Changes
 												</Button>
-
-												<Button
-													variant="plain"
-													color="neutral"
-													onClick={requestSignOut}
-													sx={{
-														mt: 0.5,
-														borderRadius: '999px',
-														color: 'var(--krona-text)',
-														border: '1px solid var(--krona-surface-border)',
-														'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-													}}
-												>
-													Sign out
-												</Button>
 											</Box>
 										</>
 									)}
 
+									{/* AI Configuration Tab */}
+									{tab === SETTINGS_AI_TAB_INDEX && (
+										<AiSettingsPanel SettingsField={SettingsField} />
+									)}
+
 									{/* Timer Tab */}
-									{tab === 3 && (
+									{tab === SETTINGS_TIMER_TAB_INDEX && (
 										<>
 											<Typography
 												level="h4"
@@ -994,7 +976,7 @@ export default function App() {
 													display: 'flex',
 													flexDirection: 'column',
 													gap: 1.5,
-													maxWidth: 360,
+													width: '100%',
 												}}
 											>
 												<SettingsField label="Work (minutes)">

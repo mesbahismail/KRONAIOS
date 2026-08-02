@@ -5,6 +5,7 @@ import { PomodoroProvider } from '@/components/PomodoroContext';
 import { VacationModeProvider } from '@/components/VacationModeContext';
 import { AiChatProvider } from '@/components/ai/AiChatProvider';
 import AiHintsAlerts from '@/components/ai/AiHintsAlerts';
+import AiWakeWordListener from '@/components/ai/AiWakeWordListener';
 import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import NotificationAlerts from '@/components/NotificationAlerts';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
@@ -26,6 +27,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 							<AiChatProvider>
 								{children}
 								<AiHintsAlerts />
+								<AiWakeWordListener />
 							</AiChatProvider>
 						</ChallengesSyncProvider>
 					</ThemeRegistry>

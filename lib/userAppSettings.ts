@@ -27,12 +27,18 @@ export type VacationSettings = {
 };
 
 export type AiAssistantSettings = {
+	/** Display name for the assistant (e.g. Carmen). */
+	assistantName?: string;
 	/** Free-form preferences the AI should remember across chats. */
 	preferences?: string;
 	/** Prefer concise vs detailed replies. */
 	tone?: 'concise' | 'detailed';
 	/** Default voice input preference. */
 	voiceEnabled?: boolean;
+	/** Listen for “Hey {name}” to open chat and take a command. */
+	wakeWordEnabled?: boolean;
+	/** Proactive daily tip toasts (max 3/day). */
+	hintsEnabled?: boolean;
 };
 
 export type UserAppSettings = {

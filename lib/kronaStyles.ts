@@ -549,20 +549,25 @@ export const kronaSideListScrollSx: SxProps = {
 	minWidth: 0,
 };
 
-/** Settings left nav — no panel chrome on items, 8px gap, ~10% larger tap targets. */
+/** Settings top nav — horizontal tabs, left-aligned flush with content. */
 export const kronaSettingsNavListSx: SxProps = {
-	'--ListItem-paddingY': '6px',
-	gap: { xs: 0.625, md: 1.25 },
-	pl: { xs: 0, md: 2.5 },
-	pr: { xs: 0, md: 1 },
+	'--List-padding': '0px',
+	'--List-gap': '8px',
+	'--ListItem-paddingY': '0px',
+	'--ListItem-paddingX': '0px',
+	'--ListItem-minHeight': '0px',
+	gap: 1,
+	p: '0 !important',
+	m: 0,
 	bgcolor: 'transparent',
 	border: 'none',
 	boxShadow: 'none',
-	height: { md: '100%' },
-	display: { xs: 'flex', md: 'block' },
-	flexDirection: { xs: 'row', md: 'column' },
+	display: 'flex',
+	flexDirection: 'row',
+	flexWrap: 'wrap',
 	width: '100%',
-	alignItems: { xs: 'stretch', md: 'flex-start' },
+	alignItems: 'center',
+	justifyContent: 'flex-start',
 };
 
 /** Shared 14px type for buttons, inputs, tabs, and toolbar controls. */
@@ -716,11 +721,14 @@ export const kronaMetaDotSx: SxProps = {
 	flexShrink: 0,
 };
 
-/** Settings / profile panels — same glass as dashboard widgets. */
+/** Settings / profile panels — glass surface; allow full-height scroll content. */
 export const kronaSettingsPanelSx: SxProps = {
 	...kronaWidgetCardSx,
 	borderRadius: '24px',
 	boxShadow: 'none',
+	height: 'auto',
+	minHeight: 0,
+	overflow: 'visible',
 };
 
 export const kronaSettingsInputSx: SxProps = {
@@ -773,32 +781,18 @@ export const kronaNavTimerTaskBadgeSx: SxProps = {
 
 export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	...kronaControlTextSx,
-	width: { xs: '100%', md: 'fit-content' },
+	width: 'fit-content',
 	maxWidth: '100%',
 	borderRadius: '999px',
 	fontWeight: 600,
-	flexDirection: { xs: 'column', md: 'row' },
+	flexDirection: 'row',
 	alignItems: 'center',
 	justifyContent: 'center',
 	textAlign: 'center',
-	py: { xs: 1, md: 1.5 },
-	px: { xs: 0.375, md: 2.5 },
-	gap: { xs: 0.375, md: 0.75 },
-	fontSize: { xs: 10, md: 'var(--krona-control-font-size)' },
-	lineHeight: { xs: 1.15, md: 1.25 },
-	minHeight: { xs: 64, md: 'auto' },
-	'& .MuiListItemDecorator-root': {
-		minWidth: { xs: 'auto', md: 'auto' },
-		marginInlineEnd: 0,
-		display: 'inline-flex',
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	'& .MuiListItemContent-root': {
-		flex: '0 0 auto',
-		whiteSpace: { xs: 'normal', md: 'nowrap' },
-		wordBreak: { xs: 'break-word', md: 'normal' },
-	},
+	py: 1,
+	px: { xs: 1.25, md: 2 },
+	gap: 0.75,
+	minHeight: 40,
 	boxShadow: 'none !important',
 	outline: 'none',
 	border: 'none',
@@ -807,25 +801,12 @@ export const kronaSettingsTabButtonSx = (selected: boolean): SxProps => ({
 	color: selected ? '#fff' : 'var(--krona-text)',
 	background: selected ? 'var(--krona-accent-gradient)' : 'transparent',
 	backgroundClip: 'border-box',
-	'&::before': {
-		display: 'none',
-	},
 	'&:hover': {
 		background: selected
 			? 'var(--krona-accent-gradient-hover)'
 			: 'rgba(255, 255, 255, 0.08)',
 		border: 'none',
 		boxShadow: 'none',
-	},
-	'&.Mui-selected': {
-		border: 'none',
-		boxShadow: 'none',
-		background: 'var(--krona-accent-gradient)',
-	},
-	'&.Mui-selected:hover': {
-		border: 'none',
-		boxShadow: 'none',
-		background: 'var(--krona-accent-gradient-hover)',
 	},
 });
 

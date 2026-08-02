@@ -30,6 +30,11 @@ import {
 } from '@/lib/kronaDataEvents';
 import { showKronaToast } from '@/lib/kronaToast';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import {
+	DEFAULT_AI_ASSISTANT_NAME,
+	getSpeechRecognitionCtor,
+	resolveAssistantName,
+} from '@/lib/ai/voiceWake';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
@@ -58,12 +63,21 @@ type SpeechRecognitionLike = {
 	onend: (() => void) | null;
 };
 
+type WakePending = { command: string };
+
 type AiChatContextValue = {
 	open: boolean;
 	setOpen: (open: boolean) => void;
 	toggle: () => void;
 	hasAccess: boolean | null;
 	refreshAccess: () => Promise<void>;
+	assistantName: string;
+	setAssistantName: (name: string) => void;
+	commandListening: boolean;
+	setCommandListening: (listening: boolean) => void;
+	queueWakeActivation: (command: string) => void;
+	takeWakePending: () => WakePending | null;
+	wakeTick: number;
 };
 
 const AiChatContext = React.createContext<AiChatContextValue | null>(null);
@@ -119,6 +133,10 @@ function loadHistory(): AiChatMessage[] {
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	const [open, setOpen] = React.useState(false);
 	const [hasAccess, setHasAccess] = React.useState<boolean | null>(null);
+	const [assistantName, setAssistantName] = React.useState(DEFAULT_AI_ASSISTANT_NAME);
+	const [commandListening, setCommandListening] = React.useState(false);
+	const [wakeTick, setWakeTick] = React.useState(0);
+	const wakePendingRef = React.useRef<WakePending | null>(null);
 
 	const refreshAccess = React.useCallback(async () => {
 		try {
@@ -140,6 +158,50 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	React.useEffect(() => {
 		void refreshAccess();
 	}, [refreshAccess]);
+
+	React.useEffect(() => {
+		void (async () => {
+			try {
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				const settings = await loadUserAppSettings(user.id);
+				setAssistantName(resolveAssistantName(settings.ai?.assistantName));
+			} catch {
+				/* ignore */
+			}
+		})();
+		const onUpdate = () => {
+			void (async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					const settings = await loadUserAppSettings(user.id);
+					setAssistantName(resolveAssistantName(settings.ai?.assistantName));
+				} catch {
+					/* ignore */
+				}
+			})();
+		};
+		window.addEventListener('krona:ai-settings-updated', onUpdate);
+		return () =>
+			window.removeEventListener('krona:ai-settings-updated', onUpdate);
+	}, []);
+
+	const queueWakeActivation = React.useCallback((command: string) => {
+		wakePendingRef.current = { command };
+		setOpen(true);
+		setWakeTick((n) => n + 1);
+	}, []);
+
+	const takeWakePending = React.useCallback((): WakePending | null => {
+		const pending = wakePendingRef.current;
+		wakePendingRef.current = null;
+		return pending;
+	}, []);
 
 	React.useEffect(() => {
 		const root = document.documentElement;
@@ -173,8 +235,24 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			toggle: () => setOpen((prev) => !prev),
 			hasAccess,
 			refreshAccess,
+			assistantName,
+			setAssistantName,
+			commandListening,
+			setCommandListening,
+			queueWakeActivation,
+			takeWakePending,
+			wakeTick,
 		}),
-		[open, hasAccess, refreshAccess],
+		[
+			open,
+			hasAccess,
+			refreshAccess,
+			assistantName,
+			commandListening,
+			queueWakeActivation,
+			takeWakePending,
+			wakeTick,
+		],
 	);
 
 	return (
@@ -200,7 +278,17 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 
 function AiChatSidebar() {
 	const router = useRouter();
-	const { open, setOpen, hasAccess, refreshAccess } = useAiChat();
+	const {
+		open,
+		setOpen,
+		hasAccess,
+		refreshAccess,
+		assistantName,
+		setAssistantName,
+		setCommandListening,
+		takeWakePending,
+		wakeTick,
+	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [input, setInput] = React.useState('');
 	const [sending, setSending] = React.useState(false);
@@ -222,14 +310,10 @@ function AiChatSidebar() {
 	const sendMessageRef = React.useRef<(raw?: string) => Promise<void>>(
 		async () => undefined,
 	);
+	const startListeningRef = React.useRef<() => Promise<void>>(async () => undefined);
 
 	React.useEffect(() => {
-		const supported = Boolean(
-			typeof window !== 'undefined' &&
-				((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ||
-					(window as unknown as { webkitSpeechRecognition?: unknown })
-						.webkitSpeechRecognition),
-		);
+		const supported = Boolean(getSpeechRecognitionCtor());
 		setVoiceSupported(supported);
 	}, []);
 
@@ -246,7 +330,10 @@ function AiChatSidebar() {
 	}, [messages]);
 
 	React.useEffect(() => {
-		if (!open) return;
+		if (!open) {
+			setCommandListening(false);
+			return;
+		}
 		void refreshAccess();
 		void (async () => {
 			const {
@@ -268,6 +355,7 @@ function AiChatSidebar() {
 			const ai = settings.ai ?? {};
 			setPreferences(ai.preferences ?? '');
 			setTone(ai.tone === 'detailed' ? 'detailed' : 'concise');
+			setAssistantName(resolveAssistantName(ai.assistantName));
 			// Voice commands are on by default.
 			const enabled = ai.voiceEnabled !== false;
 			setVoiceEnabled(enabled);
@@ -279,7 +367,7 @@ function AiChatSidebar() {
 				);
 			}
 		})();
-	}, [open, refreshAccess]);
+	}, [open, refreshAccess, setAssistantName, setCommandListening]);
 
 	React.useEffect(() => {
 		if (!listRef.current) return;
@@ -310,6 +398,7 @@ function AiChatSidebar() {
 		async (patch: AiAssistantSettings) => {
 			if (!userId) return;
 			const next = {
+				assistantName: patch.assistantName ?? assistantName,
 				preferences: patch.preferences ?? preferences,
 				tone: patch.tone ?? tone,
 				voiceEnabled: patch.voiceEnabled ?? voiceEnabled,
@@ -317,22 +406,36 @@ function AiChatSidebar() {
 			setPreferences(next.preferences ?? '');
 			setTone(next.tone ?? 'concise');
 			setVoiceEnabled(next.voiceEnabled !== false);
+			setAssistantName(resolveAssistantName(next.assistantName));
 			await saveUserAppSettings(userId, { ai: next }, userEmail);
+			window.dispatchEvent(new Event('krona:ai-settings-updated'));
 		},
-		[userId, userEmail, preferences, tone, voiceEnabled],
+		[
+			userId,
+			userEmail,
+			preferences,
+			tone,
+			voiceEnabled,
+			assistantName,
+			setAssistantName,
+		],
 	);
 
-	const stopListening = React.useCallback((opts?: { abort?: boolean }) => {
-		const recognition = recognitionRef.current;
-		recognitionRef.current = null;
-		try {
-			if (opts?.abort) recognition?.abort();
-			else recognition?.stop();
-		} catch {
-			/* ignore */
-		}
-		setListening(false);
-	}, []);
+	const stopListening = React.useCallback(
+		(opts?: { abort?: boolean }) => {
+			const recognition = recognitionRef.current;
+			recognitionRef.current = null;
+			try {
+				if (opts?.abort) recognition?.abort();
+				else recognition?.stop();
+			} catch {
+				/* ignore */
+			}
+			setListening(false);
+			setCommandListening(false);
+		},
+		[setCommandListening],
+	);
 
 	const requestMicrophoneAccess = React.useCallback(async (): Promise<boolean> => {
 		if (typeof window === 'undefined') return false;
@@ -414,23 +517,10 @@ function AiChatSidebar() {
 
 	const startListening = React.useCallback(async () => {
 		if (!voiceEnabled) {
-			setError('Turn on voice commands in AI preferences.');
+			setError('Turn on voice commands in Settings → AI Configuration.');
 			return;
 		}
-		const SpeechRecognitionCtor =
-			typeof window !== 'undefined'
-				? (
-						window as unknown as {
-							SpeechRecognition?: new () => SpeechRecognitionLike;
-							webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-						}
-					).SpeechRecognition ||
-					(
-						window as unknown as {
-							webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-						}
-					).webkitSpeechRecognition
-				: undefined;
+		const SpeechRecognitionCtor = getSpeechRecognitionCtor();
 		if (!SpeechRecognitionCtor) {
 			setVoiceSupported(false);
 			setError('Voice commands need Chrome, Edge, or Safari.');
@@ -446,6 +536,7 @@ function AiChatSidebar() {
 		voiceBaseRef.current = input.trim();
 		voiceFinalRef.current = '';
 		sendAfterVoiceRef.current = true;
+		setCommandListening(true);
 
 		const recognition = new SpeechRecognitionCtor();
 		recognition.continuous = false;
@@ -491,12 +582,14 @@ function AiChatSidebar() {
 			sendAfterVoiceRef.current =
 				code === 'no-speech' ? false : sendAfterVoiceRef.current;
 			setListening(false);
+			setCommandListening(false);
 			recognitionRef.current = null;
 		};
 
 		recognition.onend = () => {
 			recognitionRef.current = null;
 			setListening(false);
+			setCommandListening(false);
 			const spoken = voiceFinalRef.current.trim();
 			const full = [voiceBaseRef.current, spoken].filter(Boolean).join(' ').trim();
 			if (spoken) setInput(full);
@@ -513,9 +606,18 @@ function AiChatSidebar() {
 		} catch {
 			setError('Could not start voice capture. Try again.');
 			setListening(false);
+			setCommandListening(false);
 			recognitionRef.current = null;
 		}
-	}, [input, requestMicrophoneAccess, stopListening, voiceEnabled]);
+	}, [
+		input,
+		requestMicrophoneAccess,
+		setCommandListening,
+		stopListening,
+		voiceEnabled,
+	]);
+
+	startListeningRef.current = startListening;
 
 	const sendMessage = React.useCallback(
 		async (raw?: string) => {
@@ -612,14 +714,30 @@ function AiChatSidebar() {
 
 	sendMessageRef.current = sendMessage;
 
+	React.useEffect(() => {
+		if (!open || wakeTick < 1) return;
+		const pending = takeWakePending();
+		if (!pending) return;
+		const timer = window.setTimeout(() => {
+			const command = pending.command.trim();
+			if (command) {
+				void sendMessageRef.current(command);
+			} else {
+				void startListeningRef.current();
+			}
+		}, 350);
+		return () => window.clearTimeout(timer);
+	}, [open, takeWakePending, wakeTick]);
+
 	if (!open) return null;
 
 	const locked = hasAccess === false;
+	const displayName = resolveAssistantName(assistantName);
 
 	return (
 		<Box
 			component="aside"
-			aria-label="Krona AI chat"
+			aria-label={`${displayName} AI chat`}
 			sx={{
 				position: 'fixed',
 				top: 0,
@@ -658,7 +776,7 @@ function AiChatSidebar() {
 						level="title-sm"
 						sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 					>
-						Krona AI
+						{displayName}
 					</Typography>
 					<Typography
 						level="body-xs"
@@ -707,7 +825,7 @@ function AiChatSidebar() {
 					}}
 				>
 					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
-						Preferences Krona AI should remember
+						Preferences {displayName} should remember
 					</Typography>
 					<Textarea
 						minRows={3}
@@ -1056,7 +1174,9 @@ function AiChatSidebar() {
 							value={input}
 							disabled={sending}
 							placeholder={
-								listening ? 'Listening…' : 'Tell Krona AI what to do…'
+								listening
+									? 'Listening…'
+									: `Tell ${displayName} what to do…`
 							}
 							onChange={(e) => setInput(e.target.value)}
 							onKeyDown={(e) => {

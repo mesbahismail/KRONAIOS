@@ -407,19 +407,31 @@ export function SettingsPageSkeleton() {
 			aria-label="Loading settings"
 			sx={{
 				display: 'flex',
-				flexDirection: { xs: 'column', md: 'row' },
+				flexDirection: 'column',
 				width: '100%',
-				maxWidth: SETTINGS_PAGE_MAX_WIDTH,
-				gap: { xs: 2, md: 3 },
+				gap: { xs: 2, md: 2.5 },
 				pointerEvents: 'none',
 			}}
 		>
-			<Box sx={{ width: { xs: '100%', md: 240 }, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-				{Array.from({ length: 4 }, (_, i) => (
-					<LineSkeleton key={i} width="100%" height={44} sx={{ borderRadius: 12 }} />
+			<Box
+				sx={{
+					display: 'flex',
+					flexDirection: 'row',
+					flexWrap: 'wrap',
+					gap: 1,
+					justifyContent: 'flex-start',
+				}}
+			>
+				{Array.from({ length: 5 }, (_, i) => (
+					<LineSkeleton
+						key={i}
+						width={i === 0 ? 130 : 110}
+						height={40}
+						sx={{ borderRadius: '999px' }}
+					/>
 				))}
 			</Box>
-			<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+			<Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
 				<LineSkeleton width="34%" height={24} sx={{ borderRadius: 8 }} />
 				{Array.from({ length: 3 }, (_, i) => (
 					<Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>

@@ -13,6 +13,8 @@ import {
 	primeNotificationAudio,
 } from '@/lib/notificationSound';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { loadUserAppSettings } from '@/lib/userAppSettings';
+import { supabase } from '@/lib/supabaseClient';
 
 const SEEN_KEY = 'krona:ai-hints-seen';
 const DAILY_COUNT_KEY = 'krona:ai-hints-daily';
@@ -147,9 +149,31 @@ function VoiceBars({ active }: { active: boolean }) {
  */
 export default function AiHintsAlerts() {
 	const router = useRouter();
-	const { hasAccess, setOpen: setAiOpen } = useAiChat();
+	const { hasAccess, setOpen: setAiOpen, assistantName } = useAiChat();
 	const inFlightRef = React.useRef(false);
 	const visibleToastIdRef = React.useRef<string | null>(null);
+	const [hintsEnabled, setHintsEnabled] = React.useState(true);
+	const displayName = assistantName?.trim() || 'Krona AI';
+
+	React.useEffect(() => {
+		const load = async () => {
+			try {
+				const {
+					data: { user },
+				} = await supabase.auth.getUser();
+				if (!user) return;
+				const settings = await loadUserAppSettings(user.id);
+				setHintsEnabled(settings.ai?.hintsEnabled !== false);
+			} catch {
+				/* ignore */
+			}
+		};
+		void load();
+		const onUpdate = () => void load();
+		window.addEventListener('krona:ai-settings-updated', onUpdate);
+		return () =>
+			window.removeEventListener('krona:ai-settings-updated', onUpdate);
+	}, []);
 
 	const openHintView = React.useCallback(
 		(hint: AiHint) => {
@@ -240,7 +264,7 @@ export default function AiHintsAlerts() {
 										fontSize: 11,
 									}}
 								>
-									Krona AI
+									{displayName}
 								</Typography>
 								<VoiceBars active />
 							</Box>
@@ -316,11 +340,12 @@ export default function AiHintsAlerts() {
 			);
 			visibleToastIdRef.current = String(id);
 		},
-		[openHintView],
+		[openHintView, displayName],
 	);
 
 	const fetchHint = React.useCallback(async () => {
 		if (hasAccess !== true) return;
+		if (!hintsEnabled) return;
 		if (document.visibilityState === 'hidden') return;
 		if (!canShowHintToday()) return;
 		if (inFlightRef.current) return;
@@ -340,10 +365,10 @@ export default function AiHintsAlerts() {
 		} finally {
 			inFlightRef.current = false;
 		}
-	}, [hasAccess, showHintToast]);
+	}, [hasAccess, hintsEnabled, showHintToast]);
 
 	React.useEffect(() => {
-		if (hasAccess !== true) return;
+		if (hasAccess !== true || !hintsEnabled) return;
 
 		let cancelled = false;
 		let intervalId: number | undefined;
@@ -368,7 +393,7 @@ export default function AiHintsAlerts() {
 			document.removeEventListener('visibilitychange', onVisible);
 			stopSpeaking();
 		};
-	}, [hasAccess, fetchHint]);
+	}, [hasAccess, hintsEnabled, fetchHint]);
 
 	return null;
 }
