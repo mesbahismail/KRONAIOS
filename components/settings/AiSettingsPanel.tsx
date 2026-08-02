@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
 	getSpeechRecognitionCtor,
-	primeSpeechRecognitionFromGesture,
+	primeVoiceFromGesture,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 import {
@@ -137,7 +137,13 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 				return;
 			}
 
-			primeSpeechRecognitionFromGesture();
+			const primed = await primeVoiceFromGesture();
+			if (!primed) {
+				showKronaError(
+					'Allow the microphone when your browser asks, then turn Voice commands on again.',
+				);
+				return;
+			}
 
 			const name = resolveAssistantName(assistantName);
 			setVoiceEnabled(true);
@@ -151,7 +157,7 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 			);
 			if (saved) {
 				showKronaSuccess(
-					`Voice on. Keep this Krona tab open — say “Hey ${name}” from any page.`,
+					`Voice on. Look for the green “Listening for Hey ${name}” pill — then say it from any page.`,
 				);
 			}
 		},
@@ -172,7 +178,7 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		try {
 			const handsFree = voiceEnabled && wakeWordEnabled;
 			if (handsFree) {
-				primeSpeechRecognitionFromGesture();
+				await primeVoiceFromGesture();
 			}
 			const patch = buildAiPatch({
 				assistantName: name,

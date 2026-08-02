@@ -447,8 +447,8 @@ function AiChatSidebar() {
 		}
 		if (result.reason === 'denied') {
 			showKronaToast(
-				'Allow microphone access when your browser asks, or enable it in the address-bar lock menu.',
-				{ duration: 7000 },
+				'This site is blocked from the mic. Click the lock icon next to the URL → Microphone → Allow, then reload.',
+				{ duration: 8000 },
 			);
 		}
 		setError(result.message);
@@ -470,13 +470,23 @@ function AiChatSidebar() {
 		stopListening({ abort: true });
 		setError(null);
 
+		// Pause background “Hey Krona” listening BEFORE asking for the mic.
+		// If wake still holds SpeechRecognition, Chrome often returns NotAllowedError
+		// and it looks like permission was denied even when mic is allowed.
+		setCommandListening(true);
+		await new Promise<void>((resolve) => {
+			window.setTimeout(resolve, 220);
+		});
+
 		const allowed = await requestMicrophoneAccess();
-		if (!allowed) return;
+		if (!allowed) {
+			setCommandListening(false);
+			return;
+		}
 
 		voiceBaseRef.current = input.trim();
 		voiceFinalRef.current = '';
 		sendAfterVoiceRef.current = true;
-		setCommandListening(true);
 
 		const recognition = new SpeechRecognitionCtor();
 		recognition.continuous = false;
@@ -510,11 +520,11 @@ function AiChatSidebar() {
 			const code = event?.error ?? '';
 			if (code === 'not-allowed' || code === 'service-not-allowed') {
 				setError(
-					'Microphone permission denied. Allow mic access in your browser, then try again.',
+					'Microphone is blocked for this site. Click the lock icon in the address bar → Microphone → Allow, then reload.',
 				);
 				showKronaToast(
-					'Allow microphone access in the browser prompt or site settings to use voice.',
-					{ duration: 7000 },
+					'Mic blocked in browser site settings — set Microphone to Allow, then reload.',
+					{ duration: 8000 },
 				);
 			} else if (code && code !== 'aborted' && code !== 'no-speech') {
 				setError('Could not capture voice. Try again.');
@@ -658,7 +668,8 @@ function AiChatSidebar() {
 		if (!open || wakeTick < 1) return;
 		const pending = takeWakePending();
 		if (!pending) return;
-		// Let the panel mount, then record or run the spoken command.
+		// Ensure mic path is allowed for this wake session.
+		setVoiceEnabled(true);
 		const timer = window.setTimeout(() => {
 			const command = pending.command.trim();
 			if (command) {
@@ -666,7 +677,7 @@ function AiChatSidebar() {
 			} else {
 				void startListeningRef.current();
 			}
-		}, 450);
+		}, 500);
 		return () => window.clearTimeout(timer);
 	}, [open, takeWakePending, wakeTick]);
 

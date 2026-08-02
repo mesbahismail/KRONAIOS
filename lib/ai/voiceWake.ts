@@ -2,6 +2,9 @@
 
 export const DEFAULT_AI_ASSISTANT_NAME = 'Krona';
 
+/** Common mis-hearings of “Krona” from Web Speech. */
+const KRONA_ALIASES = ['krona', 'corona', 'chrona', 'crowna', 'crona', 'khrona'];
+
 export function normalizeSpeechText(value: string): string {
 	return value
 		.toLowerCase()
@@ -16,19 +19,21 @@ export function resolveAssistantName(name?: string | null): string {
 	return trimmed || DEFAULT_AI_ASSISTANT_NAME;
 }
 
-/** Wake phrases derived from the assistant name, e.g. "hey carmen".
- * Always includes “hey krona” so the product wake phrase works even with a custom name.
- */
+/** Wake phrases derived from the assistant name + Krona aliases. */
 export function buildWakePhrases(assistantName: string): string[] {
-	const names = new Set<string>();
+	const names = new Set<string>(KRONA_ALIASES);
 	const primary = normalizeSpeechText(assistantName);
-	const krona = normalizeSpeechText(DEFAULT_AI_ASSISTANT_NAME);
 	if (primary) names.add(primary);
-	if (krona) names.add(krona);
 
 	const phrases: string[] = [];
 	for (const name of names) {
-		phrases.push(`hey ${name}`, `hi ${name}`, `okay ${name}`, `ok ${name}`, name);
+		phrases.push(
+			`hey ${name}`,
+			`hi ${name}`,
+			`okay ${name}`,
+			`ok ${name}`,
+			`hello ${name}`,
+		);
 	}
 	return phrases;
 }
@@ -56,7 +61,6 @@ export function matchWakeCommand(
 				command: normalized.slice(phrase.length).trim(),
 			};
 		}
-		// Wake word somewhere mid-utterance: take text after it.
 		const idx = normalized.indexOf(` ${phrase} `);
 		if (idx >= 0) {
 			return {
@@ -66,6 +70,11 @@ export function matchWakeCommand(
 		}
 		if (normalized.endsWith(` ${phrase}`)) {
 			return { matched: true, command: '' };
+		}
+		// “hey krona…” with no trailing space yet in interim results
+		if (normalized.startsWith(phrase)) {
+			const rest = normalized.slice(phrase.length).trim();
+			return { matched: true, command: rest };
 		}
 	}
 	return { matched: false };
@@ -79,11 +88,6 @@ export type MicrophoneAccessResult =
 			message: string;
 	  };
 
-/**
- * Request mic access. Prefer calling from a click/tap.
- * Uses unconstrained `{ audio: true }` — extra constraints can fail
- * even when the mic already works elsewhere in the app.
- */
 export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult> {
 	if (typeof window === 'undefined') {
 		return {
@@ -140,10 +144,11 @@ export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult>
 }
 
 /**
- * Warm up Web Speech from a user gesture so later background listening
- * is less likely to get `not-allowed`.
+ * Warm up mic + speech from a click so background listening can start.
  */
-export function primeSpeechRecognitionFromGesture(): boolean {
+export async function primeVoiceFromGesture(): Promise<boolean> {
+	const mic = await requestMicrophoneAccess();
+	if (!mic.ok) return false;
 	const Ctor = getSpeechRecognitionCtor();
 	if (!Ctor) return false;
 	try {
@@ -157,9 +162,6 @@ export function primeSpeechRecognitionFromGesture(): boolean {
 				/* ignore */
 			}
 		};
-		recognition.onend = () => {
-			/* ignore */
-		};
 		recognition.start();
 		window.setTimeout(() => {
 			try {
@@ -167,11 +169,17 @@ export function primeSpeechRecognitionFromGesture(): boolean {
 			} catch {
 				/* ignore */
 			}
-		}, 400);
+		}, 250);
 		return true;
 	} catch {
-		return false;
+		return true; // mic worked; speech prime is best-effort
 	}
+}
+
+/** @deprecated use primeVoiceFromGesture */
+export function primeSpeechRecognitionFromGesture(): boolean {
+	void primeVoiceFromGesture();
+	return Boolean(getSpeechRecognitionCtor());
 }
 
 export function getSpeechRecognitionCtor():
