@@ -70,9 +70,9 @@ export type MicrophoneAccessResult =
 	  };
 
 /**
- * Request mic access. Must be called directly from a user gesture
- * (click/tap) — do not delay with setTimeout first or browsers may
- * block the permission prompt and return NotAllowedError.
+ * Request mic access. Prefer calling from a click/tap.
+ * Uses unconstrained `{ audio: true }` — extra constraints can fail
+ * even when the mic already works elsewhere in the app.
  */
 export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult> {
 	if (typeof window === 'undefined') {
@@ -98,12 +98,7 @@ export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult>
 	}
 
 	try {
-		const stream = await navigator.mediaDevices.getUserMedia({
-			audio: {
-				echoCancellation: true,
-				noiseSuppression: true,
-			},
-		});
+		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 		stream.getTracks().forEach((track) => track.stop());
 		return { ok: true };
 	} catch (err) {
@@ -116,7 +111,7 @@ export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult>
 				ok: false,
 				reason: 'denied',
 				message:
-					'Microphone permission denied. Tap Allow when the browser asks, or set Microphone to Allow in the address-bar lock menu. On Mac also allow your browser under System Settings → Privacy & Security → Microphone.',
+					'Microphone permission denied. Tap Allow when the browser asks, or set Microphone to Allow in the address-bar lock menu.',
 			};
 		}
 		if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
@@ -131,6 +126,41 @@ export async function requestMicrophoneAccess(): Promise<MicrophoneAccessResult>
 			reason: 'unavailable',
 			message: 'Could not access the microphone. Try again.',
 		};
+	}
+}
+
+/**
+ * Warm up Web Speech from a user gesture so later background listening
+ * is less likely to get `not-allowed`.
+ */
+export function primeSpeechRecognitionFromGesture(): boolean {
+	const Ctor = getSpeechRecognitionCtor();
+	if (!Ctor) return false;
+	try {
+		const recognition = new Ctor();
+		recognition.continuous = false;
+		recognition.interimResults = false;
+		recognition.onerror = () => {
+			try {
+				recognition.abort();
+			} catch {
+				/* ignore */
+			}
+		};
+		recognition.onend = () => {
+			/* ignore */
+		};
+		recognition.start();
+		window.setTimeout(() => {
+			try {
+				recognition.abort();
+			} catch {
+				/* ignore */
+			}
+		}, 400);
+		return true;
+	} catch {
+		return false;
 	}
 }
 

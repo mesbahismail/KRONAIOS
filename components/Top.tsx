@@ -244,22 +244,12 @@ export default function Top({
 									...kronaDateChipSx,
 									background: 'none',
 									boxShadow: 'none',
-									color: 'var(--krona-text)',
 									display: { xs: 'none', lg: 'inline-flex' },
-									fontFamily: 'Poppins, sans-serif',
-									fontSize: 16,
-									fontWeight: 600,
 									textDecoration: 'none',
 									cursor: 'pointer',
 									'&:hover': {
 										background: 'rgba(255, 255, 255, 0.08)',
 										color: 'var(--krona-text)',
-									},
-									'& .MuiChip-label': {
-										pl: 0,
-										fontFamily: 'Poppins, sans-serif',
-										fontSize: 16,
-										fontWeight: 600,
 									},
 								}}
 							>

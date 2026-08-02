@@ -646,15 +646,27 @@ export const kronaDropdownControlSx: SxProps = {
 	'& .MuiSelect-button': { ...kronaControlTextSx },
 };
 
+/** Shared nav-bar numeric/label type (timer countdown + date). */
+export const kronaNavBarTimeTextSx: SxProps = {
+	fontFamily: 'Poppins, sans-serif',
+	fontSize: { xs: 14, sm: 16 },
+	fontWeight: 600,
+	lineHeight: 1.25,
+	color: 'var(--krona-text)',
+	fontVariantNumeric: 'tabular-nums',
+};
+
 export const kronaDateChipSx: SxProps = {
 	gap: 0.5,
 	display: 'inline-flex',
 	alignItems: 'center',
+	...kronaNavBarTimeTextSx,
 	'& .MuiChip-label': {
 		pl: 0,
-		lineHeight: 1,
+		lineHeight: 1.25,
 		display: 'flex',
 		alignItems: 'center',
+		...kronaNavBarTimeTextSx,
 	},
 	'& .MuiChip-startDecorator': {
 		marginInlineEnd: '2px',

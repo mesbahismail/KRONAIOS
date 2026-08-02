@@ -171,16 +171,11 @@ export default function AiWakeWordListener() {
 				recognitionRef.current = null;
 				if (cancelled || !shouldListenRef.current) return;
 				if (code === 'not-allowed' || code === 'service-not-allowed') {
-					pausedRef.current = true;
-					stopWake({ abort: true });
-					showKronaToast(
-						'Wake word needs microphone access. Turn Wake word off/on in Settings → AI.',
-						{ duration: 6000 },
-					);
+					// Don't permanently kill listening — retry quietly. Hard blocks
+					// here were showing false "mic denied" toasts while chat mic worked.
+					scheduleStart(2500);
 					return;
 				}
-				// Chrome often ends continuous recognition with no-speech / network —
-				// keep listening.
 				if (code === 'aborted') return;
 				scheduleStart(code === 'no-speech' ? 400 : 800);
 			};

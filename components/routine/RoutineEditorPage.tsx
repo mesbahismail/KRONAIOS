@@ -38,7 +38,7 @@ import {
 } from '@/lib/routine';
 import RoutineActivityEmojiPicker from '@/components/routine/RoutineActivityEmojiPicker';
 import RoutineRepeatDaysPicker from '@/components/routine/RoutineRepeatDaysPicker';
-import { notifyRoutinesUpdated } from '@/lib/kronaDataEvents';
+import { notifyRoutinesUpdated, notifyKronaWin } from '@/lib/kronaDataEvents';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
@@ -445,6 +445,7 @@ export default function RoutineEditorPage() {
 					setDayDraftsVersion((version) => version + 1);
 				}
 				notifyRoutinesUpdated();
+				notifyKronaWin('routine_saved');
 
 				if (options?.navigateAfter) {
 					showKronaSuccess('Routine saved.');

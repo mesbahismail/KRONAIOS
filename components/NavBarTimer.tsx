@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { Box, Typography, IconButton, Tooltip } from '@mui/joy';
 import { Clock, Play, Pause, SkipForward, RotateCcw, Repeat2 } from 'lucide-react';
-import { kronaNavTimerControlSx, kronaNavTimerTaskBadgeSx } from '@/lib/kronaStyles';
+import { kronaNavTimerControlSx, kronaNavTimerTaskBadgeSx, kronaNavBarTimeTextSx } from '@/lib/kronaStyles';
 import { projectsDeepLink, taskDeepLink } from '@/lib/reminderSync';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 import { supabase } from '@/lib/supabaseClient';
@@ -161,14 +161,10 @@ export default function NavBarTimer({
 				<Typography
 					level="body-md"
 					sx={{
-						fontFamily: 'Poppins, sans-serif',
-						fontSize: 15,
-						fontWeight: 600,
-						color: 'var(--krona-text)',
+						...kronaNavBarTimeTextSx,
 						minWidth: 48,
 						textAlign: 'center',
 						flexShrink: 0,
-						fontVariantNumeric: 'tabular-nums',
 					}}
 				>
 					{format(remaining)}
@@ -270,14 +266,10 @@ export default function NavBarTimer({
 			<Typography
 				level="body-md"
 				sx={{
-					fontFamily: 'Poppins, sans-serif',
-					fontSize: { xs: 14, sm: 16 },
-					fontWeight: 600,
-					color: 'var(--krona-text)',
+					...kronaNavBarTimeTextSx,
 					minWidth: { xs: 52, sm: 64 },
 					textAlign: 'center',
 					flexShrink: 0,
-					fontVariantNumeric: 'tabular-nums',
 				}}
 			>
 				{format(remaining)}

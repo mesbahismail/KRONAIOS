@@ -68,6 +68,7 @@ import {
 	notifyTaskDeleteReverted,
 	notifyTaskStatusChanged,
 	notifyTasksUpdated,
+	notifyKronaWin,
 	type TaskPendingDeleteDetail,
 	type TaskStatusChangedDetail,
 } from '@/lib/kronaDataEvents';
@@ -821,6 +822,7 @@ export default function App() {
 		setSelectedProjectIdx(projects.length);
 		closeAddProjectModal();
 		showKronaSuccess('Project created successfully.');
+		notifyKronaWin('project_created');
 
 		logEventSync('project_create', {
 			name,

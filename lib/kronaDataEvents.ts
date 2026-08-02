@@ -39,6 +39,9 @@ export function notifyTaskStatusChanged(taskId: string, status: 'done' | 'pendin
 			detail: { taskId, status },
 		}),
 	);
+	if (status === 'done') {
+		notifyKronaWin('task_done');
+	}
 }
 
 /** Recompute daily challenge progress immediately (after task status changes). */
@@ -75,4 +78,18 @@ export function notifyRoutinesUpdated() {
 export function notifyVacationModeUpdated() {
 	if (typeof window === 'undefined') return;
 	window.dispatchEvent(new Event('krona:vacation-updated'));
+}
+
+/** Positive user wins — motivational toasts (max a few per day). */
+export type KronaWinKind = 'task_done' | 'project_created' | 'routine_saved';
+
+export const KRONA_WIN = 'krona:win';
+
+export function notifyKronaWin(kind: KronaWinKind) {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(
+		new CustomEvent<{ kind: KronaWinKind }>(KRONA_WIN, {
+			detail: { kind },
+		}),
+	);
 }

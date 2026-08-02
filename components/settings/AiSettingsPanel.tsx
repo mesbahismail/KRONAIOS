@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
 	getSpeechRecognitionCtor,
-	requestMicrophoneAccess,
+	primeSpeechRecognitionFromGesture,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 import {
@@ -135,19 +135,15 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 				return;
 			}
 
-			// getUserMedia must run immediately from this click (no timeouts /
-			// permission-API awaits first) or the browser hides the mic prompt.
-			const mic = await requestMicrophoneAccess();
-			if (!mic.ok) {
-				setWakeWordEnabled(false);
-				showKronaError(mic.message);
-				return;
-			}
+			// Do not hard-block on getUserMedia — mic can already work in chat
+			// while that check still fails. Prime speech from this click, enable,
+			// and persist so the background listener starts.
+			primeSpeechRecognitionFromGesture();
 
 			const nextVoice = true;
+			const name = resolveAssistantName(assistantName);
 			setVoiceEnabled(nextVoice);
 			setWakeWordEnabled(true);
-			const name = resolveAssistantName(assistantName);
 			const saved = await persistAiPatch(
 				buildAiPatch({
 					voiceEnabled: nextVoice,
@@ -176,35 +172,17 @@ export default function AiSettingsPanel({ SettingsField }: AiSettingsPanelProps)
 		}
 		setSaving(true);
 		try {
-			const intendedWake = voiceEnabled && wakeWordEnabled;
-			let effectiveWake = intendedWake;
-
-			// Mic prompt must stay tied to this Save click (no prior awaits that
-			// schedule timeouts). Persist path below can await freely afterward.
-			if (intendedWake) {
-				const mic = await requestMicrophoneAccess();
-				if (!mic.ok) {
-					effectiveWake = false;
-					setWakeWordEnabled(false);
-					const patch = buildAiPatch({
-						assistantName: name,
-						wakeWordEnabled: false,
-					});
-					const saved = await persistAiPatch(patch);
-					if (saved) showKronaError(mic.message);
-					return;
-				}
+			if (voiceEnabled && wakeWordEnabled) {
+				primeSpeechRecognitionFromGesture();
 			}
-
 			const patch = buildAiPatch({
 				assistantName: name,
-				wakeWordEnabled: effectiveWake,
+				wakeWordEnabled: voiceEnabled ? wakeWordEnabled : false,
 			});
 			const saved = await persistAiPatch(patch);
 			if (!saved) return;
 			setAssistantName(name);
-
-			if (effectiveWake) {
+			if (patch.wakeWordEnabled) {
 				showKronaSuccess(
 					`Saved. Say “Hey ${name}” anytime to talk to your AI.`,
 				);
