@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
 
 /** Meta (Facebook) Pixel ID for Krona ads / conversion tracking. */
-export const META_PIXEL_ID = '1856617668717436';
+export const META_PIXEL_ID = '1002358925960337';
 
 declare global {
 	interface Window {
