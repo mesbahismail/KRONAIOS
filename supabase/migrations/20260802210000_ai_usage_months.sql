@@ -60,7 +60,7 @@ grant execute on function public.get_ai_usage_month(uuid, text) to service_role;
 
 -- Increment recorded spend for a user/month and return the new total.
 -- Only the service role should call this (server-side cost accounting after
--- an OpenAI/ElevenLabs call completes).
+-- an OpenAI call completes).
 create or replace function public.record_ai_spend(
   p_user_id uuid,
   p_month_key text,

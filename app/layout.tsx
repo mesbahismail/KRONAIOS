@@ -4,6 +4,7 @@ import { Suspense, type CSSProperties, type ReactNode } from 'react';
 
 import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
+import MetaPixel from '@/components/MetaPixel';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
 import {
@@ -86,6 +87,9 @@ export default function RootLayout({
 			<body className="antialiased" suppressHydrationWarning>
 				<Suspense fallback={null}>
 					<GoogleAnalytics />
+				</Suspense>
+				<Suspense fallback={null}>
+					<MetaPixel />
 				</Suspense>
 				<Providers>
 					<div className="flex min-h-screen flex-col">

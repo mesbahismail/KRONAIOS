@@ -41,6 +41,16 @@ export function estimateOpenAiCostUsd(input: {
 	return Math.round(cost * 1_000_000) / 1_000_000;
 }
 
+/**
+ * Rough USD estimate for OpenAI speech (`gpt-4o-mini-tts` / tts-class).
+ * Billed roughly like ~$15 per 1M characters for budgeting against the cap.
+ */
+export function estimateOpenAiTtsCostUsd(characterCount: number): number {
+	const chars = Math.max(0, characterCount || 0);
+	const cost = (chars / 1_000_000) * 15;
+	return Math.round(cost * 1_000_000) / 1_000_000;
+}
+
 /** UTC month key (e.g. "2026-08") used to bucket AI spend per user. */
 export function aiUsageMonthKey(date: Date = new Date()): string {
 	const year = date.getUTCFullYear();

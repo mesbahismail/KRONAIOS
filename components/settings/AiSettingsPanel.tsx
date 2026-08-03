@@ -13,6 +13,11 @@ import {
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import {
+	DEFAULT_OPENAI_TTS_VOICE,
+	resolveOpenAiTtsVoice,
+} from '@/lib/ai/openaiTts';
+import AiVoicePicker from '@/components/ai/AiVoicePicker';
+import {
 	loadUserAppSettings,
 	saveUserAppSettings,
 	type AiAssistantSettings,
@@ -42,6 +47,7 @@ export default function AiSettingsPanel({
 	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
 	const [wakeWordEnabled, setWakeWordEnabled] = React.useState(false);
 	const [hintsEnabled, setHintsEnabled] = React.useState(true);
+	const [voiceId, setVoiceId] = React.useState(DEFAULT_OPENAI_TTS_VOICE);
 	const [hasProAccess, setHasProAccess] = React.useState<boolean | null>(null);
 
 	React.useEffect(() => {
@@ -64,6 +70,7 @@ export default function AiSettingsPanel({
 				setVoiceEnabled(ai.voiceEnabled !== false);
 				setWakeWordEnabled(Boolean(ai.wakeWordEnabled));
 				setHintsEnabled(ai.hintsEnabled !== false);
+				setVoiceId(resolveOpenAiTtsVoice(ai.voiceId));
 			} catch {
 				/* ignore */
 			} finally {
@@ -102,6 +109,7 @@ export default function AiSettingsPanel({
 			voiceEnabled,
 			wakeWordEnabled,
 			hintsEnabled,
+			voiceId: resolveOpenAiTtsVoice(voiceId),
 			...overrides,
 		}),
 		[
@@ -111,6 +119,7 @@ export default function AiSettingsPanel({
 			voiceEnabled,
 			wakeWordEnabled,
 			hintsEnabled,
+			voiceId,
 		],
 	);
 
@@ -365,6 +374,26 @@ export default function AiSettingsPanel({
 								void handleVoiceToggle(next);
 							}}
 							aria-label="Voice commands"
+						/>
+					</Box>
+				) : null}
+
+				{canUseVoiceCommands ? (
+					<Box
+						sx={{
+							p: 2,
+							bgcolor: 'rgba(255,255,255,0.04)',
+							borderRadius: '20px',
+							border: '1px solid rgba(255,255,255,0.1)',
+							width: '100%',
+						}}
+					>
+						<AiVoicePicker
+							value={voiceId}
+							onChange={(next) => {
+								setVoiceId(next);
+								void persistAiPatch(buildAiPatch({ voiceId: next }));
+							}}
 						/>
 					</Box>
 				) : hasProAccess ? (

@@ -2,8 +2,11 @@
 
 export const DEFAULT_AI_ASSISTANT_NAME = 'Krona';
 
-/** Fired on `window` when ElevenLabs TTS fails and we fall back (or can't). */
-export const LAUREN_TTS_FAILED_EVENT = 'krona:lauren-tts-failed';
+/** Fired on `window` when OpenAI TTS fails and we fall back (or can't). */
+export const ASSISTANT_TTS_FAILED_EVENT = 'krona:assistant-tts-failed';
+
+/** @deprecated Use ASSISTANT_TTS_FAILED_EVENT */
+export const LAUREN_TTS_FAILED_EVENT = ASSISTANT_TTS_FAILED_EVENT;
 
 /** Common mis-hearings of “Krona” from Web Speech. */
 const KRONA_ALIASES = [
@@ -300,7 +303,7 @@ export type StopAssistantSpeechOptions = {
 	settle?: boolean;
 };
 
-/** Stop any in-flight ElevenLabs audio or browser speech synthesis. */
+/** Stop any in-flight assistant audio or browser speech synthesis. */
 export async function stopAssistantSpeech(
 	options: StopAssistantSpeechOptions = {},
 ): Promise<void> {
@@ -404,15 +407,18 @@ function speakWithBrowserTts(text: string, generation: number): Promise<void> {
 }
 
 export type SpeakAssistantReplyOptions = {
+	/** OpenAI TTS voice id (coral, onyx, nova, …). */
+	voice?: string;
+	/** @deprecated Prefer `voice`. */
 	voiceId?: string;
-	/** Called if ElevenLabs fails and we fall back to (or skip) browser TTS. */
+	/** Called if OpenAI TTS fails and we fall back to (or skip) browser TTS. */
 	onFallback?: (reason: string) => void;
 };
 
 /**
- * Speak a Krona AI reply out loud: fetches ElevenLabs audio from
- * `/api/ai/elevenlabs/tts`, plays it, and falls back to the browser's
- * built-in speech synthesis (or silently gives up) on failure.
+ * Speak a Krona AI reply out loud: fetches OpenAI ChatGPT-style speech from
+ * `/api/ai/tts`, plays it, and falls back to the browser's built-in speech
+ * synthesis (or silently gives up) on failure.
  *
  * Safe to call repeatedly — each call stops any previous utterance first and
  * uses a generation token so a late-resolving previous call can't clobber a
@@ -432,21 +438,23 @@ export async function speakAssistantReply(
 		options.onFallback?.(reason);
 		try {
 			window.dispatchEvent(
-				new CustomEvent(LAUREN_TTS_FAILED_EVENT, { detail: { reason } }),
+				new CustomEvent(ASSISTANT_TTS_FAILED_EVENT, { detail: { reason } }),
 			);
 		} catch {
 			/* ignore */
 		}
 	};
 
+	const voice = options.voice?.trim() || options.voiceId?.trim() || undefined;
+
 	let res: Response;
 	try {
-		res = await fetch('/api/ai/elevenlabs/tts', {
+		res = await fetch('/api/ai/tts', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				text: trimmed,
-				voiceId: options.voiceId,
+				voice,
 			}),
 		});
 	} catch {

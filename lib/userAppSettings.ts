@@ -39,6 +39,8 @@ export type AiAssistantSettings = {
 	wakeWordEnabled?: boolean;
 	/** Proactive daily tip toasts (max 3/day). */
 	hintsEnabled?: boolean;
+	/** OpenAI TTS voice id (coral, onyx, nova, …). */
+	voiceId?: string;
 };
 
 export type UserAppSettings = {

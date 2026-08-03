@@ -37,8 +37,8 @@ import {
 import { showKronaToast } from '@/lib/kronaToast';
 import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 import {
+	ASSISTANT_TTS_FAILED_EVENT,
 	DEFAULT_AI_ASSISTANT_NAME,
-	LAUREN_TTS_FAILED_EVENT,
 	getSpeechRecognitionCtor,
 	requestMicrophoneAccess as requestMicAccess,
 	resolveAssistantName,
@@ -48,6 +48,11 @@ import {
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import { buildSpokenAssistantLine } from '@/lib/ai/spokenReply';
+import {
+	DEFAULT_OPENAI_TTS_VOICE,
+	resolveOpenAiTtsVoice,
+} from '@/lib/ai/openaiTts';
+import AiVoicePicker from '@/components/ai/AiVoicePicker';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
@@ -319,6 +324,7 @@ function AiChatSidebar() {
 	const [preferences, setPreferences] = React.useState('');
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
 	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
+	const [voiceId, setVoiceId] = React.useState(DEFAULT_OPENAI_TTS_VOICE);
 	const [voiceSupported, setVoiceSupported] = React.useState(true);
 	const [usage, setUsage] = React.useState<AiUsageMeter | null>(null);
 	const [userId, setUserId] = React.useState<string | null>(null);
@@ -346,9 +352,9 @@ function AiChatSidebar() {
 	const startListeningRef = React.useRef<() => Promise<void>>(
 		async () => undefined,
 	);
-	/** True while Lauren's spoken reply is playing. */
+	/** True while the assistant spoken reply is playing. */
 	const speakingRef = React.useRef(false);
-	/** Grace window (ms timestamp) before a mic activation is allowed to interrupt Lauren. */
+	/** Grace window (ms timestamp) before a mic activation is allowed to interrupt speech. */
 	const interruptArmAtRef = React.useRef(0);
 
 	const VOICE_SILENCE_MS = 2000;
@@ -481,6 +487,7 @@ function AiChatSidebar() {
 				? ai.voiceEnabled !== false
 				: false;
 			setVoiceEnabled(enabled);
+			setVoiceId(resolveOpenAiTtsVoice(ai.voiceId));
 			if (
 				canUseAiVoiceCommands(user.email) &&
 				ai.voiceEnabled === undefined
@@ -500,22 +507,20 @@ function AiChatSidebar() {
 	}, [messages, sending, open]);
 
 	React.useEffect(() => {
-		const onLaurenFail = (event: Event) => {
+		const onTtsFail = (event: Event) => {
 			const reason =
 				(event as CustomEvent<{ reason?: string }>).detail?.reason ?? '';
 			const msg =
 				reason === 'http-503'
-					? 'Lauren voice is not configured on the server.'
-					: reason.includes('quota') ||
-						  reason.includes('credit') ||
-						  reason.includes('limit')
-						? 'Lauren voice hit ElevenLabs quota — check your plan usage.'
-						: 'Lauren voice failed — using browser voice for now.';
+					? 'AI voice is not configured on the server.'
+					: reason === 'http-403'
+						? 'Voice replies are not available on this account yet.'
+						: 'AI voice failed — using browser voice for now.';
 			showKronaToast(msg, { duration: 6000 });
 		};
-		window.addEventListener(LAUREN_TTS_FAILED_EVENT, onLaurenFail);
+		window.addEventListener(ASSISTANT_TTS_FAILED_EVENT, onTtsFail);
 		return () =>
-			window.removeEventListener(LAUREN_TTS_FAILED_EVENT, onLaurenFail);
+			window.removeEventListener(ASSISTANT_TTS_FAILED_EVENT, onTtsFail);
 	}, []);
 
 	const openView = React.useCallback(
@@ -558,10 +563,12 @@ function AiChatSidebar() {
 				preferences: patch.preferences ?? preferences,
 				tone: patch.tone ?? tone,
 				voiceEnabled: patch.voiceEnabled ?? voiceEnabled,
+				voiceId: resolveOpenAiTtsVoice(patch.voiceId ?? voiceId),
 			};
 			setPreferences(next.preferences ?? '');
 			setTone(next.tone ?? 'concise');
 			setVoiceEnabled(next.voiceEnabled !== false);
+			setVoiceId(next.voiceId);
 			setAssistantName(resolveAssistantName(next.assistantName));
 			await saveUserAppSettings(userId, { ai: next }, userEmail);
 			window.dispatchEvent(new Event('krona:ai-settings-updated'));
@@ -572,6 +579,7 @@ function AiChatSidebar() {
 			preferences,
 			tone,
 			voiceEnabled,
+			voiceId,
 			assistantName,
 			setAssistantName,
 		],
@@ -986,7 +994,14 @@ function AiChatSidebar() {
 					if (userId) {
 						void saveUserAppSettings(
 							userId,
-							{ ai: { preferences: json.preferences, tone, voiceEnabled } },
+							{
+								ai: {
+									preferences: json.preferences,
+									tone,
+									voiceEnabled,
+									voiceId,
+								},
+							},
 							userEmail,
 						);
 					}
@@ -1021,7 +1036,7 @@ function AiChatSidebar() {
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, watchMs);
-					void speakAssistantReply(spoken).finally(() => {
+					void speakAssistantReply(spoken, { voice: voiceId }).finally(() => {
 						window.clearTimeout(speakWatch);
 						resumeAfterSpeech();
 					});
@@ -1042,7 +1057,7 @@ function AiChatSidebar() {
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, 20000);
-					void speakAssistantReply(failReply).finally(() => {
+					void speakAssistantReply(failReply, { voice: voiceId }).finally(() => {
 						window.clearTimeout(speakWatch);
 						resumeAfterSpeech();
 					});
@@ -1065,6 +1080,7 @@ function AiChatSidebar() {
 			userEmail,
 			tone,
 			voiceEnabled,
+			voiceId,
 			voiceCommandsAllowed,
 			refreshAccess,
 			setCommandListening,
@@ -1303,6 +1319,16 @@ function AiChatSidebar() {
 							Save preferences
 						</Button>
 					</Box>
+					{voiceCommandsAllowed ? (
+						<AiVoicePicker
+							compact
+							value={voiceId}
+							disabled={sending}
+							onChange={(next) => {
+								void persistAiSettings({ voiceId: next });
+							}}
+						/>
+					) : null}
 					{!voiceSupported ? (
 						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
 							Voice commands need Chrome, Edge, or Safari.
