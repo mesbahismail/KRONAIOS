@@ -22,6 +22,10 @@ import { userIsAdmin } from '@/lib/admin';
 import { checkRateLimit, clientIpFromRequest } from '@/lib/rateLimit';
 import { createClient } from '@/utils/supabase/server';
 import { extractClosingQuestion } from '@/lib/ai/spokenReply';
+import {
+	buildAttachedFoldersContext,
+	parseAttachedProjectIds,
+} from '@/lib/ai/attachContext';
 
 export const dynamic = 'force-dynamic';
 
@@ -221,6 +225,15 @@ export async function POST(request: Request) {
 		settings.ai?.preferences ||
 		'';
 
+	const attachedProjectIds = parseAttachedProjectIds(body.context);
+	const attachedFoldersContext = attachedProjectIds.length
+		? await buildAttachedFoldersContext(
+				supabase,
+				user.id,
+				attachedProjectIds,
+			)
+		: '';
+
 	const openaiMessages: OpenAiChatMessage[] = [
 		{
 			role: 'system',
@@ -228,6 +241,7 @@ export async function POST(request: Request) {
 				preferences,
 				tone: settings.ai?.tone,
 				today: new Date().toISOString().slice(0, 10),
+				attachedFoldersContext,
 			}),
 		},
 		...messages,

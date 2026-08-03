@@ -267,6 +267,8 @@ export function buildKronaAiSystemPrompt(input: {
 	preferences?: string;
 	tone?: 'concise' | 'detailed';
 	today: string;
+	/** Compact snapshot of folders/projects the user pinned for reference. */
+	attachedFoldersContext?: string;
 }): string {
 	const tone =
 		input.tone === 'detailed'
@@ -304,5 +306,14 @@ export function buildKronaAiSystemPrompt(input: {
 			? `User preferences to honor:\n${input.preferences.trim()}`
 			: 'No saved preferences yet. If the user states lasting preferences, call remember_preference.',
 		'Never invent that an action succeeded without a successful tool result.',
-	].join('\n');
+		input.attachedFoldersContext?.trim()
+			? [
+					'Attached folders:',
+					'- Treat these projects as the user’s active reference. Prefer creating tasks inside them and answering from their task lists unless the user clearly means something else.',
+					input.attachedFoldersContext.trim(),
+				].join('\n')
+			: '',
+	]
+		.filter(Boolean)
+		.join('\n');
 }

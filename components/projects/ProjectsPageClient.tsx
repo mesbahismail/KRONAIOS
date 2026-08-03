@@ -136,6 +136,7 @@ import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitProjectDeleteToServer } from '@/lib/projectDeleteCommit';
+import { setKronaProjectDragData } from '@/lib/ai/attachContext';
 import {
 	ProjectsDetailSkeleton,
 	ProjectsListSkeleton,
@@ -2167,6 +2168,17 @@ export default function App() {
 									return (
 										<Box
 											key={project.name + idx}
+											draggable={Boolean(project.id)}
+											onDragStart={(e) => {
+												if (!project.id) {
+													e.preventDefault();
+													return;
+												}
+												setKronaProjectDragData(e.dataTransfer, {
+													id: project.id,
+													name: project.name,
+												});
+											}}
 											sx={{
 												display: 'flex',
 												flexDirection: 'column',
@@ -2298,6 +2310,17 @@ export default function App() {
 											return (
 												<Box
 													key={project.name + idx}
+													draggable={Boolean(project.id)}
+													onDragStart={(e) => {
+														if (!project.id) {
+															e.preventDefault();
+															return;
+														}
+														setKronaProjectDragData(e.dataTransfer, {
+															id: project.id,
+															name: project.name,
+														});
+													}}
 													sx={{
 														display: 'flex',
 														flexDirection: 'column',

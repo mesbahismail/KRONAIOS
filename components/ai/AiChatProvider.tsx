@@ -4,12 +4,25 @@ import * as React from 'react';
 import {
 	Box,
 	Button,
+	Dropdown,
 	IconButton,
+	Menu,
+	MenuButton,
+	MenuItem,
 	Textarea,
 	Typography,
 	CircularProgress,
 } from '@mui/joy';
-import { ArrowUpRight, BotMessageSquare, Mic, MicOff, Send, Settings2, X } from 'lucide-react';
+import {
+	ArrowUpRight,
+	BotMessageSquare,
+	FolderKanban,
+	Mic,
+	MicOff,
+	Send,
+	Settings2,
+	X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
 import AiChatEntityRow from '@/components/ai/AiChatEntityRow';
@@ -53,6 +66,8 @@ import {
 	resolveOpenAiTtsVoice,
 } from '@/lib/ai/openaiTts';
 import AiVoicePicker from '@/components/ai/AiVoicePicker';
+import { MAX_ATTACHED_PROJECTS, dataTransferHasKronaProject, parseKronaProjectDragData } from '@/lib/ai/attachContext';
+import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
@@ -327,6 +342,15 @@ function AiChatSidebar() {
 	const [voiceId, setVoiceId] = React.useState(DEFAULT_OPENAI_TTS_VOICE);
 	const [voiceSupported, setVoiceSupported] = React.useState(true);
 	const [usage, setUsage] = React.useState<AiUsageMeter | null>(null);
+	const [attachedFolders, setAttachedFolders] = React.useState<
+		Array<{ id: string; name: string }>
+	>([]);
+	const [projectOptions, setProjectOptions] = React.useState<
+		Array<{ id: string; name: string }>
+	>([]);
+	const [projectsLoading, setProjectsLoading] = React.useState(false);
+	const [folderDragOver, setFolderDragOver] = React.useState(false);
+	const folderDragDepthRef = React.useRef(0);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [userEmail, setUserEmail] = React.useState<string | null>(null);
 	const [firstName, setFirstName] = React.useState('');
@@ -583,6 +607,111 @@ function AiChatSidebar() {
 			assistantName,
 			setAssistantName,
 		],
+	);
+
+	const loadProjectFolders = React.useCallback(async () => {
+		setProjectsLoading(true);
+		try {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (!user) {
+				setProjectOptions([]);
+				return;
+			}
+			const { data } = await supabase
+				.from('projects')
+				.select('id, name')
+				.eq('user_id', user.id)
+				.order('updated_at', { ascending: false })
+				.limit(40);
+			setProjectOptions(
+				(data ?? []).map((row) => ({
+					id: row.id,
+					name: row.name?.trim() || 'Untitled project',
+				})),
+			);
+		} catch {
+			setProjectOptions([]);
+		} finally {
+			setProjectsLoading(false);
+		}
+	}, []);
+
+	const toggleAttachedFolder = React.useCallback(
+		(folder: { id: string; name: string }) => {
+			setAttachedFolders((prev) => {
+				if (prev.some((f) => f.id === folder.id)) {
+					return prev.filter((f) => f.id !== folder.id);
+				}
+				if (prev.length >= MAX_ATTACHED_PROJECTS) {
+					showKronaToast(
+						`You can attach up to ${MAX_ATTACHED_PROJECTS} folders.`,
+					);
+					return prev;
+				}
+				return [...prev, folder];
+			});
+		},
+		[],
+	);
+
+	const handleFolderDragEnter = React.useCallback(
+		(event: React.DragEvent) => {
+			if (hasAccess === false || !dataTransferHasKronaProject(event.dataTransfer))
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+			folderDragDepthRef.current += 1;
+			setFolderDragOver(true);
+		},
+		[hasAccess],
+	);
+
+	const handleFolderDragLeave = React.useCallback((event: React.DragEvent) => {
+		if (!dataTransferHasKronaProject(event.dataTransfer)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		folderDragDepthRef.current = Math.max(0, folderDragDepthRef.current - 1);
+		if (folderDragDepthRef.current === 0) setFolderDragOver(false);
+	}, []);
+
+	const handleFolderDragOver = React.useCallback(
+		(event: React.DragEvent) => {
+			if (hasAccess === false || !dataTransferHasKronaProject(event.dataTransfer))
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+			event.dataTransfer.dropEffect = 'copy';
+		},
+		[hasAccess],
+	);
+
+	const handleFolderDrop = React.useCallback(
+		(event: React.DragEvent) => {
+			event.preventDefault();
+			event.stopPropagation();
+			folderDragDepthRef.current = 0;
+			setFolderDragOver(false);
+			if (hasAccess === false) return;
+			const project = parseKronaProjectDragData(event.dataTransfer);
+			if (!project?.id) return;
+			setAttachedFolders((prev) => {
+				if (prev.some((f) => f.id === project.id)) {
+					showKronaToast(`“${project.name}” is already attached.`);
+					return prev;
+				}
+				if (prev.length >= MAX_ATTACHED_PROJECTS) {
+					showKronaToast(
+						`You can attach up to ${MAX_ATTACHED_PROJECTS} folders.`,
+					);
+					return prev;
+				}
+				showKronaToast(`Attached “${project.name}” for reference.`);
+				return [...prev, project];
+			});
+		},
+		[hasAccess],
 	);
 
 	const stopListening = React.useCallback(
@@ -960,6 +1089,10 @@ function AiChatSidebar() {
 							content: m.content,
 						})),
 						preferences,
+						context:
+							attachedFolders.length > 0
+								? { projectIds: attachedFolders.map((f) => f.id) }
+								: undefined,
 					}),
 				});
 				const json = (await res.json()) as AiChatResponseBody & {
@@ -1081,6 +1214,7 @@ function AiChatSidebar() {
 			tone,
 			voiceEnabled,
 			voiceId,
+			attachedFolders,
 			voiceCommandsAllowed,
 			refreshAccess,
 			setCommandListening,
@@ -1131,6 +1265,10 @@ function AiChatSidebar() {
 		<Box
 			component="aside"
 			aria-label={`${displayName} AI chat`}
+			onDragEnter={handleFolderDragEnter}
+			onDragLeave={handleFolderDragLeave}
+			onDragOver={handleFolderDragOver}
+			onDrop={handleFolderDrop}
 			sx={{
 				position: 'fixed',
 				top: 0,
@@ -1151,6 +1289,35 @@ function AiChatSidebar() {
 				},
 			}}
 		>
+			{folderDragOver && !locked ? (
+				<Box
+					aria-hidden
+					sx={{
+						position: 'absolute',
+						inset: 0,
+						zIndex: 20,
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						pointerEvents: 'none',
+						bgcolor: 'rgba(99, 140, 255, 0.14)',
+						border: '2px dashed var(--krona-accent, #638cff)',
+						borderRadius: 0,
+					}}
+				>
+					<Typography
+						level="title-md"
+						sx={{
+							color: 'var(--krona-text)',
+							fontWeight: 700,
+							px: 2,
+							textAlign: 'center',
+						}}
+					>
+						Drop folder to attach
+					</Typography>
+				</Box>
+			) : null}
 			<Box
 				sx={{
 					display: 'flex',
@@ -1611,6 +1778,67 @@ function AiChatSidebar() {
 							flexShrink: 0,
 						}}
 					>
+						{attachedFolders.length > 0 ? (
+							<Box
+								sx={{
+									display: 'flex',
+									flexWrap: 'wrap',
+									gap: 0.5,
+								}}
+							>
+								{attachedFolders.map((folder) => (
+									<Box
+										key={folder.id}
+										sx={{
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.5,
+											maxWidth: '100%',
+											px: 0.85,
+											py: 0.35,
+											borderRadius: '999px',
+											bgcolor: 'rgba(99, 140, 255, 0.16)',
+											border: '1px solid var(--krona-surface-border)',
+										}}
+									>
+										<FolderKanban size={12} />
+										<Typography
+											level="body-xs"
+											sx={{
+												color: 'var(--krona-text)',
+												fontWeight: 600,
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+												maxWidth: 140,
+											}}
+										>
+											{folder.name}
+										</Typography>
+										<IconButton
+											size="sm"
+											variant="plain"
+											aria-label={`Remove ${folder.name}`}
+											disabled={sending}
+											onClick={() =>
+												setAttachedFolders((prev) =>
+													prev.filter((f) => f.id !== folder.id),
+												)
+											}
+											sx={{
+												'--IconButton-size': '18px',
+												minWidth: 18,
+												minHeight: 18,
+												p: 0,
+												color: 'var(--krona-text-muted)',
+											}}
+										>
+											<X size={11} />
+										</IconButton>
+									</Box>
+								))}
+							</Box>
+						) : null}
 						<Textarea
 							minRows={1}
 							maxRows={8}
@@ -1619,7 +1847,9 @@ function AiChatSidebar() {
 							placeholder={
 								listening
 									? 'Listening…'
-									: `Tell ${displayName} what to do…`
+									: attachedFolders.length
+										? `Ask about ${attachedFolders.map((f) => f.name).join(', ')}…`
+										: `Tell ${displayName} what to do…`
 							}
 							onChange={(e) => setInput(e.target.value)}
 							onKeyDown={(e) => {
@@ -1725,6 +1955,106 @@ function AiChatSidebar() {
 									flexShrink: 0,
 								}}
 							>
+								{!locked ? (
+									<Dropdown
+										onOpenChange={(_, openMenu) => {
+											if (openMenu) void loadProjectFolders();
+										}}
+									>
+										<MenuButton
+											slots={{ root: IconButton }}
+											slotProps={{
+												root: {
+													size: 'sm',
+													disabled: sending,
+													'aria-label': 'Attach folder for reference',
+													sx: {
+														...kronaSecondaryIconButtonSx,
+														color:
+															attachedFolders.length > 0
+																? 'var(--krona-accent, #638cff)'
+																: undefined,
+													},
+												},
+											}}
+										>
+											<FolderKanban size={16} />
+										</MenuButton>
+										<Menu
+											placement="top-end"
+											sx={{
+												...kronaMenuSx,
+												minWidth: 220,
+												maxWidth: 280,
+												maxHeight: 280,
+												overflow: 'auto',
+											}}
+										>
+											<MenuItem disabled sx={kronaMenuItemSx}>
+												<Typography
+													level="body-xs"
+													sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+												>
+													Attach folder (max {MAX_ATTACHED_PROJECTS})
+												</Typography>
+											</MenuItem>
+											{projectsLoading ? (
+												<MenuItem disabled sx={kronaMenuItemSx}>
+													Loading…
+												</MenuItem>
+											) : projectOptions.length === 0 ? (
+												<MenuItem disabled sx={kronaMenuItemSx}>
+													No projects yet
+												</MenuItem>
+											) : (
+												projectOptions.map((project) => {
+													const attached = attachedFolders.some(
+														(f) => f.id === project.id,
+													);
+													return (
+														<MenuItem
+															key={project.id}
+															selected={attached}
+															sx={kronaMenuItemSx}
+															onClick={() => toggleAttachedFolder(project)}
+														>
+															<Box
+																sx={{
+																	display: 'flex',
+																	alignItems: 'center',
+																	gap: 1,
+																	minWidth: 0,
+																	width: '100%',
+																}}
+															>
+																<FolderKanban size={14} />
+																<Typography
+																	level="body-sm"
+																	sx={{
+																		flex: 1,
+																		overflow: 'hidden',
+																		textOverflow: 'ellipsis',
+																		whiteSpace: 'nowrap',
+																	}}
+																>
+																	{project.name}
+																</Typography>
+																{attached ? (
+																	<Typography
+																		level="body-xs"
+																		sx={{ color: 'var(--krona-text-muted)' }}
+																	>
+																		On
+																	</Typography>
+																) : null}
+															</Box>
+														</MenuItem>
+													);
+												})
+											)}
+										</Menu>
+									</Dropdown>
+								) : null}
 								{voiceSupported ? (
 									<IconButton
 										size="sm"
