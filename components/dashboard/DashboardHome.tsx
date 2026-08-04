@@ -67,7 +67,11 @@ import {
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
-import { addTaskToTodayDailyChallenges } from '@/lib/challenges';
+import {
+	addTaskToTodayDailyChallenges,
+	getTodayActiveTaskChallengeTaskIds,
+	removeTaskFromTodayDailyChallenges,
+} from '@/lib/challenges';
 import {
 	formatDecimalHours,
 } from '@/lib/taskTime';
@@ -117,6 +121,11 @@ const UNASSIGNED_FOLDER_ID = '__unassigned__';
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
+	const dashboard = useDashboardData();
+	const dailyChallengeTaskIds = React.useMemo(
+		() => getTodayActiveTaskChallengeTaskIds(dashboard.challenges),
+		[dashboard.challenges],
+	);
 	const {
 		sortedTasks,
 		loading: tasksLoading,
@@ -546,15 +555,27 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							>
 								Edit
 							</MenuItem>
-							<MenuItem
-								onClick={(e) => {
-									e.stopPropagation();
-									void handleAddTaskToDailyChallenges(task);
-								}}
-							>
-								<Trophy size={16} style={{ marginRight: 8 }} />
-								Add to daily challenges
-							</MenuItem>
+							{dailyChallengeTaskIds.has(task.id) ? (
+								<MenuItem
+									onClick={(e) => {
+										e.stopPropagation();
+										void handleRemoveTaskFromDailyChallenges(task);
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Remove from daily challenges
+								</MenuItem>
+							) : (
+								<MenuItem
+									onClick={(e) => {
+										e.stopPropagation();
+										void handleAddTaskToDailyChallenges(task);
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Add to daily challenges
+								</MenuItem>
+							)}
 							<MenuItem
 								onClick={(e) => {
 									e.stopPropagation();
@@ -638,6 +659,22 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					? 'Added to a new daily challenge.'
 					: 'Added to today’s daily challenges.',
 			);
+		},
+		[],
+	);
+
+	const handleRemoveTaskFromDailyChallenges = React.useCallback(
+		async (task: DashboardTask) => {
+			if (!task.id) {
+				showKronaError('Save this task first, then manage daily challenges.');
+				return;
+			}
+			const ok = await removeTaskFromTodayDailyChallenges(task.id);
+			if (!ok) {
+				showKronaError('Could not remove this task from daily challenges.');
+				return;
+			}
+			showKronaSuccess('Removed from today’s daily challenges.');
 		},
 		[],
 	);

@@ -664,6 +664,26 @@ export function getActiveTodayTaskChallengesContainingTask(
 	);
 }
 
+/** Task ids currently pinned on today's active task-type daily challenges. */
+export function getTodayActiveTaskChallengeTaskIds(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): Set<string> {
+	const ids = new Set<string>();
+	for (const challenge of getTodayChallenges(challenges, dateKey)) {
+		if (
+			challenge.status !== 'active' ||
+			challenge.challenge_type !== 'tasks'
+		) {
+			continue;
+		}
+		for (const taskId of challenge.task_ids) {
+			if (taskId) ids.add(taskId);
+		}
+	}
+	return ids;
+}
+
 export async function findActiveTodayChallengesContainingTask(
 	taskId: string,
 ): Promise<DailyChallenge[]> {

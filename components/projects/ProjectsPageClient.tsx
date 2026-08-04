@@ -107,7 +107,12 @@ import {
 	sortTasksWithPriorityFirst,
 } from '@/lib/taskPriority';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
-import { addTaskToTodayDailyChallenges } from '@/lib/challenges';
+import {
+	addTaskToTodayDailyChallenges,
+	fetchDailyChallenges,
+	getTodayActiveTaskChallengeTaskIds,
+	removeTaskFromTodayDailyChallenges,
+} from '@/lib/challenges';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	kronaInputSx,
@@ -496,6 +501,9 @@ export default function App() {
 	);
 	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
 	const { taskId: selectedTimerTaskId } = useSelectedTimerTask();
+	const [dailyChallengeTaskIds, setDailyChallengeTaskIds] = React.useState<
+		Set<string>
+	>(() => new Set());
 	const deepLinkFocusAppliedRef = React.useRef(false);
 	const highlightTimeoutRef = React.useRef<number | null>(null);
 
@@ -737,6 +745,31 @@ export default function App() {
 		},
 		[],
 	);
+
+	React.useEffect(() => {
+		let cancelled = false;
+		const loadDailyChallengeTaskIds = async () => {
+			try {
+				const challenges = await fetchDailyChallenges();
+				if (cancelled) return;
+				setDailyChallengeTaskIds(getTodayActiveTaskChallengeTaskIds(challenges));
+			} catch {
+				if (!cancelled) setDailyChallengeTaskIds(new Set());
+			}
+		};
+		void loadDailyChallengeTaskIds();
+		const onChallengesUpdated = () => {
+			void loadDailyChallengeTaskIds();
+		};
+		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
+		return () => {
+			cancelled = true;
+			window.removeEventListener(
+				'krona:challenges-updated',
+				onChallengesUpdated,
+			);
+		};
+	}, []);
 
 	React.useEffect(() => {
 		if (selectedProjectIdx >= projects.length) {
@@ -1888,6 +1921,7 @@ export default function App() {
 			showKronaError(result.error);
 			return;
 		}
+		setDailyChallengeTaskIds((prev) => new Set(prev).add(task.id!));
 		if (result.alreadyPresent) {
 			showKronaSuccess('Already in today’s daily challenges.');
 			return;
@@ -1898,6 +1932,27 @@ export default function App() {
 				: 'Added to today’s daily challenges.',
 		);
 	}, []);
+
+	const handleRemoveTaskFromDailyChallenges = React.useCallback(
+		async (task: Task) => {
+			if (!task.id) {
+				showKronaError('Save this task first, then manage daily challenges.');
+				return;
+			}
+			const ok = await removeTaskFromTodayDailyChallenges(task.id);
+			if (!ok) {
+				showKronaError('Could not remove this task from daily challenges.');
+				return;
+			}
+			setDailyChallengeTaskIds((prev) => {
+				const next = new Set(prev);
+				next.delete(task.id!);
+				return next;
+			});
+			showKronaSuccess('Removed from today’s daily challenges.');
+		},
+		[],
+	);
 
 	// Mark task as undone
 	const handleUncompleteTask = (taskIdx: number) => {
@@ -3335,8 +3390,17 @@ export default function App() {
 																	onSelectForTimer={() =>
 																		handleSelectTaskForTimer(task)
 																	}
+																	inDailyChallenges={Boolean(
+																		task.id &&
+																			dailyChallengeTaskIds.has(task.id),
+																	)}
 																	onAddToDailyChallenges={() =>
 																		void handleAddTaskToDailyChallenges(task)
+																	}
+																	onRemoveFromDailyChallenges={() =>
+																		void handleRemoveTaskFromDailyChallenges(
+																			task,
+																		)
 																	}
 																/>
 															);
@@ -3384,8 +3448,17 @@ export default function App() {
 																	onSaveAssignedTime={(hours) =>
 																		handleSaveTaskAssignedTime('done', index, hours)
 																	}
+																	inDailyChallenges={Boolean(
+																		task.id &&
+																			dailyChallengeTaskIds.has(task.id),
+																	)}
 																	onAddToDailyChallenges={() =>
 																		void handleAddTaskToDailyChallenges(task)
+																	}
+																	onRemoveFromDailyChallenges={() =>
+																		void handleRemoveTaskFromDailyChallenges(
+																			task,
+																		)
 																	}
 																/>
 															);
@@ -3680,7 +3753,9 @@ function TaskItem({
 	onSaveAssignedTime,
 	onTogglePriority,
 	onSelectForTimer,
+	inDailyChallenges = false,
 	onAddToDailyChallenges,
+	onRemoveFromDailyChallenges,
 }: {
 	task: Task;
 	completed?: boolean;
@@ -3699,7 +3774,9 @@ function TaskItem({
 	onSaveAssignedTime?: (hours: number) => void;
 	onTogglePriority?: () => void;
 	onSelectForTimer?: () => void;
+	inDailyChallenges?: boolean;
 	onAddToDailyChallenges?: () => void;
+	onRemoveFromDailyChallenges?: () => void;
 }) {
 	const taskTime = task.time ?? {
 		mode: 'manual' as const,
@@ -3894,7 +3971,18 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
-							{onAddToDailyChallenges ? (
+							{inDailyChallenges && onRemoveFromDailyChallenges ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() =>
+											onRemoveFromDailyChallenges(),
+										);
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Remove from daily challenges
+								</MenuItem>
+							) : onAddToDailyChallenges ? (
 								<MenuItem
 									onClick={() => {
 										window.requestAnimationFrame(() => onAddToDailyChallenges());
@@ -3932,7 +4020,18 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
-							{onAddToDailyChallenges ? (
+							{inDailyChallenges && onRemoveFromDailyChallenges ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() =>
+											onRemoveFromDailyChallenges(),
+										);
+									}}
+								>
+									<Trophy size={16} style={{ marginRight: 8 }} />
+									Remove from daily challenges
+								</MenuItem>
+							) : onAddToDailyChallenges ? (
 								<MenuItem
 									onClick={() => {
 										window.requestAnimationFrame(() => onAddToDailyChallenges());

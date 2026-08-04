@@ -26,6 +26,10 @@ import {
 	buildAttachedFoldersContext,
 	parseAttachedProjectIds,
 } from '@/lib/ai/attachContext';
+import {
+	buildAttachedLocalFoldersContext,
+	parseAttachedLocalFolders,
+} from '@/lib/ai/localAttach';
 
 export const dynamic = 'force-dynamic';
 
@@ -233,6 +237,10 @@ export async function POST(request: Request) {
 				attachedProjectIds,
 			)
 		: '';
+	const attachedLocalFolders = parseAttachedLocalFolders(body.context);
+	const attachedLocalContext = attachedLocalFolders.length
+		? buildAttachedLocalFoldersContext(attachedLocalFolders)
+		: '';
 
 	const openaiMessages: OpenAiChatMessage[] = [
 		{
@@ -242,6 +250,7 @@ export async function POST(request: Request) {
 				tone: settings.ai?.tone,
 				today: new Date().toISOString().slice(0, 10),
 				attachedFoldersContext,
+				attachedLocalContext,
 			}),
 		},
 		...messages,

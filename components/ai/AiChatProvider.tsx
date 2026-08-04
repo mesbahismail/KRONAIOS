@@ -16,6 +16,7 @@ import {
 import {
 	ArrowUpRight,
 	BotMessageSquare,
+	Folder,
 	FolderKanban,
 	Mic,
 	MicOff,
@@ -67,10 +68,24 @@ import {
 } from '@/lib/ai/openaiTts';
 import AiVoicePicker from '@/components/ai/AiVoicePicker';
 import { MAX_ATTACHED_PROJECTS, dataTransferHasKronaProject, parseKronaProjectDragData } from '@/lib/ai/attachContext';
+import {
+	MAX_LOCAL_ATTACHMENTS,
+	type AiLocalFolderAttachment,
+	collectLocalFilesFromDataTransfer,
+	collectLocalFilesFromFileList,
+	dataTransferHasFiles,
+} from '@/lib/ai/localAttach';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const AI_PANEL_WIDTH = '25%';
 const AI_HISTORY_KEY = 'krona:ai-chat-history';
+
+function dataTransferHasAiAttachPayload(dataTransfer: DataTransfer): boolean {
+	return (
+		dataTransferHasKronaProject(dataTransfer) ||
+		dataTransferHasFiles(dataTransfer)
+	);
+}
 
 type SpeechRecognitionResultLike = {
 	isFinal: boolean;
@@ -345,6 +360,11 @@ function AiChatSidebar() {
 	const [attachedFolders, setAttachedFolders] = React.useState<
 		Array<{ id: string; name: string }>
 	>([]);
+	const [attachedLocalFolders, setAttachedLocalFolders] = React.useState<
+		AiLocalFolderAttachment[]
+	>([]);
+	const [localAttachBusy, setLocalAttachBusy] = React.useState(false);
+	const localFolderInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectOptions, setProjectOptions] = React.useState<
 		Array<{ id: string; name: string }>
 	>([]);
@@ -646,7 +666,7 @@ function AiChatSidebar() {
 				}
 				if (prev.length >= MAX_ATTACHED_PROJECTS) {
 					showKronaToast(
-						`You can attach up to ${MAX_ATTACHED_PROJECTS} folders.`,
+						`You can attach up to ${MAX_ATTACHED_PROJECTS} Krona folders.`,
 					);
 					return prev;
 				}
@@ -656,9 +676,43 @@ function AiChatSidebar() {
 		[],
 	);
 
+	const attachLocalFolderPayload = React.useCallback(
+		async (
+			payload: { folderName: string; files: AiLocalFolderAttachment['files'] } | null,
+		) => {
+			if (!payload?.files.length) {
+				showKronaToast(
+					'No readable text files found in that folder (or files were too large).',
+				);
+				return;
+			}
+			setAttachedLocalFolders((prev) => {
+				if (prev.length >= MAX_LOCAL_ATTACHMENTS) {
+					showKronaToast(
+						`You can attach up to ${MAX_LOCAL_ATTACHMENTS} folders from your computer.`,
+					);
+					return prev;
+				}
+				const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+				showKronaToast(
+					`Attached “${payload.folderName}” (${payload.files.length} file${payload.files.length === 1 ? '' : 's'}).`,
+				);
+				return [
+					...prev,
+					{
+						id,
+						name: payload.folderName,
+						files: payload.files,
+					},
+				];
+			});
+		},
+		[],
+	);
+
 	const handleFolderDragEnter = React.useCallback(
 		(event: React.DragEvent) => {
-			if (hasAccess === false || !dataTransferHasKronaProject(event.dataTransfer))
+			if (hasAccess === false || !dataTransferHasAiAttachPayload(event.dataTransfer))
 				return;
 			event.preventDefault();
 			event.stopPropagation();
@@ -669,7 +723,7 @@ function AiChatSidebar() {
 	);
 
 	const handleFolderDragLeave = React.useCallback((event: React.DragEvent) => {
-		if (!dataTransferHasKronaProject(event.dataTransfer)) return;
+		if (!dataTransferHasAiAttachPayload(event.dataTransfer)) return;
 		event.preventDefault();
 		event.stopPropagation();
 		folderDragDepthRef.current = Math.max(0, folderDragDepthRef.current - 1);
@@ -678,7 +732,7 @@ function AiChatSidebar() {
 
 	const handleFolderDragOver = React.useCallback(
 		(event: React.DragEvent) => {
-			if (hasAccess === false || !dataTransferHasKronaProject(event.dataTransfer))
+			if (hasAccess === false || !dataTransferHasAiAttachPayload(event.dataTransfer))
 				return;
 			event.preventDefault();
 			event.stopPropagation();
@@ -688,30 +742,64 @@ function AiChatSidebar() {
 	);
 
 	const handleFolderDrop = React.useCallback(
-		(event: React.DragEvent) => {
+		async (event: React.DragEvent) => {
 			event.preventDefault();
 			event.stopPropagation();
 			folderDragDepthRef.current = 0;
 			setFolderDragOver(false);
 			if (hasAccess === false) return;
+
 			const project = parseKronaProjectDragData(event.dataTransfer);
-			if (!project?.id) return;
-			setAttachedFolders((prev) => {
-				if (prev.some((f) => f.id === project.id)) {
-					showKronaToast(`“${project.name}” is already attached.`);
-					return prev;
-				}
-				if (prev.length >= MAX_ATTACHED_PROJECTS) {
-					showKronaToast(
-						`You can attach up to ${MAX_ATTACHED_PROJECTS} folders.`,
-					);
-					return prev;
-				}
-				showKronaToast(`Attached “${project.name}” for reference.`);
-				return [...prev, project];
-			});
+			if (project?.id) {
+				setAttachedFolders((prev) => {
+					if (prev.some((f) => f.id === project.id)) {
+						showKronaToast(`“${project.name}” is already attached.`);
+						return prev;
+					}
+					if (prev.length >= MAX_ATTACHED_PROJECTS) {
+						showKronaToast(
+							`You can attach up to ${MAX_ATTACHED_PROJECTS} Krona folders.`,
+						);
+						return prev;
+					}
+					showKronaToast(`Attached “${project.name}” for reference.`);
+					return [...prev, project];
+				});
+				return;
+			}
+
+			if (!dataTransferHasFiles(event.dataTransfer)) return;
+			setLocalAttachBusy(true);
+			try {
+				const payload = await collectLocalFilesFromDataTransfer(
+					event.dataTransfer,
+				);
+				await attachLocalFolderPayload(payload);
+			} catch {
+				showKronaToast('Could not read that folder.');
+			} finally {
+				setLocalAttachBusy(false);
+			}
 		},
-		[hasAccess],
+		[attachLocalFolderPayload, hasAccess],
+	);
+
+	const handleLocalFolderInputChange = React.useCallback(
+		async (event: React.ChangeEvent<HTMLInputElement>) => {
+			const list = event.target.files;
+			event.target.value = '';
+			if (!list?.length) return;
+			setLocalAttachBusy(true);
+			try {
+				const payload = await collectLocalFilesFromFileList(list);
+				await attachLocalFolderPayload(payload);
+			} catch {
+				showKronaToast('Could not read that folder.');
+			} finally {
+				setLocalAttachBusy(false);
+			}
+		},
+		[attachLocalFolderPayload],
 	);
 
 	const stopListening = React.useCallback(
@@ -1090,8 +1178,22 @@ function AiChatSidebar() {
 						})),
 						preferences,
 						context:
-							attachedFolders.length > 0
-								? { projectIds: attachedFolders.map((f) => f.id) }
+							attachedFolders.length > 0 || attachedLocalFolders.length > 0
+								? {
+										...(attachedFolders.length > 0
+											? {
+													projectIds: attachedFolders.map((f) => f.id),
+												}
+											: {}),
+										...(attachedLocalFolders.length > 0
+											? {
+													localFolders: attachedLocalFolders.map((folder) => ({
+														name: folder.name,
+														files: folder.files,
+													})),
+												}
+											: {}),
+									}
 								: undefined,
 					}),
 				});
@@ -1215,6 +1317,7 @@ function AiChatSidebar() {
 			voiceEnabled,
 			voiceId,
 			attachedFolders,
+			attachedLocalFolders,
 			voiceCommandsAllowed,
 			refreshAccess,
 			setCommandListening,
@@ -1318,6 +1421,19 @@ function AiChatSidebar() {
 					</Typography>
 				</Box>
 			) : null}
+			<input
+				ref={localFolderInputRef}
+				type="file"
+				multiple
+				hidden
+				onChange={(e) => {
+					void handleLocalFolderInputChange(e);
+				}}
+				{...({
+					webkitdirectory: '',
+					directory: '',
+				} as React.InputHTMLAttributes<HTMLInputElement>)}
+			/>
 			<Box
 				sx={{
 					display: 'flex',
@@ -1778,7 +1894,7 @@ function AiChatSidebar() {
 							flexShrink: 0,
 						}}
 					>
-						{attachedFolders.length > 0 ? (
+						{attachedFolders.length > 0 || attachedLocalFolders.length > 0 ? (
 							<Box
 								sx={{
 									display: 'flex',
@@ -1837,6 +1953,58 @@ function AiChatSidebar() {
 										</IconButton>
 									</Box>
 								))}
+								{attachedLocalFolders.map((folder) => (
+									<Box
+										key={folder.id}
+										sx={{
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.5,
+											maxWidth: '100%',
+											px: 0.85,
+											py: 0.35,
+											borderRadius: '999px',
+											bgcolor: 'rgba(99, 140, 255, 0.16)',
+											border: '1px solid var(--krona-surface-border)',
+										}}
+									>
+										<Folder size={12} />
+										<Typography
+											level="body-xs"
+											sx={{
+												color: 'var(--krona-text)',
+												fontWeight: 600,
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+												maxWidth: 140,
+											}}
+											title={`${folder.files.length} file${folder.files.length === 1 ? '' : 's'}`}
+										>
+											{folder.name}
+										</Typography>
+										<IconButton
+											size="sm"
+											variant="plain"
+											aria-label={`Remove ${folder.name}`}
+											disabled={sending || localAttachBusy}
+											onClick={() =>
+												setAttachedLocalFolders((prev) =>
+													prev.filter((f) => f.id !== folder.id),
+												)
+											}
+											sx={{
+												'--IconButton-size': '18px',
+												minWidth: 18,
+												minHeight: 18,
+												p: 0,
+												color: 'var(--krona-text-muted)',
+											}}
+										>
+											<X size={11} />
+										</IconButton>
+									</Box>
+								))}
 							</Box>
 						) : null}
 						<Textarea
@@ -1847,8 +2015,11 @@ function AiChatSidebar() {
 							placeholder={
 								listening
 									? 'Listening…'
-									: attachedFolders.length
-										? `Ask about ${attachedFolders.map((f) => f.name).join(', ')}…`
+									: attachedFolders.length || attachedLocalFolders.length
+										? `Ask about ${[
+												...attachedFolders.map((f) => f.name),
+												...attachedLocalFolders.map((f) => f.name),
+											].join(', ')}…`
 										: `Tell ${displayName} what to do…`
 							}
 							onChange={(e) => setInput(e.target.value)}
@@ -1966,19 +2137,24 @@ function AiChatSidebar() {
 											slotProps={{
 												root: {
 													size: 'sm',
-													disabled: sending,
+													disabled: sending || localAttachBusy,
 													'aria-label': 'Attach folder for reference',
 													sx: {
 														...kronaSecondaryIconButtonSx,
 														color:
-															attachedFolders.length > 0
+															attachedFolders.length > 0 ||
+															attachedLocalFolders.length > 0
 																? 'var(--krona-accent, #638cff)'
 																: undefined,
 													},
 												},
 											}}
 										>
-											<FolderKanban size={16} />
+											{localAttachBusy ? (
+												<CircularProgress size="sm" />
+											) : (
+												<FolderKanban size={16} />
+											)}
 										</MenuButton>
 										<Menu
 											placement="top-end"
@@ -1986,16 +2162,39 @@ function AiChatSidebar() {
 												...kronaMenuSx,
 												minWidth: 220,
 												maxWidth: 280,
-												maxHeight: 280,
+												maxHeight: 320,
 												overflow: 'auto',
 											}}
 										>
+											<MenuItem
+												sx={kronaMenuItemSx}
+												disabled={
+													localAttachBusy ||
+													attachedLocalFolders.length >= MAX_LOCAL_ATTACHMENTS
+												}
+												onClick={() => localFolderInputRef.current?.click()}
+											>
+												<Box
+													sx={{
+														display: 'flex',
+														alignItems: 'center',
+														gap: 1,
+														minWidth: 0,
+														width: '100%',
+													}}
+												>
+													<Folder size={14} />
+													<Typography level="body-sm" sx={{ flex: 1 }}>
+														From this computer…
+													</Typography>
+												</Box>
+											</MenuItem>
 											<MenuItem disabled sx={kronaMenuItemSx}>
 												<Typography
 													level="body-xs"
 													sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
 												>
-													Attach folder (max {MAX_ATTACHED_PROJECTS})
+													Krona folder (max {MAX_ATTACHED_PROJECTS})
 												</Typography>
 											</MenuItem>
 											{projectsLoading ? (

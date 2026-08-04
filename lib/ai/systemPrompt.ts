@@ -269,6 +269,8 @@ export function buildKronaAiSystemPrompt(input: {
 	today: string;
 	/** Compact snapshot of folders/projects the user pinned for reference. */
 	attachedFoldersContext?: string;
+	/** Compact snapshot of local PC folders/files the user attached. */
+	attachedLocalContext?: string;
 }): string {
 	const tone =
 		input.tone === 'detailed'
@@ -311,6 +313,13 @@ export function buildKronaAiSystemPrompt(input: {
 					'Attached folders:',
 					'- Treat these projects as the user’s active reference. Prefer creating tasks inside them and answering from their task lists unless the user clearly means something else.',
 					input.attachedFoldersContext.trim(),
+				].join('\n')
+			: '',
+		input.attachedLocalContext?.trim()
+			? [
+					'Attached local files:',
+					'- These are files/folders from the user’s computer for reference this turn. Answer from their contents when relevant. Do not invent paths or file text beyond what is provided.',
+					input.attachedLocalContext.trim(),
 				].join('\n')
 			: '',
 	]

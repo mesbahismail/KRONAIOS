@@ -35,9 +35,13 @@ export type AiChatApiMessage = {
 export type AiChatRequestBody = {
 	messages: AiChatApiMessage[];
 	preferences?: string;
-	/** Pinned project folders for this turn (reference context). */
+	/** Pinned project folders / local PC folders for this turn (reference context). */
 	context?: {
 		projectIds?: string[];
+		localFolders?: Array<{
+			name: string;
+			files: Array<{ path: string; content: string }>;
+		}>;
 	};
 };
 

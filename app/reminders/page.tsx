@@ -30,6 +30,7 @@ import {
 	X,
 	Bell,
 	ExternalLink,
+	ListFilter,
 } from 'lucide-react';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
@@ -67,6 +68,7 @@ import {
 import {
 	kronaInputSx,
 	kronaDeleteMenuItemProps,
+	kronaMenuItemSx,
 	kronaMenuSx,
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
@@ -74,6 +76,7 @@ import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
+	kronaSecondaryIconButtonSx,
 	kronaSideListToolbarRowSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
@@ -241,6 +244,9 @@ const reminderTypeOptions = [
 	'Work',
 	'Vacation',
 ] as const;
+
+type ReminderTypeFilter = 'all' | (typeof reminderTypeOptions)[number];
+type ReminderDateAddedSort = 'due' | 'newest' | 'oldest';
 
 function normalizeReminderType(value: string | null | undefined): string {
 	if (
@@ -666,6 +672,9 @@ export default function RemindersPage() {
 	const [editIdx, setEditIdx] = React.useState<number | null>(null);
 	const [remindersList, setRemindersList] = React.useState<Reminder[]>([]);
 	const [search, setSearch] = React.useState('');
+	const [typeFilter, setTypeFilter] = React.useState<ReminderTypeFilter>('all');
+	const [dateAddedSort, setDateAddedSort] =
+		React.useState<ReminderDateAddedSort>('due');
 	const [calendarFocus, setCalendarFocus] = React.useState<dayjs.Dayjs | null>(
 		null,
 	);
@@ -850,11 +859,116 @@ export default function RemindersPage() {
 	);
 
 	const displayReminders = React.useMemo(() => {
-		const filtered = remindersList.filter((rem) =>
-			rem.name.toLowerCase().includes(search.toLowerCase()),
+		const query = search.toLowerCase();
+		let filtered = remindersList.filter((rem) =>
+			rem.name.toLowerCase().includes(query),
 		);
+		if (typeFilter !== 'all') {
+			filtered = filtered.filter(
+				(rem) => normalizeReminderType(rem.type) === typeFilter,
+			);
+		}
+		if (dateAddedSort === 'newest') {
+			return [...filtered].sort(
+				(a, b) =>
+					new Date(b.created).getTime() - new Date(a.created).getTime(),
+			);
+		}
+		if (dateAddedSort === 'oldest') {
+			return [...filtered].sort(
+				(a, b) =>
+					new Date(a.created).getTime() - new Date(b.created).getTime(),
+			);
+		}
 		return sortRemindersForDisplay(filtered);
-	}, [remindersList, search]);
+	}, [remindersList, search, typeFilter, dateAddedSort]);
+
+	const filterActive = typeFilter !== 'all' || dateAddedSort !== 'due';
+
+	const renderReminderFilterControl = () => (
+		<Dropdown>
+			<MenuButton
+				slots={{ root: IconButton }}
+				slotProps={{
+					root: {
+						size: 'sm',
+						'aria-label': 'Filter reminders',
+						sx: {
+							...kronaSecondaryIconButtonSx,
+							color: filterActive
+								? 'var(--krona-accent, #638cff)'
+								: undefined,
+						},
+					},
+				}}
+			>
+				<ListFilter size={16} />
+			</MenuButton>
+			<Menu
+				placement="bottom-end"
+				sx={{
+					...kronaMenuSx,
+					minWidth: 200,
+					maxWidth: 260,
+				}}
+			>
+				<MenuItem disabled sx={kronaMenuItemSx}>
+					<Typography
+						level="body-xs"
+						sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+					>
+						Reminder type
+					</Typography>
+				</MenuItem>
+				<MenuItem
+					selected={typeFilter === 'all'}
+					sx={kronaMenuItemSx}
+					onClick={() => setTypeFilter('all')}
+				>
+					All types
+				</MenuItem>
+				{reminderTypeOptions.map((type) => (
+					<MenuItem
+						key={type}
+						selected={typeFilter === type}
+						sx={kronaMenuItemSx}
+						onClick={() => setTypeFilter(type)}
+					>
+						{type}
+					</MenuItem>
+				))}
+				<MenuItem disabled sx={kronaMenuItemSx}>
+					<Typography
+						level="body-xs"
+						sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+					>
+						Date added
+					</Typography>
+				</MenuItem>
+				<MenuItem
+					selected={dateAddedSort === 'due'}
+					sx={kronaMenuItemSx}
+					onClick={() => setDateAddedSort('due')}
+				>
+					Due date order
+				</MenuItem>
+				<MenuItem
+					selected={dateAddedSort === 'newest'}
+					sx={kronaMenuItemSx}
+					onClick={() => setDateAddedSort('newest')}
+				>
+					Newest first
+				</MenuItem>
+				<MenuItem
+					selected={dateAddedSort === 'oldest'}
+					sx={kronaMenuItemSx}
+					onClick={() => setDateAddedSort('oldest')}
+				>
+					Oldest first
+				</MenuItem>
+			</Menu>
+		</Dropdown>
+	);
 
 	// Handle edit
 	const handleEdit = (idx: number) => {
@@ -1390,14 +1504,16 @@ export default function RemindersPage() {
 						level="title-sm"
 						sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
 					>
-						{search.trim() ? 'No matching reminders' : 'No reminders yet'}
+						{search.trim() || typeFilter !== 'all'
+							? 'No matching reminders'
+							: 'No reminders yet'}
 					</Typography>
 					<Typography
 						level="body-sm"
 						sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
 					>
-						{search.trim()
-							? 'Try a different search term.'
+						{search.trim() || typeFilter !== 'all'
+							? 'Try a different search or filter.'
 							: 'Add a reminder to see it here and on the calendar.'}
 					</Typography>
 				</Box>
@@ -1637,6 +1753,7 @@ export default function RemindersPage() {
 											onChange={(e) => setSearch(e.target.value)}
 											sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
 										/>
+										{renderReminderFilterControl()}
 										<IconButton
 											size="sm"
 											aria-label="Add reminder"
@@ -1727,6 +1844,7 @@ export default function RemindersPage() {
 													onChange={(e) => setSearch(e.target.value)}
 													sx={{ ...kronaSearchInputSx, flex: 1, minWidth: 0 }}
 												/>
+												{renderReminderFilterControl()}
 												<IconButton
 													size="sm"
 													aria-label="Add reminder"
