@@ -744,6 +744,10 @@ export const kronaSettingsPanelSx: SxProps = {
 	height: 'auto',
 	minHeight: 0,
 	overflow: 'visible',
+	'& .MuiInput-root, & .MuiTextarea-root, & .MuiSelect-root': {
+		width: '100%',
+		maxWidth: 480,
+	},
 	'& .MuiButton-root': {
 		width: 'fit-content',
 		maxWidth: '100%',
@@ -758,11 +762,29 @@ export const kronaSettingsPanelSx: SxProps = {
 
 export const kronaSettingsInputSx: SxProps = {
 	...kronaSearchInputSx,
+	width: '100%',
+	maxWidth: 480,
 	boxShadow: 'none',
 	'--Input-focusedThickness': '0px',
 	'&::before': { boxShadow: 'none' },
 	'&::after': { boxShadow: 'none' },
 };
+
+/** Settings form field stack — caps control width on web. */
+export const kronaSettingsFieldSx = {
+	display: 'flex',
+	flexDirection: 'column',
+	gap: 0.5,
+	width: '100%',
+	maxWidth: { xs: '100%', md: 480 },
+} as const;
+
+/** Settings action buttons — width hugs content. */
+export const kronaSettingsButtonSx = {
+	width: 'fit-content',
+	maxWidth: '100%',
+	alignSelf: 'flex-start',
+} as const;
 
 /** Active task / timer tracking chip (dashboard timer widget). */
 export const kronaActiveTaskChipSx: SxProps = {

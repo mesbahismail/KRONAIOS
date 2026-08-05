@@ -23,7 +23,7 @@ import {
 	type AiAssistantSettings,
 } from '@/lib/userAppSettings';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
-import { kronaPrimaryButtonSx, kronaSettingsInputSx } from '@/lib/kronaStyles';
+import { kronaPrimaryButtonSx, kronaSettingsButtonSx, kronaSettingsInputSx } from '@/lib/kronaStyles';
 
 type AiSettingsPanelProps = {
 	SettingsField: React.ComponentType<{
@@ -315,6 +315,7 @@ export default function AiSettingsPanel({
 						alignItems: 'center',
 						gap: 2,
 						width: '100%',
+						maxWidth: { xs: '100%', md: 480 },
 					}}
 				>
 					<Box sx={{ flex: 1, minWidth: 0 }}>
@@ -350,6 +351,7 @@ export default function AiSettingsPanel({
 							alignItems: 'center',
 							gap: 2,
 							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
 						}}
 					>
 						<Box sx={{ flex: 1, minWidth: 0 }}>
@@ -386,6 +388,7 @@ export default function AiSettingsPanel({
 							borderRadius: '20px',
 							border: '1px solid rgba(255,255,255,0.1)',
 							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
 						}}
 					>
 						<AiVoicePicker
@@ -407,6 +410,7 @@ export default function AiSettingsPanel({
 							alignItems: 'flex-start',
 							gap: 1.5,
 							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
 						}}
 					>
 						<Box
@@ -449,7 +453,7 @@ export default function AiSettingsPanel({
 					onClick={() => void handleSave()}
 					sx={{
 						...kronaPrimaryButtonSx,
-						alignSelf: 'flex-start',
+						...kronaSettingsButtonSx,
 						mt: 0.5,
 					}}
 				>

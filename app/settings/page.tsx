@@ -47,6 +47,8 @@ import {
 	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
+	kronaSettingsButtonSx,
+	kronaSettingsFieldSx,
 	kronaSettingsInputSx,
 	kronaSettingsPanelSx,
 	kronaSettingsTabButtonSx,
@@ -159,7 +161,7 @@ function SettingsField({
 	children: React.ReactNode;
 }) {
 	return (
-		<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+		<Box sx={kronaSettingsFieldSx}>
 			<Typography
 				level="body-sm"
 				sx={{ color: 'var(--krona-text-muted)', fontWeight: 500 }}
@@ -193,7 +195,8 @@ export default function App() {
 	const [email, setEmail] = React.useState('john@example.com');
 	const [background, setBackground] = React.useState('default');
 	const [colorMode, setColorMode] = React.useState<'light' | 'dark'>('light'); // Rename from theme to colorMode
-	const { durations, setDurations } = usePomodoroTimer();
+	const { durations, setDurations, timerStyle, setTimerStyle } =
+		usePomodoroTimer();
 
 	// Notification settings
 	// Notification preferences (moved to tab 0)
@@ -212,6 +215,7 @@ export default function App() {
 	const [longBreakMinutes, setLongBreakMinutes] = React.useState(
 		durations.longBreakMinutes,
 	);
+	const [timerModeDraft, setTimerModeDraft] = React.useState(timerStyle);
 	const [timerSaved, setTimerSaved] = React.useState(false);
 	const [autoAdvance, setAutoAdvance] = React.useState(true);
 	const [accountSaving, setAccountSaving] = React.useState(false);
@@ -467,7 +471,12 @@ export default function App() {
 		durations.longBreakMinutes,
 	]);
 
+	React.useEffect(() => {
+		setTimerModeDraft(timerStyle);
+	}, [timerStyle]);
+
 	const handleSaveTimerSettings = () => {
+		setTimerStyle(timerModeDraft);
 		setDurations({
 			workMinutes: Math.max(1, Number(workMinutes) || 1),
 			breakMinutes: Math.max(1, Number(shortBreakMinutes) || 1),
@@ -672,6 +681,8 @@ export default function App() {
 													display: 'flex',
 													justifyContent: 'space-between',
 													alignItems: 'center',
+													width: '100%',
+													maxWidth: { xs: '100%', md: 480 },
 												}}
 											>
 												<Box>
@@ -702,6 +713,8 @@ export default function App() {
 													display: 'flex',
 													flexDirection: 'column',
 													gap: 2,
+													width: '100%',
+													maxWidth: { xs: '100%', md: 480 },
 												}}
 											>
 												{[
@@ -798,8 +811,8 @@ export default function App() {
 													playNotificationSoundPreview();
 												}}
 												sx={{
+													...kronaSettingsButtonSx,
 													mt: 2,
-													alignSelf: 'flex-start',
 													borderRadius: '999px',
 													color: 'var(--krona-text)',
 													border: '1px solid var(--krona-surface-border)',
@@ -923,6 +936,8 @@ export default function App() {
 														display: 'flex',
 														flexDirection: 'column',
 														gap: 0.5,
+														width: '100%',
+														maxWidth: { xs: '100%', md: 480 },
 													}}
 												>
 													<Typography
@@ -945,7 +960,7 @@ export default function App() {
 														href={passwordPageHref()}
 														sx={{
 															...kronaSecondaryButtonSx,
-															alignSelf: 'flex-start',
+															...kronaSettingsButtonSx,
 														}}
 													>
 														Change password
@@ -956,7 +971,11 @@ export default function App() {
 													loading={accountSaving}
 													disabled={!accountLoaded}
 													onClick={() => void handleSaveAccount()}
-													sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
+													sx={{
+														...kronaPrimaryButtonSx,
+														...kronaSettingsButtonSx,
+														mt: 1,
+													}}
 												>
 													Save Changes
 												</Button>
@@ -986,6 +1005,84 @@ export default function App() {
 													width: '100%',
 												}}
 											>
+												<Typography
+													level="title-sm"
+													sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+												>
+													Timer mode
+												</Typography>
+												<Box
+													sx={{
+														display: 'grid',
+														gridTemplateColumns: {
+															xs: '1fr',
+															sm: '1fr 1fr',
+														},
+														gap: 1,
+														width: '100%',
+														maxWidth: { xs: '100%', md: 480 },
+													}}
+												>
+													{(
+														[
+															{
+																id: 'pomodoro' as const,
+																title: 'Pomodoro',
+																body: 'Classic work, short break, and long break cycles.',
+															},
+															{
+																id: 'workFree' as const,
+																title: 'Work free',
+																body: 'Work and rest periods with tracked hours. Turn on or off from Home.',
+															},
+														] as const
+													).map((option) => {
+														const active = timerModeDraft === option.id;
+														return (
+															<Box
+																key={option.id}
+																component="button"
+																type="button"
+																onClick={() => setTimerModeDraft(option.id)}
+																sx={{
+																	textAlign: 'left',
+																	cursor: 'pointer',
+																	p: 1.75,
+																	borderRadius: '16px',
+																	border: active
+																		? '1px solid var(--krona-accent, #638cff)'
+																		: '1px solid rgba(255,255,255,0.12)',
+																	bgcolor: active
+																		? 'rgba(99, 140, 255, 0.14)'
+																		: 'rgba(255,255,255,0.04)',
+																	color: 'var(--krona-text)',
+																	'&:hover': {
+																		bgcolor: active
+																			? 'rgba(99, 140, 255, 0.18)'
+																			: 'rgba(255,255,255,0.07)',
+																	},
+																}}
+															>
+																<Typography
+																	level="title-sm"
+																	sx={{ fontWeight: 700, mb: 0.5 }}
+																>
+																	{option.title}
+																</Typography>
+																<Typography
+																	level="body-sm"
+																	sx={{
+																		color: 'var(--krona-text-muted)',
+																		lineHeight: 1.45,
+																	}}
+																>
+																	{option.body}
+																</Typography>
+															</Box>
+														);
+													})}
+												</Box>
+
 												<SettingsField label="Work (minutes)">
 													<Input
 														type="number"
@@ -1002,7 +1099,13 @@ export default function App() {
 														}}
 													/>
 												</SettingsField>
-												<SettingsField label="Short break (minutes)">
+												<SettingsField
+													label={
+														timerModeDraft === 'workFree'
+															? 'Rest (minutes)'
+															: 'Short break (minutes)'
+													}
+												>
 													<Input
 														type="number"
 														placeholder={
@@ -1020,24 +1123,26 @@ export default function App() {
 														}}
 													/>
 												</SettingsField>
-												<SettingsField label="Long break (minutes)">
-													<Input
-														type="number"
-														placeholder={
-															kronaPlaceholders.settings.longBreakMinutes
-														}
-														value={longBreakMinutes}
-														onChange={(e) =>
-															setLongBreakMinutes(Number(e.target.value))
-														}
-														slotProps={{ input: { min: 1 } }}
-														sx={{
-															...kronaSettingsInputSx,
-															color: 'var(--krona-text)',
-															'& input': { color: 'var(--krona-text)' },
-														}}
-													/>
-												</SettingsField>
+												{timerModeDraft === 'pomodoro' ? (
+													<SettingsField label="Long break (minutes)">
+														<Input
+															type="number"
+															placeholder={
+																kronaPlaceholders.settings.longBreakMinutes
+															}
+															value={longBreakMinutes}
+															onChange={(e) =>
+																setLongBreakMinutes(Number(e.target.value))
+															}
+															slotProps={{ input: { min: 1 } }}
+															sx={{
+																...kronaSettingsInputSx,
+																color: 'var(--krona-text)',
+																'& input': { color: 'var(--krona-text)' },
+															}}
+														/>
+													</SettingsField>
+												) : null}
 												<Box
 													sx={{
 														p: 2,
@@ -1048,6 +1153,8 @@ export default function App() {
 														justifyContent: 'space-between',
 														alignItems: 'center',
 														gap: 2,
+														width: '100%',
+														maxWidth: { xs: '100%', md: 480 },
 													}}
 												>
 													<Box sx={{ minWidth: 0 }}>
@@ -1073,6 +1180,19 @@ export default function App() {
 														onChange={handleAutoAdvanceChange}
 													/>
 												</Box>
+												{timerModeDraft === 'workFree' ? (
+													<Typography
+														level="body-sm"
+														sx={{
+															color: 'var(--krona-text-muted)',
+															maxWidth: { xs: '100%', md: 480 },
+														}}
+													>
+														Work free tracks today’s work and rest hours. Use the
+														On/Off switch on the Home timer widget to run or pause
+														it.
+													</Typography>
+												) : null}
 												<Button
 													variant="outlined"
 													onClick={() => {
@@ -1080,7 +1200,7 @@ export default function App() {
 														playTimerPeriodBell();
 													}}
 													sx={{
-														alignSelf: 'flex-start',
+														...kronaSettingsButtonSx,
 														borderRadius: '999px',
 														color: 'var(--krona-text)',
 														border: '1px solid var(--krona-surface-border)',
@@ -1095,12 +1215,16 @@ export default function App() {
 														alignItems: 'center',
 														gap: 1.5,
 														mt: 0.5,
+														maxWidth: { xs: '100%', md: 480 },
 													}}
 												>
 													<Button
 														variant="solid"
 														onClick={handleSaveTimerSettings}
-														sx={kronaPrimaryButtonSx}
+														sx={{
+															...kronaPrimaryButtonSx,
+															...kronaSettingsButtonSx,
+														}}
 													>
 														Save Timer
 													</Button>

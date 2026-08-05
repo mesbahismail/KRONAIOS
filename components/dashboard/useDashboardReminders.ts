@@ -2,16 +2,27 @@
 
 import * as React from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { type DashboardReminderRow } from '@/lib/reminders';
+import {
+	filterUpcomingReminders,
+	type DashboardReminderRow,
+} from '@/lib/reminders';
 import { useDashboardDataOptional } from '@/components/dashboard/DashboardDataProvider';
 
 const WIDGET_LIMIT = 4;
+const FETCH_LIMIT = 40;
 
 export function useDashboardReminders() {
 	const dashboard = useDashboardDataOptional();
 	const [localReminders, setLocalReminders] = React.useState<DashboardReminderRow[]>([]);
 	const [localLoading, setLocalLoading] = React.useState(true);
-	const reminders = dashboard ? dashboard.reminders : localReminders;
+	const rawReminders = dashboard ? dashboard.reminders : localReminders;
+	const reminders = React.useMemo(
+		() =>
+			dashboard
+				? rawReminders
+				: filterUpcomingReminders(rawReminders, WIDGET_LIMIT),
+		[dashboard, rawReminders],
+	);
 	const loading = dashboard ? dashboard.loading : localLoading;
 
 	const reload = React.useCallback(async () => {
@@ -29,7 +40,7 @@ export function useDashboardReminders() {
 				.select('id, name, type, due_date, date_created')
 				.eq('user_id', user.id)
 				.order('due_date', { ascending: true, nullsFirst: false })
-				.limit(WIDGET_LIMIT);
+				.limit(FETCH_LIMIT);
 
 			setLocalReminders((data as DashboardReminderRow[]) || []);
 		} catch {

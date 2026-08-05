@@ -13,6 +13,33 @@ export function reminderDueIso(row: {
 	return row.due_date ?? row.date_created;
 }
 
+/** True when the due date is today or later (local calendar day). */
+export function isUpcomingReminderDue(
+	dateIso: string,
+	now: Date = new Date(),
+): boolean {
+	const due = new Date(dateIso);
+	if (Number.isNaN(due.getTime())) return false;
+	const startOfToday = new Date(now);
+	startOfToday.setHours(0, 0, 0, 0);
+	return due.getTime() >= startOfToday.getTime();
+}
+
+export function filterUpcomingReminders<T extends DashboardReminderRow>(
+	rows: T[],
+	limit?: number,
+	now: Date = new Date(),
+): T[] {
+	const upcoming = rows
+		.filter((row) => isUpcomingReminderDue(reminderDueIso(row), now))
+		.sort(
+			(a, b) =>
+				new Date(reminderDueIso(a)).getTime() -
+				new Date(reminderDueIso(b)).getTime(),
+		);
+	return typeof limit === 'number' ? upcoming.slice(0, limit) : upcoming;
+}
+
 export function daysUntilLabel(dateIso: string): string {
 	const now = new Date();
 	const due = new Date(dateIso);

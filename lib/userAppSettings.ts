@@ -13,6 +13,8 @@ export type TimerDurationSettings = {
 	workMinutes: number;
 	breakMinutes: number;
 	longBreakMinutes: number;
+	/** Pomodoro cycles vs simpler work/rest (Work free). */
+	style?: 'pomodoro' | 'workFree';
 };
 
 export type VacationSettings = {

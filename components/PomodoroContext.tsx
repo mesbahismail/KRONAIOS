@@ -28,6 +28,14 @@ import {
 } from '@/lib/pomodoroPreferences';
 import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
 import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
+import {
+	TIMER_STYLE_CHANGED_EVENT,
+	getTimerStyleWriteGeneration,
+	hydrateTimerStyleFromDb,
+	persistTimerStyle,
+	readTimerStyle,
+	type TimerStyle,
+} from '@/lib/timerStyle';
 import { showKronaToast } from '@/lib/kronaToast';
 import { isVacationModeActive } from '@/lib/vacationMode';
 import {
@@ -73,6 +81,9 @@ export type PomodoroTimerState = {
 		breakMinutes: number;
 		longBreakMinutes: number;
 	}) => void;
+	/** Pomodoro (work / short / long) or Work free (work / rest + on/off). */
+	timerStyle: TimerStyle;
+	setTimerStyle: (style: TimerStyle) => void;
 };
 
 /** @deprecated Prefer usePomodoroTimer + usePomodoroStats so stats UI does not re-render every tick. */
@@ -186,6 +197,7 @@ export const PomodoroProvider = ({
 	const [todayKey, setTodayKey] = useState<string | null>(null);
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
+	const [timerStyle, setTimerStyleState] = useState<TimerStyle>('pomodoro');
 
 	const [sessions, setSessions] = useState<SessionEntry[]>([]);
 
@@ -199,6 +211,7 @@ export const PomodoroProvider = ({
 	const durationsRef = useRef(durationsSeconds);
 	const remainingRef = useRef(remaining);
 	const workCycleCountRef = useRef(workCycleCount);
+	const timerStyleRef = useRef(timerStyle);
 	const autoAdvanceRef = useRef(readPomodoroPreferences().autoAdvance);
 	const workPeriodEndHandledRef = useRef(false);
 
@@ -212,6 +225,27 @@ export const PomodoroProvider = ({
 			window.removeEventListener(POMODORO_PREFS_CHANGED_EVENT, syncPrefs);
 	}, []);
 
+	useEffect(() => {
+		setTimerStyleState(readTimerStyle());
+		let cancelled = false;
+		const generationAtStart = getTimerStyleWriteGeneration();
+		void hydrateTimerStyleFromDb().then((style) => {
+			if (cancelled) return;
+			// Ignore hydrate result if the user wrote a newer style while fetching.
+			if (getTimerStyleWriteGeneration() !== generationAtStart) {
+				setTimerStyleState(readTimerStyle());
+				return;
+			}
+			setTimerStyleState(style);
+		});
+		const syncStyle = () => setTimerStyleState(readTimerStyle());
+		window.addEventListener(TIMER_STYLE_CHANGED_EVENT, syncStyle);
+		return () => {
+			cancelled = true;
+			window.removeEventListener(TIMER_STYLE_CHANGED_EVENT, syncStyle);
+		};
+	}, []);
+
 	useLayoutEffect(() => {
 		runningRef.current = running;
 		modeRef.current = mode;
@@ -219,7 +253,8 @@ export const PomodoroProvider = ({
 		durationsRef.current = durationsSeconds;
 		remainingRef.current = remaining;
 		workCycleCountRef.current = workCycleCount;
-	}, [running, mode, viewMode, durationsSeconds, remaining, workCycleCount]);
+		timerStyleRef.current = timerStyle;
+	}, [running, mode, viewMode, durationsSeconds, remaining, workCycleCount, timerStyle]);
 
 	const activeStartAtRef = useRef<number | null>(null);
 	const activeTaskIdRef = useRef<string | null>(null);
@@ -470,6 +505,8 @@ export const PomodoroProvider = ({
 								: durations.longBreak,
 					};
 					setDurationsSeconds(updated);
+					// Timer style is hydrated separately via hydrateTimerStyleFromDb
+					// so a concurrent user change is not overwritten here.
 				}
 			} catch {
 				/* ignore */
@@ -655,9 +692,14 @@ export const PomodoroProvider = ({
 				recordWorkSession(currentDurations.work);
 			}
 
+			const workFree = timerStyleRef.current === 'workFree';
 			const wc = workCycleCountRef.current;
-			const nextMode = (wc + 1) % 4 === 0 ? 'longBreak' : 'break';
-			setWorkCycleCount(wc + 1);
+			const nextMode: 'break' | 'longBreak' = workFree
+				? 'break'
+				: (wc + 1) % 4 === 0
+					? 'longBreak'
+					: 'break';
+			if (!workFree) setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
 			const nextRemaining = secondsForMode(nextMode, currentDurations);
@@ -849,6 +891,7 @@ export const PomodoroProvider = ({
 								workMinutes: Math.round(work / 60),
 								breakMinutes: Math.round(shortBreak / 60),
 								longBreakMinutes: Math.round(longBreak / 60),
+								style: timerStyleRef.current,
 							},
 						},
 						user.email,
@@ -917,20 +960,28 @@ export const PomodoroProvider = ({
 	const skip = useCallback(() => {
 		periodEndAtRef.current = null;
 		const hasTrackedTask = Boolean(getSelectedTaskId());
+		const workFree = timerStyleRef.current === 'workFree';
 
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 			const n = (workCycleCountRef.current + 1) % 4;
-			const nextMode = n === 0 ? 'longBreak' : 'break';
+			const nextMode: 'break' | 'longBreak' = workFree
+				? 'break'
+				: n === 0
+					? 'longBreak'
+					: 'break';
+			if (!workFree) setWorkCycleCount(workCycleCountRef.current + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
 			const nextRemaining =
-				n === 0 ? durationsRef.current.longBreak : durationsRef.current.break;
+				nextMode === 'longBreak'
+					? durationsRef.current.longBreak
+					: durationsRef.current.break;
 			setRemaining(nextRemaining);
 			remainingRef.current = nextRemaining;
 		} else if (modeRef.current === 'break') {
 			flushActiveRest();
-			if (hasTrackedTask) {
+			if (workFree || hasTrackedTask) {
 				setModeState('work');
 				setViewModeState('work');
 				setRemaining(durationsRef.current.work);
@@ -952,6 +1003,21 @@ export const PomodoroProvider = ({
 			activeStartAtRef.current = null;
 		}
 		setRunning(false);
+	}, []);
+
+	const setTimerStyle = useCallback((style: TimerStyle) => {
+		const next = persistTimerStyle(style);
+		setTimerStyleState(next);
+		timerStyleRef.current = next;
+		if (next === 'workFree' && modeRef.current === 'longBreak') {
+			periodEndAtRef.current = null;
+			setRunning(false);
+			setModeState('work');
+			setViewModeState('work');
+			const seconds = durationsRef.current.work;
+			setRemaining(seconds);
+			remainingRef.current = seconds;
+		}
 	}, []);
 
 	const reset = useCallback(() => {
@@ -1057,6 +1123,8 @@ export const PomodoroProvider = ({
 			resetTimerForMode,
 			durations: durationsPlain,
 			setDurations,
+			timerStyle,
+			setTimerStyle,
 		}),
 		[
 			mode,
@@ -1075,6 +1143,8 @@ export const PomodoroProvider = ({
 			formatHours,
 			resetTimerForMode,
 			setDurations,
+			timerStyle,
+			setTimerStyle,
 		],
 	);
 

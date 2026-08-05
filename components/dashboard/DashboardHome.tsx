@@ -94,6 +94,7 @@ import { useVacationMode } from '@/components/VacationModeContext';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
+import TaskDailyChallengeDeleteModal from '@/components/tasks/TaskDailyChallengeDeleteModal';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
 import { notifyTaskPendingDelete, notifyTaskDeleteReverted, notifyTasksUpdated } from '@/lib/kronaDataEvents';
@@ -167,6 +168,8 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [hiddenDeletedTaskIds, setHiddenDeletedTaskIds] = React.useState<Set<string>>(
 		() => new Set(),
 	);
+	const [challengeTaskDelete, setChallengeTaskDelete] =
+		React.useState<DashboardTask | null>(null);
 	const committedTaskDeleteIdsRef = React.useRef<Set<string>>(new Set());
 
 	type DashboardDeleteSnapshot = {
@@ -611,32 +614,43 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		resetTaskForm();
 	};
 
+	const performDeleteTask = React.useCallback(
+		(task: DashboardTask) => {
+			void (async () => {
+				const { data: userRes } = await supabase.auth.getUser();
+				const userId = userRes.user?.id;
+				if (!userId) return;
+
+				let wasSelectedForTimer = false;
+				try {
+					wasSelectedForTimer =
+						window.localStorage.getItem('krona:selectedTaskId') === task.id;
+				} catch {
+					/* ignore */
+				}
+
+				const snapshot: DashboardDeleteSnapshot = {
+					task,
+					userId,
+					wasPrioritized: Boolean(task.prioritized),
+					wasSelectedForTimer,
+				};
+
+				await stageTaskDeleteSnapshot(snapshot, () => {
+					setHiddenDeletedTaskIds((prev) => new Set(prev).add(task.id));
+					notifyTaskPendingDelete(task.id);
+				});
+			})();
+		},
+		[stageTaskDeleteSnapshot],
+	);
+
 	const requestDeleteTask = (task: DashboardTask) => {
-		void (async () => {
-			const { data: userRes } = await supabase.auth.getUser();
-			const userId = userRes.user?.id;
-			if (!userId) return;
-
-			let wasSelectedForTimer = false;
-			try {
-				wasSelectedForTimer =
-					window.localStorage.getItem('krona:selectedTaskId') === task.id;
-			} catch {
-				/* ignore */
-			}
-
-			const snapshot: DashboardDeleteSnapshot = {
-				task,
-				userId,
-				wasPrioritized: Boolean(task.prioritized),
-				wasSelectedForTimer,
-			};
-
-			await stageTaskDeleteSnapshot(snapshot, () => {
-				setHiddenDeletedTaskIds((prev) => new Set(prev).add(task.id));
-				notifyTaskPendingDelete(task.id);
-			});
-		})();
+		if (dailyChallengeTaskIds.has(task.id)) {
+			setChallengeTaskDelete(task);
+			return;
+		}
+		performDeleteTask(task);
 	};
 
 	const handleAddTaskToDailyChallenges = React.useCallback(
@@ -1191,6 +1205,18 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				open={showDeleteTaskUndoToast}
 				onClose={handleDeleteTaskToastClose}
 				onRevert={handleRevertTaskDelete}
+			/>
+
+			<TaskDailyChallengeDeleteModal
+				open={challengeTaskDelete !== null}
+				taskName={challengeTaskDelete?.name ?? ''}
+				onClose={() => setChallengeTaskDelete(null)}
+				onConfirm={() => {
+					if (!challengeTaskDelete) return;
+					const task = challengeTaskDelete;
+					setChallengeTaskDelete(null);
+					performDeleteTask(task);
+				}}
 			/>
 
 			<DashboardWidgetShell

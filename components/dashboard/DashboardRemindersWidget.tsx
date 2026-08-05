@@ -122,9 +122,18 @@ export default function DashboardRemindersWidget() {
 											variant="soft"
 											sx={{
 												fontWeight: 600,
-												bgcolor: 'rgba(248, 113, 113, 0.14)',
-												color: '#f87171',
-												border: '1px solid rgba(248, 113, 113, 0.32)',
+												...(badge === 'Today'
+													? {
+															bgcolor: 'rgba(99, 140, 255, 0.16)',
+															color: 'var(--krona-accent, #638cff)',
+															border:
+																'1px solid rgba(99, 140, 255, 0.35)',
+														}
+													: {
+															bgcolor: 'rgba(255, 255, 255, 0.08)',
+															color: 'var(--krona-text-muted)',
+															border: '1px solid var(--krona-surface-border)',
+														}),
 											}}
 										>
 											{badge}

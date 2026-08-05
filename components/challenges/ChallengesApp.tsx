@@ -793,6 +793,15 @@ export default function ChallengesApp() {
 					<Box
 						sx={{
 							mt: 1.25,
+							mx: -2,
+							mb: -2,
+							px: 2,
+							py: 0,
+							maxHeight: 'min(52vh, 420px)',
+							overflowY: 'auto',
+							overflowX: 'hidden',
+							overscrollBehavior: 'contain',
+							WebkitOverflowScrolling: 'touch',
 							display: 'flex',
 							flexDirection: 'column',
 							gap: 0.75,

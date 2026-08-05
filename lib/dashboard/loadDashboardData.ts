@@ -5,7 +5,7 @@ import type { DashboardProject, DashboardTask } from '@/components/dashboard/use
 import { isTaskPrioritized } from '@/lib/taskPriority';
 import type { NoteRow } from '@/lib/notes';
 import type { DashboardReminderRow } from '@/lib/reminders';
-import { reminderDueIso } from '@/lib/reminders';
+import { filterUpcomingReminders } from '@/lib/reminders';
 import {
 	fetchUserRoutineRows,
 	getRoutineRowsForDay,
@@ -19,6 +19,8 @@ import {
 
 const NOTES_LIMIT = 8;
 const REMINDERS_LIMIT = 4;
+/** Fetch extra rows so overdue items can be dropped while still filling the widget. */
+const REMINDERS_FETCH_LIMIT = 40;
 const TASKS_LIMIT = 300;
 
 const TASK_SELECT_BASE =
@@ -120,7 +122,7 @@ export async function loadDashboardBundle(
 				.select('id, name, type, due_date, date_created')
 				.eq('user_id', userId)
 				.order('due_date', { ascending: true, nullsFirst: false })
-				.limit(REMINDERS_LIMIT),
+				.limit(REMINDERS_FETCH_LIMIT),
 			fetchUserRoutineRows(userId, supabase).catch((error) => {
 				console.warn('[dashboard] routine load failed', error);
 				return [];
@@ -132,9 +134,9 @@ export async function loadDashboardBundle(
 	pruneCommittedDeletesNotInFetch(taskRows.map((row) => row.id));
 	const tasks = filterOutPendingTaskDeletes(mapTaskRows(taskRows, projectMap));
 
-	const reminders = ((remindersRes.data as DashboardReminderRow[]) || []).sort(
-		(a, b) =>
-			new Date(reminderDueIso(a)).getTime() - new Date(reminderDueIso(b)).getTime(),
+	const reminders = filterUpcomingReminders(
+		(remindersRes.data as DashboardReminderRow[]) || [],
+		REMINDERS_LIMIT,
 	);
 
 	const dow = new Date().getDay();
