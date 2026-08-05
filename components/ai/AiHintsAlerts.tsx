@@ -78,82 +78,16 @@ function recordDailyHintShown() {
 	}
 }
 
-function stopSpeaking() {
-	try {
-		window.speechSynthesis?.cancel();
-	} catch {
-		/* ignore */
-	}
-}
-
-function speakHint(hint: AiHint) {
-	if (typeof window === 'undefined' || !window.speechSynthesis) return;
-	try {
-		stopSpeaking();
-		const utterance = new SpeechSynthesisUtterance(
-			`${hint.title}. ${hint.body}`,
-		);
-		utterance.rate = 1.02;
-		utterance.pitch = 1;
-		utterance.volume = 0.9;
-		const voices = window.speechSynthesis.getVoices();
-		const preferred =
-			voices.find(
-				(v) =>
-					/en(-|_)US/i.test(v.lang) && /female|samantha|google/i.test(v.name),
-			) || voices.find((v) => /^en/i.test(v.lang));
-		if (preferred) utterance.voice = preferred;
-		window.speechSynthesis.speak(utterance);
-	} catch {
-		/* ignore */
-	}
-}
-
-function VoiceBars({ active }: { active: boolean }) {
-	return (
-		<Box
-			aria-hidden
-			sx={{
-				display: 'flex',
-				alignItems: 'flex-end',
-				gap: '2px',
-				height: 14,
-				ml: 0.75,
-			}}
-		>
-			{[0, 1, 2, 3].map((i) => (
-				<Box
-					key={i}
-					sx={{
-						width: 2.5,
-						borderRadius: 999,
-						bgcolor: 'rgba(99, 140, 255, 0.95)',
-						height: active ? undefined : 4,
-						animation: active
-							? `kronaAiVoiceBar 0.85s ease-in-out ${i * 0.12}s infinite`
-							: 'none',
-						'@keyframes kronaAiVoiceBar': {
-							'0%, 100%': { height: 4 },
-							'50%': { height: 12 + (i % 2) * 2 },
-						},
-					}}
-				/>
-			))}
-		</Box>
-	);
-}
-
 /**
  * Proactive Krona AI toaster tips while the app tab is visible.
- * Tips are short, data-backed (tasks, routine, challenges, focus), with voice.
+ * Tips are short and data-backed (tasks, routine, challenges, focus).
  */
 export default function AiHintsAlerts() {
 	const router = useRouter();
-	const { hasAccess, setOpen: setAiOpen, assistantName } = useAiChat();
+	const { hasAccess, setOpen: setAiOpen } = useAiChat();
 	const inFlightRef = React.useRef(false);
 	const visibleToastIdRef = React.useRef<string | null>(null);
 	const [hintsEnabled, setHintsEnabled] = React.useState(true);
-	const displayName = assistantName?.trim() || 'Krona AI';
 
 	React.useEffect(() => {
 		const load = async () => {
@@ -177,7 +111,6 @@ export default function AiHintsAlerts() {
 
 	const openHintView = React.useCallback(
 		(hint: AiHint) => {
-			stopSpeaking();
 			if (hint.view?.projectId) {
 				try {
 					sessionStorage.setItem(
@@ -209,7 +142,6 @@ export default function AiHintsAlerts() {
 			recordDailyHintShown();
 			primeNotificationAudio();
 			playNotificationSound('reminder');
-			speakHint(hint);
 
 			const id = showKronaAiToast(
 				(t) => (
@@ -248,26 +180,6 @@ export default function AiHintsAlerts() {
 							<BotMessageSquare size={15} color="var(--krona-text)" />
 						</Box>
 						<Box sx={{ minWidth: 0, maxWidth: 320 }}>
-							<Box
-								sx={{
-									display: 'flex',
-									alignItems: 'center',
-									gap: 0.5,
-									mb: 0.2,
-								}}
-							>
-								<Typography
-									level="body-xs"
-									sx={{
-										color: 'var(--krona-text-muted)',
-										fontWeight: 600,
-										fontSize: 11,
-									}}
-								>
-									{displayName}
-								</Typography>
-								<VoiceBars active />
-							</Box>
 							<Typography
 								level="body-sm"
 								sx={{
@@ -318,7 +230,6 @@ export default function AiHintsAlerts() {
 							size="sm"
 							aria-label="Dismiss"
 							onClick={() => {
-								stopSpeaking();
 								toast.dismiss(t.id);
 								visibleToastIdRef.current = null;
 							}}
@@ -340,7 +251,7 @@ export default function AiHintsAlerts() {
 			);
 			visibleToastIdRef.current = String(id);
 		},
-		[openHintView, displayName],
+		[openHintView],
 	);
 
 	const fetchHint = React.useCallback(async () => {
@@ -382,7 +293,6 @@ export default function AiHintsAlerts() {
 
 		const onVisible = () => {
 			if (document.visibilityState === 'visible') void fetchHint();
-			else stopSpeaking();
 		};
 		document.addEventListener('visibilitychange', onVisible);
 
@@ -391,7 +301,6 @@ export default function AiHintsAlerts() {
 			window.clearTimeout(firstTimer);
 			if (intervalId) window.clearInterval(intervalId);
 			document.removeEventListener('visibilitychange', onVisible);
-			stopSpeaking();
 		};
 	}, [hasAccess, hintsEnabled, fetchHint]);
 

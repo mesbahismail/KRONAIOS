@@ -40,6 +40,7 @@ import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaSwitch from '@/components/krona/KronaSwitch';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import VacationModeBanner from '@/components/VacationModeBanner';
+import { useVacationMode } from '@/components/VacationModeContext';
 import ChallengesPageSkeleton from '@/components/challenges/ChallengesPageSkeleton';
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
 import {
@@ -199,6 +200,7 @@ function challengeToForm(challenge: DailyChallenge): ChallengeForm {
 
 export default function ChallengesApp() {
 	const { challenges, loading } = useChallengesSync();
+	const { active: vacationActive } = useVacationMode();
 	const [tasks, setTasks] = React.useState<TaskOption[]>([]);
 	const [tasksLoading, setTasksLoading] = React.useState(false);
 	const [modalOpen, setModalOpen] = React.useState(false);
@@ -791,12 +793,14 @@ export default function ChallengesApp() {
 				{challenge.challenge_type === 'tasks' &&
 				challenge.task_ids.length > 0 ? (
 					<Box
+						className="krona-widget-scroll"
 						sx={{
 							mt: 1.25,
 							mx: -2,
 							mb: -2,
 							px: 2,
-							py: 0,
+							pt: 0,
+							pb: 2,
 							maxHeight: 'min(52vh, 420px)',
 							overflowY: 'auto',
 							overflowX: 'hidden',
@@ -1179,6 +1183,11 @@ export default function ChallengesApp() {
 		</Box>
 	);
 
+	// Scroll areas bleed into the page's vertical padding so rows scroll flush to
+	// the panel edges; the spacing moves inside and scrolls with the content.
+	// The banner sits above them, so the top bleed is dropped while it shows.
+	const topBleedPx = vacationActive ? 0 : 24;
+
 	return (
 		<Box
 			sx={{
@@ -1255,11 +1264,16 @@ export default function ChallengesApp() {
 				</Box>
 			) : (
 				<Box
+					className="krona-widget-scroll"
 					sx={{
 						flex: 1,
 						minHeight: 0,
 						overflowY: { xs: 'auto', lg: 'hidden' },
 						overflowX: 'hidden',
+						mt: vacationActive ? 0 : { xs: -2, md: -3 },
+						mb: { xs: -2, md: -3 },
+						pt: vacationActive ? 0 : { xs: 2, md: 3, lg: 0 },
+						pb: { xs: 2, md: 3, lg: 0 },
 					}}
 				>
 					<Box
@@ -1276,6 +1290,7 @@ export default function ChallengesApp() {
 						}}
 					>
 						<Box
+							className="krona-widget-scroll"
 							sx={{
 								minWidth: 0,
 								alignSelf: 'start',
@@ -1283,7 +1298,9 @@ export default function ChallengesApp() {
 								minHeight: 0,
 								overflowY: { xs: 'visible', lg: 'auto' },
 								overflowX: 'hidden',
-								pb: 0,
+								boxSizing: 'border-box',
+								pt: { lg: `${topBleedPx}px` },
+								pb: { lg: 3 },
 							}}
 						>
 							<Box sx={{ mb: 2 }}>
@@ -1349,6 +1366,9 @@ export default function ChallengesApp() {
 								minWidth: 0,
 								overflow: 'hidden',
 								alignSelf: 'stretch',
+								boxSizing: 'border-box',
+								pt: { lg: `${topBleedPx}px` },
+								pb: { lg: 3 },
 							}}
 						>
 							{renderRewardPanel()}
