@@ -10,6 +10,7 @@ import {
 	viewReminder,
 	viewRoutine,
 	viewTask,
+	viewChallenge,
 	type AiChatViewLink,
 } from '@/lib/ai/viewLinks';
 
@@ -24,6 +25,80 @@ type ToolResult = {
 	/** Client-side side effects (theme change, navigation) to apply. */
 	effects?: AiClientEffect[];
 };
+
+async function addTaskToDailyChallenges(input: {
+	db: SupabaseClient;
+	userId: string;
+	taskId: string;
+	dateKey: string;
+}): Promise<{ ok: true; challengeId: string } | { ok: false; error: string }> {
+	const { db, userId, taskId, dateKey } = input;
+	const { data: active, error: lookupError } = await db
+		.from('daily_challenges')
+		.select('id, task_ids')
+		.eq('user_id', userId)
+		.eq('challenge_date', dateKey)
+		.eq('challenge_type', 'tasks')
+		.eq('status', 'active')
+		.order('created_at', { ascending: true })
+		.limit(1)
+		.maybeSingle();
+	if (lookupError) return { ok: false, error: lookupError.message };
+
+	if (active) {
+		const currentIds = Array.isArray(active.task_ids)
+			? (active.task_ids as string[])
+			: [];
+		const taskIds = currentIds.includes(taskId)
+			? currentIds
+			: [...currentIds, taskId];
+		const { error } = await db
+			.from('daily_challenges')
+			.update({ task_ids: taskIds, target_value: taskIds.length })
+			.eq('id', active.id)
+			.eq('user_id', userId);
+		return error
+			? { ok: false, error: error.message }
+			: { ok: true, challengeId: active.id };
+	}
+
+	const { count, error: countError } = await db
+		.from('daily_challenges')
+		.select('id', { count: 'exact', head: true })
+		.eq('user_id', userId)
+		.eq('challenge_date', dateKey)
+		.neq('status', 'archived');
+	if (countError) return { ok: false, error: countError.message };
+	if ((count ?? 0) >= 3) {
+		return {
+			ok: false,
+			error: 'Daily Challenges already has the maximum of 3 goals today.',
+		};
+	}
+
+	const { data, error } = await db
+		.from('daily_challenges')
+		.insert({
+			user_id: userId,
+			title: 'Daily Challenges',
+			challenge_type: 'tasks',
+			target_value: 1,
+			progress_value: 0,
+			task_ids: [taskId],
+			gift_key: 'pending',
+			challenge_date: dateKey,
+			status: 'active',
+			repeat_daily: false,
+		})
+		.select('id')
+		.single();
+	return error || !data
+		? {
+				ok: false,
+				error: error?.message ?? 'Could not create today’s challenge.',
+			}
+		: { ok: true, challengeId: data.id };
+}
 
 function asString(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
@@ -118,20 +193,20 @@ function generateRoutineActivities(input: {
 	return items;
 }
 
-async function findProjectId(
+async function findProject(
 	db: SupabaseClient,
 	userId: string,
 	projectId?: string,
 	projectName?: string,
-): Promise<string | null> {
+): Promise<{ id: string; name: string } | null> {
 	if (projectId) {
 		const { data } = await db
 			.from('projects')
-			.select('id')
+			.select('id, name')
 			.eq('user_id', userId)
 			.eq('id', projectId)
 			.maybeSingle();
-		return data?.id ?? null;
+		return data ? { id: data.id, name: data.name } : null;
 	}
 	if (!projectName) return null;
 	const { data } = await db
@@ -144,7 +219,8 @@ async function findProjectId(
 	const exact = data.find(
 		(row) => row.name.toLowerCase() === projectName.toLowerCase(),
 	);
-	return (exact ?? data[0])?.id ?? null;
+	const match = exact ?? data[0];
+	return match ? { id: match.id, name: match.name } : null;
 }
 
 function normalizeNoteQuery(value: string): string {
@@ -266,7 +342,8 @@ async function findNoteForAppend(
 		runnerUp &&
 		runnerUp.score >= 55 &&
 		best.score - runnerUp.score < 15 &&
-		normalizeNoteQuery(best.note.title) !== normalizeNoteQuery(runnerUp.note.title)
+		normalizeNoteQuery(best.note.title) !==
+			normalizeNoteQuery(runnerUp.note.title)
 	) {
 		return {
 			error: `Multiple notes match "${noteTitle}": "${best.note.title}" and "${runnerUp.note.title}". Ask which one.`,
@@ -331,6 +408,7 @@ export async function executeKronaAiTool(input: {
 	email?: string | null;
 	name: string;
 	argsJson: string;
+	today?: string;
 }): Promise<ToolResult> {
 	let args: Record<string, unknown> = {};
 	try {
@@ -402,12 +480,13 @@ export async function executeKronaAiTool(input: {
 		case 'create_task': {
 			const name = asString(args.name);
 			if (!name) return { ok: false, summary: 'Task name is required.' };
-			const projectId = await findProjectId(
+			const project = await findProject(
 				db,
 				userId,
 				asString(args.project_id) || undefined,
 				asString(args.project_name) || undefined,
 			);
+			const projectId = project?.id ?? null;
 			const deadline = asString(args.deadline);
 			const minutes = asNumber(args.time_assigned_minutes) ?? 0;
 			const { data, error } = await db
@@ -430,19 +509,90 @@ export async function executeKronaAiTool(input: {
 					summary: error?.message ?? 'Could not create task.',
 				};
 			}
-			const taskView = viewTask(data.id, data.project_id ?? projectId, data.name);
+			const addToChallenges = Boolean(args.add_to_daily_challenges);
+			const challengeResult = addToChallenges
+				? await addTaskToDailyChallenges({
+						db,
+						userId,
+						taskId: data.id,
+						dateKey: input.today || new Date().toISOString().slice(0, 10),
+					})
+				: null;
+			const taskView = viewTask(
+				data.id,
+				data.project_id ?? projectId,
+				data.name,
+			);
+			const challengeView = challengeResult?.ok
+				? viewChallenge(challengeResult.challengeId, 'Daily Challenges')
+				: null;
 			return {
 				ok: true,
 				summary: `Created task "${data.name}"${
-					projectId ? ' in the selected project' : ''
+					project ? ` in project "${project.name}"` : ''
+				}${
+					challengeResult?.ok
+						? ' and added it to Daily Challenges'
+						: challengeResult && !challengeResult.ok
+							? `. The task was created, but Daily Challenges could not be updated: ${challengeResult.error}`
+							: ''
 				}.`,
-				data,
+				data: {
+					...data,
+					addedToDailyChallenges: challengeResult?.ok ?? false,
+					challengeId: challengeResult?.ok
+						? challengeResult.challengeId
+						: undefined,
+				},
 				view: taskView,
+				// The task row already deep-links into its project, so a separate
+				// project row would just duplicate that destination.
+				views: [taskView, ...(challengeView ? [challengeView] : [])],
+			};
+		}
+		case 'assign_task_to_project': {
+			const taskId = asString(args.task_id);
+			const projectId = asString(args.project_id);
+			if (!taskId || !projectId) {
+				return { ok: false, summary: 'Task and project are required.' };
+			}
+			const [{ data: task }, { data: project }] = await Promise.all([
+				db
+					.from('tasks')
+					.select('id, name')
+					.eq('id', taskId)
+					.eq('user_id', userId)
+					.maybeSingle(),
+				db
+					.from('projects')
+					.select('id, name')
+					.eq('id', projectId)
+					.eq('user_id', userId)
+					.maybeSingle(),
+			]);
+			if (!task) return { ok: false, summary: 'Could not find that task.' };
+			if (!project) {
+				return { ok: false, summary: 'Could not find that project.' };
+			}
+			const { error } = await db
+				.from('tasks')
+				.update({ project_id: project.id })
+				.eq('id', task.id)
+				.eq('user_id', userId);
+			if (error) return { ok: false, summary: error.message };
+			return {
+				ok: true,
+				summary: `Assigned task "${task.name}" to project "${project.name}".`,
+				data: {
+					taskId: task.id,
+					taskName: task.name,
+					projectId: project.id,
+					projectName: project.name,
+				},
+				view: viewTask(task.id, project.id, task.name),
 				views: [
-					taskView,
-					...(data.project_id
-						? [viewProject(data.project_id)]
-						: []),
+					viewTask(task.id, project.id, task.name),
+					viewProject(project.id, project.name),
 				],
 			};
 		}
@@ -644,7 +794,11 @@ export async function executeKronaAiTool(input: {
 		}
 		case 'set_theme': {
 			const requested = asString(args.mode).toLowerCase();
-			if (requested !== 'light' && requested !== 'dark' && requested !== 'toggle') {
+			if (
+				requested !== 'light' &&
+				requested !== 'dark' &&
+				requested !== 'toggle'
+			) {
 				return {
 					ok: false,
 					summary: 'Theme mode must be light, dark, or toggle.',

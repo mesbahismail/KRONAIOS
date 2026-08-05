@@ -141,8 +141,8 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 						overflowY: 'hidden',
 						boxSizing: 'border-box',
 						borderRadius: '16px',
-						bgcolor: 'rgba(255, 255, 255, 0.06)',
-						border: '1px solid rgba(255, 255, 255, 0.16)',
+						bgcolor: 'color-mix(in srgb, var(--krona-text) 6%, transparent)',
+						border: '1px solid var(--krona-surface-border)',
 						color: 'var(--krona-text)',
 						lineHeight: 1.5,
 						px: 1.75,
@@ -159,7 +159,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 						},
 						'&:focus-visible': {
 							outline: 'none',
-							borderColor: 'rgba(255, 255, 255, 0.28)',
+							borderColor: 'var(--krona-widget-border-hover)',
 						},
 					}}
 				/>

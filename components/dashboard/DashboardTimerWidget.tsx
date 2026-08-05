@@ -7,7 +7,6 @@ import {
 	usePomodoroStats,
 	usePomodoroTimer,
 } from '@/components/PomodoroContext';
-import KronaSwitch from '@/components/krona/KronaSwitch';
 import { logEventSync } from '@/lib/telemetry';
 import {
 	kronaActiveTaskChipSx,
@@ -72,7 +71,7 @@ export default function DashboardTimerWidget({
 
 	const statusLine = (() => {
 		if (workFree) {
-			if (!displayRunning) return <>Work free · Off</>;
+			if (!displayRunning) return <>Work free · Paused</>;
 			return viewMode === 'work' ? <>Work free · Working</> : <>Work free · Resting</>;
 		}
 		switch (viewMode) {
@@ -104,44 +103,6 @@ export default function DashboardTimerWidget({
 				flex: 1,
 			}}
 		>
-			{workFree ? (
-				<Box
-					sx={{
-						width: '100%',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1.5,
-						mb: 1,
-						px: 0.25,
-						flexShrink: 0,
-					}}
-				>
-					<Box sx={{ minWidth: 0 }}>
-						<Typography
-							level="title-sm"
-							sx={{ color: 'var(--krona-text)', fontWeight: 700 }}
-						>
-							Work free
-						</Typography>
-						<Typography
-							level="body-xs"
-							sx={{ color: 'var(--krona-text-muted)' }}
-						>
-							{displayRunning ? 'Timer on' : 'Timer off'}
-						</Typography>
-					</Box>
-					<KronaSwitch
-						checked={displayRunning}
-						aria-label={displayRunning ? 'Turn work free off' : 'Turn work free on'}
-						onChange={(checked) => {
-							if (checked) onStart();
-							else onPause();
-						}}
-					/>
-				</Box>
-			) : null}
-
 			<Box sx={{ ...kronaTabBarSx, flexShrink: 0, width: '100%' }}>
 				{modeTabs.map((m) => {
 					const active = viewMode === m;
@@ -238,14 +199,14 @@ export default function DashboardTimerWidget({
 						}}
 						title={selectedTaskLabel}
 					>
-						<Clock size={16} strokeWidth={2.25} color="#fff" aria-hidden />
+						<Clock size={16} strokeWidth={2.25} color="var(--krona-text)" aria-hidden />
 						<Typography
 							level="body-sm"
 							sx={{
 								fontWeight: 600,
 								fontSize: 13,
 								lineHeight: 1.25,
-								color: '#fff',
+								color: 'var(--krona-text)',
 								overflow: 'hidden',
 								textOverflow: 'ellipsis',
 								whiteSpace: 'nowrap',
@@ -257,8 +218,8 @@ export default function DashboardTimerWidget({
 					</Box>
 				) : null}
 
-				{!workFree ? (
-					<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+					{!workFree ? (
 						<IconButton
 							className="krona-timer-control"
 							onClick={onReset}
@@ -266,48 +227,36 @@ export default function DashboardTimerWidget({
 						>
 							<RotateCcw size={18} />
 						</IconButton>
-						<IconButton
-							className="krona-timer-control--primary"
-							onClick={displayRunning ? onPause : onStart}
-							sx={kronaTimerPlayButtonSx}
-						>
-							{!displayRunning ? (
-								<Play size={28} fill="#fff" color="#fff" />
-							) : (
-								<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">
-									<rect x="6" y="5" width="4" height="14" rx="1" />
-									<rect x="14" y="5" width="4" height="14" rx="1" />
-								</svg>
-							)}
-						</IconButton>
-						<IconButton
-							className="krona-timer-control"
-							onClick={onSkip}
-							sx={kronaTimerSecondaryControlSx}
-						>
-							<SkipForward size={18} />
-						</IconButton>
-					</Box>
-				) : (
-					<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-						<IconButton
-							className="krona-timer-control"
-							onClick={onReset}
-							sx={kronaTimerSecondaryControlSx}
-							aria-label="Reset period"
-						>
-							<RotateCcw size={18} />
-						</IconButton>
-						<IconButton
-							className="krona-timer-control"
-							onClick={onSkip}
-							sx={kronaTimerSecondaryControlSx}
-							aria-label="Skip to next period"
-						>
-							<SkipForward size={18} />
-						</IconButton>
-					</Box>
-				)}
+					) : null}
+					<IconButton
+						className="krona-timer-control--primary"
+						onClick={displayRunning ? onPause : onStart}
+						sx={kronaTimerPlayButtonSx}
+					>
+						{!displayRunning ? (
+							<Play size={28} fill="#fff" color="#fff" />
+						) : (
+							<svg width={28} height={28} viewBox="0 0 24 24" fill="#fff">
+								<rect x="6" y="5" width="4" height="14" rx="1" />
+								<rect x="14" y="5" width="4" height="14" rx="1" />
+							</svg>
+						)}
+					</IconButton>
+					<IconButton
+						className="krona-timer-control"
+						onClick={onSkip}
+						sx={kronaTimerSecondaryControlSx}
+						aria-label={
+							workFree
+								? viewMode === 'work'
+									? 'Switch to rest'
+									: 'Switch to work'
+								: 'Skip'
+						}
+					>
+						<SkipForward size={18} />
+					</IconButton>
+				</Box>
 			</Box>
 		</Box>
 	);

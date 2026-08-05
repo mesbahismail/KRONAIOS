@@ -155,8 +155,8 @@ export default function AiHintsAlerts() {
 							px: 2,
 							py: 1.5,
 							borderRadius: '16px',
-							background: 'rgba(255, 255, 255, 0.08)',
-							border: '1px solid rgba(255, 255, 255, 0.16)',
+							background: 'var(--krona-dropdown-bg)',
+							border: '1px solid var(--krona-surface-border)',
 							boxShadow: '0 12px 40px rgba(0, 0, 0, 0.18)',
 							color: 'var(--krona-text)',
 							backdropFilter: 'blur(32px) saturate(200%)',
@@ -173,8 +173,8 @@ export default function AiHintsAlerts() {
 								alignItems: 'center',
 								justifyContent: 'center',
 								flexShrink: 0,
-								bgcolor: 'rgba(255,255,255,0.06)',
-								border: '1px solid rgba(255,255,255,0.14)',
+								bgcolor: 'var(--krona-overlay-hover)',
+								border: '1px solid var(--krona-surface-border)',
 							}}
 						>
 							<BotMessageSquare size={15} color="var(--krona-text)" />
@@ -219,7 +219,7 @@ export default function AiHintsAlerts() {
 								fontWeight: 500,
 								fontSize: 14,
 								textTransform: 'none',
-								border: '1px solid rgba(255,255,255,0.16)',
+								border: '1px solid var(--krona-surface-border)',
 								flexShrink: 0,
 								'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 							}}

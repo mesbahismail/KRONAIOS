@@ -70,13 +70,38 @@
 	--krona-text: #1a102e;
 	--krona-text-muted: rgba(26, 16, 46, 0.68);
 	--krona-placeholder-color: rgba(26, 16, 46, 0.48);
+	/* Derived from --krona-text, so they flip with the theme on <html>. Use
+	   these instead of hardcoded white for any text, icon, or hover chip. */
+	--krona-text-72: color-mix(in srgb, var(--krona-text) 72%, transparent);
+	--krona-text-64: color-mix(in srgb, var(--krona-text) 64%, transparent);
+	--krona-text-48: color-mix(in srgb, var(--krona-text) 48%, transparent);
+	--krona-text-36: color-mix(in srgb, var(--krona-text) 36%, transparent);
+	--krona-text-24: color-mix(in srgb, var(--krona-text) 24%, transparent);
+	--krona-overlay-hover: color-mix(in srgb, var(--krona-text) 8%, transparent);
+	--krona-overlay-active: color-mix(
+		in srgb,
+		var(--krona-text) 12%,
+		transparent
+	);
+	--krona-overlay-strong: color-mix(
+		in srgb,
+		var(--krona-text) 16%,
+		transparent
+	);
+	/* Unfilled part of progress bars — needs more weight on the light page
+	   background than a plain overlay to stay readable. */
+	--krona-progress-track: rgba(26, 16, 46, 0.2);
+	--krona-vacation-day-bg: rgba(251, 191, 36, 0.2);
+	--krona-vacation-label-bg: rgba(251, 191, 36, 0.28);
+	--krona-vacation-border: rgba(180, 83, 9, 0.38);
+	--krona-vacation-text: #78350f;
 	--krona-note-title-placeholder-color: rgba(26, 16, 46, 0.24);
 	--krona-surface-bg: rgba(255, 255, 255, 0.78);
 	--krona-surface-border: rgba(26, 16, 46, 0.12);
 	--krona-widget-border-hover: rgba(26, 16, 46, 0.24);
 	--krona-widget-bg: rgba(255, 255, 255, 0.04);
-	--krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
-	--krona-widget-item-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+	--krona-widget-list-item-hover: rgba(26, 16, 46, 0.06);
+	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
 	--krona-input-bg: transparent;
 	--krona-input-border: rgba(26, 16, 46, 0.48);
 	--krona-secondary-bg: rgba(26, 16, 46, 0.08);
@@ -112,6 +137,7 @@
 	--krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
 	--krona-modal-bg: rgba(255, 255, 255, 0.08);
 	--krona-dropdown-bg: #f4f5fa;
+	--krona-dropdown-shadow: 0 24px 48px rgba(26, 16, 46, 0.16);
 	--radius: 0.625rem;
 	--background: #e8e8e8;
 	--foreground: #111111;
@@ -157,13 +183,19 @@
 	--krona-widget-border-hover: rgba(255, 255, 255, 0.34);
 	--krona-widget-bg: rgba(255, 255, 255, 0.04);
 	--krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
-	--krona-widget-item-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
 	--krona-input-bg: transparent;
 	--krona-input-border: rgba(255, 255, 255, 0.48);
 	--krona-secondary-bg: rgba(255, 255, 255, 0.16);
 	--krona-secondary-border: rgba(255, 255, 255, 0.2);
+	--krona-progress-track: rgba(255, 255, 255, 0.12);
+	--krona-vacation-day-bg: rgba(251, 191, 36, 0.12);
+	--krona-vacation-label-bg: rgba(251, 191, 36, 0.2);
+	--krona-vacation-border: rgba(251, 191, 36, 0.4);
+	--krona-vacation-text: #fde68a;
 	--krona-modal-bg: rgba(0, 0, 0, 0.08);
 	--krona-dropdown-bg: #0f1129;
+	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
 	--background: #0c0f19;
 	--foreground: #ffffff;
 	--card: #181818;
@@ -226,6 +258,20 @@
 		padding-bottom: calc(
 			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px)
 		) !important;
+	}
+}
+
+/* Challenges owns its vertical spacing internally so lists scroll flush to the
+   top bar and the bottom of the viewport instead of clipping inside shell
+   padding. Only the fixed top bar's height stays reserved here. */
+.krona-main-content.krona-challenges-page {
+	padding-top: var(--krona-top-height);
+	padding-bottom: 0 !important;
+}
+
+@media (max-width: 899px) {
+	.krona-main-content.krona-challenges-page {
+		padding-bottom: 0 !important;
 	}
 }
 
@@ -311,13 +357,13 @@ body {
 	}
 	.krona-task-row-action.krona-task-priority-star:hover,
 	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:hover {
-		background: rgba(255, 255, 255, 0.08) !important;
-		background-color: rgba(255, 255, 255, 0.08) !important;
+		background: var(--krona-overlay-hover) !important;
+		background-color: var(--krona-overlay-hover) !important;
 	}
 	.krona-task-row-action.krona-task-priority-star:active,
 	.krona-task-row-action.krona-task-priority-star[aria-pressed='true']:active {
-		background: rgba(255, 255, 255, 0.12) !important;
-		background-color: rgba(255, 255, 255, 0.12) !important;
+		background: var(--krona-overlay-active) !important;
+		background-color: var(--krona-overlay-active) !important;
 	}
 	.krona-task-checkbox {
 		min-height: 26px !important;
@@ -669,10 +715,10 @@ body {
 	[class*='MuiMenu-root'] {
 		background: var(--krona-dropdown-bg) !important;
 		border-radius: 16px !important;
-		border: 1px solid rgba(255, 255, 255, 0.16) !important;
+		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
+		box-shadow: var(--krona-dropdown-shadow) !important;
 		color: var(--krona-text) !important;
 		z-index: 1700 !important;
 		overflow: hidden !important;
@@ -685,10 +731,10 @@ body {
 	[class*='MuiAutocomplete-listbox'] {
 		background: var(--krona-dropdown-bg) !important;
 		border-radius: 16px !important;
-		border: 1px solid rgba(255, 255, 255, 0.16) !important;
+		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
+		box-shadow: var(--krona-dropdown-shadow) !important;
 		color: var(--krona-text) !important;
 		z-index: 1700 !important;
 		overflow: auto !important;
@@ -711,6 +757,20 @@ body {
 
 	[class*='MuiMenuItem-root'].krona-menu-item-delete {
 		color: #f87171 !important;
+	}
+
+	/* Filter / sort menus mark the active choice with the accent gradient, so
+	   the label stays white in both themes. */
+	[class*='MuiMenuItem-root'].krona-menu-item-selected {
+		background: var(--krona-accent-gradient) !important;
+		color: #fff !important;
+	}
+
+	[class*='MuiMenuItem-root'].krona-menu-item-selected:not(
+			[aria-disabled='true']
+		):hover {
+		background: var(--krona-accent-gradient-hover) !important;
+		color: #fff !important;
 	}
 
 	[class*='MuiMenuItem-root'].krona-menu-item-delete svg {
@@ -744,10 +804,10 @@ body {
 	[data-slot='select-content'] {
 		background: var(--krona-dropdown-bg) !important;
 		border-radius: 16px !important;
-		border: 1px solid rgba(255, 255, 255, 0.16) !important;
+		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-		box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32) !important;
+		box-shadow: var(--krona-dropdown-shadow) !important;
 		color: var(--krona-text) !important;
 	}
 

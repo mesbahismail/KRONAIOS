@@ -47,8 +47,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 					toastOptions={{
 						duration: 5000,
 						style: {
-							background: 'rgba(255, 255, 255, 0.08)',
-							border: '1px solid rgba(255, 255, 255, 0.16)',
+							background: 'var(--krona-dropdown-bg)',
+							border: '1px solid var(--krona-surface-border)',
 							color: 'var(--krona-text, #fff)',
 							backdropFilter: 'blur(32px) saturate(200%)',
 							WebkitBackdropFilter: 'blur(32px) saturate(200%)',

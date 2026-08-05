@@ -10,9 +10,12 @@ import { projectsDeepLink, taskDeepLink } from '@/lib/reminderSync';
 import { useSelectedTimerTask } from '@/lib/selectedTimerTask';
 import { supabase } from '@/lib/supabaseClient';
 
-function modeLabel(mode: 'work' | 'break' | 'longBreak') {
+function modeLabel(
+	mode: 'work' | 'break' | 'longBreak',
+	workFree = false,
+) {
 	if (mode === 'work') return '💪 Work';
-	if (mode === 'break') return '🔋 Short Break';
+	if (mode === 'break') return workFree ? '🔋 Rest' : '🔋 Short Break';
 	return '☕ Long Break';
 }
 
@@ -93,7 +96,7 @@ function TimerTaskBadge({
 						filter: 'brightness(1.12)',
 					},
 					'&:focus-visible': {
-						outline: '2px solid rgba(255,255,255,0.35)',
+						outline: '2px solid var(--krona-text-36)',
 						outlineOffset: 2,
 					},
 				},
@@ -102,14 +105,14 @@ function TimerTaskBadge({
 			title={`Open task: ${taskName}`}
 			aria-label={`Open task: ${taskName}`}
 		>
-			<Clock size={16} strokeWidth={2.25} color="#fff" aria-hidden />
+			<Clock size={16} strokeWidth={2.25} color="var(--krona-text)" aria-hidden />
 			<Typography
 				level="body-sm"
 				sx={{
 					fontWeight: 600,
 					fontSize: 13,
 					lineHeight: 1.25,
-					color: '#fff',
+					color: 'var(--krona-text)',
 					overflow: 'hidden',
 					textOverflow: 'ellipsis',
 					whiteSpace: 'nowrap',
@@ -128,8 +131,18 @@ export default function NavBarTimer({
 }: {
 	compact?: boolean;
 }) {
-	const { remaining, running, start, pause, skip, reset, format, mode } =
-		usePomodoroTimer();
+	const {
+		running,
+		start,
+		pause,
+		skip,
+		reset,
+		format,
+		mode,
+		displayRemaining,
+		timerStyle,
+	} = usePomodoroTimer();
+	const workFree = timerStyle === 'workFree';
 	const { taskId, taskName, projectId } = useSelectedTimerTask();
 	const showTaskBadge = Boolean(taskId && taskName) && mode === 'work';
 
@@ -167,7 +180,7 @@ export default function NavBarTimer({
 						flexShrink: 0,
 					}}
 				>
-					{format(remaining)}
+					{format(displayRemaining)}
 				</Typography>
 				<Box
 					sx={{
@@ -194,14 +207,22 @@ export default function NavBarTimer({
 							<IconButton
 								size="sm"
 								variant="plain"
-								onClick={() => start(mode)}
+								onClick={() => start()}
 								sx={kronaNavTimerControlSx}
 							>
 								<Play size={16} />
 							</IconButton>
 						</Tooltip>
 					)}
-					<Tooltip title="Skip">
+					<Tooltip
+						title={
+							workFree
+								? mode === 'work'
+									? 'Switch to rest'
+									: 'Switch to work'
+								: 'Skip'
+						}
+					>
 						<IconButton
 							size="sm"
 							variant="plain"
@@ -212,7 +233,7 @@ export default function NavBarTimer({
 							<SkipForward size={16} />
 						</IconButton>
 					</Tooltip>
-					<Tooltip title="Replay">
+					{!workFree ? <Tooltip title="Replay">
 						<IconButton
 							size="sm"
 							variant="plain"
@@ -222,7 +243,7 @@ export default function NavBarTimer({
 						>
 							<Repeat2 size={16} />
 						</IconButton>
-					</Tooltip>
+					</Tooltip> : null}
 				</Box>
 			</Box>
 		);
@@ -253,7 +274,7 @@ export default function NavBarTimer({
 					flexShrink: 0,
 				}}
 			>
-				{modeLabel(mode)}
+				{modeLabel(mode, workFree)}
 			</Typography>
 			{showTaskBadge && taskId && taskName ? (
 				<TimerTaskBadge
@@ -272,7 +293,7 @@ export default function NavBarTimer({
 					flexShrink: 0,
 				}}
 			>
-				{format(remaining)}
+				{format(displayRemaining)}
 			</Typography>
 			{running ? (
 				<Tooltip title="Pause">
@@ -285,23 +306,33 @@ export default function NavBarTimer({
 					<IconButton
 						size="sm"
 						variant="plain"
-						onClick={() => start(mode)}
+						onClick={() => start()}
 						sx={kronaNavTimerControlSx}
 					>
 						<Play size={18} />
 					</IconButton>
 				</Tooltip>
 			)}
-			<Tooltip title="Skip">
+			<Tooltip
+				title={
+					workFree
+						? mode === 'work'
+							? 'Switch to rest'
+							: 'Switch to work'
+						: 'Skip'
+				}
+			>
 				<IconButton size="sm" variant="plain" onClick={skip} sx={kronaNavTimerControlSx}>
 					<SkipForward size={18} />
 				</IconButton>
 			</Tooltip>
-			<Tooltip title="Reset">
-				<IconButton size="sm" variant="plain" onClick={reset} sx={kronaNavTimerControlSx}>
-					<RotateCcw size={18} />
-				</IconButton>
-			</Tooltip>
+			{!workFree ? (
+				<Tooltip title="Reset">
+					<IconButton size="sm" variant="plain" onClick={reset} sx={kronaNavTimerControlSx}>
+						<RotateCcw size={18} />
+					</IconButton>
+				</Tooltip>
+			) : null}
 		</Box>
 	);
 }

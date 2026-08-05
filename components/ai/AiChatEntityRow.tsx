@@ -43,6 +43,8 @@ export type AiChatEntityRowProps = {
 	subtitle?: string;
 	/** Overrides default client-side navigation to `view.href`. */
 	onNavigate?: (view: AiChatViewLink) => void;
+	/** Optional action label shown instead of the navigation chevron. */
+	trailingLabel?: string;
 };
 
 /**
@@ -54,6 +56,7 @@ export default function AiChatEntityRow({
 	view,
 	subtitle,
 	onNavigate,
+	trailingLabel,
 }: AiChatEntityRowProps) {
 	const router = useRouter();
 	const Icon = ENTITY_ICONS[view.kind] ?? FolderKanban;
@@ -91,7 +94,8 @@ export default function AiChatEntityRow({
 				cursor: 'pointer',
 				outline: 'none',
 				'&:focus-visible': {
-					boxShadow: '0 0 0 2px var(--krona-widget-border-hover)',
+					boxShadow:
+						'inset 0 0 0 2px var(--krona-widget-border-hover), var(--krona-widget-item-shadow)',
 				},
 			}}
 		>
@@ -144,7 +148,16 @@ export default function AiChatEntityRow({
 					zIndex: 1,
 				}}
 			>
-				<ChevronRight size={16} />
+				{trailingLabel ? (
+					<Typography
+						level="body-xs"
+						sx={{ color: 'inherit', fontWeight: 700 }}
+					>
+						{trailingLabel}
+					</Typography>
+				) : (
+					<ChevronRight size={16} />
+				)}
 			</Box>
 		</Box>
 	);

@@ -305,7 +305,7 @@ export function RoutineViewPageSkeleton() {
 							py: 1,
 							px: 1.5,
 							borderRadius: '16px',
-							border: '1px solid rgba(255,255,255,0.12)',
+							border: '1px solid var(--krona-surface-border)',
 							display: 'flex',
 							alignItems: 'center',
 							justifyContent: 'space-between',
@@ -368,7 +368,7 @@ export function RoutineEditorPageSkeleton() {
 						key={i}
 						sx={{
 							borderRadius: '16px',
-							border: '1px solid rgba(255,255,255,0.12)',
+							border: '1px solid var(--krona-surface-border)',
 							p: 2,
 							display: 'flex',
 							flexDirection: 'column',

@@ -104,7 +104,7 @@ export default function KronaChallengeNavProgress() {
 							flex: 1,
 							height: 6,
 							borderRadius: 999,
-							bgcolor: 'rgba(255,255,255,0.12)',
+							bgcolor: 'var(--krona-progress-track)',
 							overflow: 'hidden',
 						}}
 					>
@@ -216,7 +216,7 @@ export default function KronaChallengeNavProgress() {
 									sx={{
 										'--LinearProgress-radius': '999px',
 										'--LinearProgress-thickness': '6px',
-										bgcolor: 'rgba(255,255,255,0.08)',
+										bgcolor: 'var(--krona-progress-track)',
 										'& .MuiLinearProgress-bar': {
 											background: 'var(--krona-accent-gradient)',
 										},

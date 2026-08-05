@@ -33,7 +33,7 @@ function ChallengesPageContent() {
 		>
 			<Background />
 			<Box
-				className="krona-main-content"
+				className="krona-main-content krona-challenges-page"
 				sx={{
 					flex: 1,
 					display: 'flex',

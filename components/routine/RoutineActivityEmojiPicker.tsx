@@ -16,11 +16,11 @@ const editorButtonSx = {
 	width: 40,
 	height: 40,
 	borderRadius: '12px',
-	bgcolor: 'rgba(255,255,255,0.1)',
+	bgcolor: 'var(--krona-overlay-active)',
 	fontSize: 22,
 	flexShrink: 0,
 	color: 'inherit',
-	'&:hover': { bgcolor: 'rgba(255,255,255,0.16)' },
+	'&:hover': { bgcolor: 'var(--krona-overlay-strong)' },
 } as const;
 
 const modalButtonSx = {

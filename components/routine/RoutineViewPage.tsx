@@ -231,7 +231,7 @@ export default function RoutinePage() {
 					bgcolor: 'background.body',
 					position: 'relative',
 					overflow: 'hidden',
-					color: '#fff',
+					color: 'var(--krona-text)',
 				}}
 			>
 				<Background />
@@ -269,8 +269,7 @@ export default function RoutinePage() {
 							ref={dateStripRef}
 							sx={{
 								gap: 1,
-								pb: 0.5,
-								scrollPaddingInline: 4,
+										scrollPaddingInline: 4,
 							}}
 						>
 							{weekDays.map((d) => {
@@ -297,18 +296,22 @@ export default function RoutinePage() {
 											gap: 0.35,
 											border: selected
 												? '2px solid rgba(73, 93, 253, 0.95)'
-												: '1px solid rgba(255,255,255,0.14)',
+												: '1px solid var(--krona-surface-border)',
 											background: selected
-												? 'rgba(255,255,255,0.1)'
-												: 'rgba(255,255,255,0.05)',
-											color: selected ? '#fff' : 'rgba(255,255,255,0.55)',
+												? 'var(--krona-overlay-active)'
+												: 'var(--krona-overlay-hover)',
+											color: selected ? 'var(--krona-text)' : 'var(--krona-text-muted)',
 											boxShadow: selected
 												? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
 												: 'none',
 											transition: 'border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s',
 											'&:hover': {
-												bgcolor: selected ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.08)',
-												color: selected ? '#fff' : 'rgba(255,255,255,0.78)',
+												bgcolor: selected
+													? 'var(--krona-overlay-active)'
+													: 'var(--krona-overlay-hover)',
+												color: selected
+													? 'var(--krona-text)'
+													: 'color-mix(in srgb, var(--krona-text) 78%, transparent)',
 											},
 										}}
 									>
@@ -357,7 +360,7 @@ export default function RoutinePage() {
 								sx={{
 									fontFamily: 'Poppins, sans-serif',
 									fontWeight: 600,
-									color: '#fff',
+									color: 'var(--krona-text)',
 									fontSize: { xs: '1.5rem', sm: '1.75rem' },
 									lineHeight: 1.2,
 									minWidth: 0,
@@ -392,15 +395,15 @@ export default function RoutinePage() {
 									py: 6,
 									px: 2,
 									borderRadius: '20px',
-									border: '1px solid rgba(255,255,255,0.12)',
-									bgcolor: 'rgba(255,255,255,0.04)',
+									border: '1px solid var(--krona-surface-border)',
+									bgcolor: 'var(--krona-widget-bg)',
 								}}
 							>
 								<MoonIcon size={72} style={{ marginBottom: 16, opacity: 0.9 }} aria-hidden />
 								<Typography
 									level="title-lg"
 									sx={{
-										color: '#fff',
+										color: 'var(--krona-text)',
 										textAlign: 'center',
 										fontFamily: 'Poppins, sans-serif',
 									}}
@@ -409,7 +412,7 @@ export default function RoutinePage() {
 								</Typography>
 								<Typography
 									level="body-sm"
-									sx={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', mt: 1, maxWidth: 320 }}
+									sx={{ color: 'var(--krona-text-muted)', textAlign: 'center', mt: 1, maxWidth: 320 }}
 								>
 									You’re outside today’s routine window. Pick another day above to preview, or edit
 									your schedule.
@@ -435,14 +438,14 @@ export default function RoutinePage() {
 									py: 6,
 									px: 2,
 									borderRadius: '20px',
-									border: '1px solid rgba(255,255,255,0.12)',
-									bgcolor: 'rgba(255,255,255,0.04)',
+									border: '1px solid var(--krona-surface-border)',
+									bgcolor: 'var(--krona-widget-bg)',
 								}}
 							>
 								<Typography
 									level="title-lg"
 									sx={{
-										color: '#fff',
+										color: 'var(--krona-text)',
 										textAlign: 'center',
 										fontFamily: 'Poppins, sans-serif',
 									}}
@@ -451,7 +454,7 @@ export default function RoutinePage() {
 								</Typography>
 								<Typography
 									level="body-sm"
-									sx={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', mt: 1, maxWidth: 320 }}
+									sx={{ color: 'var(--krona-text-muted)', textAlign: 'center', mt: 1, maxWidth: 320 }}
 								>
 									Create your daily schedule — activities and times are saved automatically as you
 									edit.
@@ -483,10 +486,10 @@ export default function RoutinePage() {
 												gap: 2,
 												border: isActive
 													? '2px solid rgba(73, 93, 253, 0.95)'
-													: '1px solid rgba(255,255,255,0.14)',
+													: '1px solid var(--krona-surface-border)',
 												bgcolor: isActive
-													? 'rgba(255,255,255,0.1)'
-													: 'rgba(255,255,255,0.04)',
+													? 'var(--krona-overlay-active)'
+													: 'var(--krona-widget-bg)',
 												boxShadow: isActive
 													? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
 													: 'none',
@@ -511,7 +514,7 @@ export default function RoutinePage() {
 													sx={{
 														fontWeight: 600,
 														fontFamily: 'Poppins, sans-serif',
-														color: '#fff',
+														color: 'var(--krona-text)',
 														overflow: 'hidden',
 														textOverflow: 'ellipsis',
 														whiteSpace: 'nowrap',
@@ -526,7 +529,9 @@ export default function RoutinePage() {
 													alignItems: 'center',
 													gap: 0.75,
 													flexShrink: 0,
-													color: isActive ? '#fff' : 'rgba(255,255,255,0.92)',
+													color: isActive
+														? 'var(--krona-text)'
+														: 'color-mix(in srgb, var(--krona-text) 92%, transparent)',
 												}}
 											>
 												<Clock size={17} strokeWidth={2} aria-hidden />

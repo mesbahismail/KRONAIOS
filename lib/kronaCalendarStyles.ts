@@ -19,7 +19,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 	'& .rdp-root': {
 		'--rdp-accent-color': KRONA_CALENDAR_ACCENT,
 		'--rdp-accent-background-color': kronaAccentColorMix(16),
-		color: '#fff',
+		color: 'var(--krona-text)',
 	},
 	'& .rdp-months': { justifyContent: 'center' },
 	'& .rdp-month': { gap: 1 },
@@ -31,7 +31,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		fontSize: 15,
 		mb: 0.75,
 		minHeight: 32,
-		color: '#fff',
+		color: 'var(--krona-text)',
 	},
 	'& .rdp-nav': {
 		display: 'flex',
@@ -60,7 +60,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		flex: 1,
 		textAlign: 'center',
 		fontSize: 12,
-		color: 'rgba(255,255,255,0.48)',
+		color: 'var(--krona-text-48)',
 		fontWeight: 500,
 		textTransform: 'capitalize',
 	},
@@ -76,7 +76,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		width: 36,
 		height: 36,
 		bgcolor: 'transparent',
-		color: '#fff',
+		color: 'var(--krona-text)',
 		fontSize: 14,
 		fontWeight: 500,
 		cursor: 'pointer',
@@ -87,7 +87,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 	'& .rdp-selected .rdp-day_button': {
 		border: `1px solid ${KRONA_CALENDAR_ACCENT}`,
 		bgcolor: kronaAccentColorMix(14),
-		color: '#fff',
+		color: 'var(--krona-text)',
 		'&:hover': {
 			bgcolor: kronaAccentColorMix(22),
 		},
@@ -96,15 +96,15 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		border: `1px solid ${kronaAccentColorMix(45)}`,
 	},
 	'& .rdp-outside .rdp-day_button': {
-		color: 'rgba(255,255,255,0.36)',
+		color: 'var(--krona-text-36)',
 		opacity: 1,
 	},
 	'& .rdp-disabled .rdp-day_button': {
-		color: 'rgba(255,255,255,0.24)',
+		color: 'var(--krona-text-24)',
 		cursor: 'not-allowed',
 	},
 };
 
 /** Tailwind classes for shadcn Popover calendar surfaces. */
 export const kronaCalendarPopoverClassName =
-	'z-[1700] overflow-visible rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[var(--krona-dropdown-bg)] p-6 text-white shadow-[0_24px_48px_rgba(0,0,0,0.32)]';
+	'z-[1700] overflow-visible rounded-3xl border border-[color-mix(in_srgb,var(--krona-accent)_36%,transparent)] bg-[var(--krona-dropdown-bg)] p-6 text-[var(--krona-text)] shadow-[0_24px_48px_rgba(0,0,0,0.32)]';

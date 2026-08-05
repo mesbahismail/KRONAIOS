@@ -92,22 +92,20 @@ export default function KronaDatePickerButton({
 	};
 
 	const fieldLabel = hasDate ? formatKronaDateLabel(value) : '';
-	const iconColor = hasDate
-		? 'var(--krona-text)'
-		: 'rgba(255,255,255,0.64)';
+	const iconColor = hasDate ? 'var(--krona-text)' : 'var(--krona-text-64)';
 
 	const fieldSx: SxProps = {
 		...kronaSearchInputSx,
 		width,
 		flexShrink: 0,
-		color: '#fff',
+		color: 'var(--krona-text)',
 		cursor: 'pointer',
 		'& input': {
-			color: '#fff',
+			color: 'var(--krona-text)',
 			cursor: 'pointer',
 		},
 		'& input::placeholder': {
-			color: 'rgba(255,255,255,0.64)',
+			color: 'var(--krona-text-64)',
 		},
 		...(hasDate
 			? {
@@ -153,7 +151,7 @@ export default function KronaDatePickerButton({
 								flexShrink: 0,
 								color: 'var(--krona-text-muted)',
 								'&:hover': {
-									bgcolor: 'rgba(255,255,255,0.1)',
+									bgcolor: 'var(--krona-overlay-hover)',
 									color: 'var(--krona-text)',
 								},
 							}}

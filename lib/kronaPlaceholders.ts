@@ -64,7 +64,6 @@ export const kronaPlaceholders = {
 		deadline: 'Select deadline',
 	},
 	challenges: {
-		taskCount: 'e.g. 3',
 		focusHours: 'e.g. 2',
 	},
 	routine: {

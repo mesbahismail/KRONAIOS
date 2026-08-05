@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Box, Skeleton } from '@mui/joy';
 import {
+	kronaShadowBleedSx,
 	kronaSkeletonSx,
 	kronaTabBarSx,
 	kronaTaskListCheckboxContentGap,
@@ -225,9 +226,9 @@ export function NotesListSkeleton({ count = 4 }: { count?: number }) {
 			sx={{
 				display: 'flex',
 				gap: 1.25,
-				pb: 0.5,
 				alignItems: 'stretch',
 				overflow: 'hidden',
+				...kronaShadowBleedSx,
 			}}
 			aria-busy
 			aria-label="Loading notes"
@@ -265,9 +266,9 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 			sx={{
 				display: 'flex',
 				gap: 1.25,
-				pb: 0.5,
 				alignItems: 'stretch',
 				overflow: 'hidden',
+				...kronaShadowBleedSx,
 			}}
 			aria-busy
 			aria-label="Loading reminders"

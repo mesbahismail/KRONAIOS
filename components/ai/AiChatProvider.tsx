@@ -10,16 +10,20 @@ import {
 	MenuButton,
 	MenuItem,
 	Textarea,
+	Tooltip,
 	Typography,
 	CircularProgress,
 } from '@mui/joy';
 import {
 	ArrowUpRight,
 	BotMessageSquare,
+	FileText,
 	Folder,
 	FolderKanban,
+	Image as ImageIcon,
 	Mic,
 	MicOff,
+	Paperclip,
 	Send,
 	Settings2,
 	X,
@@ -27,13 +31,16 @@ import {
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
 import AiChatEntityRow from '@/components/ai/AiChatEntityRow';
-import KronaSwitch from '@/components/krona/KronaSwitch';
-import type { AiChatMessage, AiChatResponseBody, AiClientEffect, AiUsageMeter } from '@/lib/ai/types';
+import AiUsagePie from '@/components/ai/AiUsagePie';
+import type {
+	AiChatMessage,
+	AiChatResponseBody,
+	AiClientEffect,
+	AiProjectAssignmentPrompt,
+	AiUsageMeter,
+} from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
-import {
-	applyKronaTheme,
-	toggleKronaTheme,
-} from '@/lib/kronaTheme';
+import { applyKronaTheme, toggleKronaTheme } from '@/lib/kronaTheme';
 import {
 	loadPersonalProfile,
 	loadUserAppSettings,
@@ -67,14 +74,25 @@ import {
 	resolveOpenAiTtsVoice,
 } from '@/lib/ai/openaiTts';
 import AiVoicePicker from '@/components/ai/AiVoicePicker';
-import { MAX_ATTACHED_PROJECTS, dataTransferHasKronaProject, parseKronaProjectDragData } from '@/lib/ai/attachContext';
 import {
+	MAX_ATTACHED_PROJECTS,
+	dataTransferHasKronaProject,
+	parseKronaProjectDragData,
+} from '@/lib/ai/attachContext';
+import {
+	AI_FILE_ACCEPT,
 	MAX_LOCAL_ATTACHMENTS,
 	type AiLocalFolderAttachment,
 	collectLocalFilesFromDataTransfer,
 	collectLocalFilesFromFileList,
 	dataTransferHasFiles,
 } from '@/lib/ai/localAttach';
+import {
+	MAX_MEDIA_ATTACHMENTS,
+	type AiMediaAttachment,
+	fileListHasMedia,
+	prepareMediaFiles,
+} from '@/lib/ai/mediaAttach';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const AI_PANEL_WIDTH = '25%';
@@ -143,6 +161,7 @@ function newMessage(
 	content: string,
 	actions?: string[],
 	views?: AiChatViewLink[],
+	projectAssignment?: AiProjectAssignmentPrompt,
 ): AiChatMessage {
 	return {
 		id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -151,6 +170,7 @@ function newMessage(
 		createdAt: new Date().toISOString(),
 		actions,
 		views,
+		projectAssignment,
 	};
 }
 
@@ -164,6 +184,21 @@ function formatAssistantText(text: string): string {
 		.replace(/`([^`]+)`/g, '$1')
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
+}
+
+function formatTokenCount(value: number | undefined): string {
+	const tokens = Math.max(0, Math.round(Number(value) || 0));
+	return tokens.toLocaleString();
+}
+
+/** Token allowances run into the millions, so keep them readable. */
+function formatCompactTokens(value: number | undefined): string {
+	const tokens = Math.max(0, Math.round(Number(value) || 0));
+	if (tokens < 10_000) return tokens.toLocaleString();
+	return new Intl.NumberFormat(undefined, {
+		notation: 'compact',
+		maximumFractionDigits: 1,
+	}).format(tokens);
 }
 
 function loadHistory(): AiChatMessage[] {
@@ -181,7 +216,9 @@ function loadHistory(): AiChatMessage[] {
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	const [open, setOpen] = React.useState(false);
 	const [hasAccess, setHasAccess] = React.useState<boolean | null>(null);
-	const [assistantName, setAssistantName] = React.useState(DEFAULT_AI_ASSISTANT_NAME);
+	const [assistantName, setAssistantName] = React.useState(
+		DEFAULT_AI_ASSISTANT_NAME,
+	);
 	const [commandListening, setCommandListening] = React.useState(false);
 	const [wakeTick, setWakeTick] = React.useState(0);
 	const wakePendingRef = React.useRef<WakePending | null>(null);
@@ -320,8 +357,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 					maxWidth: '100%',
 					boxSizing: 'border-box',
 					paddingRight: 'var(--krona-ai-panel-width, 0px)',
-					transition:
-						'padding-right 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+					transition: 'padding-right 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
 					minHeight: '100%',
 					overflowX: 'clip',
 				}}
@@ -363,8 +399,12 @@ function AiChatSidebar() {
 	const [attachedLocalFolders, setAttachedLocalFolders] = React.useState<
 		AiLocalFolderAttachment[]
 	>([]);
+	const [attachedMedia, setAttachedMedia] = React.useState<AiMediaAttachment[]>(
+		[],
+	);
 	const [localAttachBusy, setLocalAttachBusy] = React.useState(false);
 	const localFolderInputRef = React.useRef<HTMLInputElement>(null);
+	const fileInputRef = React.useRef<HTMLInputElement>(null);
 	const [projectOptions, setProjectOptions] = React.useState<
 		Array<{ id: string; name: string }>
 	>([]);
@@ -390,9 +430,9 @@ function AiChatSidebar() {
 	const voiceSessionTimerRef = React.useRef<number | null>(null);
 	const silenceTimerRef = React.useRef<number | null>(null);
 	const capturingRef = React.useRef(false);
-	const sendMessageRef = React.useRef<(raw?: string) => Promise<void>>(
-		async () => undefined,
-	);
+	const sendMessageRef = React.useRef<
+		(raw?: string, displayText?: string) => Promise<void>
+	>(async () => undefined);
 	const startListeningRef = React.useRef<() => Promise<void>>(
 		async () => undefined,
 	);
@@ -451,7 +491,12 @@ function AiChatSidebar() {
 			showKronaToast('Voice conversation ended.', { duration: 2500 });
 		}, VOICE_SESSION_MS);
 		setCommandListening(true);
-	}, [VOICE_SESSION_MS, clearSilenceTimer, clearVoiceSessionTimer, setCommandListening]);
+	}, [
+		VOICE_SESSION_MS,
+		clearSilenceTimer,
+		clearVoiceSessionTimer,
+		setCommandListening,
+	]);
 
 	React.useEffect(() => {
 		if (open) return;
@@ -532,10 +577,7 @@ function AiChatSidebar() {
 				: false;
 			setVoiceEnabled(enabled);
 			setVoiceId(resolveOpenAiTtsVoice(ai.voiceId));
-			if (
-				canUseAiVoiceCommands(user.email) &&
-				ai.voiceEnabled === undefined
-			) {
+			if (canUseAiVoiceCommands(user.email) && ai.voiceEnabled === undefined) {
 				void saveUserAppSettings(
 					user.id,
 					{ ai: { ...ai, voiceEnabled: true } },
@@ -678,7 +720,10 @@ function AiChatSidebar() {
 
 	const attachLocalFolderPayload = React.useCallback(
 		async (
-			payload: { folderName: string; files: AiLocalFolderAttachment['files'] } | null,
+			payload: {
+				folderName: string;
+				files: AiLocalFolderAttachment['files'];
+			} | null,
 		) => {
 			if (!payload?.files.length) {
 				showKronaToast(
@@ -710,9 +755,45 @@ function AiChatSidebar() {
 		[],
 	);
 
+	const attachMediaFiles = React.useCallback(
+		async (files: FileList | File[]) => {
+			const available = MAX_MEDIA_ATTACHMENTS - attachedMedia.length;
+			if (available <= 0) {
+				showKronaToast(`You can attach up to ${MAX_MEDIA_ATTACHMENTS} images.`);
+				return;
+			}
+			setLocalAttachBusy(true);
+			try {
+				const prepared = await prepareMediaFiles(files, available);
+				if (!prepared.length) {
+					showKronaToast('Choose an image file.');
+					return;
+				}
+				setAttachedMedia((prev) =>
+					[...prev, ...prepared].slice(0, MAX_MEDIA_ATTACHMENTS),
+				);
+				showKronaToast(
+					`Attached ${prepared.length} image${prepared.length === 1 ? '' : 's'} for reference.`,
+				);
+			} catch (error) {
+				showKronaToast(
+					error instanceof Error
+						? error.message
+						: 'Could not read that media file.',
+				);
+			} finally {
+				setLocalAttachBusy(false);
+			}
+		},
+		[attachedMedia.length],
+	);
+
 	const handleFolderDragEnter = React.useCallback(
 		(event: React.DragEvent) => {
-			if (hasAccess === false || !dataTransferHasAiAttachPayload(event.dataTransfer))
+			if (
+				hasAccess === false ||
+				!dataTransferHasAiAttachPayload(event.dataTransfer)
+			)
 				return;
 			event.preventDefault();
 			event.stopPropagation();
@@ -732,7 +813,10 @@ function AiChatSidebar() {
 
 	const handleFolderDragOver = React.useCallback(
 		(event: React.DragEvent) => {
-			if (hasAccess === false || !dataTransferHasAiAttachPayload(event.dataTransfer))
+			if (
+				hasAccess === false ||
+				!dataTransferHasAiAttachPayload(event.dataTransfer)
+			)
 				return;
 			event.preventDefault();
 			event.stopPropagation();
@@ -769,19 +853,22 @@ function AiChatSidebar() {
 			}
 
 			if (!dataTransferHasFiles(event.dataTransfer)) return;
+			if (fileListHasMedia(event.dataTransfer.files)) {
+				await attachMediaFiles(event.dataTransfer.files);
+			}
 			setLocalAttachBusy(true);
 			try {
 				const payload = await collectLocalFilesFromDataTransfer(
 					event.dataTransfer,
 				);
-				await attachLocalFolderPayload(payload);
+				if (payload) await attachLocalFolderPayload(payload);
 			} catch {
 				showKronaToast('Could not read that folder.');
 			} finally {
 				setLocalAttachBusy(false);
 			}
 		},
-		[attachLocalFolderPayload, hasAccess],
+		[attachLocalFolderPayload, attachMediaFiles, hasAccess],
 	);
 
 	const handleLocalFolderInputChange = React.useCallback(
@@ -802,6 +889,31 @@ function AiChatSidebar() {
 		[attachLocalFolderPayload],
 	);
 
+	const handleFileInputChange = React.useCallback(
+		async (event: React.ChangeEvent<HTMLInputElement>) => {
+			const list = event.target.files;
+			event.target.value = '';
+			if (!list?.length) return;
+
+			const files = Array.from(list);
+			const images = files.filter((file) => file.type.startsWith('image/'));
+			const documents = files.filter((file) => !file.type.startsWith('image/'));
+			if (images.length) await attachMediaFiles(images);
+			if (documents.length) {
+				setLocalAttachBusy(true);
+				try {
+					const payload = await collectLocalFilesFromFileList(documents);
+					await attachLocalFolderPayload(payload);
+				} catch {
+					showKronaToast('Could not read those files.');
+				} finally {
+					setLocalAttachBusy(false);
+				}
+			}
+		},
+		[attachLocalFolderPayload, attachMediaFiles],
+	);
+
 	const stopListening = React.useCallback(
 		(opts?: { abort?: boolean; releaseWake?: boolean }) => {
 			clearSilenceTimer();
@@ -815,43 +927,42 @@ function AiChatSidebar() {
 				/* ignore */
 			}
 			setListening(false);
-			const releaseWake =
-				opts?.releaseWake === true || !isVoiceSessionActive();
+			const releaseWake = opts?.releaseWake === true || !isVoiceSessionActive();
 			if (releaseWake) setCommandListening(false);
 		},
 		[clearSilenceTimer, isVoiceSessionActive, setCommandListening],
 	);
 
-	const requestMicrophoneAccess = React.useCallback(async (): Promise<boolean> => {
-		if (typeof window === 'undefined') return false;
-		const result = await requestMicAccess();
-		if (result.ok) {
-			setError(null);
-			return true;
-		}
-		if (result.reason === 'denied') {
-			showKronaToast(
-				'This site is blocked from the mic. Click the lock icon next to the URL → Microphone → Allow, then reload.',
-				{ duration: 8000 },
-			);
-		}
-		setError(result.message);
-		return false;
-	}, []);
+	const requestMicrophoneAccess =
+		React.useCallback(async (): Promise<boolean> => {
+			if (typeof window === 'undefined') return false;
+			const result = await requestMicAccess();
+			if (result.ok) {
+				setError(null);
+				return true;
+			}
+			if (result.reason === 'denied') {
+				showKronaToast(
+					'This site is blocked from the mic. Click the lock icon next to the URL → Microphone → Allow, then reload.',
+					{ duration: 8000 },
+				);
+			}
+			setError(result.message);
+			return false;
+		}, []);
 
 	const commitVoiceUtterance = React.useCallback(() => {
 		clearSilenceTimer();
 		const spoken = voiceFinalRef.current.trim();
-		const full = [voiceBaseRef.current, spoken].filter(Boolean).join(' ').trim();
+		const full = [voiceBaseRef.current, spoken]
+			.filter(Boolean)
+			.join(' ')
+			.trim();
 		const dictationOnly = dictationOnlyRef.current;
 
 		if (!spoken) {
 			// Still in conversation — keep listening for the next thing they say.
-			if (
-				!dictationOnly &&
-				isVoiceSessionActive() &&
-				capturingRef.current
-			) {
+			if (!dictationOnly && isVoiceSessionActive() && capturingRef.current) {
 				return;
 			}
 			capturingRef.current = false;
@@ -995,11 +1106,7 @@ function AiChatSidebar() {
 						`${voiceFinalRef.current} ${finalChunk}`.trim();
 				}
 				voiceInterimRef.current = interim;
-				const composed = [
-					voiceBaseRef.current,
-					voiceFinalRef.current,
-					interim,
-				]
+				const composed = [voiceBaseRef.current, voiceFinalRef.current, interim]
 					.filter(Boolean)
 					.join(' ')
 					.trim();
@@ -1124,8 +1231,15 @@ function AiChatSidebar() {
 	);
 
 	const sendMessage = React.useCallback(
-		async (raw?: string) => {
-			const text = (raw ?? input).trim();
+		async (raw?: string, displayText?: string) => {
+			const typedText = (raw ?? input).trim();
+			const hasAttachments =
+				attachedFolders.length > 0 ||
+				attachedLocalFolders.length > 0 ||
+				attachedMedia.length > 0;
+			const text =
+				typedText ||
+				(hasAttachments ? 'Describe and analyze the attached files.' : '');
 			if (!text || sending) {
 				sendAfterVoiceRef.current = false;
 				return;
@@ -1163,7 +1277,7 @@ function AiChatSidebar() {
 				abort: true,
 				releaseWake: !isVoiceSessionActive(),
 			});
-			const userMessage = newMessage('user', text);
+			const userMessage = newMessage('user', displayText?.trim() || text);
 			const history = [...messages, userMessage];
 			setMessages(history);
 			setSending(true);
@@ -1172,29 +1286,39 @@ function AiChatSidebar() {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
-						messages: history.map((m) => ({
+						messages: history.map((m, index) => ({
 							role: m.role,
-							content: m.content,
+							content:
+								index === history.length - 1 && m.role === 'user'
+									? text
+									: m.content,
 						})),
 						preferences,
-						context:
-							attachedFolders.length > 0 || attachedLocalFolders.length > 0
+						context: {
+							localDate: new Date().toLocaleDateString('en-CA'),
+							...(attachedFolders.length > 0
 								? {
-										...(attachedFolders.length > 0
-											? {
-													projectIds: attachedFolders.map((f) => f.id),
-												}
-											: {}),
-										...(attachedLocalFolders.length > 0
-											? {
-													localFolders: attachedLocalFolders.map((folder) => ({
-														name: folder.name,
-														files: folder.files,
-													})),
-												}
-											: {}),
+										projectIds: attachedFolders.map((f) => f.id),
 									}
-								: undefined,
+								: {}),
+							...(attachedLocalFolders.length > 0
+								? {
+										localFolders: attachedLocalFolders.map((folder) => ({
+											name: folder.name,
+											files: folder.files,
+										})),
+									}
+								: {}),
+							...(attachedMedia.length > 0
+								? {
+										media: attachedMedia.map((media) => ({
+											name: media.name,
+											kind: media.kind,
+											images: media.images,
+										})),
+									}
+								: {}),
+						},
 					}),
 				});
 				const json = (await res.json()) as AiChatResponseBody & {
@@ -1211,6 +1335,11 @@ function AiChatSidebar() {
 								remainingUsd: 0,
 								percentUsed: 100,
 								limitReached: true,
+								promptTokens: 0,
+								completionTokens: 0,
+								totalTokens: 0,
+								capTokens: 0,
+								remainingTokens: 0,
 							},
 						);
 						throw new Error(
@@ -1244,7 +1373,13 @@ function AiChatSidebar() {
 				const reply = json.reply || 'Done.';
 				setMessages((prev) => [
 					...prev,
-					newMessage('assistant', reply, json.actions, json.views),
+					newMessage(
+						'assistant',
+						reply,
+						json.actions,
+						json.views,
+						json.projectAssignment,
+					),
 				]);
 				if (json.actions?.length || json.views?.length) {
 					notifyTasksUpdated();
@@ -1292,10 +1427,12 @@ function AiChatSidebar() {
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, 20000);
-					void speakAssistantReply(failReply, { voice: voiceId }).finally(() => {
-						window.clearTimeout(speakWatch);
-						resumeAfterSpeech();
-					});
+					void speakAssistantReply(failReply, { voice: voiceId }).finally(
+						() => {
+							window.clearTimeout(speakWatch);
+							resumeAfterSpeech();
+						},
+					);
 				} else {
 					resumeAfterSpeech();
 				}
@@ -1318,6 +1455,7 @@ function AiChatSidebar() {
 			voiceId,
 			attachedFolders,
 			attachedLocalFolders,
+			attachedMedia,
 			voiceCommandsAllowed,
 			refreshAccess,
 			setCommandListening,
@@ -1347,15 +1485,20 @@ function AiChatSidebar() {
 			}
 		}, 450);
 		return () => window.clearTimeout(timer);
-	}, [open, takeWakePending, wakeTick, beginVoiceSession, voiceCommandsAllowed]);
+	}, [
+		open,
+		takeWakePending,
+		wakeTick,
+		beginVoiceSession,
+		voiceCommandsAllowed,
+	]);
 
 	if (!open) return null;
 
 	const locked = hasAccess === false;
 	const usageExhausted = Boolean(usage?.limitReached);
 	const displayName = resolveAssistantName(assistantName);
-	const micDisabled =
-		sending || (voiceCommandsAllowed && !voiceEnabled);
+	const micDisabled = sending || (voiceCommandsAllowed && !voiceEnabled);
 	const micLabel = voiceCommandsAllowed
 		? listening
 			? 'Stop voice command'
@@ -1417,7 +1560,7 @@ function AiChatSidebar() {
 							textAlign: 'center',
 						}}
 					>
-						Drop folder to attach
+						Drop files or a folder to attach
 					</Typography>
 				</Box>
 			) : null}
@@ -1434,6 +1577,16 @@ function AiChatSidebar() {
 					directory: '',
 				} as React.InputHTMLAttributes<HTMLInputElement>)}
 			/>
+			<input
+				ref={fileInputRef}
+				type="file"
+				accept={`image/jpeg,image/png,image/webp,image/gif,${AI_FILE_ACCEPT}`}
+				multiple
+				hidden
+				onChange={(event) => {
+					void handleFileInputChange(event);
+				}}
+			/>
 			<Box
 				sx={{
 					display: 'flex',
@@ -1446,14 +1599,10 @@ function AiChatSidebar() {
 					minHeight: 'var(--krona-top-height, 60px)',
 				}}
 			>
-				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-					<BotMessageSquare size={16} color="var(--krona-text)" />
-					<Typography
-						level="title-sm"
-						sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-					>
-						{displayName}
-					</Typography>
+				<Box
+					sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
+				>
+					<Logo height={20} width={75} />
 					<Typography
 						level="body-xs"
 						sx={{
@@ -1466,61 +1615,78 @@ function AiChatSidebar() {
 							fontWeight: 600,
 						}}
 					>
-						PRO
+						AI
 					</Typography>
 					{usage ? (
-						<Box
+						<Tooltip
+							variant="soft"
+							placement="bottom-start"
 							sx={{
-								display: 'flex',
-								alignItems: 'center',
-								gap: 0.75,
-								minWidth: 0,
-								ml: 0.25,
+								bgcolor: 'rgba(12, 14, 24, 0.64)',
+								backdropFilter: 'blur(18px) saturate(180%)',
+								WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+								border: '1px solid var(--krona-surface-border)',
+								color: 'var(--krona-text)',
+								px: 1,
+								py: 0.5,
 							}}
 							title={
-								usage.limitReached
-									? 'Monthly AI allowance empty — resets next month'
-									: `$${usage.remainingUsd.toFixed(2)} of $${usage.capUsd.toFixed(0)} left this month`
+								<Box sx={{ display: 'grid', gap: 0.15 }}>
+									<Typography
+										level="body-xs"
+										sx={{ fontWeight: 700, fontSize: 10, color: 'inherit' }}
+									>
+										{formatTokenCount(usage.totalTokens)} tokens used this month
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{ fontSize: 9.5, color: 'inherit' }}
+									>
+										{formatTokenCount(usage.promptTokens)} in ·{' '}
+										{formatTokenCount(usage.completionTokens)} out
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{ fontSize: 9.5, color: 'inherit' }}
+									>
+										{usage.limitReached
+											? 'Allowance empty — resets next month'
+											: `${formatCompactTokens(usage.remainingTokens)} of ${formatCompactTokens(usage.capTokens)} tokens left this month`}
+									</Typography>
+								</Box>
 							}
 						>
 							<Box
 								sx={{
-									width: 44,
-									height: 4,
-									borderRadius: 999,
-									bgcolor: 'var(--krona-secondary-bg)',
-									overflow: 'hidden',
-									flexShrink: 0,
+									display: 'flex',
+									alignItems: 'center',
+									gap: 0.75,
+									minWidth: 0,
+									ml: 0.25,
+									cursor: 'default',
 								}}
 							>
-								<Box
-									sx={{
-										width: `${usage.limitReached ? 0 : 100 - usage.percentUsed}%`,
-										height: '100%',
-										borderRadius: 999,
-										background: usage.limitReached
-											? 'rgba(248, 113, 113, 0.85)'
-											: 'var(--krona-accent-gradient)',
-										transition: 'width 0.35s ease',
-									}}
+								<AiUsagePie
+									percentRemaining={100 - usage.percentUsed}
+									empty={usage.limitReached}
 								/>
+								<Typography
+									level="body-xs"
+									sx={{
+										color: usage.limitReached
+											? 'rgba(248, 113, 113, 0.95)'
+											: 'var(--krona-text-muted)',
+										fontWeight: 600,
+										fontSize: 11,
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{usage.limitReached
+										? 'Empty'
+										: `${Math.round(100 - usage.percentUsed)}%`}
+								</Typography>
 							</Box>
-							<Typography
-								level="body-xs"
-								sx={{
-									color: usage.limitReached
-										? 'rgba(248, 113, 113, 0.95)'
-										: 'var(--krona-text-muted)',
-									fontWeight: 600,
-									fontSize: 11,
-									whiteSpace: 'nowrap',
-								}}
-							>
-								{usage.limitReached
-									? 'Empty'
-									: `${Math.round(100 - usage.percentUsed)}% left`}
-							</Typography>
-						</Box>
+						</Tooltip>
 					) : null}
 				</Box>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -1613,7 +1779,10 @@ function AiChatSidebar() {
 						/>
 					) : null}
 					{!voiceSupported ? (
-						<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+						<Typography
+							level="body-xs"
+							sx={{ color: 'var(--krona-text-muted)' }}
+						>
 							Voice commands need Chrome, Edge, or Safari.
 						</Typography>
 					) : null}
@@ -1745,7 +1914,7 @@ function AiChatSidebar() {
 												bgcolor: 'var(--krona-secondary-bg)',
 												border: '1px solid var(--krona-surface-border)',
 												'&:hover': {
-													bgcolor: 'rgba(255,255,255,0.08)',
+													bgcolor: 'var(--krona-overlay-hover)',
 												},
 											}}
 										>
@@ -1858,10 +2027,61 @@ function AiChatSidebar() {
 										))}
 									</Box>
 								) : null}
+								{message.projectAssignment ? (
+									<Box
+										sx={{
+											mt: 1,
+											display: 'flex',
+											flexDirection: 'column',
+											gap: 0.75,
+										}}
+									>
+										{message.projectAssignment.projects.map((project) => (
+											<AiChatEntityRow
+												key={`assign-${message.projectAssignment?.taskId}-${project.id}`}
+												view={{
+													kind: 'project',
+													label: `Assign to ${project.name}`,
+													title: project.name,
+													subtitle: 'Project',
+													href: `/projects?project=${encodeURIComponent(project.id)}`,
+													projectId: project.id,
+												}}
+												trailingLabel="Assign"
+												onNavigate={() => {
+													void sendMessage(
+														`Assign the task with verified task_id "${message.projectAssignment?.taskId}" to the project with verified project_id "${project.id}".`,
+														`Assign “${message.projectAssignment?.taskName}” to “${project.name}”`,
+													);
+												}}
+											/>
+										))}
+										<Button
+											size="sm"
+											variant="plain"
+											disabled={sending}
+											onClick={() => {
+												void sendMessage(
+													`Keep the newly created task "${message.projectAssignment?.taskName}" unassigned. Do not call a tool.`,
+													'Keep it unassigned',
+												);
+											}}
+											sx={{
+												alignSelf: 'flex-start',
+												color: 'var(--krona-text-muted)',
+												fontSize: 12,
+											}}
+										>
+											Keep unassigned
+										</Button>
+									</Box>
+								) : null}
 							</Box>
 						))}
 						{sending ? (
-							<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+							<Box
+								sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
+							>
 								<CircularProgress size="sm" />
 								<Typography
 									level="body-xs"
@@ -1874,10 +2094,7 @@ function AiChatSidebar() {
 					</Box>
 
 					{error ? (
-						<Typography
-							level="body-xs"
-							sx={{ color: '#f87171', px: 2, pb: 1 }}
-						>
+						<Typography level="body-xs" sx={{ color: '#f87171', px: 2, pb: 1 }}>
 							{error}
 						</Typography>
 					) : null}
@@ -1894,12 +2111,16 @@ function AiChatSidebar() {
 							flexShrink: 0,
 						}}
 					>
-						{attachedFolders.length > 0 || attachedLocalFolders.length > 0 ? (
+						{attachedFolders.length > 0 ||
+						attachedLocalFolders.length > 0 ||
+						attachedMedia.length > 0 ? (
 							<Box
 								sx={{
 									display: 'flex',
 									flexWrap: 'wrap',
+									alignItems: 'flex-end',
 									gap: 0.5,
+									order: 2,
 								}}
 							>
 								{attachedFolders.map((folder) => (
@@ -1968,7 +2189,11 @@ function AiChatSidebar() {
 											border: '1px solid var(--krona-surface-border)',
 										}}
 									>
-										<Folder size={12} />
+										{folder.files.length === 1 ? (
+											<FileText size={12} />
+										) : (
+											<Folder size={12} />
+										)}
 										<Typography
 											level="body-xs"
 											sx={{
@@ -2005,6 +2230,56 @@ function AiChatSidebar() {
 										</IconButton>
 									</Box>
 								))}
+								{attachedMedia.map((media) => (
+									<Box
+										key={media.id}
+										sx={{
+											position: 'relative',
+											width: 48,
+											height: 48,
+											flexShrink: 0,
+											borderRadius: '10px',
+											border: '1px solid var(--krona-surface-border)',
+											overflow: 'hidden',
+										}}
+									>
+										<Box
+											component="img"
+											src={media.previewUrl}
+											alt=""
+											sx={{
+												width: '100%',
+												height: '100%',
+												objectFit: 'cover',
+											}}
+										/>
+										<IconButton
+											size="sm"
+											variant="plain"
+											aria-label={`Remove ${media.name}`}
+											disabled={sending || localAttachBusy}
+											onClick={() =>
+												setAttachedMedia((prev) =>
+													prev.filter((item) => item.id !== media.id),
+												)
+											}
+											sx={{
+												'--IconButton-size': '16px',
+												position: 'absolute',
+												top: 2,
+												right: 2,
+												minWidth: 16,
+												minHeight: 16,
+												p: 0,
+												color: '#fff',
+												bgcolor: 'rgba(0, 0, 0, 0.64)',
+												'&:hover': { bgcolor: 'rgba(0, 0, 0, 0.82)' },
+											}}
+										>
+											<X size={11} />
+										</IconButton>
+									</Box>
+								))}
 							</Box>
 						) : null}
 						<Textarea
@@ -2015,10 +2290,13 @@ function AiChatSidebar() {
 							placeholder={
 								listening
 									? 'Listening…'
-									: attachedFolders.length || attachedLocalFolders.length
+									: attachedFolders.length ||
+										  attachedLocalFolders.length ||
+										  attachedMedia.length
 										? `Ask about ${[
 												...attachedFolders.map((f) => f.name),
 												...attachedLocalFolders.map((f) => f.name),
+												...attachedMedia.map((media) => media.name),
 											].join(', ')}…`
 										: `Tell ${displayName} what to do…`
 							}
@@ -2030,6 +2308,7 @@ function AiChatSidebar() {
 								}
 							}}
 							sx={{
+								order: 1,
 								width: '100%',
 								p: 0,
 								border: 'none',
@@ -2058,65 +2337,15 @@ function AiChatSidebar() {
 						/>
 						<Box
 							sx={{
+								order: 3,
 								display: 'flex',
 								alignItems: 'center',
-								justifyContent: 'space-between',
+								justifyContent: 'flex-end',
 								gap: 0.75,
 								flexShrink: 0,
 								minHeight: 32,
 							}}
 						>
-							{voiceCommandsAllowed && voiceSupported ? (
-								<Box
-									sx={{
-										display: 'flex',
-										alignItems: 'center',
-										gap: 0.75,
-										minWidth: 0,
-									}}
-								>
-									<KronaSwitch
-										checked={voiceEnabled}
-										disabled={sending}
-										aria-label={
-											voiceEnabled
-												? 'Turn off voice commands'
-												: 'Turn on voice commands'
-										}
-										checkedIcon={<Mic size={12} strokeWidth={2.25} />}
-										uncheckedIcon={<MicOff size={12} strokeWidth={2.25} />}
-										onChange={(next) => {
-											if (!next) {
-												sendAfterVoiceRef.current = false;
-												speakNextReplyRef.current = false;
-												stopListening({ abort: true, releaseWake: true });
-												endVoiceSession();
-												void stopAssistantSpeech({ settle: false });
-												speakingRef.current = false;
-											} else {
-												unlockAssistantAudio();
-											}
-											void persistAiSettings({ voiceEnabled: next });
-										}}
-									/>
-									<Typography
-										level="body-xs"
-										sx={{
-											color: voiceEnabled
-												? 'var(--krona-text)'
-												: 'var(--krona-text-muted)',
-											fontWeight: 600,
-											letterSpacing: '0.01em',
-											userSelect: 'none',
-											whiteSpace: 'nowrap',
-										}}
-									>
-										Voice {voiceEnabled ? 'on' : 'off'}
-									</Typography>
-								</Box>
-							) : (
-								<Box aria-hidden sx={{ width: 1, height: 1 }} />
-							)}
 							<Box
 								sx={{
 									display: 'flex',
@@ -2138,12 +2367,13 @@ function AiChatSidebar() {
 												root: {
 													size: 'sm',
 													disabled: sending || localAttachBusy,
-													'aria-label': 'Attach folder for reference',
+													'aria-label': 'Attach files or folders for reference',
 													sx: {
 														...kronaSecondaryIconButtonSx,
 														color:
 															attachedFolders.length > 0 ||
-															attachedLocalFolders.length > 0
+															attachedLocalFolders.length > 0 ||
+															attachedMedia.length > 0
 																? 'var(--krona-accent, #638cff)'
 																: undefined,
 													},
@@ -2153,7 +2383,7 @@ function AiChatSidebar() {
 											{localAttachBusy ? (
 												<CircularProgress size="sm" />
 											) : (
-												<FolderKanban size={16} />
+												<Paperclip size={16} />
 											)}
 										</MenuButton>
 										<Menu
@@ -2166,6 +2396,44 @@ function AiChatSidebar() {
 												overflow: 'auto',
 											}}
 										>
+											<MenuItem
+												sx={kronaMenuItemSx}
+												disabled={
+													localAttachBusy ||
+													(attachedMedia.length >= MAX_MEDIA_ATTACHMENTS &&
+														attachedLocalFolders.length >=
+															MAX_LOCAL_ATTACHMENTS)
+												}
+												onClick={() => fileInputRef.current?.click()}
+											>
+												<Box
+													sx={{
+														display: 'flex',
+														alignItems: 'center',
+														gap: 1,
+														minWidth: 0,
+														width: '100%',
+													}}
+												>
+													<ImageIcon size={14} />
+													<Typography level="body-sm" sx={{ flex: 1 }}>
+														Images or files…
+													</Typography>
+												</Box>
+											</MenuItem>
+											<MenuItem disabled sx={kronaMenuItemSx}>
+												<Typography
+													level="body-xs"
+													sx={{
+														color: 'var(--krona-text-muted)',
+														whiteSpace: 'normal',
+														lineHeight: 1.35,
+													}}
+												>
+													3 images max (8 MB each). Text/code files are
+													temporary and capped at 48 KB of AI context.
+												</Typography>
+											</MenuItem>
 											<MenuItem
 												sx={kronaMenuItemSx}
 												disabled={
@@ -2185,14 +2453,17 @@ function AiChatSidebar() {
 												>
 													<Folder size={14} />
 													<Typography level="body-sm" sx={{ flex: 1 }}>
-														From this computer…
+														Folder from this computer…
 													</Typography>
 												</Box>
 											</MenuItem>
 											<MenuItem disabled sx={kronaMenuItemSx}>
 												<Typography
 													level="body-xs"
-													sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+													sx={{
+														fontWeight: 700,
+														color: 'var(--krona-text-muted)',
+													}}
 												>
 													Krona folder (max {MAX_ATTACHED_PROJECTS})
 												</Typography>
@@ -2279,7 +2550,14 @@ function AiChatSidebar() {
 								<IconButton
 									size="sm"
 									aria-label="Send"
-									disabled={sending || !input.trim() || usageExhausted}
+									disabled={
+										sending ||
+										(!input.trim() &&
+											attachedFolders.length === 0 &&
+											attachedLocalFolders.length === 0 &&
+											attachedMedia.length === 0) ||
+										usageExhausted
+									}
 									onClick={() => void sendMessage()}
 									sx={kronaSecondaryIconButtonSx}
 								>

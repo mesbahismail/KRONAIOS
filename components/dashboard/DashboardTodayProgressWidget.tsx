@@ -168,7 +168,7 @@ export default function DashboardTodayProgressWidget() {
 					sx={{
 						'--LinearProgress-radius': '999px',
 						'--LinearProgress-thickness': '16px',
-						bgcolor: 'rgba(255,255,255,0.08)',
+						bgcolor: 'var(--krona-progress-track)',
 						'&::before': {
 							background: 'var(--krona-accent-gradient)',
 							backgroundColor: 'transparent',

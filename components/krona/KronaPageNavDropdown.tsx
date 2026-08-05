@@ -102,7 +102,7 @@ export default function KronaPageNavDropdown({
 						border: 'none',
 						bgcolor: 'transparent',
 						color: 'color-mix(in srgb, var(--krona-text) 48%, transparent)',
-						'&:hover': { bgcolor: 'rgba(255, 255, 255, 0.08)' },
+						'&:hover': { bgcolor: 'var(--krona-overlay-hover)' },
 					}}
 				>
 					<MenuIcon size={20} strokeWidth={2} aria-hidden />
@@ -155,12 +155,12 @@ export default function KronaPageNavDropdown({
 								px: 1.25,
 								justifyContent: 'flex-start',
 								'&:hover': {
-									bgcolor: 'rgba(255, 255, 255, 0.16)',
+									bgcolor: 'var(--krona-overlay-strong)',
 								},
 								'&.Mui-selected': {
-									bgcolor: 'rgba(255, 255, 255, 0.16)',
+									bgcolor: 'var(--krona-overlay-strong)',
 									'&:hover': {
-										bgcolor: 'rgba(255, 255, 255, 0.16)',
+										bgcolor: 'var(--krona-overlay-strong)',
 									},
 								},
 							}}

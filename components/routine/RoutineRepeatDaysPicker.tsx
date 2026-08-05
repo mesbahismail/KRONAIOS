@@ -62,12 +62,15 @@ export default function RoutineRepeatDaysPicker({
 				}}
 				aria-label="Choose repeat days"
 				sx={{
-					color: selected.length > 1 ? 'rgba(129, 140, 248, 0.95)' : 'rgba(255,255,255,0.45)',
+					color:
+						selected.length > 1
+							? 'rgba(129, 140, 248, 0.95)'
+							: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
 					borderRadius: '8px',
 					flexShrink: 0,
 					'&:hover': {
-						bgcolor: 'rgba(255,255,255,0.08)',
-						color: 'rgba(255,255,255,0.85)',
+						bgcolor: 'var(--krona-overlay-hover)',
+						color: 'color-mix(in srgb, var(--krona-text) 85%, transparent)',
 					},
 				}}
 			>

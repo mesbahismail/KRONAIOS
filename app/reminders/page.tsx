@@ -15,6 +15,7 @@ import {
 	Menu,
 	MenuItem,
 	Snackbar,
+	Tooltip,
 	extendTheme,
 } from '@mui/joy';
 import Modal from '@mui/joy/Modal';
@@ -30,6 +31,7 @@ import {
 	X,
 	Bell,
 	ExternalLink,
+	Info,
 	ListFilter,
 } from 'lucide-react';
 import Top from '@/components/Top';
@@ -39,6 +41,7 @@ import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLay
 import KronaDatePickerButton, {
 	parseKronaDateValue,
 } from '@/components/krona/KronaDatePickerButton';
+import KronaSwitch from '@/components/krona/KronaSwitch';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -70,6 +73,7 @@ import {
 	kronaDeleteMenuItemProps,
 	kronaMenuItemSx,
 	kronaMenuSx,
+	kronaSelectedMenuItemProps,
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
@@ -125,6 +129,7 @@ type Reminder = {
 	occurrence: string;
 	subscriptionValue?: number | null;
 	vacationEndDate?: string | null;
+	activateVacationMode?: boolean;
 	taskId?: string | null;
 	projectId?: string | null;
 	sortOrder?: number | null;
@@ -152,6 +157,7 @@ function mapReminderRow(row: {
 	occurrence: string | null;
 	subscription_value?: number | string | null;
 	vacation_end_date?: string | null;
+	activate_vacation_mode?: boolean | null;
 	task_id?: string | null;
 	project_id?: string | null;
 	sort_order?: number | null;
@@ -178,6 +184,8 @@ function mapReminderRow(row: {
 				? subscriptionValue
 				: null,
 		vacationEndDate: row.vacation_end_date ?? null,
+		activateVacationMode:
+			row.type === 'Vacation' ? row.activate_vacation_mode !== false : false,
 		taskId: row.task_id ?? null,
 		projectId: row.project_id ?? taskProjectId ?? null,
 		sortOrder: row.sort_order ?? null,
@@ -306,6 +314,9 @@ function AddEditReminderModal({
 	const [subscriptionValue, setSubscriptionValue] = React.useState(
 		initial?.subscriptionValue != null ? String(initial.subscriptionValue) : '',
 	);
+	const [activateVacationMode, setActivateVacationMode] = React.useState(
+		initial?.type === 'Vacation' ? initial.activateVacationMode !== false : true,
+	);
 	const [formErrors, setFormErrors] = React.useState<{
 		name?: string;
 		date?: string;
@@ -325,6 +336,9 @@ function AddEditReminderModal({
 			initial?.subscriptionValue != null
 				? String(initial.subscriptionValue)
 				: '',
+		);
+		setActivateVacationMode(
+			initial?.type === 'Vacation' ? initial.activateVacationMode !== false : true,
 		);
 		setFormErrors({});
 	}, [open, initial]);
@@ -408,6 +422,8 @@ function AddEditReminderModal({
 			subscriptionValue:
 				nextType === 'Subscription' ? parsedSubscriptionValue : null,
 			vacationEndDate: nextType === 'Vacation' ? vacationEndDueDate : null,
+			activateVacationMode:
+				nextType === 'Vacation' ? activateVacationMode : false,
 		});
 		onClose();
 	};
@@ -500,6 +516,8 @@ function AddEditReminderModal({
 														vacationEndDate: undefined,
 													}));
 												}
+											} else if (type !== 'Vacation') {
+												setActivateVacationMode(true);
 											}
 										}}
 										startDecorator={
@@ -630,29 +648,72 @@ function AddEditReminderModal({
 					) : null}
 				</FormControl>
 				{isVacationReminder ? (
-					<FormControl
-						sx={{ mb: 1.25 }}
-						error={Boolean(formErrors.vacationEndDate)}
-					>
-						<FormLabel sx={{ color: 'var(--krona-text)' }}>To</FormLabel>
-						<KronaDatePickerButton
-							width="100%"
-							placeholder="Select end date"
-							value={vacationEndDate}
-							onChange={(value) => {
-								setVacationEndDate(value);
-								if (formErrors.vacationEndDate) {
-									setFormErrors((prev) => ({
-										...prev,
-										vacationEndDate: undefined,
-									}));
-								}
+					<>
+						<FormControl
+							sx={{ mb: 1.25 }}
+							error={Boolean(formErrors.vacationEndDate)}
+						>
+							<FormLabel sx={{ color: 'var(--krona-text)' }}>To</FormLabel>
+							<KronaDatePickerButton
+								width="100%"
+								placeholder="Select end date"
+								value={vacationEndDate}
+								onChange={(value) => {
+									setVacationEndDate(value);
+									if (formErrors.vacationEndDate) {
+										setFormErrors((prev) => ({
+											...prev,
+											vacationEndDate: undefined,
+										}));
+									}
+								}}
+							/>
+							{formErrors.vacationEndDate ? (
+								<FormHelperText>{formErrors.vacationEndDate}</FormHelperText>
+							) : null}
+						</FormControl>
+						<Box
+							sx={{
+								mb: 1.5,
+								display: 'flex',
+								alignItems: 'center',
+								gap: 1,
 							}}
-						/>
-						{formErrors.vacationEndDate ? (
-							<FormHelperText>{formErrors.vacationEndDate}</FormHelperText>
-						) : null}
-					</FormControl>
+						>
+							<KronaSwitch
+								checked={activateVacationMode}
+								onChange={setActivateVacationMode}
+								aria-label="Activate Vacation Mode during this vacation"
+							/>
+							<Typography
+								level="body-xs"
+								sx={{
+									color: 'var(--krona-text)',
+									fontWeight: 500,
+									minWidth: 0,
+								}}
+							>
+								Activate Vacation Mode in Krona during the selected period
+							</Typography>
+							<Tooltip title="Vacation Mode pauses work tracking and Daily Challenges on each selected vacation day. It turns on automatically when the period starts and turns off when it ends.">
+								<IconButton
+									size="sm"
+									variant="plain"
+									aria-label="About scheduled Vacation Mode"
+									sx={{
+										minWidth: 24,
+										width: 24,
+										minHeight: 24,
+										height: 24,
+										color: 'var(--krona-text-muted)',
+										flexShrink: 0,
+									}}
+								>
+									<Info size={15} aria-hidden />
+								</IconButton>
+							</Tooltip>
+						</Box>
+					</>
 				) : null}
 				<Button onClick={handleSave} fullWidth sx={kronaPrimaryButtonSx}>
 					{initial ? 'Save changes' : 'Create reminder'}
@@ -895,9 +956,19 @@ export default function RemindersPage() {
 						'aria-label': 'Filter reminders',
 						sx: {
 							...kronaSecondaryIconButtonSx,
-							color: filterActive
-								? 'var(--krona-accent, #638cff)'
-								: undefined,
+							...(filterActive
+								? {
+										background: 'var(--krona-accent-gradient)',
+										bgcolor: 'transparent',
+										borderColor: 'transparent',
+										color: '#fff',
+										'&:hover': {
+											background: 'var(--krona-accent-gradient-hover)',
+											bgcolor: 'transparent',
+											opacity: 1,
+										},
+									}
+								: {}),
 						},
 					},
 				}}
@@ -921,8 +992,7 @@ export default function RemindersPage() {
 					</Typography>
 				</MenuItem>
 				<MenuItem
-					selected={typeFilter === 'all'}
-					sx={kronaMenuItemSx}
+					{...kronaSelectedMenuItemProps(typeFilter === 'all')}
 					onClick={() => setTypeFilter('all')}
 				>
 					All types
@@ -930,8 +1000,7 @@ export default function RemindersPage() {
 				{reminderTypeOptions.map((type) => (
 					<MenuItem
 						key={type}
-						selected={typeFilter === type}
-						sx={kronaMenuItemSx}
+						{...kronaSelectedMenuItemProps(typeFilter === type)}
 						onClick={() => setTypeFilter(type)}
 					>
 						{type}
@@ -946,22 +1015,19 @@ export default function RemindersPage() {
 					</Typography>
 				</MenuItem>
 				<MenuItem
-					selected={dateAddedSort === 'due'}
-					sx={kronaMenuItemSx}
+					{...kronaSelectedMenuItemProps(dateAddedSort === 'due')}
 					onClick={() => setDateAddedSort('due')}
 				>
 					Due date order
 				</MenuItem>
 				<MenuItem
-					selected={dateAddedSort === 'newest'}
-					sx={kronaMenuItemSx}
+					{...kronaSelectedMenuItemProps(dateAddedSort === 'newest')}
 					onClick={() => setDateAddedSort('newest')}
 				>
 					Newest first
 				</MenuItem>
 				<MenuItem
-					selected={dateAddedSort === 'oldest'}
-					sx={kronaMenuItemSx}
+					{...kronaSelectedMenuItemProps(dateAddedSort === 'oldest')}
 					onClick={() => setDateAddedSort('oldest')}
 				>
 					Oldest first
@@ -1025,6 +1091,7 @@ export default function RemindersPage() {
 						occurrence: toDbOccurrence(snapshot.occurrence),
 						subscriptionValue: snapshot.subscriptionValue ?? null,
 						vacationEndDate: snapshot.vacationEndDate ?? null,
+						activateVacationMode: snapshot.activateVacationMode ?? false,
 						taskId: snapshot.taskId,
 						projectId: snapshot.projectId,
 					});
@@ -1076,6 +1143,8 @@ export default function RemindersPage() {
 							}
 							if (reminder.type === 'Vacation') {
 								payload.vacation_end_date = reminder.vacationEndDate ?? null;
+								payload.activate_vacation_mode =
+									reminder.activateVacationMode !== false;
 							}
 							let { error } = await supabase
 								.from('reminders')
@@ -1086,11 +1155,10 @@ export default function RemindersPage() {
 								const needsExtended =
 									reminder.type === 'Subscription' ||
 									reminder.type === 'Vacation';
-								const {
-									subscription_value: _subscriptionValue,
-									vacation_end_date: _vacationEndDate,
-									...basePayload
-								} = payload;
+								const basePayload = { ...payload };
+								delete basePayload.subscription_value;
+								delete basePayload.vacation_end_date;
+								delete basePayload.activate_vacation_mode;
 								({ error } = await supabase
 									.from('reminders')
 									.update(basePayload)
@@ -1152,6 +1220,8 @@ export default function RemindersPage() {
 						}
 						if (created.type === 'Vacation') {
 							payload.vacation_end_date = created.vacationEndDate ?? null;
+							payload.activate_vacation_mode =
+								created.activateVacationMode !== false;
 						}
 						const needsExtended =
 							created.type === 'Subscription' || created.type === 'Vacation';
@@ -1161,11 +1231,10 @@ export default function RemindersPage() {
 							.select('id')
 							.single();
 						if (error && isMissingReminderColumnError(error)) {
-							const {
-								subscription_value: _subscriptionValue,
-								vacation_end_date: _vacationEndDate,
-								...basePayload
-							} = payload;
+							const basePayload = { ...payload };
+							delete basePayload.subscription_value;
+							delete basePayload.vacation_end_date;
+							delete basePayload.activate_vacation_mode;
 							({ data, error } = await supabase
 								.from('reminders')
 								.insert([basePayload])
@@ -1202,7 +1271,6 @@ export default function RemindersPage() {
 	// Calendar grid helper
 	function getMonthMatrix(year: number, month: number) {
 		const start = dayjs(new Date(year, month, 1));
-		const end = start.endOf('month');
 		const startDay = start.day();
 		const matrix: dayjs.Dayjs[][] = [];
 		let week: dayjs.Dayjs[] = [];
@@ -1275,6 +1343,23 @@ export default function RemindersPage() {
 			return map;
 		}, [reminders, current]);
 
+		const vacationReminderDays = React.useMemo(() => {
+			const days = new Set<string>();
+			for (const reminder of reminders) {
+				if (reminder.type !== 'Vacation') continue;
+				const start = dayjs(reminder.date).startOf('day');
+				const end = dayjs(reminder.vacationEndDate ?? reminder.date).startOf(
+					'day',
+				);
+				if (!start.isValid() || !end.isValid() || end.isBefore(start)) continue;
+				const rangeDays = Math.min(730, end.diff(start, 'day'));
+				for (let offset = 0; offset <= rangeDays; offset += 1) {
+					days.add(start.add(offset, 'day').format('YYYY-MM-DD'));
+				}
+			}
+			return days;
+		}, [reminders]);
+
 		return (
 			<Box
 				sx={{
@@ -1324,7 +1409,7 @@ export default function RemindersPage() {
 						display: 'flex',
 						flexDirection: 'column',
 						borderRadius: '12px',
-						border: '1px solid rgba(255,255,255,0.24)',
+						border: '1px solid var(--krona-surface-border)',
 						overflow: 'hidden',
 					}}
 				>
@@ -1333,7 +1418,7 @@ export default function RemindersPage() {
 							display: 'grid',
 							gridTemplateColumns: 'repeat(7, 1fr)',
 							flexShrink: 0,
-							borderBottom: '1px solid rgba(255,255,255,0.12)',
+							borderBottom: '1px solid var(--krona-overlay-active)',
 						}}
 					>
 						{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
@@ -1364,7 +1449,8 @@ export default function RemindersPage() {
 							const isCurrentMonth = day.month() === current.month();
 							const key = day.format('YYYY-MM-DD');
 							const dayReminders = remindersByDate[key] || [];
-							const isVacationDay = vacationDays.includes(key);
+							const isVacationDay =
+								vacationReminderDays.has(key) || vacationDays.includes(key);
 							const isToday =
 								day.format('YYYY-MM-DD') === dayjs().format('YYYY-MM-DD');
 							return (
@@ -1373,11 +1459,15 @@ export default function RemindersPage() {
 									sx={{
 										minHeight: 0,
 										borderRight:
-											idx % 7 < 6 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+											idx % 7 < 6
+												? '1px solid var(--krona-overlay-hover)'
+												: 'none',
 										borderBottom:
-											idx < 35 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+											idx < 35
+												? '1px solid var(--krona-overlay-hover)'
+												: 'none',
 										bgcolor: isVacationDay
-											? 'rgba(251, 191, 36, 0.1)'
+											? 'var(--krona-vacation-day-bg)'
 											: 'transparent',
 										p: 0.75,
 										opacity: isCurrentMonth ? 1 : 0.4,
@@ -1409,9 +1499,10 @@ export default function RemindersPage() {
 													px: 0.5,
 													py: 0.25,
 													borderRadius: 1,
-													bgcolor: 'rgba(251, 191, 36, 0.18)',
-													border: '1px solid rgba(251, 191, 36, 0.35)',
-													color: '#fde68a',
+													bgcolor: 'var(--krona-vacation-label-bg)',
+													border:
+														'1px solid var(--krona-vacation-border)',
+													color: 'var(--krona-vacation-text)',
 													fontSize: 10,
 													lineHeight: 1.2,
 													fontWeight: 600,
@@ -1451,7 +1542,7 @@ export default function RemindersPage() {
 											<Typography
 												level="body-xs"
 												sx={{
-													color: 'rgba(255,255,255,0.55)',
+													color: 'var(--krona-text-muted)',
 													mt: 0.25,
 													fontSize: 10,
 												}}
@@ -1551,7 +1642,8 @@ export default function RemindersPage() {
 									...(highlighted
 										? {
 												borderColor: 'rgba(96, 97, 243, 0.6)',
-												boxShadow: '0 0 0 2px rgba(96, 97, 243, 0.35)',
+												boxShadow:
+													'inset 0 0 0 2px rgba(96, 97, 243, 0.35), var(--krona-widget-item-shadow)',
 											}
 										: null),
 								}}
@@ -1906,11 +1998,11 @@ export default function RemindersPage() {
 								gap: 2,
 								px: 3,
 								py: 1.5,
-								background: 'rgba(255, 255, 255, 0.24)',
+								background: 'var(--krona-overlay-strong)',
 								backdropFilter: 'blur(16px)',
 								WebkitBackdropFilter: 'blur(16px)',
 								borderRadius: '100px',
-								border: '1px solid rgba(255, 255, 255, 0.48)',
+								border: '1px solid var(--krona-surface-border)',
 								color: 'var(--krona-text)',
 							}}
 						>
@@ -1933,7 +2025,7 @@ export default function RemindersPage() {
 									fontWeight: 500,
 									textTransform: 'none',
 									'&:hover': {
-										bgcolor: 'rgba(255, 255, 255, 0.12)',
+										bgcolor: 'var(--krona-overlay-active)',
 									},
 								}}
 							>

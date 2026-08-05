@@ -1,7 +1,14 @@
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 
+export type OpenAiContentPart =
+	| { type: 'text'; text: string }
+	| { type: 'image_url'; image_url: { url: string; detail?: 'low' | 'high' | 'auto' } };
+
 export type OpenAiChatMessage =
-	| { role: 'system' | 'user' | 'assistant'; content: string }
+	| {
+			role: 'system' | 'user' | 'assistant';
+			content: string | OpenAiContentPart[];
+	  }
 	| {
 			role: 'assistant';
 			content: string | null;

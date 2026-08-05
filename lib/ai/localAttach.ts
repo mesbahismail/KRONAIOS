@@ -1,9 +1,12 @@
 /** Local PC folder / file attach for Krona AI (client + server-safe builders). */
 
 export const MAX_LOCAL_ATTACHMENTS = 2;
-export const MAX_LOCAL_FILES_PER_FOLDER = 30;
+export const MAX_LOCAL_FILES_PER_FOLDER = 10;
 export const MAX_LOCAL_FILE_BYTES = 48_000;
 export const MAX_LOCAL_CONTEXT_CHARS = 48_000;
+export const MAX_LOCAL_SOURCE_FILE_BYTES = 2 * 1024 * 1024;
+export const AI_FILE_ACCEPT =
+	'.txt,.md,.markdown,.json,.csv,.tsv,.rtf,.log,.tex,.ts,.tsx,.js,.jsx,.mjs,.cjs,.css,.scss,.html,.htm,.yml,.yaml,.toml,.ini,.env,.py,.rb,.go,.rs,.java,.kt,.swift,.sql,.xml,.svg,.sh,.bash,.zsh,.gitignore,.dockerignore,.editorconfig';
 
 const TEXT_EXTENSIONS = new Set([
 	'.txt',
@@ -12,6 +15,9 @@ const TEXT_EXTENSIONS = new Set([
 	'.json',
 	'.csv',
 	'.tsv',
+	'.rtf',
+	'.log',
+	'.tex',
 	'.ts',
 	'.tsx',
 	'.js',
@@ -155,9 +161,11 @@ async function readAllDirectoryEntries(
 ): Promise<FileSystemEntryLike[]> {
 	const all: FileSystemEntryLike[] = [];
 	for (;;) {
-		const batch = await new Promise<FileSystemEntryLike[]>((resolve, reject) => {
-			reader.readEntries(resolve, reject);
-		});
+		const batch = await new Promise<FileSystemEntryLike[]>(
+			(resolve, reject) => {
+				reader.readEntries(resolve, reject);
+			},
+		);
 		if (!batch.length) break;
 		all.push(...batch);
 	}
@@ -176,7 +184,11 @@ async function walkEntry(
 		const file = await new Promise<File>((resolve, reject) => {
 			entry.file!(resolve, reject);
 		});
-		if (isReadableTextFile(file.name) && file.size > 0) {
+		if (
+			isReadableTextFile(file.name) &&
+			file.size > 0 &&
+			file.size <= MAX_LOCAL_SOURCE_FILE_BYTES
+		) {
 			out.push({ path: rel, file });
 		}
 		return;
@@ -247,17 +259,23 @@ export async function collectLocalFilesFromFileList(
 			(file as File & { webkitRelativePath?: string }).webkitRelativePath ||
 			file.name;
 		if (shouldSkipPath(relative)) continue;
-		if (!isReadableTextFile(file.name) || file.size <= 0) continue;
+		if (
+			!isReadableTextFile(file.name) ||
+			file.size <= 0 ||
+			file.size > MAX_LOCAL_SOURCE_FILE_BYTES
+		) {
+			continue;
+		}
 		collected.push({ path: relative, file });
 		if (
-			(file as File & { webkitRelativePath?: string }).webkitRelativePath?.includes(
-				'/',
-			)
+			(
+				file as File & { webkitRelativePath?: string }
+			).webkitRelativePath?.includes('/')
 		) {
 			folderName =
-				(file as File & { webkitRelativePath?: string }).webkitRelativePath!.split(
-					'/',
-				)[0] || folderName;
+				(
+					file as File & { webkitRelativePath?: string }
+				).webkitRelativePath!.split('/')[0] || folderName;
 		}
 	}
 
@@ -335,7 +353,9 @@ export function buildAttachedLocalFoldersContext(
 	return blocks.join('\n');
 }
 
-export function parseAttachedLocalFolders(raw: unknown): AiLocalFolderPayload[] {
+export function parseAttachedLocalFolders(
+	raw: unknown,
+): AiLocalFolderPayload[] {
 	if (!raw || typeof raw !== 'object') return [];
 	const context = raw as { localFolders?: unknown };
 	if (!Array.isArray(context.localFolders)) return [];

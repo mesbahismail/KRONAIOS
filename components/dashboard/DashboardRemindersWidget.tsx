@@ -60,7 +60,6 @@ export default function DashboardRemindersWidget() {
 				<KronaHorizontalScrollStrip
 					sx={{
 						gap: 1.25,
-						pb: 0.5,
 						flex: 1,
 						minHeight: 0,
 						alignItems: 'stretch',

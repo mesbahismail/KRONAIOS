@@ -2132,7 +2132,7 @@ export default function App() {
 					bgcolor: 'background.body',
 					position: 'relative',
 					overflow: 'hidden',
-					color: '#fff',
+					color: 'var(--krona-text)',
 				}}
 			>
 				<Background />
@@ -2202,13 +2202,13 @@ export default function App() {
 										<Box sx={{ maxWidth: 440 }}>
 											<Typography
 												level="h2"
-												sx={{ color: '#fff', mb: 1 }}
+												sx={{ color: 'var(--krona-text)', mb: 1 }}
 											>
 												No Projects Yet
 											</Typography>
 											<Typography
 												level="body-lg"
-												sx={{ color: 'rgba(255,255,255,0.72)', mb: 3 }}
+												sx={{ color: 'var(--krona-text-72)', mb: 3 }}
 											>
 												Create your first project to organize tasks and start
 												tracking progress.
@@ -2285,10 +2285,10 @@ export default function App() {
 												borderRadius: '8px',
 												bgcolor:
 													realIdx === selectedProjectIdx
-														? 'rgba(255, 255, 255, 0.08)'
+														? 'var(--krona-overlay-hover)'
 														: 'transparent',
 												'&:hover': {
-													bgcolor: 'rgba(255, 255, 255, 0.05)',
+													bgcolor: 'color-mix(in srgb, var(--krona-text) 5%, transparent)',
 												},
 											}}
 											onClick={() => {
@@ -2299,12 +2299,12 @@ export default function App() {
 											<Box
 												sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
 											>
-												<Folder size={20} color="#fff" />
+												<Folder size={20} color="var(--krona-text)" />
 												<Typography
 													level="body-md"
 													sx={{
 														flex: 1,
-														color: '#fff',
+														color: 'var(--krona-text)',
 														fontSize: '16px',
 														fontWeight: 500,
 														fontFamily: 'Poppins, sans-serif',
@@ -2356,7 +2356,7 @@ export default function App() {
 													<Typography
 														level="body-sm"
 														sx={{
-															color: 'rgba(255,255,255,0.64)',
+															color: 'var(--krona-text-64)',
 															fontSize: 13,
 														}}
 													>
@@ -2370,7 +2370,7 @@ export default function App() {
 																color:
 																	daysLeft <= 3
 																		? '#f87171'
-																		: 'rgba(255,255,255,0.64)',
+																		: 'var(--krona-text-64)',
 																fontSize: 13,
 															}}
 														>
@@ -2427,10 +2427,10 @@ export default function App() {
 														borderRadius: '8px',
 														bgcolor:
 															realIdx === selectedProjectIdx
-																? 'rgba(255, 255, 255, 0.08)'
+																? 'var(--krona-overlay-hover)'
 																: 'transparent',
 														'&:hover': {
-															bgcolor: 'rgba(255, 255, 255, 0.05)',
+															bgcolor: 'color-mix(in srgb, var(--krona-text) 5%, transparent)',
 														},
 													}}
 													onClick={() => setSelectedProjectIdx(realIdx)}
@@ -2442,12 +2442,12 @@ export default function App() {
 															gap: 1.5,
 														}}
 													>
-														<Folder size={20} color="#fff" />
+														<Folder size={20} color="var(--krona-text)" />
 														<Typography
 															level="body-md"
 															sx={{
 																flex: 1,
-																color: '#fff',
+																color: 'var(--krona-text)',
 																fontSize: '16px',
 																fontWeight: 500,
 																fontFamily: 'Poppins, sans-serif',
@@ -2502,7 +2502,7 @@ export default function App() {
 															<Typography
 																level="body-sm"
 																sx={{
-																	color: 'rgba(255,255,255,0.64)',
+																	color: 'var(--krona-text-64)',
 																	fontSize: 13,
 																}}
 															>
@@ -3117,9 +3117,9 @@ export default function App() {
 												minWidth: 120,
 												maxWidth: { xs: '100%', md: 360 },
 												width: { xs: '100%', md: 'auto' },
-												color: '#fff',
+												color: 'var(--krona-text)',
 												'& input': {
-													color: '#fff',
+													color: 'var(--krona-text)',
 													fontWeight: 600,
 													fontSize: '1.25rem',
 												},
@@ -3131,7 +3131,7 @@ export default function App() {
 											onClick={startHeaderTitleEdit}
 											sx={{
 												fontWeight: 600,
-												color: '#fff',
+												color: 'var(--krona-text)',
 												cursor: 'text',
 												borderRadius: '8px',
 												px: 0.5,
@@ -3140,7 +3140,7 @@ export default function App() {
 												overflow: 'hidden',
 												textOverflow: 'ellipsis',
 												whiteSpace: { xs: 'nowrap', md: 'normal' },
-												'&:hover': { bgcolor: 'rgba(255,255,255,0.06)' },
+												'&:hover': { bgcolor: 'color-mix(in srgb, var(--krona-text) 6%, transparent)' },
 											}}
 										>
 											{selectedProjectIdx !== null &&
@@ -3174,7 +3174,7 @@ export default function App() {
 												level="body-sm"
 												component="span"
 												sx={{
-													color: '#fff',
+													color: 'var(--krona-text)',
 													fontSize: 13,
 													fontWeight: 500,
 													lineHeight: 1.35,
@@ -3191,13 +3191,13 @@ export default function App() {
 													handleSaveProjectAssignedTime(selectedProjectIdx, hours)
 												}
 												idleSx={{
-													color: '#fff',
+													color: 'var(--krona-text)',
 													fontSize: 13,
 													fontWeight: 500,
 													lineHeight: 1.35,
 												}}
 												inputSx={{
-													'& input': { color: '#fff' },
+													'& input': { color: 'var(--krona-text)' },
 												}}
 											/>
 										</Box>
@@ -3206,11 +3206,11 @@ export default function App() {
 										<Box
 											sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
 										>
-											<CalendarIcon size={14} aria-label="deadline" color="#fff" />
+											<CalendarIcon size={14} aria-label="deadline" color="var(--krona-text)" />
 											<Typography
 												level="body-sm"
 												sx={{
-													color: '#fff',
+													color: 'var(--krona-text)',
 													fontSize: 13,
 													fontWeight: 500,
 													lineHeight: 1.35,
@@ -3237,11 +3237,11 @@ export default function App() {
 										</Box>
 									)}
 									<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-										<ClipboardList size={14} color="#fff" aria-hidden />
+										<ClipboardList size={14} color="var(--krona-text)" aria-hidden />
 										<Typography
 											level="body-sm"
 											sx={{
-												color: '#fff',
+												color: 'var(--krona-text)',
 												fontSize: 13,
 												fontWeight: 500,
 												lineHeight: 1.35,
@@ -3256,7 +3256,7 @@ export default function App() {
 											color={
 												(selectedProject?.tasks.done.length ?? 0) > 0
 													? '#4ade80'
-													: '#fff'
+													: 'var(--krona-text)'
 											}
 											aria-hidden
 										/>
@@ -3266,7 +3266,7 @@ export default function App() {
 												color:
 													(selectedProject?.tasks.done.length ?? 0) > 0
 														? '#4ade80'
-														: '#fff',
+														: 'var(--krona-text)',
 												fontSize: 13,
 												fontWeight: 500,
 												lineHeight: 1.35,
@@ -3315,16 +3315,16 @@ export default function App() {
 										...kronaSearchInputSx,
 										flex: 1,
 										minWidth: 140,
-										color: '#fff',
-										'& input': { color: '#fff' },
-										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										color: 'var(--krona-text)',
+										'& input': { color: 'var(--krona-text)' },
+										'& input::placeholder': { color: 'var(--krona-text-64)' },
 									}}
 								/>
 								<Input
 									placeholder={kronaPlaceholders.projects.hours}
 									type="number"
 									startDecorator={
-										<Clock size={16} color="rgba(255,255,255,0.64)" />
+										<Clock size={16} color="var(--krona-text-64)" />
 									}
 									value={newTaskTime || ''}
 									onChange={(e) => setNewTaskTime(Number(e.target.value) || 0)}
@@ -3338,9 +3338,9 @@ export default function App() {
 										...kronaSearchInputSx,
 										width: { xs: '100%', md: '125px' },
 										flexShrink: 0,
-										color: '#fff',
-										'& input': { color: '#fff' },
-										'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+										color: 'var(--krona-text)',
+										'& input': { color: 'var(--krona-text)' },
+										'& input::placeholder': { color: 'var(--krona-text-64)' },
 									}}
 								/>
 								<KronaDatePickerButton
@@ -3366,7 +3366,7 @@ export default function App() {
 											alignItems: 'center',
 											justifyContent: 'center',
 											minHeight: 240,
-											color: '#fff',
+											color: 'var(--krona-text)',
 											gap: 1,
 										}}
 									>
@@ -3378,7 +3378,7 @@ export default function App() {
 												fontSize: 14,
 												textAlign: 'center',
 												mt: 0.5,
-												color: 'rgba(255,255,255,0.64)',
+												color: 'var(--krona-text-64)',
 												maxWidth: 280,
 											}}
 										>
@@ -3563,15 +3563,15 @@ export default function App() {
 							gap: 2,
 							px: 3,
 							py: 1.5,
-							background: 'rgba(255, 255, 255, 0.24)',
+							background: 'var(--krona-surface-bg)',
 							backdropFilter: 'blur(16px)',
 							WebkitBackdropFilter: 'blur(16px)',
 							borderRadius: '100px',
-							border: '1px solid rgba(255, 255, 255, 0.48)',
-							color: '#fff',
+							border: '1px solid var(--krona-surface-border)',
+							color: 'var(--krona-text)',
 						}}
 					>
-						<Typography level="body-md" sx={{ color: '#fff', fontWeight: 500 }}>
+						<Typography level="body-md" sx={{ color: 'var(--krona-text)', fontWeight: 500 }}>
 							Assigned time updated
 						</Typography>
 						<Button
@@ -3580,14 +3580,14 @@ export default function App() {
 							startDecorator={<Undo2 size={16} />}
 							onClick={handleRevertAssignedTime}
 							sx={{
-								color: '#fff',
+								color: 'var(--krona-text)',
 								minHeight: '32px',
 								px: 2,
 								borderRadius: '100px',
 								fontWeight: 500,
 								textTransform: 'none',
 								'&:hover': {
-									bgcolor: 'rgba(255, 255, 255, 0.12)',
+									bgcolor: 'var(--krona-overlay-active)',
 								},
 							}}
 						>
@@ -3702,7 +3702,7 @@ function EditableAssignedHours({
 					sx={{
 						minHeight: 24,
 						minWidth: 24,
-						color: 'rgba(255,255,255,0.72)',
+						color: 'var(--krona-text-72)',
 					}}
 				>
 					<Minus size={14} />
@@ -3756,7 +3756,7 @@ function EditableAssignedHours({
 					sx={{
 						minHeight: 24,
 						minWidth: 24,
-						color: 'rgba(255,255,255,0.72)',
+						color: 'var(--krona-text-72)',
 					}}
 				>
 					<Plus size={14} />
@@ -3776,8 +3776,8 @@ function EditableAssignedHours({
 				px: 0.25,
 				boxSizing: 'border-box',
 				'&:hover': {
-					color: '#fff',
-					bgcolor: 'rgba(255,255,255,0.08)',
+					color: 'var(--krona-text)',
+					bgcolor: 'var(--krona-overlay-hover)',
 				},
 				...idleSx,
 			}}
@@ -3892,8 +3892,8 @@ function TaskItem({
 					sx={{
 						flex: 1,
 						borderRadius: '8px',
-						color: '#fff',
-						'& input': { color: '#fff' },
+						color: 'var(--krona-text)',
+						'& input': { color: 'var(--krona-text)' },
 					}}
 				/>
 			) : (
@@ -3922,10 +3922,10 @@ function TaskItem({
 								alignItems: 'center',
 								gap: 0.5,
 								flexShrink: 0,
-								color: 'rgba(255,255,255,0.64)',
+								color: 'var(--krona-text-64)',
 							}}
 						>
-							<Clock size={14} color="rgba(255,255,255,0.64)" />
+							<Clock size={14} color="var(--krona-text-64)" />
 							{isManualTime ? (
 								<>
 									<Typography
@@ -3949,7 +3949,7 @@ function TaskItem({
 											lineHeight: 1.35,
 										}}
 										inputSx={{
-											'& input': { color: '#fff' },
+											'& input': { color: 'var(--krona-text)' },
 										}}
 									/>
 								</>

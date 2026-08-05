@@ -13,6 +13,8 @@ import {
 	IconButton,
 	Input,
 	LinearProgress,
+	List,
+	ListItemButton,
 	Menu,
 	MenuButton,
 	MenuItem,
@@ -109,6 +111,15 @@ import {
 
 const CHALLENGE_MODAL_Z_INDEX = 1400;
 const CHALLENGE_SAVE_TIMEOUT_MS = 15_000;
+
+/**
+ * Trailing space inside the scroll areas, so the last card clears the mobile
+ * tab bar without leaving dead padding the content stops short of.
+ */
+const CHALLENGES_SCROLL_END_SPACE = {
+	xs: 'calc(var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px) + 16px)',
+	md: 'var(--krona-nav-gap)',
+};
 
 async function withChallengeSaveTimeout<T>(
 	promise: Promise<T>,
@@ -227,6 +238,8 @@ export default function ChallengesApp() {
 	const [editingChallenge, setEditingChallenge] =
 		React.useState<DailyChallenge | null>(null);
 	const [form, setForm] = React.useState(emptyForm);
+	/** Keeps the typed work-time goal while the user looks at the tasks type. */
+	const lastFocusMinutesRef = React.useRef(emptyFocusHours * 60);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
@@ -425,6 +438,7 @@ export default function ChallengesApp() {
 
 	const resetForm = () => {
 		setForm(emptyForm);
+		lastFocusMinutesRef.current = emptyFocusHours * 60;
 		setFormError(null);
 		setTaskPickerSearch('');
 		setTaskSearchOpen(false);
@@ -651,7 +665,7 @@ export default function ChallengesApp() {
 					...(highlighted
 						? {
 								borderColor: 'rgba(96, 97, 243, 0.6)',
-								boxShadow: '0 0 0 2px rgba(96, 97, 243, 0.35)',
+								boxShadow: 'inset 0 0 0 2px rgba(96, 97, 243, 0.35)',
 							}
 						: null),
 				}}
@@ -716,7 +730,7 @@ export default function ChallengesApp() {
 							width: 40,
 							height: 40,
 							borderRadius: '12px',
-							bgcolor: 'rgba(255,255,255,0.08)',
+							bgcolor: 'var(--krona-progress-track)',
 							display: 'flex',
 							alignItems: 'center',
 							justifyContent: 'center',
@@ -779,7 +793,7 @@ export default function ChallengesApp() {
 							sx={{
 								'--LinearProgress-radius': '999px',
 								'--LinearProgress-thickness': '8px',
-								bgcolor: 'rgba(255,255,255,0.08)',
+								bgcolor: 'var(--krona-progress-track)',
 								'& .MuiLinearProgress-bar': {
 									background: completed
 										? 'linear-gradient(90deg, #4ade80, #86efac)'
@@ -925,6 +939,10 @@ export default function ChallengesApp() {
 		const nextForm = challengeToForm(challenge);
 		setEditingChallenge(challenge);
 		setForm(nextForm);
+		lastFocusMinutesRef.current =
+			nextForm.challenge_type === 'focus_minutes'
+				? nextForm.target_value
+				: emptyFocusHours * 60;
 		setFormError(null);
 		setTaskPickerSearch('');
 		setPrioritizeSelectedTasks(true);
@@ -1183,11 +1201,6 @@ export default function ChallengesApp() {
 		</Box>
 	);
 
-	// Scroll areas bleed into the page's vertical padding so rows scroll flush to
-	// the panel edges; the spacing moves inside and scrolls with the content.
-	// The banner sits above them, so the top bleed is dropped while it shows.
-	const topBleedPx = vacationActive ? 0 : 24;
-
 	return (
 		<Box
 			sx={{
@@ -1199,13 +1212,16 @@ export default function ChallengesApp() {
 				maxHeight: '100%',
 				overflow: 'hidden',
 				px: { xs: 2, md: 3 },
-				py: { xs: 2, md: 3 },
+				pt: vacationActive ? { xs: 2, md: 3 } : 0,
+				pb: 0,
 				boxSizing: 'border-box',
 			}}
 		>
 			<VacationModeBanner />
 			{loading ? (
-				<ChallengesPageSkeleton />
+				<Box sx={{ pt: { xs: 2, md: 3 } }}>
+					<ChallengesPageSkeleton />
+				</Box>
 			) : isEmptyToday ? (
 				<Box
 					sx={{
@@ -1230,7 +1246,7 @@ export default function ChallengesApp() {
 								width: 72,
 								height: 72,
 								borderRadius: '20px',
-								bgcolor: 'rgba(255,255,255,0.08)',
+								bgcolor: 'var(--krona-progress-track)',
 								display: 'flex',
 								alignItems: 'center',
 								justifyContent: 'center',
@@ -1270,10 +1286,8 @@ export default function ChallengesApp() {
 						minHeight: 0,
 						overflowY: { xs: 'auto', lg: 'hidden' },
 						overflowX: 'hidden',
-						mt: vacationActive ? 0 : { xs: -2, md: -3 },
-						mb: { xs: -2, md: -3 },
 						pt: vacationActive ? 0 : { xs: 2, md: 3, lg: 0 },
-						pb: { xs: 2, md: 3, lg: 0 },
+						pb: { ...CHALLENGES_SCROLL_END_SPACE, lg: 0 },
 					}}
 				>
 					<Box
@@ -1299,8 +1313,8 @@ export default function ChallengesApp() {
 								overflowY: { xs: 'visible', lg: 'auto' },
 								overflowX: 'hidden',
 								boxSizing: 'border-box',
-								pt: { lg: `${topBleedPx}px` },
-								pb: { lg: 3 },
+								pt: { lg: vacationActive ? 0 : 3 },
+								pb: { lg: CHALLENGES_SCROLL_END_SPACE.md },
 							}}
 						>
 							<Box sx={{ mb: 2 }}>
@@ -1367,8 +1381,8 @@ export default function ChallengesApp() {
 								overflow: 'hidden',
 								alignSelf: 'stretch',
 								boxSizing: 'border-box',
-								pt: { lg: `${topBleedPx}px` },
-								pb: { lg: 3 },
+								pt: { lg: vacationActive ? 0 : 3 },
+								pb: { lg: CHALLENGES_SCROLL_END_SPACE.md },
 							}}
 						>
 							{renderRewardPanel()}
@@ -1437,15 +1451,17 @@ export default function ChallengesApp() {
 							value={form.challenge_type}
 							onChange={(_, value) => {
 								const nextType = (value ?? 'tasks') as ChallengeType;
+								if (nextType === form.challenge_type) return;
+								if (form.challenge_type === 'focus_minutes') {
+									lastFocusMinutesRef.current = form.target_value;
+								}
 								setForm((prev) => ({
 									...prev,
 									challenge_type: nextType,
 									target_value:
 										nextType === 'focus_minutes'
-											? emptyFocusHours * 60
-											: prev.challenge_type === 'focus_minutes'
-												? 3
-												: prev.target_value,
+											? lastFocusMinutesRef.current
+											: prev.task_ids.length || emptyForm.target_value,
 									repeat_daily:
 										nextType === 'focus_minutes' ? prev.repeat_daily : false,
 								}));
@@ -1476,52 +1492,27 @@ export default function ChallengesApp() {
 						) : null}
 					</FormControl>
 
-					<FormControl sx={{ mb: '12px' }}>
-						<FormLabel>
-							{form.challenge_type === 'tasks'
-								? 'Number of tasks'
-								: 'Hours to work'}
-						</FormLabel>
-						<Input
-							type="number"
-							placeholder={
-								form.challenge_type === 'tasks'
-									? kronaPlaceholders.challenges.taskCount
-									: kronaPlaceholders.challenges.focusHours
-							}
-							value={
-								form.challenge_type === 'tasks'
-									? String(form.target_value)
-									: String(
-											Math.max(
-												0.5,
-												Math.round((form.target_value / 60) * 10) / 10,
-											),
-										)
-							}
-							slotProps={{
-								input: {
-									min: 1,
-									step: form.challenge_type === 'tasks' ? 1 : 0.5,
-								},
-							}}
-							onChange={(e) => {
-								const raw = Number(e.target.value);
-								const safe =
-									form.challenge_type === 'tasks'
-										? Math.max(1, Math.round(raw) || 1)
-										: Math.max(0.5, raw || 0.5);
-								setForm((prev) => ({
-									...prev,
-									target_value:
-										prev.challenge_type === 'tasks'
-											? safe
-											: Math.round(safe * 60),
-								}));
-							}}
-							sx={kronaInputSx}
-						/>
-					</FormControl>
+					{form.challenge_type === 'focus_minutes' ? (
+						<FormControl sx={{ mb: '12px' }}>
+							<FormLabel>Hours to work</FormLabel>
+							<Input
+								type="number"
+								placeholder={kronaPlaceholders.challenges.focusHours}
+								value={String(
+									Math.max(0.5, Math.round((form.target_value / 60) * 10) / 10),
+								)}
+								slotProps={{ input: { min: 1, step: 0.5 } }}
+								onChange={(e) => {
+									const hours = Math.max(0.5, Number(e.target.value) || 0.5);
+									setForm((prev) => ({
+										...prev,
+										target_value: Math.round(hours * 60),
+									}));
+								}}
+								sx={kronaInputSx}
+							/>
+						</FormControl>
+					) : null}
 
 					{form.challenge_type === 'tasks' ? (
 						<Box sx={{ mb: 2, position: 'relative', zIndex: 2 }}>
@@ -1569,31 +1560,27 @@ export default function ChallengesApp() {
 												No tasks match your search.
 											</Typography>
 										) : (
-											searchTaskMatches.map((task) => {
-												const checked = form.task_ids.includes(task.id);
-												return (
-													<Box
-														key={task.id}
-														component="button"
-														type="button"
-														onMouseDown={(e) => e.preventDefault()}
-														onClick={() => toggleTaskInForm(task.id)}
-														sx={{
-															...kronaMenuItemSx,
-															display: 'flex',
-															alignItems: 'center',
-															gap: 1.25,
-															py: 1,
-															width: '100%',
-															border: 'none',
-															cursor: 'pointer',
-															textAlign: 'left',
-														}}
-													>
-														{renderTaskPickerRow(task, checked)}
-													</Box>
-												);
-											})
+											<List>
+												{searchTaskMatches.map((task) => {
+													const checked = form.task_ids.includes(task.id);
+													return (
+														<ListItemButton
+															key={task.id}
+															onMouseDown={(e) => e.preventDefault()}
+															onClick={() => toggleTaskInForm(task.id)}
+															sx={{
+																...kronaMenuItemSx,
+																display: 'flex',
+																alignItems: 'center',
+																gap: 1.25,
+																py: 1,
+															}}
+														>
+															{renderTaskPickerRow(task, checked)}
+														</ListItemButton>
+													);
+												})}
+											</List>
 										)}
 									</Box>
 								) : null}

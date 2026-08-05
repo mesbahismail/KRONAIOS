@@ -61,7 +61,10 @@ async function maybePolishHint(
 			completionTokens: usage.completionTokens,
 		});
 		if (costUsd > 0) {
-			void recordAiSpendForUser(userId, costUsd).catch(() => undefined);
+			void recordAiSpendForUser(userId, costUsd, {
+				promptTokens: usage.promptTokens,
+				completionTokens: usage.completionTokens,
+			}).catch(() => undefined);
 		}
 
 		const raw = (message.content ?? '').trim();

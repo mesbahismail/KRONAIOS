@@ -204,6 +204,7 @@ export const PomodoroProvider = ({
 	const [restSessions, setRestSessions] = useState<SessionEntry[]>([]);
 
 	const [inProgressWorkSeconds, setInProgressWorkSeconds] = useState(0);
+	const [inProgressRestSeconds, setInProgressRestSeconds] = useState(0);
 
 	const runningRef = useRef(running);
 	const modeRef = useRef(mode);
@@ -260,9 +261,23 @@ export const PomodoroProvider = ({
 	const activeTaskIdRef = useRef<string | null>(null);
 	const periodEndAtRef = useRef<number | null>(null);
 	const clientReadyRef = useRef(false);
+	/** Work free: seconds already recorded for the current work/rest stretch. */
+	const workFreeBaseRef = useRef(0);
 
 	const syncRemainingFromDeadline = useCallback(() => {
-		if (!runningRef.current || periodEndAtRef.current == null) return;
+		if (!runningRef.current) return;
+		if (timerStyleRef.current === 'workFree') {
+			if (activeStartAtRef.current == null) return;
+			const next =
+				workFreeBaseRef.current +
+				Math.max(0, Math.floor((Date.now() - activeStartAtRef.current) / 1000));
+			if (next !== remainingRef.current) {
+				setRemaining(next);
+				remainingRef.current = next;
+			}
+			return;
+		}
+		if (periodEndAtRef.current == null) return;
 		const next = Math.max(
 			0,
 			Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
@@ -351,13 +366,24 @@ export const PomodoroProvider = ({
 	};
 
 	const flushActiveWorkRef = useRef(flushActiveWork);
-	flushActiveWorkRef.current = flushActiveWork;
+	useLayoutEffect(() => {
+		flushActiveWorkRef.current = flushActiveWork;
+	}, [flushActiveWork]);
 
 	const flushActiveRest = () => {
 		const currentMode = modeRef.current;
 		if (currentMode !== 'break' && currentMode !== 'longBreak') return;
-		const maxDuration = secondsForMode(currentMode, durationsRef.current);
-		const elapsed = Math.max(0, maxDuration - remainingRef.current);
+		const elapsed =
+			timerStyleRef.current === 'workFree' && activeStartAtRef.current != null
+				? Math.max(
+						0,
+						Math.floor((Date.now() - activeStartAtRef.current) / 1000),
+					)
+				: Math.max(
+						0,
+						secondsForMode(currentMode, durationsRef.current) -
+							remainingRef.current,
+					);
 		if (elapsed > 0 && !isVacationModeActive()) {
 			const timestamp = Date.now();
 			const newRest = { timestamp, duration: elapsed };
@@ -381,6 +407,8 @@ export const PomodoroProvider = ({
 				} catch {}
 			})();
 		}
+		activeStartAtRef.current = null;
+		activeTaskIdRef.current = null;
 	};
 
 	const commitActiveSession = useCallback(() => {
@@ -522,15 +550,53 @@ export const PomodoroProvider = ({
 					running: wasRunning,
 					periodEndAt,
 					workStartedAt,
+					segmentStartedAt,
+					workFreeBase,
+					style: savedStyle,
 				} = JSON.parse(saved) as {
 					remaining?: number;
 					mode?: string;
 					running?: boolean;
 					periodEndAt?: number | null;
 					workStartedAt?: number | null;
+					segmentStartedAt?: number | null;
+					workFreeBase?: number | null;
+					style?: TimerStyle;
 				};
 				const restoredMode: 'work' | 'break' | 'longBreak' =
 					m === 'break' || m === 'longBreak' ? m : 'work';
+				const restoredStyle = savedStyle ?? readTimerStyle();
+				if (restoredStyle === 'workFree') {
+					const startedAt =
+						typeof segmentStartedAt === 'number' &&
+						Number.isFinite(segmentStartedAt)
+							? segmentStartedAt
+							: typeof workStartedAt === 'number' &&
+								  Number.isFinite(workStartedAt)
+								? workStartedAt
+								: Date.now();
+					const workFreeMode = restoredMode === 'longBreak' ? 'break' : restoredMode;
+					const shouldRun = Boolean(wasRunning);
+					const base =
+						typeof workFreeBase === 'number' && Number.isFinite(workFreeBase)
+							? Math.max(0, workFreeBase)
+							: 0;
+					workFreeBaseRef.current = base;
+					const elapsed = shouldRun
+						? base + Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+						: base;
+					setModeState(workFreeMode);
+					setViewModeState(workFreeMode);
+					setRemaining(elapsed);
+					remainingRef.current = elapsed;
+					setRunning(shouldRun);
+					if (shouldRun) {
+						activeStartAtRef.current = startedAt;
+						activeTaskIdRef.current =
+							workFreeMode === 'work' ? getSelectedTaskId() : null;
+					}
+					periodEndAtRef.current = null;
+				} else {
 				const maxForMode = secondsForMode(restoredMode, durations);
 				let clampedRemaining = maxForMode;
 				let shouldRun = false;
@@ -572,6 +638,7 @@ export const PomodoroProvider = ({
 						activeStartAtRef.current = Date.now() - elapsed * 1000;
 					}
 				}
+				}
 			} else {
 				setRemaining(secondsForMode('work', durations));
 			}
@@ -592,18 +659,23 @@ export const PomodoroProvider = ({
 	}, []);
 
 	useEffect(() => {
-		if (!running || mode !== 'work' || !activeStartAtRef.current) {
+		if (!running || !activeStartAtRef.current) {
 			setInProgressWorkSeconds(0);
+			setInProgressRestSeconds(0);
 			return;
 		}
 		const tick = () => {
 			if (!activeStartAtRef.current) {
 				setInProgressWorkSeconds(0);
+				setInProgressRestSeconds(0);
 				return;
 			}
-			setInProgressWorkSeconds(
-				Math.max(0, Math.floor((Date.now() - activeStartAtRef.current) / 1000)),
+			const elapsed = Math.max(
+				0,
+				Math.floor((Date.now() - activeStartAtRef.current) / 1000),
 			);
+			setInProgressWorkSeconds(mode === 'work' ? elapsed : 0);
+			setInProgressRestSeconds(mode === 'work' ? 0 : elapsed);
 		};
 		tick();
 		const interval = setInterval(tick, 1000);
@@ -634,11 +706,14 @@ export const PomodoroProvider = ({
 				mode,
 				running,
 				periodEndAt: periodEndAtRef.current,
+				segmentStartedAt: running ? activeStartAtRef.current : null,
+				workFreeBase: workFreeBaseRef.current,
+				style: timerStyle,
 				workStartedAt:
 					running && mode === 'work' ? activeStartAtRef.current : null,
 			}),
 		);
-	}, [remaining, mode, running]);
+	}, [remaining, mode, running, timerStyle]);
 
 	useEffect(() => {
 		if (!running) return;
@@ -663,6 +738,10 @@ export const PomodoroProvider = ({
 	}, [syncRemainingFromDeadline]);
 
 	useEffect(() => {
+		if (timerStyleRef.current === 'workFree') {
+			workPeriodEndHandledRef.current = false;
+			return;
+		}
 		if (remaining > 0) {
 			workPeriodEndHandledRef.current = false;
 			return;
@@ -692,14 +771,12 @@ export const PomodoroProvider = ({
 				recordWorkSession(currentDurations.work);
 			}
 
-			const workFree = timerStyleRef.current === 'workFree';
 			const wc = workCycleCountRef.current;
-			const nextMode: 'break' | 'longBreak' = workFree
-				? 'break'
-				: (wc + 1) % 4 === 0
+			const nextMode: 'break' | 'longBreak' =
+				(wc + 1) % 4 === 0
 					? 'longBreak'
 					: 'break';
-			if (!workFree) setWorkCycleCount(wc + 1);
+			setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
 			const nextRemaining = secondsForMode(nextMode, currentDurations);
@@ -794,14 +871,22 @@ export const PomodoroProvider = ({
 
 			flushActiveRest();
 
-			const workSeconds = secondsForMode('work', durationsRef.current);
+			const workFree = timerStyleRef.current === 'workFree';
+			const workSeconds = workFree
+				? 0
+				: secondsForMode('work', durationsRef.current);
+			if (workFree) workFreeBaseRef.current = 0;
 			setModeState('work');
+			modeRef.current = 'work';
 			setViewModeState('work');
+			viewModeRef.current = 'work';
 			setRemaining(workSeconds);
 			remainingRef.current = workSeconds;
 
 			if (wasRunning) {
-				periodEndAtRef.current = Date.now() + workSeconds * 1000;
+				periodEndAtRef.current = workFree
+					? null
+					: Date.now() + workSeconds * 1000;
 				activeStartAtRef.current = Date.now();
 				activeTaskIdRef.current = taskId;
 				setRunning(true);
@@ -844,6 +929,15 @@ export const PomodoroProvider = ({
 
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {
 		if (runningRef.current) return;
+		if (timerStyleRef.current === 'workFree') {
+			const workFreeMode = m === 'longBreak' ? 'break' : m;
+			workFreeBaseRef.current = 0;
+			setRemaining(0);
+			remainingRef.current = 0;
+			setModeState(workFreeMode);
+			setViewModeState(workFreeMode);
+			return;
+		}
 		const seconds = secondsForMode(m, durationsRef.current);
 		periodEndAtRef.current = null;
 		setRemaining(seconds);
@@ -853,6 +947,34 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const setMode = useCallback((newMode: 'work' | 'break' | 'longBreak') => {
+		if (timerStyleRef.current === 'workFree') {
+			const targetMode = newMode === 'longBreak' ? 'break' : newMode;
+			if (targetMode === modeRef.current) {
+				setViewModeState(targetMode);
+				return;
+			}
+			if (runningRef.current) {
+				if (modeRef.current === 'work') {
+					flushActiveWork();
+				} else {
+					flushActiveRest();
+				}
+				workFreeBaseRef.current = 0;
+				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current =
+					targetMode === 'work' ? getSelectedTaskId() : null;
+				setRemaining(0);
+				remainingRef.current = 0;
+				setModeState(targetMode);
+				modeRef.current = targetMode;
+				setViewModeState(targetMode);
+				viewModeRef.current = targetMode;
+				periodEndAtRef.current = null;
+				return;
+			}
+			setViewModeState(targetMode);
+			return;
+		}
 		if (runningRef.current && newMode !== modeRef.current) return;
 		setViewModeState(newMode);
 	}, []);
@@ -906,6 +1028,27 @@ export const PomodoroProvider = ({
 
 	const start = useCallback((modeOverride?: 'work' | 'break' | 'longBreak') => {
 		primeTimerAlertAudio();
+		if (timerStyleRef.current === 'workFree') {
+			if (runningRef.current) return;
+			const requested = modeOverride ?? viewModeRef.current;
+			const targetMode = requested === 'longBreak' ? 'break' : requested;
+			// Switching stretch starts a fresh count; resuming the same one continues it.
+			if (targetMode !== modeRef.current) {
+				workFreeBaseRef.current = 0;
+				setModeState(targetMode);
+				modeRef.current = targetMode;
+			}
+			setViewModeState(targetMode);
+			viewModeRef.current = targetMode;
+			setRemaining(workFreeBaseRef.current);
+			remainingRef.current = workFreeBaseRef.current;
+			periodEndAtRef.current = null;
+			activeStartAtRef.current = Date.now();
+			activeTaskIdRef.current =
+				targetMode === 'work' ? getSelectedTaskId() : null;
+			setRunning(true);
+			return;
+		}
 		const targetMode = modeOverride ?? viewModeRef.current;
 
 		if (runningRef.current && modeRef.current === targetMode) return;
@@ -942,6 +1085,26 @@ export const PomodoroProvider = ({
 
 	const pause = useCallback(() => {
 		if (!runningRef.current) return;
+		if (timerStyleRef.current === 'workFree') {
+			const elapsed =
+				activeStartAtRef.current != null
+					? Math.max(
+							0,
+							Math.floor((Date.now() - activeStartAtRef.current) / 1000),
+						)
+					: 0;
+			if (modeRef.current === 'work') {
+				flushActiveWork();
+			} else {
+				flushActiveRest();
+			}
+			workFreeBaseRef.current += elapsed;
+			periodEndAtRef.current = null;
+			setRemaining(workFreeBaseRef.current);
+			remainingRef.current = workFreeBaseRef.current;
+			setRunning(false);
+			return;
+		}
 		if (periodEndAtRef.current != null) {
 			const next = Math.max(
 				0,
@@ -958,19 +1121,45 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const skip = useCallback(() => {
+		if (timerStyleRef.current === 'workFree') {
+			const targetMode = modeRef.current === 'work' ? 'break' : 'work';
+			const wasRunning = runningRef.current;
+			if (wasRunning) {
+				if (modeRef.current === 'work') {
+					flushActiveWork();
+				} else {
+					flushActiveRest();
+				}
+			}
+			workFreeBaseRef.current = 0;
+			periodEndAtRef.current = null;
+			setModeState(targetMode);
+			modeRef.current = targetMode;
+			setViewModeState(targetMode);
+			viewModeRef.current = targetMode;
+			setRemaining(0);
+			remainingRef.current = 0;
+			if (wasRunning) {
+				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current =
+					targetMode === 'work' ? getSelectedTaskId() : null;
+			} else {
+				activeStartAtRef.current = null;
+				activeTaskIdRef.current = null;
+			}
+			return;
+		}
 		periodEndAtRef.current = null;
 		const hasTrackedTask = Boolean(getSelectedTaskId());
-		const workFree = timerStyleRef.current === 'workFree';
 
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 			const n = (workCycleCountRef.current + 1) % 4;
-			const nextMode: 'break' | 'longBreak' = workFree
-				? 'break'
-				: n === 0
+			const nextMode: 'break' | 'longBreak' =
+				n === 0
 					? 'longBreak'
 					: 'break';
-			if (!workFree) setWorkCycleCount(workCycleCountRef.current + 1);
+			setWorkCycleCount(workCycleCountRef.current + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
 			const nextRemaining =
@@ -981,7 +1170,7 @@ export const PomodoroProvider = ({
 			remainingRef.current = nextRemaining;
 		} else if (modeRef.current === 'break') {
 			flushActiveRest();
-			if (workFree || hasTrackedTask) {
+			if (hasTrackedTask) {
 				setModeState('work');
 				setViewModeState('work');
 				setRemaining(durationsRef.current.work);
@@ -1006,21 +1195,48 @@ export const PomodoroProvider = ({
 	}, []);
 
 	const setTimerStyle = useCallback((style: TimerStyle) => {
+		const previous = timerStyleRef.current;
 		const next = persistTimerStyle(style);
 		setTimerStyleState(next);
-		timerStyleRef.current = next;
-		if (next === 'workFree' && modeRef.current === 'longBreak') {
-			periodEndAtRef.current = null;
-			setRunning(false);
-			setModeState('work');
-			setViewModeState('work');
-			const seconds = durationsRef.current.work;
-			setRemaining(seconds);
-			remainingRef.current = seconds;
+		if (next === previous) return;
+
+		if (runningRef.current) {
+			if (modeRef.current === 'work') {
+				flushActiveWork();
+			} else {
+				flushActiveRest();
+			}
 		}
+		timerStyleRef.current = next;
+		workFreeBaseRef.current = 0;
+		periodEndAtRef.current = null;
+		setRunning(false);
+		setModeState('work');
+		modeRef.current = 'work';
+		setViewModeState('work');
+		viewModeRef.current = 'work';
+		const seconds = next === 'workFree' ? 0 : durationsRef.current.work;
+		setRemaining(seconds);
+		remainingRef.current = seconds;
+		activeStartAtRef.current = null;
+		activeTaskIdRef.current = null;
 	}, []);
 
 	const reset = useCallback(() => {
+		if (timerStyleRef.current === 'workFree') {
+			if (runningRef.current) {
+				if (modeRef.current === 'work') flushActiveWork();
+				else flushActiveRest();
+			}
+			workFreeBaseRef.current = 0;
+			activeStartAtRef.current = null;
+			activeTaskIdRef.current = null;
+			periodEndAtRef.current = null;
+			setRemaining(0);
+			remainingRef.current = 0;
+			setRunning(false);
+			return;
+		}
 		if (viewModeRef.current !== modeRef.current) return;
 		periodEndAtRef.current = null;
 		if (modeRef.current === 'work') {
@@ -1062,8 +1278,15 @@ export const PomodoroProvider = ({
 			}
 		}
 		acc.work += inProgressWorkSeconds;
+		acc.rest += inProgressRestSeconds;
 		return acc;
-	}, [sessions, restSessions, todayKey, inProgressWorkSeconds]);
+	}, [
+		sessions,
+		restSessions,
+		todayKey,
+		inProgressWorkSeconds,
+		inProgressRestSeconds,
+	]);
 
 	const last7Days = useMemo(() => {
 		if (!todayKey) return [];
@@ -1092,9 +1315,12 @@ export const PomodoroProvider = ({
 
 	const displayRunning = running && viewMode === mode;
 	const displayRemaining = useMemo(() => {
+		if (timerStyle === 'workFree') {
+			return viewMode === mode ? remaining : 0;
+		}
 		if (viewMode === mode) return remaining;
 		return secondsForMode(viewMode, durationsSeconds);
-	}, [viewMode, mode, remaining, durationsSeconds]);
+	}, [viewMode, mode, remaining, durationsSeconds, timerStyle]);
 
 	const statsValue = useMemo<PomodoroStatsState>(
 		() => ({

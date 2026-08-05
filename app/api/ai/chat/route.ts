@@ -14,8 +14,13 @@ import type {
 	AiChatRequestBody,
 	AiChatResponseBody,
 	AiClientEffect,
+	AiProjectAssignmentPrompt,
 } from '@/lib/ai/types';
-import { getAiUsageForUser, recordAiSpendForUser, toAiUsageApiPayload } from '@/lib/ai/usage';
+import {
+	getAiUsageForUser,
+	recordAiSpendForUser,
+	toAiUsageApiPayload,
+} from '@/lib/ai/usage';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
 import { fetchUserAccessContextForUser, userHasAppAccess } from '@/lib/access';
 import { userIsAdmin } from '@/lib/admin';
@@ -30,6 +35,7 @@ import {
 	buildAttachedLocalFoldersContext,
 	parseAttachedLocalFolders,
 } from '@/lib/ai/localAttach';
+import { parseAttachedMedia } from '@/lib/ai/mediaAttach';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,8 +118,10 @@ function toAssistantPostActionReply(input: {
 	} else {
 		const sanitized = sanitizeAiReply(input.modelReply);
 		const first =
-			sanitized.split(/(?<=[.!?])\s+/).find((s) => s.trim())?.trim() ||
-			'Done.';
+			sanitized
+				.split(/(?<=[.!?])\s+/)
+				.find((s) => s.trim())
+				?.trim() || 'Done.';
 		lead = first.length <= 110 ? first : 'Done.';
 	}
 
@@ -231,16 +239,40 @@ export async function POST(request: Request) {
 
 	const attachedProjectIds = parseAttachedProjectIds(body.context);
 	const attachedFoldersContext = attachedProjectIds.length
-		? await buildAttachedFoldersContext(
-				supabase,
-				user.id,
-				attachedProjectIds,
-			)
+		? await buildAttachedFoldersContext(supabase, user.id, attachedProjectIds)
 		: '';
 	const attachedLocalFolders = parseAttachedLocalFolders(body.context);
 	const attachedLocalContext = attachedLocalFolders.length
 		? buildAttachedLocalFoldersContext(attachedLocalFolders)
 		: '';
+	const attachedMedia = parseAttachedMedia(body.context);
+	const localDate =
+		typeof body.context?.localDate === 'string' &&
+		/^\d{4}-\d{2}-\d{2}$/.test(body.context.localDate)
+			? body.context.localDate
+			: new Date().toISOString().slice(0, 10);
+	const mediaParts = attachedMedia.flatMap((media) => [
+		{
+			type: 'text' as const,
+			text: `Attached image "${media.name}":`,
+		},
+		...media.images.map((url) => ({
+			type: 'image_url' as const,
+			image_url: { url, detail: 'auto' as const },
+		})),
+	]);
+
+	const conversationMessages: OpenAiChatMessage[] = messages.map(
+		(message, index) => {
+			const isLastUserMessage =
+				index === messages.length - 1 && message.role === 'user';
+			if (!isLastUserMessage || !mediaParts.length) return message;
+			return {
+				role: 'user',
+				content: [{ type: 'text', text: message.content }, ...mediaParts],
+			};
+		},
+	);
 
 	const openaiMessages: OpenAiChatMessage[] = [
 		{
@@ -248,19 +280,22 @@ export async function POST(request: Request) {
 			content: buildKronaAiSystemPrompt({
 				preferences,
 				tone: settings.ai?.tone,
-				today: new Date().toISOString().slice(0, 10),
+				today: localDate,
 				attachedFoldersContext,
 				attachedLocalContext,
 			}),
 		},
-		...messages,
+		...conversationMessages,
 	];
 
 	const actions: string[] = [];
 	const views: AiChatViewLink[] = [];
 	const effects: AiClientEffect[] = [];
+	let projectAssignment: AiProjectAssignmentPrompt | undefined;
 	let latestPreferences = preferences;
 	let pendingCostUsd = 0;
+	let pendingPromptTokens = 0;
+	let pendingCompletionTokens = 0;
 
 	const mergeView = (view: AiChatViewLink) => {
 		const exists = views.some(
@@ -271,32 +306,43 @@ export async function POST(request: Request) {
 
 	/** Persist any cost accrued so far and refresh the usage snapshot. */
 	const finalizeUsage = async (): Promise<void> => {
-		if (pendingCostUsd > 0) {
-			usage = await recordAiSpendForUser(user.id, pendingCostUsd);
+		if (pendingCostUsd > 0 || pendingPromptTokens || pendingCompletionTokens) {
+			usage = await recordAiSpendForUser(user.id, pendingCostUsd, {
+				promptTokens: pendingPromptTokens,
+				completionTokens: pendingCompletionTokens,
+			});
 			pendingCostUsd = 0;
+			pendingPromptTokens = 0;
+			pendingCompletionTokens = 0;
 		}
 	};
 
 	try {
 		for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-			const { message, usage: roundUsage, model } =
-				await createOpenAiChatCompletion({
-					messages: openaiMessages,
-					tools: KRONA_AI_TOOLS,
-				});
+			const {
+				message,
+				usage: roundUsage,
+				model,
+			} = await createOpenAiChatCompletion({
+				messages: openaiMessages,
+				tools: KRONA_AI_TOOLS,
+			});
 
 			pendingCostUsd += estimateOpenAiCostUsd({
 				model,
 				promptTokens: roundUsage.promptTokens,
 				completionTokens: roundUsage.completionTokens,
 			});
+			pendingPromptTokens += roundUsage.promptTokens ?? 0;
+			pendingCompletionTokens += roundUsage.completionTokens ?? 0;
 
 			const toolCalls = message.tool_calls ?? [];
 			if (!toolCalls.length) {
 				await finalizeUsage();
 				const raw = (message.content ?? '').trim() || 'Done.';
-				const reply =
-					actions.length || views.length
+				const reply = projectAssignment
+					? `Created “${projectAssignment.taskName}”.\nWould you like to assign it to a project?`
+					: actions.length || views.length
 						? toAssistantPostActionReply({
 								modelReply: raw,
 								actions,
@@ -310,6 +356,7 @@ export async function POST(request: Request) {
 					effects: effects.length ? effects : undefined,
 					preferences: latestPreferences || undefined,
 					usage: toAiUsageApiPayload(usage),
+					projectAssignment,
 				} satisfies AiChatResponseBody);
 			}
 
@@ -326,6 +373,7 @@ export async function POST(request: Request) {
 					email: user.email,
 					name: call.function.name,
 					argsJson: call.function.arguments,
+					today: localDate,
 				});
 				if (result.ok) actions.push(result.summary);
 				if (result.ok && result.view) mergeView(result.view);
@@ -334,6 +382,38 @@ export async function POST(request: Request) {
 				}
 				if (result.ok && result.effects?.length) {
 					effects.push(...result.effects);
+				}
+				if (
+					call.function.name === 'create_task' &&
+					result.ok &&
+					result.data &&
+					typeof result.data === 'object'
+				) {
+					const task = result.data as {
+						id?: unknown;
+						name?: unknown;
+						project_id?: unknown;
+					};
+					if (
+						typeof task.id === 'string' &&
+						typeof task.name === 'string' &&
+						!task.project_id
+					) {
+						const { data: projects } = await supabase
+							.from('projects')
+							.select('id, name')
+							.eq('user_id', user.id)
+							.order('updated_at', { ascending: false })
+							.limit(12);
+						projectAssignment = {
+							taskId: task.id,
+							taskName: task.name,
+							projects: (projects ?? []).map((project) => ({
+								id: project.id,
+								name: project.name,
+							})),
+						};
+					}
 				}
 				if (
 					call.function.name === 'remember_preference' &&
@@ -363,6 +443,7 @@ export async function POST(request: Request) {
 			effects: effects.length ? effects : undefined,
 			preferences: latestPreferences || undefined,
 			usage: toAiUsageApiPayload(usage),
+			projectAssignment,
 		} satisfies AiChatResponseBody);
 	} catch (err) {
 		await finalizeUsage().catch(() => undefined);

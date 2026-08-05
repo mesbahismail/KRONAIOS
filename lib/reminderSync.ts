@@ -230,6 +230,7 @@ export async function restoreUserReminder(
 		occurrence: string;
 		subscriptionValue?: number | null;
 		vacationEndDate?: string | null;
+		activateVacationMode?: boolean;
 		taskId?: string | null;
 		projectId?: string | null;
 	},
@@ -249,6 +250,7 @@ export async function restoreUserReminder(
 	}
 	if (input.type === 'Vacation') {
 		payload.vacation_end_date = input.vacationEndDate ?? null;
+		payload.activate_vacation_mode = input.activateVacationMode !== false;
 	}
 	let { data, error } = await supabase
 		.from('reminders')
@@ -259,15 +261,14 @@ export async function restoreUserReminder(
 		error &&
 		(error.code === '42703' ||
 			error.code === 'PGRST204' ||
-			/subscription_value|vacation_end_date|schema cache|does not exist/i.test(
+			/subscription_value|vacation_end_date|activate_vacation_mode|schema cache|does not exist/i.test(
 				error.message,
 			))
 	) {
-		const {
-			subscription_value: _subscriptionValue,
-			vacation_end_date: _vacationEndDate,
-			...basePayload
-		} = payload;
+		const basePayload = { ...payload };
+		delete basePayload.subscription_value;
+		delete basePayload.vacation_end_date;
+		delete basePayload.activate_vacation_mode;
 		({ data, error } = await supabase
 			.from('reminders')
 			.insert([basePayload])

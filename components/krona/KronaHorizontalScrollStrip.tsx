@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Box } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
+import { kronaShadowBleedSx } from '@/lib/kronaStyles';
 
 function useHorizontalScrollFades(
 	ref: React.RefObject<HTMLElement | null>,
@@ -88,7 +89,6 @@ const KronaHorizontalScrollStrip = React.forwardRef<
 			className={`krona-widget-scroll ${fadeClass}`.trim()}
 			sx={{
 				display: 'flex',
-				width: '100%',
 				minWidth: 0,
 				overflowX: 'auto',
 				overflowY: 'hidden',
@@ -97,6 +97,9 @@ const KronaHorizontalScrollStrip = React.forwardRef<
 				overscrollBehaviorX: 'contain',
 				scrollSnapType: 'x proximity',
 				...sx,
+				// Applied last: card shadows must clear the scroll box even if a
+				// caller sets its own padding.
+				...kronaShadowBleedSx,
 			}}
 			{...boxProps}
 		>

@@ -219,7 +219,7 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 				py: 0.25,
 				borderRadius: '999px',
 				background: 'var(--krona-dropdown-bg)',
-				border: '1px solid rgba(255, 255, 255, 0.14)',
+				border: '1px solid var(--krona-surface-border)',
 				backdropFilter: 'blur(18px) saturate(160%)',
 				WebkitBackdropFilter: 'blur(18px) saturate(160%)',
 				boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
@@ -250,7 +250,7 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 					fontWeight: 600,
 					letterSpacing: '0.01em',
 					opacity: busy ? 0.75 : 1,
-					'&:hover': { background: 'rgba(255,255,255,0.06)' },
+					'&:hover': { background: 'var(--krona-overlay-hover)' },
 				}}
 			>
 				{busy ? (
@@ -287,7 +287,7 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 					opacity: busy ? 0.4 : 1,
 					'&:hover': {
 						color: 'var(--krona-text)',
-						background: 'rgba(255,255,255,0.06)',
+						background: 'var(--krona-overlay-hover)',
 					},
 				}}
 			>

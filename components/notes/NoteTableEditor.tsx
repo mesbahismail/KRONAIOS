@@ -116,7 +116,7 @@ export default function NoteTableEditor({
 											verticalAlign: 'top',
 											bgcolor:
 												rowIndex === 0
-													? 'rgba(255, 255, 255, 0.05)'
+													? 'var(--krona-overlay-hover)'
 													: 'transparent',
 										}}
 									>

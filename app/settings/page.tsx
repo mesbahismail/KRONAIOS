@@ -477,12 +477,14 @@ export default function App() {
 
 	const handleSaveTimerSettings = () => {
 		setTimerStyle(timerModeDraft);
-		setDurations({
-			workMinutes: Math.max(1, Number(workMinutes) || 1),
-			breakMinutes: Math.max(1, Number(shortBreakMinutes) || 1),
-			longBreakMinutes: Math.max(1, Number(longBreakMinutes) || 1),
-		});
-		persistPomodoroPreferences({ autoAdvance });
+		if (timerModeDraft === 'pomodoro') {
+			setDurations({
+				workMinutes: Math.max(1, Number(workMinutes) || 1),
+				breakMinutes: Math.max(1, Number(shortBreakMinutes) || 1),
+				longBreakMinutes: Math.max(1, Number(longBreakMinutes) || 1),
+			});
+			persistPomodoroPreferences({ autoAdvance });
+		}
 		setTimerSaved(true);
 		window.setTimeout(() => setTimerSaved(false), 1500);
 	};
@@ -766,9 +768,9 @@ export default function App() {
 														key={row.label}
 														sx={{
 															p: 2,
-															bgcolor: 'rgba(255,255,255,0.04)',
+															bgcolor: 'var(--krona-widget-bg)',
 															borderRadius: '20px',
-															border: '1px solid rgba(255,255,255,0.1)',
+															border: '1px solid var(--krona-surface-border)',
 															display: 'flex',
 															justifyContent: 'space-between',
 															alignItems: 'center',
@@ -1051,15 +1053,15 @@ export default function App() {
 																	borderRadius: '16px',
 																	border: active
 																		? '1px solid var(--krona-accent, #638cff)'
-																		: '1px solid rgba(255,255,255,0.12)',
+																		: '1px solid var(--krona-surface-border)',
 																	bgcolor: active
 																		? 'rgba(99, 140, 255, 0.14)'
-																		: 'rgba(255,255,255,0.04)',
+																		: 'var(--krona-widget-bg)',
 																	color: 'var(--krona-text)',
 																	'&:hover': {
 																		bgcolor: active
 																			? 'rgba(99, 140, 255, 0.18)'
-																			: 'rgba(255,255,255,0.07)',
+																			: 'var(--krona-overlay-hover)',
 																	},
 																}}
 															>
@@ -1083,6 +1085,8 @@ export default function App() {
 													})}
 												</Box>
 
+												{timerModeDraft === 'pomodoro' ? (
+													<>
 												<SettingsField label="Work (minutes)">
 													<Input
 														type="number"
@@ -1099,13 +1103,7 @@ export default function App() {
 														}}
 													/>
 												</SettingsField>
-												<SettingsField
-													label={
-														timerModeDraft === 'workFree'
-															? 'Rest (minutes)'
-															: 'Short break (minutes)'
-													}
-												>
+												<SettingsField label="Short break (minutes)">
 													<Input
 														type="number"
 														placeholder={
@@ -1123,7 +1121,6 @@ export default function App() {
 														}}
 													/>
 												</SettingsField>
-												{timerModeDraft === 'pomodoro' ? (
 													<SettingsField label="Long break (minutes)">
 														<Input
 															type="number"
@@ -1142,13 +1139,15 @@ export default function App() {
 															}}
 														/>
 													</SettingsField>
+													</>
 												) : null}
+												{timerModeDraft === 'pomodoro' ? (
 												<Box
 													sx={{
 														p: 2,
-														bgcolor: 'rgba(255,255,255,0.04)',
+														bgcolor: 'var(--krona-widget-bg)',
 														borderRadius: '20px',
-														border: '1px solid rgba(255,255,255,0.1)',
+														border: '1px solid var(--krona-surface-border)',
 														display: 'flex',
 														justifyContent: 'space-between',
 														alignItems: 'center',
@@ -1180,6 +1179,7 @@ export default function App() {
 														onChange={handleAutoAdvanceChange}
 													/>
 												</Box>
+												) : null}
 												{timerModeDraft === 'workFree' ? (
 													<Typography
 														level="body-sm"
@@ -1188,9 +1188,9 @@ export default function App() {
 															maxWidth: { xs: '100%', md: 480 },
 														}}
 													>
-														Work free tracks today’s work and rest hours. Use the
-														On/Off switch on the Home timer widget to run or pause
-														it.
+														Work free counts up without time limits. Play and
+														pause tracking on the Home timer widget, and use skip
+														to move between Work and Rest.
 													</Typography>
 												) : null}
 												<Button

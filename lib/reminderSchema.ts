@@ -2,7 +2,7 @@ export const REMINDER_BASE_SELECT =
 	'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, tasks(project_id)';
 
 export const REMINDER_EXTENDED_SELECT =
-	'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, subscription_value, vacation_end_date, tasks(project_id)';
+	'id, name, type, date_created, due_date, occurrence, task_id, project_id, sort_order, subscription_value, vacation_end_date, activate_vacation_mode, tasks(project_id)';
 
 export type ReminderSelectRow = {
 	id: string;
@@ -16,11 +16,12 @@ export type ReminderSelectRow = {
 	sort_order?: number | null;
 	subscription_value?: number | string | null;
 	vacation_end_date?: string | null;
+	activate_vacation_mode?: boolean | null;
 	tasks?: { project_id: string | null } | { project_id: string | null }[] | null;
 };
 
 export const REMINDER_SCHEMA_MIGRATION_HINT =
-	'Run the latest reminders migration to enable Subscription value and Vacation date ranges.';
+	'Run the latest reminders migration to enable Subscription value and Vacation scheduling.';
 
 export function isMissingReminderColumnError(
 	error: { message?: string; code?: string } | Error | null | undefined,
@@ -31,7 +32,9 @@ export function isMissingReminderColumnError(
 	return (
 		code === '42703' ||
 		code === 'PGRST204' ||
-		/subscription_value|vacation_end_date|column .* does not exist/i.test(message)
+		/subscription_value|vacation_end_date|activate_vacation_mode|column .* does not exist/i.test(
+			message,
+		)
 	);
 }
 

@@ -96,14 +96,7 @@ export default function Top({
 				backAriaLabel ?? (onBack ? 'Go back' : 'Back to dashboard')
 			}
 			onClick={() => (onBack ? onBack() : router.push('/'))}
-			sx={{
-				borderRadius: '999px',
-				color: 'var(--krona-text)',
-				border: '1px solid rgba(255,255,255,0.22)',
-				background: 'rgba(255,255,255,0.06)',
-				flexShrink: 0,
-				'&:hover': { background: 'rgba(255,255,255,0.12)' },
-			}}
+			sx={kronaNavTimerControlSx}
 		>
 			<ChevronLeft size={20} />
 		</IconButton>
@@ -248,7 +241,7 @@ export default function Top({
 									textDecoration: 'none',
 									cursor: 'pointer',
 									'&:hover': {
-										background: 'rgba(255, 255, 255, 0.08)',
+										background: 'var(--krona-overlay-hover)',
 										color: 'var(--krona-text)',
 									},
 								}}

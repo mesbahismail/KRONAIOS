@@ -139,7 +139,7 @@ function TaskRow({
 							minWidth: 0,
 							width: '100%',
 							userSelect: 'text',
-							color: '#fff',
+							color: 'var(--krona-text)',
 							whiteSpace: 'normal',
 							wordBreak: 'break-word',
 							overflowWrap: 'anywhere',
@@ -161,10 +161,10 @@ function TaskRow({
 							alignItems: 'center',
 							gap: 0.5,
 							flexShrink: 0,
-							color: 'rgba(255,255,255,0.64)',
+							color: 'var(--krona-text-64)',
 						}}
 					>
-						<Clock size={14} color="rgba(255,255,255,0.64)" aria-hidden />
+						<Clock size={14} color="var(--krona-text-64)" aria-hidden />
 						<Typography
 							level="body-sm"
 							sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
@@ -231,15 +231,15 @@ function AddTaskToolbar({
 					...kronaSearchInputSx,
 					flex: 1,
 					minWidth: 0,
-					color: '#fff',
-					'& input': { color: '#fff' },
-					'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+					color: 'var(--krona-text)',
+					'& input': { color: 'var(--krona-text)' },
+					'& input::placeholder': { color: 'var(--krona-text-64)' },
 				}}
 			/>
 			<Input
 				placeholder={kronaPlaceholders.projects.hours}
 				type="number"
-				startDecorator={<Clock size={16} color="rgba(255,255,255,0.64)" aria-hidden />}
+				startDecorator={<Clock size={16} color="var(--krona-text-64)" aria-hidden />}
 				value={hours || ''}
 				onChange={(e) => setHours(Number(e.target.value) || 0)}
 				onKeyDown={(e) => {
@@ -256,9 +256,9 @@ function AddTaskToolbar({
 					...kronaSearchInputSx,
 					width: { xs: 120, sm: 160 },
 					flexShrink: 0,
-					color: '#fff',
-					'& input': { color: '#fff' },
-					'& input::placeholder': { color: 'rgba(255,255,255,0.64)' },
+					color: 'var(--krona-text)',
+					'& input': { color: 'var(--krona-text)' },
+					'& input::placeholder': { color: 'var(--krona-text-64)' },
 				}}
 			/>
 			<Tooltip title="Add task">

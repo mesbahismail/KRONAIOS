@@ -46,8 +46,29 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 						description: 'Optional deadline ISO date or YYYY-MM-DD',
 					},
 					time_assigned_minutes: { type: 'number' },
+					add_to_daily_challenges: {
+						type: 'boolean',
+						description:
+							'Set true when the user asks to add this new task to today’s Daily Challenges.',
+					},
 				},
 				required: ['name'],
+			},
+		},
+	},
+	{
+		type: 'function',
+		function: {
+			name: 'assign_task_to_project',
+			description:
+				'Assign an existing task to an existing project. Use verified task and project ids supplied by the app or prior tool results.',
+			parameters: {
+				type: 'object',
+				properties: {
+					task_id: { type: 'string' },
+					project_id: { type: 'string' },
+				},
+				required: ['task_id', 'project_id'],
 			},
 		},
 	},
@@ -298,6 +319,12 @@ export function buildKronaAiSystemPrompt(input: {
 		'- Never invent note_id values. Only reuse an id from a tool result in this conversation.',
 		'- If several notes could match, call list_workspace with notes (or ask which title) before appending.',
 		'- After a successful note tool: confirm briefly with the title only (e.g. Updated “Journal”. What should I do next?).',
+		'Task rules (strict):',
+		'- When the user asks to create/add a task, call create_task immediately. Never merely propose a task card or claim it is ready.',
+		'- If they ask to add the new task to Daily Challenges, set add_to_daily_challenges=true. Only confirm that it was added when the tool result says so.',
+		'- When create_task succeeds without a project, the app will show the user their available projects. Ask exactly one useful follow-up: “Would you like to assign it to a project?”',
+		'- When verified task_id and project_id values are supplied after that choice, call assign_task_to_project. Never invent either id.',
+		'- After assignment succeeds, confirm the task and project names.',
 		'Conversation rules:',
 		'- Pure chat (feelings, jokes, “are you mad”, small talk, opinions, clarifying questions): stay in conversation mode. Match their energy; don’t force productivity.',
 		'- Ask the user more questions when intent is broad (e.g. “what should I focus on today?”).',

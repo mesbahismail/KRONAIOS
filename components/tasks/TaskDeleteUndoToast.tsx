@@ -57,7 +57,7 @@ export default function TaskDeleteUndoToast({
 					py: 1.5,
 					background: 'var(--krona-dropdown-bg)',
 					borderRadius: '16px',
-					border: '1px solid rgba(255, 255, 255, 0.16)',
+					border: '1px solid var(--krona-surface-border)',
 					boxShadow: '0 12px 40px rgba(0, 0, 0, 0.18)',
 					color: 'var(--krona-text)',
 				}}

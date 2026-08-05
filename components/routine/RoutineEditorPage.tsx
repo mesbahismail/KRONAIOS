@@ -72,14 +72,14 @@ const routineActivityInputSx = {
 	'--Input-focusedThickness': '1px',
 	'&::before, &::after': { display: 'none' },
 	'& input': {
-		color: '#fff',
+		color: 'var(--krona-text)',
 		fontWeight: 600,
 		p: 0,
 		m: 0,
 		textAlign: 'left',
 	},
 	'& input::placeholder': {
-		color: 'rgba(255,255,255,0.45)',
+		color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
 		opacity: 1,
 	},
 	'& input:not(:placeholder-shown)::placeholder': {
@@ -140,7 +140,7 @@ function RoutineActivityNameInput({
 				<Typography
 					level="body-xs"
 					sx={{
-						color: 'rgba(255,255,255,0.45)',
+						color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
 						mt: 0.25,
 						lineHeight: 1.3,
 						textAlign: 'left',
@@ -156,7 +156,7 @@ function RoutineActivityNameInput({
 const routineTimeInputSx = {
 	width: 92,
 	'& input': {
-		color: '#fff',
+		color: 'var(--krona-text)',
 		fontWeight: 600,
 		p: 0,
 		pl: 0.25,
@@ -569,7 +569,7 @@ export default function RoutineEditorPage() {
 					flexDirection: 'column',
 					position: 'relative',
 					overflow: 'hidden',
-					color: '#fff',
+					color: 'var(--krona-text)',
 				}}
 			>
 				<Background />
@@ -588,7 +588,7 @@ export default function RoutineEditorPage() {
 				flexDirection: 'column',
 				position: 'relative',
 				overflow: 'hidden',
-				color: '#fff',
+				color: 'var(--krona-text)',
 			}}
 		>
 			<Background />
@@ -602,7 +602,7 @@ export default function RoutineEditorPage() {
 						px: { xs: 2, md: 3 },
 						py: 1.5,
 						pt: 'max(12px, env(safe-area-inset-top, 0px))',
-						borderBottom: '1px solid rgba(255,255,255,0.12)',
+						borderBottom: '1px solid var(--krona-surface-border)',
 						flexShrink: 0,
 					}}
 				>
@@ -614,9 +614,10 @@ export default function RoutineEditorPage() {
 						sx={{
 							borderRadius: '999px',
 							color: 'var(--krona-text)',
-							border: '1px solid rgba(255,255,255,0.22)',
-							background: 'rgba(255,255,255,0.06)',
-							'&:hover': { background: 'rgba(255,255,255,0.12)' },
+							border:
+								'1px solid color-mix(in srgb, var(--krona-text) 22%, transparent)',
+							background: 'var(--krona-overlay-hover)',
+							'&:hover': { background: 'var(--krona-overlay-active)' },
 						}}
 					>
 						<ChevronLeft size={20} />
@@ -665,8 +666,12 @@ export default function RoutineEditorPage() {
 									flex: 1,
 									'--Input-focusedThickness': '1px',
 									borderRadius: '12px',
-									color: '#fff',
-									'& input': { color: '#fff', fontWeight: 600, fontSize: '1.25rem' },
+									color: 'var(--krona-text)',
+									'& input': {
+										color: 'var(--krona-text)',
+										fontWeight: 600,
+										fontSize: '1.25rem',
+									},
 								}}
 							/>
 						) : (
@@ -685,8 +690,10 @@ export default function RoutineEditorPage() {
 									cursor: 'text',
 									textAlign: 'left',
 									borderRadius: '8px',
-									color: '#fff',
-									'&:hover': { color: 'rgba(255,255,255,0.82)' },
+									color: 'var(--krona-text)',
+									'&:hover': {
+										color: 'color-mix(in srgb, var(--krona-text) 82%, transparent)',
+									},
 									'&:focus-visible': {
 										outline: '2px solid rgba(73, 93, 253, 0.55)',
 										outlineOffset: 2,
@@ -709,7 +716,7 @@ export default function RoutineEditorPage() {
 						)}
 					</Box>
 
-					<Typography level="body-sm" sx={{ color: 'rgba(255,255,255,0.55)', mb: 1.5 }}>
+					<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', mb: 1.5 }}>
 						Select a day to view and edit its schedule.
 					</Typography>
 
@@ -729,9 +736,10 @@ export default function RoutineEditorPage() {
 										...(on
 											? { ...kronaPrimaryButtonSx, border: 'none' }
 											: {
-													borderColor: 'rgba(255,255,255,0.28)',
-													color: '#fff',
-													bgcolor: 'rgba(255,255,255,0.06)',
+													borderColor:
+														'color-mix(in srgb, var(--krona-text) 28%, transparent)',
+													color: 'var(--krona-text)',
+													bgcolor: 'var(--krona-overlay-hover)',
 												}),
 									}}
 								>
@@ -791,8 +799,8 @@ export default function RoutineEditorPage() {
 									borderRadius: '16px',
 									border: isDragOver
 										? '1px solid rgba(73, 93, 253, 0.65)'
-										: '1px solid rgba(255,255,255,0.14)',
-									bgcolor: 'rgba(255,255,255,0.06)',
+										: '1px solid var(--krona-surface-border)',
+									bgcolor: 'var(--krona-overlay-hover)',
 									opacity: isDragging ? 0.55 : 1,
 									boxShadow: isDragOver
 										? '0 0 0 1px rgba(73, 93, 253, 0.35)'
@@ -821,7 +829,7 @@ export default function RoutineEditorPage() {
 										alignItems: 'center',
 										gap: 0.5,
 										flexShrink: 0,
-										color: 'rgba(255,255,255,0.75)',
+										color: 'color-mix(in srgb, var(--krona-text) 75%, transparent)',
 									}}
 								>
 									<Box
@@ -843,7 +851,12 @@ export default function RoutineEditorPage() {
 											sx={routineTimeInputSx}
 										/>
 									</Box>
-									<Typography sx={{ color: 'rgba(255,255,255,0.45)', mx: 0.25 }}>
+									<Typography
+										sx={{
+											color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
+											mx: 0.25,
+										}}
+									>
 										•
 									</Typography>
 									<Input
@@ -897,12 +910,12 @@ export default function RoutineEditorPage() {
 											setDragOverIndex(null);
 										}}
 										sx={{
-											color: 'rgba(255,255,255,0.45)',
+											color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
 											borderRadius: '8px',
 											cursor: 'grab',
 											'&:hover': {
-												bgcolor: 'rgba(255,255,255,0.08)',
-												color: 'rgba(255,255,255,0.85)',
+												bgcolor: 'var(--krona-overlay-hover)',
+												color: 'color-mix(in srgb, var(--krona-text) 85%, transparent)',
 											},
 											'&:active': { cursor: 'grabbing' },
 										}}
@@ -941,9 +954,9 @@ export default function RoutineEditorPage() {
 								borderRadius: '14px',
 								height: 48,
 								fontWeight: 700,
-								border: '1px solid rgba(255,255,255,0.2)',
-								bgcolor: 'rgba(255,255,255,0.06)',
-								color: '#fff',
+								border: '1px solid var(--krona-surface-border)',
+								bgcolor: 'var(--krona-overlay-hover)',
+								color: 'var(--krona-text)',
 							}}
 						>
 							Add new block

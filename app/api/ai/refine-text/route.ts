@@ -115,7 +115,10 @@ export async function POST(request: Request) {
 		});
 		let nextUsage = usage;
 		if (costUsd > 0) {
-			nextUsage = await recordAiSpendForUser(user.id, costUsd);
+			nextUsage = await recordAiSpendForUser(user.id, costUsd, {
+				promptTokens: roundUsage.promptTokens,
+				completionTokens: roundUsage.completionTokens,
+			});
 		}
 
 		const refined = (message.content ?? '').trim();

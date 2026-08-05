@@ -42,6 +42,28 @@ export function estimateOpenAiCostUsd(input: {
 }
 
 /**
+ * Assumed prompt/completion split when converting a dollar budget into a token
+ * allowance. Krona turns carry large tool/context prompts and short replies.
+ */
+const BUDGET_PROMPT_SHARE = 0.8;
+
+/** How many tokens a dollar budget buys at the blended prompt/completion rate. */
+export function estimateTokensForBudgetUsd(
+	usd: number,
+	model: string = DEFAULT_OPENAI_MODEL,
+): number {
+	const pricing = resolveModelPricing(model);
+	const perMillion =
+		BUDGET_PROMPT_SHARE * pricing.inputPerMillion +
+		(1 - BUDGET_PROMPT_SHARE) * pricing.outputPerMillion;
+	if (perMillion <= 0) return 0;
+	return Math.max(
+		0,
+		Math.round((Math.max(0, usd || 0) / perMillion) * 1_000_000),
+	);
+}
+
+/**
  * Rough USD estimate for OpenAI speech (`gpt-4o-mini-tts` / tts-class).
  * Billed roughly like ~$15 per 1M characters for budgeting against the cap.
  */
@@ -65,12 +87,24 @@ export type AiUsageMeter = {
 	remainingUsd: number;
 	percentUsed: number;
 	limitReached: boolean;
+	promptTokens: number;
+	completionTokens: number;
+	totalTokens: number;
+	/** Tokens the monthly cap buys at the blended model rate. */
+	capTokens: number;
+	/** Tokens the remaining budget still buys. */
+	remainingTokens: number;
 };
 
 /** Build a normalized usage snapshot from a raw spend total. */
 export function buildAiUsageSnapshot(
 	spentUsd: number,
-	options: { capUsd?: number; monthKey?: string } = {},
+	options: {
+		capUsd?: number;
+		monthKey?: string;
+		promptTokens?: number;
+		completionTokens?: number;
+	} = {},
 ): AiUsageMeter {
 	const capUsd = options.capUsd ?? AI_MONTHLY_SPEND_CAP_USD;
 	const monthKey = options.monthKey ?? aiUsageMonthKey();
@@ -78,6 +112,11 @@ export function buildAiUsageSnapshot(
 	const remainingUsd = Math.max(0, Math.round((capUsd - safeSpent) * 1e6) / 1e6);
 	const percentUsed =
 		capUsd > 0 ? Math.min(100, Math.round((safeSpent / capUsd) * 1000) / 10) : 0;
+	const promptTokens = Math.max(0, Math.round(options.promptTokens ?? 0));
+	const completionTokens = Math.max(
+		0,
+		Math.round(options.completionTokens ?? 0),
+	);
 
 	return {
 		monthKey,
@@ -86,5 +125,10 @@ export function buildAiUsageSnapshot(
 		remainingUsd,
 		percentUsed,
 		limitReached: safeSpent >= capUsd,
+		promptTokens,
+		completionTokens,
+		totalTokens: promptTokens + completionTokens,
+		capTokens: estimateTokensForBudgetUsd(capUsd),
+		remainingTokens: estimateTokensForBudgetUsd(remainingUsd),
 	};
 }

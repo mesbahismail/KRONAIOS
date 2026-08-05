@@ -307,9 +307,9 @@ export default function AiSettingsPanel({
 				<Box
 					sx={{
 						p: 2,
-						bgcolor: 'rgba(255,255,255,0.04)',
+						bgcolor: 'var(--krona-widget-bg)',
 						borderRadius: '20px',
-						border: '1px solid rgba(255,255,255,0.1)',
+						border: '1px solid var(--krona-surface-border)',
 						display: 'flex',
 						justifyContent: 'space-between',
 						alignItems: 'center',
@@ -343,9 +343,9 @@ export default function AiSettingsPanel({
 					<Box
 						sx={{
 							p: 2,
-							bgcolor: 'rgba(255,255,255,0.04)',
+							bgcolor: 'var(--krona-widget-bg)',
 							borderRadius: '20px',
-							border: '1px solid rgba(255,255,255,0.1)',
+							border: '1px solid var(--krona-surface-border)',
 							display: 'flex',
 							justifyContent: 'space-between',
 							alignItems: 'center',
@@ -384,9 +384,9 @@ export default function AiSettingsPanel({
 					<Box
 						sx={{
 							p: 2,
-							bgcolor: 'rgba(255,255,255,0.04)',
+							bgcolor: 'var(--krona-widget-bg)',
 							borderRadius: '20px',
-							border: '1px solid rgba(255,255,255,0.1)',
+							border: '1px solid var(--krona-surface-border)',
 							width: '100%',
 							maxWidth: { xs: '100%', md: 480 },
 						}}
@@ -403,9 +403,9 @@ export default function AiSettingsPanel({
 					<Box
 						sx={{
 							p: 2,
-							bgcolor: 'rgba(255,255,255,0.04)',
+							bgcolor: 'var(--krona-widget-bg)',
 							borderRadius: '20px',
-							border: '1px solid rgba(255,255,255,0.1)',
+							border: '1px solid var(--krona-surface-border)',
 							display: 'flex',
 							alignItems: 'flex-start',
 							gap: 1.5,
@@ -422,7 +422,7 @@ export default function AiSettingsPanel({
 								width: 36,
 								height: 36,
 								borderRadius: '12px',
-								bgcolor: 'rgba(255,255,255,0.08)',
+								bgcolor: 'var(--krona-overlay-hover)',
 								color: 'var(--krona-text)',
 							}}
 						>

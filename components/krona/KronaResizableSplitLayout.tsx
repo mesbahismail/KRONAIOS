@@ -165,13 +165,13 @@ export function KronaResizableSplitLayout({
 						width: '1px',
 						transform: 'translateX(-50%)',
 						backgroundColor: dragging
-							? 'rgba(255,255,255,0.48)'
-							: 'rgba(255,255,255,0.24)',
+							? 'var(--krona-widget-border-hover)'
+							: 'var(--krona-surface-border)',
 						transition: dragging ? 'none' : 'background-color 0.2s ease',
 						pointerEvents: 'none',
 					},
 					'&:hover::before': {
-						backgroundColor: 'rgba(255,255,255,0.48)',
+						backgroundColor: 'var(--krona-widget-border-hover)',
 					},
 					'&::after': {
 						content: '""',
@@ -191,8 +191,8 @@ export function KronaResizableSplitLayout({
 						top: '50%',
 						left: '50%',
 						transform: 'translate(-50%, -50%)',
-						background: 'rgba(255,255,255,0.16)',
-						border: '1px solid rgba(255,255,255,0.24)',
+						background: 'var(--krona-secondary-bg)',
+						border: '1px solid var(--krona-surface-border)',
 						borderRadius: '999px',
 						padding: '4px 6px',
 						display: 'flex',
@@ -201,7 +201,7 @@ export function KronaResizableSplitLayout({
 						opacity: dragging ? 1 : 0,
 						transition: 'opacity 0.2s ease',
 						pointerEvents: 'none',
-						color: '#fff',
+						color: 'var(--krona-text)',
 					}}
 				>
 					<MoveHorizontal size={14} />

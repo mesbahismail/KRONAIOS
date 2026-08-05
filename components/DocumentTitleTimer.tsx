@@ -5,9 +5,12 @@ import { usePathname } from 'next/navigation';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { KRONA_APP_NAV_ITEMS } from '@/lib/kronaAppNav';
 
-function modeShortLabel(mode: 'work' | 'break' | 'longBreak') {
+function modeShortLabel(
+	mode: 'work' | 'break' | 'longBreak',
+	workFree = false,
+) {
 	if (mode === 'work') return 'Work';
-	if (mode === 'break') return 'Short rest';
+	if (mode === 'break') return workFree ? 'Rest' : 'Short rest';
 	return 'Long rest';
 }
 
@@ -70,7 +73,8 @@ function kronaDocumentTitle(pathname: string): string {
 /** Sets the browser tab title from the current page; shows the timer while running. */
 export default function DocumentTitleTimer() {
 	const pathname = usePathname() || '/';
-	const { remaining, running, format, mode } = usePomodoroTimer();
+	const { displayRemaining, running, format, mode, timerStyle } =
+		usePomodoroTimer();
 
 	React.useEffect(() => {
 		if (shouldPreserveMetadataTitle(pathname)) {
@@ -79,14 +83,17 @@ export default function DocumentTitleTimer() {
 
 		const pageTitle = kronaDocumentTitle(pathname);
 		if (running) {
-			document.title = `${format(remaining)} · ${modeShortLabel(mode)} | ${pageTitle}`;
+			document.title = `${format(displayRemaining)} · ${modeShortLabel(
+				mode,
+				timerStyle === 'workFree',
+			)} | ${pageTitle}`;
 		} else {
 			document.title = pageTitle;
 		}
 		return () => {
 			document.title = pageTitle;
 		};
-	}, [pathname, remaining, running, format, mode]);
+	}, [pathname, displayRemaining, running, format, mode, timerStyle]);
 
 	return null;
 }

@@ -25,6 +25,14 @@ export type AiChatMessage = {
 	views?: AiChatViewLink[];
 	/** Client-side side effects (theme change, navigation) tied to this reply. */
 	effects?: AiClientEffect[];
+	/** Project choices shown after creating an unassigned task. */
+	projectAssignment?: AiProjectAssignmentPrompt;
+};
+
+export type AiProjectAssignmentPrompt = {
+	taskId: string;
+	taskName: string;
+	projects: Array<{ id: string; name: string }>;
 };
 
 export type AiChatApiMessage = {
@@ -35,12 +43,20 @@ export type AiChatApiMessage = {
 export type AiChatRequestBody = {
 	messages: AiChatApiMessage[];
 	preferences?: string;
-	/** Pinned project folders / local PC folders for this turn (reference context). */
+	/** Pinned folders and media for this turn (reference context). */
 	context?: {
+		/** Browser-local date, used for date-bound actions such as challenges. */
+		localDate?: string;
 		projectIds?: string[];
 		localFolders?: Array<{
 			name: string;
 			files: Array<{ path: string; content: string }>;
+		}>;
+		media?: Array<{
+			name: string;
+			kind: 'image';
+			/** Compressed image data URL. */
+			images: string[];
 		}>;
 	};
 };
@@ -54,6 +70,8 @@ export type AiChatResponseBody = {
 	preferences?: string;
 	/** Krona AI spend meter for the current month, when available. */
 	usage?: AiUsageMeter;
+	/** Lets the user assign a newly created task without typing project names. */
+	projectAssignment?: AiProjectAssignmentPrompt;
 	error?: string;
 	code?: string;
 };

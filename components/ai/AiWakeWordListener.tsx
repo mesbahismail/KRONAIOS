@@ -304,8 +304,8 @@ export default function AiWakeWordListener() {
 				gap: 8,
 				padding: '8px 12px',
 				borderRadius: 999,
-				background: 'rgba(255,255,255,0.08)',
-				border: '1px solid rgba(255,255,255,0.16)',
+				background: 'var(--krona-dropdown-bg)',
+				border: '1px solid var(--krona-surface-border)',
 				backdropFilter: 'blur(16px)',
 				color: 'var(--krona-text, #fff)',
 				fontFamily: 'Poppins, sans-serif',
@@ -319,7 +319,7 @@ export default function AiWakeWordListener() {
 					width: 8,
 					height: 8,
 					borderRadius: 999,
-					background: listeningActive ? '#4ade80' : 'rgba(255,255,255,0.35)',
+					background: listeningActive ? '#4ade80' : 'var(--krona-text-36)',
 					boxShadow: listeningActive ? '0 0 8px rgba(74,222,128,0.7)' : 'none',
 				}}
 			/>
