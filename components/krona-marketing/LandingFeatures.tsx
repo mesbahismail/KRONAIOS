@@ -21,8 +21,8 @@ const FEATURES = [
 		body: 'Design a workday that matches how you actually operate—not an ideal you cannot maintain.\nPlan routines, protect focus blocks, and build habits that keep you consistent week after week.',
 	},
 	{
-		title: 'Notes',
-		body: 'Capture ideas, meeting notes, and project context without breaking your flow.\nWrite, organize, and find what you need quickly—right alongside the tasks and projects they support.',
+		title: 'Krona AI',
+		body: 'Generate content, automate tasks, and get answers without leaving your workspace.\nAsk Krona AI to help you plan, write, organize, and move work forward—so you spend less time juggling tools and more time creating.',
 	},
 	{
 		title: 'Daily Challenges',
@@ -67,7 +67,7 @@ export default function LandingFeatures() {
 										{f.title}
 									</h3>
 									<div className="krona-landing-feature-body min-w-0">
-										<p className="mt-[12px] whitespace-pre-line krona-landing-body">
+										<p className="whitespace-pre-line krona-landing-body">
 											{f.body}
 										</p>
 										<Link

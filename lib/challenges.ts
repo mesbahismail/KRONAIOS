@@ -6,6 +6,7 @@ import type { ChallengeGift } from '@/lib/challengeGifts';
 import { getChallengeGift, PENDING_CHALLENGE_GIFT_KEY } from '@/lib/challengeGifts';
 import {
 	fetchMergedSessionsInRange,
+	readInProgressRestSeconds,
 	readInProgressWorkSeconds,
 	sessionCompletionDateKey,
 } from '@/lib/sessionSync';
@@ -21,11 +22,19 @@ export const DAILY_CHALLENGE_DESCRIPTION =
 
 export const MAX_DAILY_CHALLENGES = 3;
 export const MAX_FOCUS_CHALLENGES_PER_DAY = 1;
+export const MAX_REST_CHALLENGES_PER_DAY = 1;
+export const MAX_TASKS_CHALLENGES_PER_DAY = 1;
 
 export const FOCUS_CHALLENGE_LIMIT_ERROR =
 	'You can only have one work time goal per day.';
 
-export type ChallengeType = 'tasks' | 'focus_minutes';
+export const REST_CHALLENGE_LIMIT_ERROR =
+	'You can only have one rest time goal per day.';
+
+export const TASKS_CHALLENGE_LIMIT_ERROR =
+	'You can only have one tasks goal per day.';
+
+export type ChallengeType = 'tasks' | 'focus_minutes' | 'rest_minutes';
 export type ChallengeStatus = 'active' | 'completed' | 'archived';
 
 export type DailyChallenge = {
@@ -109,6 +118,13 @@ export function challengeGoalTitle(challenge: DailyChallenge): string {
 		if (n === 1) return 'Finish this task';
 		return `Finish ${n} tasks`;
 	}
+	if (challenge.challenge_type === 'rest_minutes') {
+		if (challenge.target_value % 60 === 0 && challenge.target_value >= 60) {
+			const hours = challenge.target_value / 60;
+			return `Rest ${hours} hour${hours === 1 ? '' : 's'}`;
+		}
+		return `Rest ${challenge.target_value} minutes`;
+	}
 	if (challenge.target_value % 60 === 0 && challenge.target_value >= 60) {
 		const hours = challenge.target_value / 60;
 		return `Work ${hours} hour${hours === 1 ? '' : 's'}`;
@@ -139,11 +155,26 @@ export function getTodayChallenges(
 		.filter((c) => c.challenge_date === dateKey)
 		.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
+	// One slot per goal type: work, rest, tasks (max 3 total).
 	let focusIncluded = false;
+	let restIncluded = false;
+	let tasksIncluded = false;
 	return sorted.filter((challenge) => {
-		if (challenge.challenge_type !== 'focus_minutes') return true;
-		if (focusIncluded) return false;
-		focusIncluded = true;
+		if (challenge.challenge_type === 'focus_minutes') {
+			if (focusIncluded) return false;
+			focusIncluded = true;
+			return true;
+		}
+		if (challenge.challenge_type === 'rest_minutes') {
+			if (restIncluded) return false;
+			restIncluded = true;
+			return true;
+		}
+		if (challenge.challenge_type === 'tasks') {
+			if (tasksIncluded) return false;
+			tasksIncluded = true;
+			return true;
+		}
 		return true;
 	});
 }
@@ -152,11 +183,37 @@ export function isFocusTimeChallenge(challenge: DailyChallenge): boolean {
 	return challenge.challenge_type === 'focus_minutes';
 }
 
+export function isRestTimeChallenge(challenge: DailyChallenge): boolean {
+	return challenge.challenge_type === 'rest_minutes';
+}
+
+export function isTasksChallenge(challenge: DailyChallenge): boolean {
+	return challenge.challenge_type === 'tasks';
+}
+
+export function isTimeChallenge(challenge: DailyChallenge): boolean {
+	return isFocusTimeChallenge(challenge) || isRestTimeChallenge(challenge);
+}
+
 export function getTodayFocusChallenges(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): DailyChallenge[] {
 	return getTodayChallenges(challenges, dateKey).filter(isFocusTimeChallenge);
+}
+
+export function getTodayRestChallenges(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): DailyChallenge[] {
+	return getTodayChallenges(challenges, dateKey).filter(isRestTimeChallenge);
+}
+
+export function getTodayTasksChallenges(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+): DailyChallenge[] {
+	return getTodayChallenges(challenges, dateKey).filter(isTasksChallenge);
 }
 
 export function hasFocusChallengeToday(
@@ -169,8 +226,50 @@ export function hasFocusChallengeToday(
 	);
 }
 
+export function hasRestChallengeToday(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+	excludeId?: string,
+): boolean {
+	return getTodayRestChallenges(challenges, dateKey).some(
+		(challenge) => challenge.status !== 'archived' && challenge.id !== excludeId,
+	);
+}
+
+export function hasTasksChallengeToday(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+	excludeId?: string,
+): boolean {
+	return getTodayTasksChallenges(challenges, dateKey).some(
+		(challenge) => challenge.status !== 'archived' && challenge.id !== excludeId,
+	);
+}
+
+/** Goal types still free for today (one work + one rest + one tasks). */
+export function getAvailableChallengeTypes(
+	challenges: DailyChallenge[],
+	dateKey: string = todayDateKey(),
+	excludeId?: string,
+): ChallengeType[] {
+	const available: ChallengeType[] = [];
+	if (!hasFocusChallengeToday(challenges, dateKey, excludeId)) {
+		available.push('focus_minutes');
+	}
+	if (!hasRestChallengeToday(challenges, dateKey, excludeId)) {
+		available.push('rest_minutes');
+	}
+	if (!hasTasksChallengeToday(challenges, dateKey, excludeId)) {
+		available.push('tasks');
+	}
+	return available;
+}
+
 export function challengeTypeLabel(type: ChallengeType, repeatDaily = false): string {
 	if (type === 'tasks') return 'Complete tasks';
+	if (type === 'rest_minutes') {
+		return repeatDaily ? 'Daily rest time' : 'Rest time';
+	}
 	return repeatDaily ? 'Daily focus time' : 'Focus time';
 }
 
@@ -185,7 +284,10 @@ export function canAddChallengeToday(
 	challenges: DailyChallenge[],
 	dateKey: string = todayDateKey(),
 ): boolean {
-	return getTodayChallenges(challenges, dateKey).length < MAX_DAILY_CHALLENGES;
+	if (getTodayChallenges(challenges, dateKey).length >= MAX_DAILY_CHALLENGES) {
+		return false;
+	}
+	return getAvailableChallengeTypes(challenges, dateKey).length > 0;
 }
 
 /** @deprecated Use canAddChallengeToday */
@@ -252,7 +354,8 @@ async function computeFocusProgress(userId: string, dateKey: string): Promise<nu
 		awaitBackfill: false,
 		endIso,
 		includeLocal: true,
-		prefetchHours: 0,
+		// Prefetch so segments that started yesterday but finished today still count.
+		prefetchHours: 24,
 		skipBackfill: true,
 	});
 
@@ -264,6 +367,28 @@ async function computeFocusProgress(userId: string, dateKey: string): Promise<nu
 	}
 
 	totalSeconds += readInProgressWorkSeconds();
+	return Math.floor(totalSeconds / 60);
+}
+
+async function computeRestProgress(userId: string, dateKey: string): Promise<number> {
+	const startIso = dayjs(dateKey).startOf('day').toISOString();
+	const endIso = dayjs(dateKey).endOf('day').toISOString();
+	const rows = await fetchMergedSessionsInRange(userId, startIso, {
+		awaitBackfill: false,
+		endIso,
+		includeLocal: true,
+		prefetchHours: 24,
+		skipBackfill: true,
+	});
+
+	let totalSeconds = 0;
+	for (const row of rows) {
+		if (row.session_kind !== 'rest') continue;
+		if (sessionCompletionDateKey(row) !== dateKey) continue;
+		totalSeconds += Number(row.duration_seconds ?? 0);
+	}
+
+	totalSeconds += readInProgressRestSeconds();
 	return Math.floor(totalSeconds / 60);
 }
 
@@ -376,6 +501,60 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 	});
 }
 
+export async function ensureRepeatDailyRestChallenge(options?: {
+	userId?: string;
+}): Promise<void> {
+	let userId = options?.userId;
+	if (!userId) {
+		const { data: userRes } = await supabase.auth.getUser();
+		if (!userRes.user) return;
+		userId = userRes.user.id;
+	}
+
+	const dateKey = todayDateKey();
+	const { data: existingRestToday } = await supabase
+		.from('daily_challenges')
+		.select('id')
+		.eq('user_id', userId)
+		.eq('challenge_date', dateKey)
+		.eq('challenge_type', 'rest_minutes')
+		.neq('status', 'archived')
+		.limit(1);
+
+	if ((existingRestToday?.length ?? 0) > 0) return;
+
+	const { data: existingToday } = await supabase
+		.from('daily_challenges')
+		.select('id')
+		.eq('user_id', userId)
+		.eq('challenge_date', dateKey);
+
+	if ((existingToday?.length ?? 0) >= MAX_DAILY_CHALLENGES) return;
+
+	const { data: template, error: templateError } = await supabase
+		.from('daily_challenges')
+		.select('*')
+		.eq('user_id', userId)
+		.eq('repeat_daily', true)
+		.eq('challenge_type', 'rest_minutes')
+		.order('challenge_date', { ascending: false })
+		.limit(1)
+		.maybeSingle();
+
+	if (templateError?.message?.includes('repeat_daily')) return;
+
+	if (!template || template.challenge_date === dateKey) return;
+
+	void createDailyChallenge({
+		challenge_type: 'rest_minutes',
+		target_value: Number(template.target_value),
+		gift_key: String(template.gift_key),
+		task_ids: [],
+		challenge_date: dateKey,
+		repeat_daily: true,
+	});
+}
+
 export type ChallengeSaveResult =
 	| { ok: true; challenge: DailyChallenge }
 	| { ok: false; error: string };
@@ -387,6 +566,9 @@ function challengeSaveErrorMessage(error: { message?: string } | null): string {
 	}
 	if (message.includes('repeat_daily')) {
 		return 'Database is missing the repeat_daily column. Run the latest Supabase migration, then try again.';
+	}
+	if (message.includes('challenge_type')) {
+		return 'Database needs an update for rest goals. Run the latest Supabase migration, then try again.';
 	}
 	if (message.includes('daily_challenges')) {
 		return 'Daily challenges table is not set up. Run the latest Supabase migration, then try again.';
@@ -445,6 +627,46 @@ export async function createDailyChallenge(
 			}
 		}
 
+		if (input.challenge_type === 'rest_minutes') {
+			const { data: existingRest, error: restError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', user.id)
+				.eq('challenge_date', challengeDate)
+				.eq('challenge_type', 'rest_minutes')
+				.neq('status', 'archived')
+				.limit(1);
+
+			if (restError) {
+				console.warn('[challenges] rest lookup failed', restError.message);
+				return { ok: false, error: challengeSaveErrorMessage(restError) };
+			}
+
+			if ((existingRest?.length ?? 0) > 0) {
+				return { ok: false, error: REST_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
+		if (input.challenge_type === 'tasks') {
+			const { data: existingTasks, error: tasksError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', user.id)
+				.eq('challenge_date', challengeDate)
+				.eq('challenge_type', 'tasks')
+				.neq('status', 'archived')
+				.limit(1);
+
+			if (tasksError) {
+				console.warn('[challenges] tasks lookup failed', tasksError.message);
+				return { ok: false, error: challengeSaveErrorMessage(tasksError) };
+			}
+
+			if ((existingTasks?.length ?? 0) > 0) {
+				return { ok: false, error: TASKS_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
 		const inheritedGift = existing?.[0]?.gift_key;
 		const giftKey =
 			input.gift_key ||
@@ -466,7 +688,10 @@ export async function createDailyChallenge(
 			status: 'active' as const,
 			progress_value: 0,
 			repeat_daily:
-				input.challenge_type === 'focus_minutes' ? Boolean(input.repeat_daily) : false,
+				input.challenge_type === 'focus_minutes' ||
+				input.challenge_type === 'rest_minutes'
+					? Boolean(input.repeat_daily)
+					: false,
 		};
 
 		let { data, error } = await supabase
@@ -542,6 +767,46 @@ export async function updateDailyChallenge(
 			}
 		}
 
+		if (nextType === 'rest_minutes') {
+			const { data: existingRest, error: restError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', current.user_id)
+				.eq('challenge_date', nextDate)
+				.eq('challenge_type', 'rest_minutes')
+				.neq('status', 'archived')
+				.neq('id', id)
+				.limit(1);
+
+			if (restError) {
+				return { ok: false, error: challengeSaveErrorMessage(restError) };
+			}
+
+			if ((existingRest?.length ?? 0) > 0) {
+				return { ok: false, error: REST_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
+		if (nextType === 'tasks') {
+			const { data: existingTasks, error: tasksError } = await supabase
+				.from('daily_challenges')
+				.select('id')
+				.eq('user_id', current.user_id)
+				.eq('challenge_date', nextDate)
+				.eq('challenge_type', 'tasks')
+				.neq('status', 'archived')
+				.neq('id', id)
+				.limit(1);
+
+			if (tasksError) {
+				return { ok: false, error: challengeSaveErrorMessage(tasksError) };
+			}
+
+			if ((existingTasks?.length ?? 0) > 0) {
+				return { ok: false, error: TASKS_CHALLENGE_LIMIT_ERROR };
+			}
+		}
+
 		const updates: Record<string, unknown> = {};
 		if (patch.challenge_type !== undefined) updates.challenge_type = patch.challenge_type;
 		if (patch.target_value !== undefined) {
@@ -557,7 +822,11 @@ export async function updateDailyChallenge(
 		if (patch.challenge_date !== undefined) updates.challenge_date = patch.challenge_date;
 		if (patch.status !== undefined) updates.status = patch.status;
 		if (patch.repeat_daily !== undefined) updates.repeat_daily = patch.repeat_daily;
-		if (patch.challenge_type !== undefined && patch.challenge_type !== 'focus_minutes') {
+		if (
+			patch.challenge_type !== undefined &&
+			patch.challenge_type !== 'focus_minutes' &&
+			patch.challenge_type !== 'rest_minutes'
+		) {
 			updates.repeat_daily = false;
 		}
 
@@ -818,8 +1087,9 @@ export async function syncDailyChallengeProgress(
 	const challenges = rows.map((row) => mapRow(row as Record<string, unknown>));
 	const needsTasks = challenges.some((c) => c.challenge_type === 'tasks');
 	const needsFocus = challenges.some((c) => c.challenge_type === 'focus_minutes');
+	const needsRest = challenges.some((c) => c.challenge_type === 'rest_minutes');
 
-	const [tasksResult, focusMinutes] = await Promise.all([
+	const [tasksResult, focusMinutes, restMinutes] = await Promise.all([
 		needsTasks
 			? supabase
 					.from('tasks')
@@ -827,6 +1097,7 @@ export async function syncDailyChallengeProgress(
 					.eq('user_id', userId)
 			: Promise.resolve({ data: [] as Array<{ id: string; status: string | null; updated_at: string | null }> }),
 		needsFocus ? computeFocusProgress(userId, dateKey) : Promise.resolve(0),
+		needsRest ? computeRestProgress(userId, dateKey) : Promise.resolve(0),
 	]);
 
 	const allTasks = tasksResult.data ?? [];
@@ -837,7 +1108,9 @@ export async function syncDailyChallengeProgress(
 			const progress =
 				challenge.challenge_type === 'tasks'
 					? computeTaskProgressFromTasks(allTasks, challenge.task_ids, dateKey)
-					: focusMinutes;
+					: challenge.challenge_type === 'rest_minutes'
+						? restMinutes
+						: focusMinutes;
 
 			const target =
 				challenge.challenge_type === 'tasks'

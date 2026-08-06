@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import AuthPageShell from '@/components/AuthPageShell';
 import CompleteProfileForm from '@/components/auth/CompleteProfileForm';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
 import { userIsAdmin } from '@/lib/admin';
@@ -47,17 +48,21 @@ export default async function CompleteProfilePage() {
 	);
 
 	return (
-		<div className="mx-auto mt-10 w-full max-w-md rounded-xl border border-border p-6">
-			<h1 className="text-2xl font-semibold">Complete your profile</h1>
-			<p className="mt-2 text-sm text-muted-foreground">
-				Google sign-in does not always include birthday. Add it once to continue.
-			</p>
+		<AuthPageShell>
+			<div className="w-full max-w-md rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] px-4 py-8 sm:p-10">
+				<h1 className="text-2xl font-semibold text-[var(--km-text)]">
+					Complete your profile
+				</h1>
+				<p className="mt-2 text-sm text-[var(--km-text-muted)]">
+					Google sign-in does not always include birthday. Add it once to continue.
+				</p>
 
-			<CompleteProfileForm
-				firstName={firstName}
-				lastName={lastName}
-				birthDefault={birthDefault}
-			/>
-		</div>
+				<CompleteProfileForm
+					firstName={firstName}
+					lastName={lastName}
+					birthDefault={birthDefault}
+				/>
+			</div>
+		</AuthPageShell>
 	);
 }

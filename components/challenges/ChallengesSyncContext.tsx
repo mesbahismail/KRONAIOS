@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import {
 	aggregateProgressPercent,
 	ensureRepeatDailyFocusChallenge,
+	ensureRepeatDailyRestChallenge,
 	fetchDailyChallenges,
 	getTodayChallenges,
 	syncDailyChallengeProgress,
@@ -33,6 +34,7 @@ async function syncChallengesOnce(userId: string): Promise<void> {
 	syncPromise = Promise.all([
 		syncDailyChallengeProgress(undefined, { userId }),
 		ensureRepeatDailyFocusChallenge({ userId }),
+		ensureRepeatDailyRestChallenge({ userId }),
 	])
 		.then(() => undefined)
 		.finally(() => {

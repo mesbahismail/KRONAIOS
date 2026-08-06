@@ -242,20 +242,16 @@ export default function DashboardTimerWidget({
 							</svg>
 						)}
 					</IconButton>
-					<IconButton
-						className="krona-timer-control"
-						onClick={onSkip}
-						sx={kronaTimerSecondaryControlSx}
-						aria-label={
-							workFree
-								? viewMode === 'work'
-									? 'Switch to rest'
-									: 'Switch to work'
-								: 'Skip'
-						}
-					>
-						<SkipForward size={18} />
-					</IconButton>
+					{!workFree ? (
+						<IconButton
+							className="krona-timer-control"
+							onClick={onSkip}
+							sx={kronaTimerSecondaryControlSx}
+							aria-label="Skip"
+						>
+							<SkipForward size={18} />
+						</IconButton>
+					) : null}
 				</Box>
 			</Box>
 		</Box>

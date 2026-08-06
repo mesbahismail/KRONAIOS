@@ -1966,12 +1966,49 @@ export default function App() {
 			showKronaSuccess('Already in today’s daily challenges.');
 			return;
 		}
+
+		// Match ChallengesApp default: tasks added to daily challenges are prioritized/highlighted.
+		if (!isTaskPrioritized(task.id, task.prioritized)) {
+			setTaskPrioritized(task.id, true);
+			setProjects((prev) =>
+				prev.map((proj) => ({
+					...proj,
+					tasks: {
+						...proj.tasks,
+						pending: sortPendingTasks(
+							proj.tasks.pending.map((item) =>
+								item.id === task.id ? { ...item, prioritized: true } : item,
+							),
+						),
+						done: proj.tasks.done.map((item) =>
+							item.id === task.id ? { ...item, prioritized: true } : item,
+						),
+					},
+				})),
+			);
+			if (userId) {
+				void (async () => {
+					const { error } = await supabase
+						.from('tasks')
+						.update({ prioritized: true })
+						.eq('id', task.id)
+						.eq('user_id', userId);
+					if (error) {
+						console.warn('[projects] prioritize challenge task failed', error.message);
+					}
+					notifyTasksUpdated();
+				})();
+			} else {
+				notifyTasksUpdated();
+			}
+		}
+
 		showKronaSuccess(
 			result.created
 				? 'Added to a new daily challenge.'
 				: 'Added to today’s daily challenges.',
 		);
-	}, []);
+	}, [userId]);
 
 	const handleRemoveTaskFromDailyChallenges = React.useCallback(
 		async (task: Task) => {

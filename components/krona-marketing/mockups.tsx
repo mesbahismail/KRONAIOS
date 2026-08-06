@@ -3,20 +3,18 @@
 import * as React from 'react';
 
 /** Bump when replacing files in /public/app-screens so browsers skip stale caches. */
-const SCREEN_ASSET_VERSION = '20260711d';
+const SCREEN_ASSET_VERSION = '20260806c';
 
 const APP_SCREENS = {
+	hero: '/app-screens/Hero.png',
 	dashboard: '/app-screens/Dashboard.png',
 	projects: '/app-screens/Projects.png',
 	routine: '/app-screens/Routine.png',
-	notes: '/app-screens/Notes.png',
+	kronaAi: '/app-screens/Krona-ai.png',
 	performance: '/app-screens/Performance.png',
 	reminders: '/app-screens/Reminders.png',
 	challenges: '/app-screens/Daily-challenges.png',
 } as const;
-
-const HERO_HOME_VIDEO = '/app-screens/Home.mp4';
-const HERO_VIDEO_SIZE = { width: 3024, height: 1644 } as const;
 
 function screenSrc(path: string): string {
 	return `${path}?v=${SCREEN_ASSET_VERSION}`;
@@ -38,7 +36,6 @@ function AppScreenMockup({
 	return (
 		<div
 			className={`krona-web-mockup relative w-full min-w-0 overflow-hidden ${frameClassName}`.trim()}
-			style={{ background: 'var(--km-mockup-bg)' }}
 		>
 			{/* Native img avoids stale Next.js optimizer cache when public screenshots are replaced. */}
 			{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -55,45 +52,14 @@ function AppScreenMockup({
 }
 
 export function HeroDashboardMockup() {
-	const videoRef = React.useRef<HTMLVideoElement>(null);
-
-	React.useEffect(() => {
-		const video = videoRef.current;
-		if (!video) return;
-		video.muted = true;
-		const play = () => {
-			void video.play().catch(() => {
-				/* Autoplay can be blocked until interaction; muted+playsInline usually works. */
-			});
-		};
-		if (video.readyState >= 2) {
-			play();
-		} else {
-			video.addEventListener('loadeddata', play, { once: true });
-		}
-	}, []);
-
 	return (
-		<div
-			className="krona-web-mockup krona-web-mockup--hero relative w-full min-w-0 overflow-hidden"
-			style={{ background: 'var(--km-mockup-bg)' }}
-		>
-			<video
-				ref={videoRef}
-				autoPlay
-				muted
-				loop
-				playsInline
-				preload="auto"
-				aria-label="Krona home dashboard — tasks, timer, notes, and daily progress in one view"
-				className="block h-auto w-full object-cover object-top"
-				style={{
-					aspectRatio: `${HERO_VIDEO_SIZE.width} / ${HERO_VIDEO_SIZE.height}`,
-				}}
-			>
-				<source src={screenSrc(HERO_HOME_VIDEO)} type="video/mp4" />
-			</video>
-		</div>
+		<AppScreenMockup
+			src={APP_SCREENS.hero}
+			alt="Krona home dashboard — tasks, timer, AI, and daily progress in one view"
+			eager
+			frameClassName="krona-web-mockup--hero"
+			imageClassName="block h-full w-full object-cover object-center"
+		/>
 	);
 }
 
@@ -111,8 +77,8 @@ const FEATURE_SCREEN_BY_VARIANT: Record<number, { src: string; alt: string }> = 
 		alt: 'Krona daily routine schedule',
 	},
 	3: {
-		src: APP_SCREENS.notes,
-		alt: 'Krona notes workspace',
+		src: APP_SCREENS.kronaAi,
+		alt: 'Krona AI assistant helping generate content and automate tasks',
 	},
 	4: {
 		src: APP_SCREENS.challenges,

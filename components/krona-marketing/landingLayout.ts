@@ -3,8 +3,8 @@ export const landingContainerClass = 'krona-landing-container';
 
 const LANDING_WORDMARK_ASPECT = 1128 / 300;
 
-export function landingLogoSrc(theme: 'dark' | 'light') {
-	return theme === 'dark' ? '/logo-dark.svg' : '/logo-light.svg';
+export function landingLogoSrc(_theme?: 'dark' | 'light') {
+	return '/logo-dark.svg';
 }
 
 export function landingWordmarkSize(heightPx: number) {

@@ -7,7 +7,7 @@ import {
 	Clock,
 	LineChart,
 	ListTodo,
-	StickyNote,
+	Sparkles,
 	Timer,
 	Trophy,
 } from 'lucide-react';
@@ -16,7 +16,7 @@ import { landingContainerClass } from './landingLayout';
 const ALL_IN_ONE_ITEMS = [
 	{ label: 'Tasks & Projects', Icon: ListTodo },
 	{ label: 'Focus Sessions', Icon: Timer },
-	{ label: 'Notes & Ideas', Icon: StickyNote },
+	{ label: 'Krona AI', Icon: Sparkles },
 	{ label: 'Time Tracking', Icon: Clock },
 	{ label: 'Routines', Icon: CalendarDays },
 	{ label: 'Productivity Insights', Icon: LineChart },

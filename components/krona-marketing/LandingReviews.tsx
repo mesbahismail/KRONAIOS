@@ -22,7 +22,7 @@ const REVIEWS = [
 	{
 		name: 'Alex R.',
 		role: 'Product designer',
-		text: 'Notes, tasks, and schedule in one view means less tab-hopping when a client message comes in.',
+		text: 'Krona AI, tasks, and schedule in one view means less tab-hopping when a client message comes in.',
 	},
 	{
 		name: 'Jordan L.',
@@ -97,9 +97,6 @@ export default function LandingReviews() {
 					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
 						Loved by focused builders
 					</h2>
-					<p className="mt-3 krona-landing-body">
-						Freelancers, designers, developers & creators
-					</p>
 				</div>
 			</div>
 

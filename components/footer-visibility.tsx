@@ -14,6 +14,9 @@ const HIDE_FOOTER_PATHS = new Set([
 	'/account',
 	'/profile',
 	'/help',
+	'/login',
+	'/subscribe',
+	'/complete-profile',
 ]);
 
 const HIDE_FOOTER_PREFIXES = [
@@ -24,6 +27,7 @@ const HIDE_FOOTER_PREFIXES = [
 	'/routine',
 	'/reminders',
 	'/settings',
+	'/signin',
 ];
 
 export default function FooterVisibility() {

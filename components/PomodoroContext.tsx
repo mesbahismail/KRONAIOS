@@ -237,9 +237,32 @@ export const PomodoroProvider = ({
 				setTimerStyleState(readTimerStyle());
 				return;
 			}
-			setTimerStyleState(style);
+			// Only adopt style from DB when idle — never mid-session (avoids wiping
+			// Work Free elapsed / unflushed segments without going through setTimerStyle).
+			if (
+				timerStyleRef.current !== style &&
+				!runningRef.current &&
+				workFreeBaseRef.current === 0 &&
+				activeStartAtRef.current == null
+			) {
+				setTimerStyleState(style);
+				timerStyleRef.current = style;
+			} else if (timerStyleRef.current === style) {
+				setTimerStyleState(style);
+			}
 		});
-		const syncStyle = () => setTimerStyleState(readTimerStyle());
+		const syncStyle = () => {
+			const next = readTimerStyle();
+			// Same-tab setTimerStyle already applied transition; other tabs only
+			// update the label when idle so we don't desync a running clock.
+			if (next === timerStyleRef.current) {
+				setTimerStyleState(next);
+				return;
+			}
+			if (runningRef.current || workFreeBaseRef.current > 0) return;
+			setTimerStyleState(next);
+			timerStyleRef.current = next;
+		};
 		window.addEventListener(TIMER_STYLE_CHANGED_EVENT, syncStyle);
 		return () => {
 			cancelled = true;
@@ -286,6 +309,16 @@ export const PomodoroProvider = ({
 			setRemaining(next);
 		}
 	}, []);
+
+	/** Credit the current Work Free segment into the stretch base after a flush. */
+	const advanceWorkFreeBaseAfterFlush = (elapsedSeconds: number) => {
+		if (timerStyleRef.current !== 'workFree') return;
+		const elapsed = Math.max(0, Math.floor(elapsedSeconds));
+		if (elapsed <= 0) return;
+		workFreeBaseRef.current += elapsed;
+		setRemaining(workFreeBaseRef.current);
+		remainingRef.current = workFreeBaseRef.current;
+	};
 
 	const getSelectedTaskId = () => {
 		try {
@@ -640,10 +673,18 @@ export const PomodoroProvider = ({
 				}
 				}
 			} else {
-				setRemaining(secondsForMode('work', durations));
+				setRemaining(
+					readTimerStyle() === 'workFree'
+						? 0
+						: secondsForMode('work', durations),
+				);
 			}
 		} catch {
-			setRemaining(secondsForMode('work', durations));
+			setRemaining(
+				readTimerStyle() === 'workFree'
+					? 0
+					: secondsForMode('work', durations),
+			);
 		}
 
 		const syncTodayKey = () => {
@@ -738,11 +779,17 @@ export const PomodoroProvider = ({
 	}, [syncRemainingFromDeadline]);
 
 	useEffect(() => {
+		// Work free has no fixed periods — remaining 0 means idle/paused, not "done".
 		if (timerStyleRef.current === 'workFree') {
 			workPeriodEndHandledRef.current = false;
 			return;
 		}
 		if (remaining > 0) {
+			workPeriodEndHandledRef.current = false;
+			return;
+		}
+		// Ignore idle zeros (e.g. just switched into a style that resets the clock).
+		if (!runningRef.current && periodEndAtRef.current == null) {
 			workPeriodEndHandledRef.current = false;
 			return;
 		}
@@ -845,8 +892,22 @@ export const PomodoroProvider = ({
 
 			const currentMode = modeRef.current;
 			if (currentMode === 'work') {
+				// Same task re-broadcast (e.g. dashboard refetch) must not flush —
+				// that notifies tasks-updated and retriggers the broadcast.
+				if (taskId === activeTaskIdRef.current) {
+					if (viewModeRef.current !== 'work') {
+						setViewModeState('work');
+					}
+					return;
+				}
 				if (runningRef.current && activeStartAtRef.current) {
+					const segmentStartedAt = activeStartAtRef.current;
+					const elapsed = Math.max(
+						0,
+						Math.floor((Date.now() - segmentStartedAt) / 1000),
+					);
 					flushActiveWorkRef.current();
+					advanceWorkFreeBaseAfterFlush(elapsed);
 					activeStartAtRef.current = Date.now();
 				}
 				activeTaskIdRef.current = taskId;
@@ -914,8 +975,14 @@ export const PomodoroProvider = ({
 			const keepRunningWork =
 				runningRef.current && modeRef.current === 'work';
 
+			const segmentStartedAt = activeStartAtRef.current;
+			const elapsed =
+				keepRunningWork && segmentStartedAt != null
+					? Math.max(0, Math.floor((Date.now() - segmentStartedAt) / 1000))
+					: 0;
 			flushActiveWorkRef.current();
 			if (keepRunningWork) {
+				advanceWorkFreeBaseAfterFlush(elapsed);
 				activeStartAtRef.current = Date.now();
 				activeTaskIdRef.current = null;
 			}
@@ -996,10 +1063,14 @@ export const PomodoroProvider = ({
 			);
 			const updated = { work, break: shortBreak, longBreak: longBreak };
 			setDurationsSeconds(updated);
-			const nextRemaining = secondsForMode(modeRef.current, updated);
-			setRemaining((current) =>
-				runningRef.current ? Math.min(current, nextRemaining) : nextRemaining,
-			);
+			// Work Free is a count-up stopwatch — never clamp/reset its elapsed display
+			// from Pomodoro duration settings (hydration would wipe a paused stretch).
+			if (timerStyleRef.current !== 'workFree') {
+				const nextRemaining = secondsForMode(modeRef.current, updated);
+				setRemaining((current) =>
+					runningRef.current ? Math.min(current, nextRemaining) : nextRemaining,
+				);
+			}
 			void (async () => {
 				try {
 					const {

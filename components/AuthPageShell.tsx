@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Box } from '@mui/joy';
 import AuthTopBar from '@/components/AuthTopBar';
+import LandingFooter from '@/components/krona-marketing/LandingFooter';
 
 type AuthPageShellProps = {
 	children: React.ReactNode;
@@ -17,7 +18,7 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 				width: '100%',
 				maxWidth: '100%',
 				overflowX: 'hidden',
-				background: 'var(--krona-bg-gradient)',
+				background: '#060310',
 				backgroundAttachment: 'fixed',
 				color: 'var(--km-text)',
 				display: 'flex',
@@ -58,6 +59,9 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 				}}
 			>
 				{children}
+			</Box>
+			<Box sx={{ position: 'relative', zIndex: 1 }}>
+				<LandingFooter />
 			</Box>
 		</Box>
 	);

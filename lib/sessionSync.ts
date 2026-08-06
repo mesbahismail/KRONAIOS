@@ -282,15 +282,27 @@ export function readInProgressWorkSeconds(): number {
 			remaining?: number;
 			periodEndAt?: number | null;
 			workStartedAt?: number | null;
+			segmentStartedAt?: number | null;
+			style?: string;
 		};
 		if (!state.running || state.mode !== 'work') return 0;
 
-		if (
-			typeof state.workStartedAt === 'number' &&
-			Number.isFinite(state.workStartedAt)
-		) {
-			return Math.max(0, Math.floor((Date.now() - state.workStartedAt) / 1000));
+		const segmentStartedAt =
+			typeof state.segmentStartedAt === 'number' &&
+			Number.isFinite(state.segmentStartedAt)
+				? state.segmentStartedAt
+				: typeof state.workStartedAt === 'number' &&
+					  Number.isFinite(state.workStartedAt)
+					? state.workStartedAt
+					: null;
+
+		// Current segment only — flushed pauses already live in session storage.
+		if (segmentStartedAt != null) {
+			return Math.max(0, Math.floor((Date.now() - segmentStartedAt) / 1000));
 		}
+
+		// Work Free is count-up; never treat `remaining` as a Pomodoro countdown.
+		if (state.style === 'workFree') return 0;
 
 		const configRaw = window.localStorage.getItem('krona:pomodoro-config');
 		const config = configRaw
@@ -310,6 +322,66 @@ export function readInProgressWorkSeconds(): number {
 		}
 		if (typeof state.remaining === 'number' && Number.isFinite(state.remaining)) {
 			return Math.max(0, workPeriodSeconds - state.remaining);
+		}
+	} catch {
+		/* ignore */
+	}
+	return 0;
+}
+
+/** Rest seconds currently on the clock (Work Free rest or Pomodoro break). */
+export function readInProgressRestSeconds(): number {
+	if (typeof window === 'undefined') return 0;
+	try {
+		const stateRaw = window.localStorage.getItem('pomodoro_state');
+		if (!stateRaw) return 0;
+		const state = JSON.parse(stateRaw) as {
+			running?: boolean;
+			mode?: string;
+			remaining?: number;
+			periodEndAt?: number | null;
+			segmentStartedAt?: number | null;
+			style?: string;
+		};
+		if (!state.running) return 0;
+		if (state.mode !== 'break' && state.mode !== 'longBreak') return 0;
+
+		const segmentStartedAt =
+			typeof state.segmentStartedAt === 'number' &&
+			Number.isFinite(state.segmentStartedAt)
+				? state.segmentStartedAt
+				: null;
+
+		if (state.style === 'workFree') {
+			if (segmentStartedAt == null) return 0;
+			return Math.max(0, Math.floor((Date.now() - segmentStartedAt) / 1000));
+		}
+
+		const configRaw = window.localStorage.getItem('krona:pomodoro-config');
+		const config = configRaw
+			? (JSON.parse(configRaw) as { break?: number; longBreak?: number })
+			: null;
+		const breakSeconds =
+			state.mode === 'longBreak'
+				? Number.isFinite(Number(config?.longBreak)) && Number(config?.longBreak) >= 60
+					? Number(config!.longBreak)
+					: 15 * 60
+				: Number.isFinite(Number(config?.break)) && Number(config?.break) >= 60
+					? Number(config!.break)
+					: 5 * 60;
+
+		if (segmentStartedAt != null) {
+			return Math.max(0, Math.floor((Date.now() - segmentStartedAt) / 1000));
+		}
+		if (typeof state.periodEndAt === 'number' && Number.isFinite(state.periodEndAt)) {
+			const remaining = Math.max(
+				0,
+				Math.ceil((state.periodEndAt - Date.now()) / 1000),
+			);
+			return Math.max(0, breakSeconds - remaining);
+		}
+		if (typeof state.remaining === 'number' && Number.isFinite(state.remaining)) {
+			return Math.max(0, breakSeconds - state.remaining);
 		}
 	} catch {
 		/* ignore */

@@ -65,6 +65,7 @@ export const kronaPlaceholders = {
 	},
 	challenges: {
 		focusHours: 'e.g. 2',
+		restHours: 'e.g. 1',
 	},
 	routine: {
 		activity: 'Activity',

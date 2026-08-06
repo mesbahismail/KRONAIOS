@@ -27,16 +27,16 @@
 }
 
 .krona-marketing[data-krona-theme='dark'] {
-	--km-bg: #0c0f19;
+	--km-bg: #060310;
 	--km-bg-elevated: #121528;
 	--km-surface: #171638;
 	--km-surface-hover: #1c1b42;
 	--km-text: #f4f6fc;
 	--km-text-muted: rgba(255, 255, 255, 0.72);
 	--km-border: rgba(255, 255, 255, 0.08);
-	--km-glass: rgba(12, 15, 25, 0.72);
+	--km-glass: rgba(6, 3, 16, 0.72);
 	--km-nav-border: rgba(255, 255, 255, 0.06);
-	--km-mockup-bg: #0c0f19;
+	--km-mockup-bg: #060310;
 	--km-star: #fbbf24;
 }
 
@@ -250,13 +250,25 @@
 	-webkit-backdrop-filter: none;
 }
 
-/* Landing nav — transparent at top; frosted blur layer on scroll */
+/* Landing nav — transparent at top; frosted blur on scroll */
 .krona-landing-nav {
 	--km-nav-btn-height: 2.5rem;
-	isolation: isolate;
-	position: relative;
+	position: sticky;
+	top: 0;
+	z-index: 50;
+	width: 100%;
 	background: transparent;
 	border-bottom: 1px solid transparent;
+	transition:
+		background-color 0.25s ease,
+		border-color 0.25s ease;
+}
+
+.krona-landing-nav--scrolled {
+	background: rgba(6, 3, 16, 0.72);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	backdrop-filter: blur(10px) saturate(180%);
+	-webkit-backdrop-filter: blur(10px) saturate(180%);
 }
 
 .krona-landing-nav-row {
@@ -266,6 +278,18 @@
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
 	column-gap: 2rem;
+	padding-top: 0;
+	padding-bottom: 0;
+	box-sizing: border-box;
+	transition:
+		min-height 0.25s ease,
+		padding 0.25s ease;
+}
+
+.krona-landing-nav--scrolled .krona-landing-nav-row {
+	min-height: 0;
+	padding-top: 12px;
+	padding-bottom: 12px;
 }
 
 .krona-landing-nav-links {
@@ -335,54 +359,13 @@
 	white-space: nowrap;
 }
 
-.krona-landing-nav::before {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	opacity: 0;
-	visibility: hidden;
-	background: rgba(255, 255, 255, 0.08);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-	backdrop-filter: blur(24px) saturate(180%);
-	-webkit-backdrop-filter: blur(24px) saturate(180%);
-	transition:
-		opacity 0.3s ease,
-		visibility 0.3s ease;
-}
-
-.krona-landing-nav--scrolled::before {
-	opacity: 1;
-	visibility: visible;
-}
-
-.krona-marketing[data-krona-theme='light']
-	.krona-landing-nav--scrolled::before {
-	background: rgba(255, 255, 255, 0.72);
-	border-bottom-color: rgba(18, 21, 31, 0.08);
-}
-
-/* Slightly stronger blur where supported */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-	.krona-landing-nav--scrolled::before {
-		backdrop-filter: blur(32px) saturate(200%);
-		-webkit-backdrop-filter: blur(32px) saturate(200%);
-	}
-}
-
 .krona-marketing {
 	background: var(--km-bg);
 	color: var(--km-text);
 }
 
 .krona-marketing[data-krona-theme='dark'] {
-	background: linear-gradient(135deg, #0c0f19 0%, #171638 100%);
-	background-attachment: fixed;
-}
-
-.krona-landing-top-chrome .krona-landing-nav {
-	position: relative;
+	background: #060310;
 }
 
 .krona-landing-eyebrow {
@@ -464,51 +447,60 @@
 	box-shadow: 0 2px 12px rgba(18, 21, 31, 0.04);
 }
 
-/* Hero: mobile stacks copy → mockup → copy; desktop is two columns */
+/* Hero: one copy column + mockup — no split text rows */
 .krona-landing-hero-split {
 	display: grid;
 	align-items: center;
 	gap: 2rem;
 }
 
-.krona-landing-hero-copy-top,
-.krona-landing-hero-copy-bottom {
+.krona-landing-hero-copy {
 	text-align: left;
+	min-width: 0;
 }
 
-@media (max-width: 1023px) {
-	.krona-landing-hero-copy-bottom p {
-		margin-top: 0;
-	}
+.krona-landing-hero-mockup-col {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.krona-landing-hero-mockup-col .krona-web-mockup--hero {
+	width: 100%;
+	max-width: 100%;
 }
 
 @media (min-width: 1024px) {
 	.krona-landing-hero-split {
-		grid-template-columns: minmax(0, 2fr) minmax(0, 2.35fr);
-		grid-template-rows: auto auto;
-		gap: 1.5rem 2rem;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+		gap: 2rem 2.5rem;
+		align-items: center;
 	}
 
-	.krona-landing-hero-copy-top {
+	.krona-landing-hero-copy {
 		grid-column: 1;
 		grid-row: 1;
 	}
 
-	.krona-landing-hero-copy-bottom {
-		grid-column: 1;
-		grid-row: 2;
-	}
-
 	.krona-landing-hero-mockup-col {
 		grid-column: 2;
-		grid-row: 1 / span 2;
+		grid-row: 1;
 		align-self: center;
+		justify-self: stretch;
+	}
+
+	/* ~110% visual weight via column share — stays inside page padding */
+	.krona-landing-hero-mockup-col .krona-web-mockup--hero {
+		width: 100%;
+		max-width: 100%;
+		transform: none;
 	}
 }
 
 @media (min-width: 1280px) {
 	.krona-landing-hero-split {
-		gap: 1.5rem 2.5rem;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+		gap: 2rem 3rem;
 	}
 }
 
@@ -516,28 +508,8 @@
 	text-align: left;
 }
 
-.krona-landing-hero-mockup-col {
-	width: 100%;
-	min-width: 0;
-}
-
-@media (min-width: 1024px) {
-	.krona-landing-hero-mockup-col {
-		padding-left: 1.5rem;
-	}
-}
-
-@media (min-width: 1280px) {
-	.krona-landing-hero-mockup-col {
-		padding-left: 2rem;
-	}
-}
-
-@media (min-width: 1024px) {
-	.krona-landing-hero-mockup-col .krona-web-mockup--hero {
-		max-width: 100%;
-		margin-left: 0;
-	}
+.krona-landing-hero-rating {
+	max-width: 36rem;
 }
 
 /* Features: mobile image → title → body; desktop alternating two columns */
@@ -545,6 +517,10 @@
 	display: grid;
 	align-items: center;
 	gap: 2rem;
+}
+
+.krona-landing-feature-title + .krona-landing-feature-body {
+	margin-top: 24px;
 }
 
 @media (max-width: 1023px) {
@@ -624,22 +600,28 @@
 	}
 }
 
-/* Landing app screenshots / feature mockup frames */
+/* Landing app screenshots / feature mockup frames — no stroke */
 .krona-web-mockup {
 	box-sizing: border-box;
 	overflow: hidden;
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.12);
+	border: 0 !important;
+	outline: none;
+	box-shadow: none;
+	border-radius: 0;
+	background: transparent !important;
+}
+
+.krona-web-mockup img,
+.krona-web-mockup video {
+	display: block;
+	border: 0;
+	outline: none;
 }
 
 .krona-web-mockup--hero {
-	box-shadow:
-		0 20px 60px rgba(99, 32, 222, 0.12),
-		0 8px 24px rgba(18, 21, 31, 0.08);
-}
-
-.krona-landing-hero-rating {
-	max-width: 36rem;
+	aspect-ratio: 1 / 1;
+	border-radius: 12px;
+	box-shadow: none;
 }
 
 .krona-landing-all-in-one-grid {
@@ -838,8 +820,8 @@
 	visibility: hidden;
 	border-bottom: 1px solid transparent;
 	background: var(--km-glass);
-	backdrop-filter: blur(24px) saturate(180%);
-	-webkit-backdrop-filter: blur(24px) saturate(180%);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
 	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;
 	transition:

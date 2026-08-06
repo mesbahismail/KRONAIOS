@@ -9,7 +9,6 @@ import {
 	landingContainerClass,
 	landingLogoSrc,
 } from './landingLayout';
-import { ThemeToggleButton, useMarketingTheme } from './MarketingThemeShell';
 
 const navLink =
 	'text-sm font-medium text-[var(--km-text-muted)] transition hover:text-[var(--km-text)]';
@@ -26,7 +25,6 @@ const NAV_ITEMS = [
 ] as const;
 
 export default function LandingNavbar() {
-	const { theme } = useMarketingTheme();
 	const [scrolled, setScrolled] = React.useState(false);
 	const [menuOpen, setMenuOpen] = React.useState(false);
 
@@ -60,12 +58,12 @@ export default function LandingNavbar() {
 
 	return (
 		<header
-			className={`krona-landing-nav ${scrolled ? 'krona-landing-nav--scrolled' : ''}`}
+			className={`krona-landing-nav sticky top-0 z-50 w-full ${scrolled ? 'krona-landing-nav--scrolled' : ''}`}
 		>
 			<div className={`${landingContainerClass} krona-landing-nav-row`}>
 				<Link href="/" className="krona-marketing-wordmark" aria-label="Krona home">
 					<Logo
-						src={landingLogoSrc(theme)}
+						src={landingLogoSrc()}
 						variant="marketing"
 						width={LANDING_NAV_LOGO_SIZE.width}
 						height={LANDING_NAV_LOGO_SIZE.height}
@@ -81,7 +79,6 @@ export default function LandingNavbar() {
 				</nav>
 
 				<div className="krona-landing-nav-actions">
-					<ThemeToggleButton />
 					<div className="krona-landing-nav-action-group">
 						<Link
 							href="/signin/password_signin"
@@ -137,11 +134,6 @@ export default function LandingNavbar() {
 							</a>
 						))}
 					</nav>
-
-					<div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--km-border)] px-4 py-3">
-						<span className="text-sm font-medium text-[var(--km-text-muted)]">Theme</span>
-						<ThemeToggleButton />
-					</div>
 
 					<div className="mt-4 flex flex-col gap-3">
 						<Link

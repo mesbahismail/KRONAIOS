@@ -28,6 +28,7 @@ import {
 import {
 	Check,
 	Clock,
+	Coffee,
 	Edit,
 	ListChecks,
 	Lock,
@@ -67,8 +68,13 @@ import {
 	DAILY_CHALLENGE_TITLE,
 	deleteDailyChallenge,
 	FOCUS_CHALLENGE_LIMIT_ERROR,
+	REST_CHALLENGE_LIMIT_ERROR,
+	TASKS_CHALLENGE_LIMIT_ERROR,
 	getTodayChallenges,
 	hasFocusChallengeToday,
+	hasRestChallengeToday,
+	hasTasksChallengeToday,
+	isTimeChallenge,
 	MAX_DAILY_CHALLENGES,
 	syncDailyChallengeProgress,
 	todayRewardGiftKey,
@@ -158,9 +164,13 @@ const challengeSelectSlotProps = {
 };
 
 const goalTypeOptions: { value: ChallengeType; label: string }[] = [
+	{ value: 'focus_minutes', label: 'Focus / work time (hours)' },
+	{ value: 'rest_minutes', label: 'Rest time (hours)' },
 	{ value: 'tasks', label: 'Complete tasks' },
-	{ value: 'focus_minutes', label: 'Focus time (hours)' },
 ];
+
+const emptyFocusHours = 4;
+const emptyRestHours = 1;
 
 function taskOptionLabel(task: TaskOption): string {
 	const base = task.projectName
@@ -190,13 +200,13 @@ function taskMatchesQuery(task: TaskOption, query: string): boolean {
 }
 
 const emptyForm = {
-	challenge_type: 'tasks' as ChallengeType,
-	target_value: 3,
+	challenge_type: 'focus_minutes' as ChallengeType,
+	target_value: emptyFocusHours * 60,
 	task_ids: [] as string[],
 	repeat_daily: false,
 };
 
-const emptyFocusHours = 4;
+const emptyTasksTarget = 3;
 
 type ChallengeForm = typeof emptyForm;
 
@@ -238,8 +248,10 @@ export default function ChallengesApp() {
 	const [editingChallenge, setEditingChallenge] =
 		React.useState<DailyChallenge | null>(null);
 	const [form, setForm] = React.useState(emptyForm);
-	/** Keeps the typed work-time goal while the user looks at the tasks type. */
+	/** Keeps the typed work-time goal while the user looks at other types. */
 	const lastFocusMinutesRef = React.useRef(emptyFocusHours * 60);
+	/** Keeps the typed rest-time goal while the user looks at other types. */
+	const lastRestMinutesRef = React.useRef(emptyRestHours * 60);
 	const [formError, setFormError] = React.useState<string | null>(null);
 	const [saving, setSaving] = React.useState(false);
 	const [taskPickerSearch, setTaskPickerSearch] = React.useState('');
@@ -327,9 +339,22 @@ export default function ChallengesApp() {
 		todayKey,
 		editingChallenge?.id,
 	);
-	const availableGoalTypeOptions = goalTypeOptions.filter(
-		(option) => option.value !== 'focus_minutes' || !focusGoalBlocked,
+	const restGoalBlocked = hasRestChallengeToday(
+		challenges,
+		todayKey,
+		editingChallenge?.id,
 	);
+	const tasksGoalBlocked = hasTasksChallengeToday(
+		challenges,
+		todayKey,
+		editingChallenge?.id,
+	);
+	const availableGoalTypeOptions = goalTypeOptions.filter((option) => {
+		if (option.value === 'focus_minutes' && focusGoalBlocked) return false;
+		if (option.value === 'rest_minutes' && restGoalBlocked) return false;
+		if (option.value === 'tasks' && tasksGoalBlocked) return false;
+		return true;
+	});
 	const isEmptyToday = !loading && !hasTodayGoals;
 	const isEditing = editingChallenge !== null;
 	const persistedRewardKey = todayRewardGiftKey(challenges, todayKey);
@@ -439,6 +464,7 @@ export default function ChallengesApp() {
 	const resetForm = () => {
 		setForm(emptyForm);
 		lastFocusMinutesRef.current = emptyFocusHours * 60;
+		lastRestMinutesRef.current = emptyRestHours * 60;
 		setFormError(null);
 		setTaskPickerSearch('');
 		setTaskSearchOpen(false);
@@ -449,11 +475,19 @@ export default function ChallengesApp() {
 	const handleSave = async () => {
 		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
-			setFormError('Pick at least one task, or switch to focus time.');
+			setFormError('Pick at least one task, or switch to focus or rest time.');
 			return;
 		}
 		if (form.challenge_type === 'focus_minutes' && focusGoalBlocked) {
 			setFormError(FOCUS_CHALLENGE_LIMIT_ERROR);
+			return;
+		}
+		if (form.challenge_type === 'rest_minutes' && restGoalBlocked) {
+			setFormError(REST_CHALLENGE_LIMIT_ERROR);
+			return;
+		}
+		if (form.challenge_type === 'tasks' && tasksGoalBlocked) {
+			setFormError(TASKS_CHALLENGE_LIMIT_ERROR);
 			return;
 		}
 
@@ -470,7 +504,10 @@ export default function ChallengesApp() {
 						: form.target_value,
 				task_ids: form.challenge_type === 'tasks' ? form.task_ids : [],
 				repeat_daily:
-					form.challenge_type === 'focus_minutes' ? form.repeat_daily : false,
+					form.challenge_type === 'focus_minutes' ||
+					form.challenge_type === 'rest_minutes'
+						? form.repeat_daily
+						: false,
 			};
 
 			const result = isEditing
@@ -649,7 +686,12 @@ export default function ChallengesApp() {
 
 	const renderGoalCard = (challenge: DailyChallenge) => {
 		const completed = challenge.status === 'completed';
-		const GoalIcon = challenge.challenge_type === 'tasks' ? ListChecks : Clock;
+		const GoalIcon =
+			challenge.challenge_type === 'tasks'
+				? ListChecks
+				: challenge.challenge_type === 'rest_minutes'
+					? Coffee
+					: Clock;
 		const progressPct = challengeProgressPercent(challenge);
 
 		const highlighted = challenge.id === highlightChallengeId;
@@ -759,7 +801,7 @@ export default function ChallengesApp() {
 					</Box>
 				</Box>
 
-				{challenge.challenge_type === 'focus_minutes' ? (
+				{isTimeChallenge(challenge) ? (
 					<Box sx={{ mt: 1.25 }}>
 						<Box
 							sx={{
@@ -931,6 +973,17 @@ export default function ChallengesApp() {
 	const openCreate = () => {
 		if (!canAddGoal) return;
 		resetForm();
+		const firstAvailable = availableGoalTypeOptions[0]?.value ?? 'focus_minutes';
+		setForm({
+			...emptyForm,
+			challenge_type: firstAvailable,
+			target_value:
+				firstAvailable === 'focus_minutes'
+					? emptyFocusHours * 60
+					: firstAvailable === 'rest_minutes'
+						? emptyRestHours * 60
+						: emptyTasksTarget,
+		});
 		setTaskPickerSearch('');
 		setModalOpen(true);
 	};
@@ -943,6 +996,10 @@ export default function ChallengesApp() {
 			nextForm.challenge_type === 'focus_minutes'
 				? nextForm.target_value
 				: emptyFocusHours * 60;
+		lastRestMinutesRef.current =
+			nextForm.challenge_type === 'rest_minutes'
+				? nextForm.target_value
+				: emptyRestHours * 60;
 		setFormError(null);
 		setTaskPickerSearch('');
 		setPrioritizeSelectedTasks(true);
@@ -1349,10 +1406,10 @@ export default function ChallengesApp() {
 												lineHeight: 1.55,
 											}}
 										>
-											Add another goal for today — pick tasks to finish or a
-											focus-time target. You can have up to{' '}
-											{MAX_DAILY_CHALLENGES} goals per day, with only one work
-											time goal.
+											Add another goal for today — pick a work-time target, a
+											rest-time target, or tasks to finish.
+											You can have up to {MAX_DAILY_CHALLENGES} goals per day,
+											one of each type.
 										</Typography>
 										<Button
 											size="sm"
@@ -1424,7 +1481,7 @@ export default function ChallengesApp() {
 					>
 						{isEditing
 							? 'Changing your goal may affect progress already tracked today.'
-							: `Add up to ${MAX_DAILY_CHALLENGES} goals per day — task goals or focus time.`}
+							: `Add up to ${MAX_DAILY_CHALLENGES} goals per day — one work, one rest, and one tasks goal.`}
 					</Typography>
 
 					{isEditing ? (
@@ -1450,10 +1507,15 @@ export default function ChallengesApp() {
 						<Select
 							value={form.challenge_type}
 							onChange={(_, value) => {
-								const nextType = (value ?? 'tasks') as ChallengeType;
+								const nextType = (value ??
+									availableGoalTypeOptions[0]?.value ??
+									'focus_minutes') as ChallengeType;
 								if (nextType === form.challenge_type) return;
 								if (form.challenge_type === 'focus_minutes') {
 									lastFocusMinutesRef.current = form.target_value;
+								}
+								if (form.challenge_type === 'rest_minutes') {
+									lastRestMinutesRef.current = form.target_value;
 								}
 								setForm((prev) => ({
 									...prev,
@@ -1461,9 +1523,13 @@ export default function ChallengesApp() {
 									target_value:
 										nextType === 'focus_minutes'
 											? lastFocusMinutesRef.current
-											: prev.task_ids.length || emptyForm.target_value,
+											: nextType === 'rest_minutes'
+												? lastRestMinutesRef.current
+												: prev.task_ids.length || emptyTasksTarget,
 									repeat_daily:
-										nextType === 'focus_minutes' ? prev.repeat_daily : false,
+										nextType === 'focus_minutes' || nextType === 'rest_minutes'
+											? prev.repeat_daily
+											: false,
 								}));
 							}}
 							sx={kronaDropdownControlSx}
@@ -1490,6 +1556,16 @@ export default function ChallengesApp() {
 								Only one work time goal is allowed per day.
 							</FormHelperText>
 						) : null}
+						{restGoalBlocked ? (
+							<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
+								Only one rest time goal is allowed per day.
+							</FormHelperText>
+						) : null}
+						{tasksGoalBlocked ? (
+							<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
+								Only one tasks goal is allowed per day.
+							</FormHelperText>
+						) : null}
 					</FormControl>
 
 					{form.challenge_type === 'focus_minutes' ? (
@@ -1501,7 +1577,29 @@ export default function ChallengesApp() {
 								value={String(
 									Math.max(0.5, Math.round((form.target_value / 60) * 10) / 10),
 								)}
-								slotProps={{ input: { min: 1, step: 0.5 } }}
+								slotProps={{ input: { min: 0.5, step: 0.5 } }}
+								onChange={(e) => {
+									const hours = Math.max(0.5, Number(e.target.value) || 0.5);
+									setForm((prev) => ({
+										...prev,
+										target_value: Math.round(hours * 60),
+									}));
+								}}
+								sx={kronaInputSx}
+							/>
+						</FormControl>
+					) : null}
+
+					{form.challenge_type === 'rest_minutes' ? (
+						<FormControl sx={{ mb: '12px' }}>
+							<FormLabel>Hours to rest</FormLabel>
+							<Input
+								type="number"
+								placeholder={kronaPlaceholders.challenges.restHours}
+								value={String(
+									Math.max(0.5, Math.round((form.target_value / 60) * 10) / 10),
+								)}
+								slotProps={{ input: { min: 0.5, step: 0.5 } }}
 								onChange={(e) => {
 									const hours = Math.max(0.5, Number(e.target.value) || 0.5);
 									setForm((prev) => ({
@@ -1674,7 +1772,8 @@ export default function ChallengesApp() {
 								/>
 							</Box>
 						</Box>
-					) : (
+					) : form.challenge_type === 'focus_minutes' ||
+					  form.challenge_type === 'rest_minutes' ? (
 						<FormControl sx={{ mb: 2 }}>
 							<Box
 								sx={{
@@ -1686,7 +1785,11 @@ export default function ChallengesApp() {
 							>
 								<Checkbox
 									size="sm"
-									label="Repeat this focus goal daily"
+									label={
+										form.challenge_type === 'rest_minutes'
+											? 'Repeat this rest goal daily'
+											: 'Repeat this focus goal daily'
+									}
 									checked={form.repeat_daily}
 									onChange={(e) =>
 										setForm((prev) => ({
@@ -1705,12 +1808,13 @@ export default function ChallengesApp() {
 										lineHeight: 1.5,
 									}}
 								>
-									We&apos;ll set up the same focus goal for you each day so you
-									can build a streak.
+									{form.challenge_type === 'rest_minutes'
+										? "We'll set up the same rest goal for you each day so you can protect recovery time."
+										: "We'll set up the same focus goal for you each day so you can build a streak."}
 								</Typography>
 							</Box>
 						</FormControl>
-					)}
+					) : null}
 
 					{formError ? (
 						<Typography level="body-sm" sx={{ color: '#f87171', mb: 1.5 }}>

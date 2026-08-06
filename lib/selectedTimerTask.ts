@@ -35,15 +35,26 @@ export function persistSelectedTimerTask(
 	projectId: string | null = null,
 ) {
 	try {
+		const prev = readSelectedTimerTask();
+		const nextName = taskId ? taskName || null : null;
+		const nextProjectId = taskId ? projectId || null : null;
+		if (
+			prev.taskId === taskId &&
+			prev.taskName === nextName &&
+			prev.projectId === nextProjectId
+		) {
+			return;
+		}
+
 		if (taskId) {
 			window.localStorage.setItem(SELECTED_TASK_ID_KEY, taskId);
-			if (taskName) {
-				window.localStorage.setItem(SELECTED_TASK_NAME_KEY, taskName);
+			if (nextName) {
+				window.localStorage.setItem(SELECTED_TASK_NAME_KEY, nextName);
 			} else {
 				window.localStorage.removeItem(SELECTED_TASK_NAME_KEY);
 			}
-			if (projectId) {
-				window.localStorage.setItem(SELECTED_TASK_PROJECT_ID_KEY, projectId);
+			if (nextProjectId) {
+				window.localStorage.setItem(SELECTED_TASK_PROJECT_ID_KEY, nextProjectId);
 			} else {
 				window.localStorage.removeItem(SELECTED_TASK_PROJECT_ID_KEY);
 			}

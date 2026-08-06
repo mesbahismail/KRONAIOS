@@ -9,11 +9,9 @@ import {
 	LANDING_NAV_LOGO_SIZE,
 	landingLogoSrc,
 } from '@/components/krona-marketing/landingLayout';
-import { ThemeToggleButton, useMarketingTheme } from '@/components/krona-marketing/MarketingThemeShell';
 
 export default function AuthTopBar() {
 	const router = useRouter();
-	const { theme } = useMarketingTheme();
 	const backHref = '/';
 
 	return (
@@ -42,10 +40,11 @@ export default function AuthTopBar() {
 					justifySelf: 'start',
 					borderRadius: '999px',
 					color: 'var(--km-text)',
-					border: '1px solid var(--km-border, rgba(255,255,255,0.22))',
-					background: 'var(--km-glass-fill, rgba(255,255,255,0.06))',
+					border: '1px solid var(--km-glass-stroke, rgba(255,255,255,0.12))',
+					background: 'var(--km-glass-fill, rgba(255,255,255,0.08))',
 					'&:hover': {
 						background: 'rgba(255,255,255,0.12)',
+						borderColor: 'rgba(255,255,255,0.16)',
 					},
 				}}
 			>
@@ -61,16 +60,14 @@ export default function AuthTopBar() {
 				}}
 			>
 				<Logo
-					src={landingLogoSrc(theme)}
+					src={landingLogoSrc()}
 					variant="marketing"
 					width={LANDING_NAV_LOGO_SIZE.width}
 					height={LANDING_NAV_LOGO_SIZE.height}
 				/>
 			</Box>
 
-			<Box sx={{ justifySelf: 'end', display: 'flex', alignItems: 'center' }}>
-				<ThemeToggleButton />
-			</Box>
+			<Box sx={{ justifySelf: 'end' }} />
 		</Box>
 	);
 }

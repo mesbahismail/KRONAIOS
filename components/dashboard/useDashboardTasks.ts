@@ -222,19 +222,25 @@ export function useDashboardTasks() {
 		}
 	}, [tasks, selectedTaskId]);
 
+	const selectedTaskMeta = useMemo(() => {
+		if (!selectedTaskId) return { name: null as string | null, projectId: null as string | null };
+		const task = tasks.find((t) => t.id === selectedTaskId);
+		return {
+			name: task?.name ?? null,
+			projectId: task?.projectId ?? null,
+		};
+	}, [selectedTaskId, tasks]);
+
 	useEffect(() => {
-		const task = selectedTaskId
-			? tasks.find((t) => t.id === selectedTaskId)
-			: undefined;
 		persistSelectedTimerTask(
 			selectedTaskId,
-			task?.name ?? null,
-			task?.projectId ?? null,
+			selectedTaskMeta.name,
+			selectedTaskMeta.projectId,
 		);
 		if (selectedTaskId) {
 			logEventSync('task_select', { task_id: selectedTaskId });
 		}
-	}, [selectedTaskId, tasks]);
+	}, [selectedTaskId, selectedTaskMeta.name, selectedTaskMeta.projectId]);
 
 	const enrichedTasks = useMemo(
 		() =>

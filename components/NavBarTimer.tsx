@@ -139,12 +139,14 @@ export default function NavBarTimer({
 		reset,
 		format,
 		mode,
+		viewMode,
 		displayRemaining,
 		timerStyle,
 	} = usePomodoroTimer();
 	const workFree = timerStyle === 'workFree';
+	const activeMode = workFree ? viewMode : mode;
 	const { taskId, taskName, projectId } = useSelectedTimerTask();
-	const showTaskBadge = Boolean(taskId && taskName) && mode === 'work';
+	const showTaskBadge = Boolean(taskId && taskName) && activeMode === 'work';
 
 	if (compact) {
 		return (
@@ -169,7 +171,7 @@ export default function NavBarTimer({
 						flexShrink: 0,
 					}}
 				>
-					{modeEmoji(mode)}
+					{modeEmoji(activeMode)}
 				</Typography>
 				<Typography
 					level="body-md"
@@ -217,7 +219,7 @@ export default function NavBarTimer({
 					<Tooltip
 						title={
 							workFree
-								? mode === 'work'
+								? activeMode === 'work'
 									? 'Switch to rest'
 									: 'Switch to work'
 								: 'Skip'
@@ -274,7 +276,7 @@ export default function NavBarTimer({
 					flexShrink: 0,
 				}}
 			>
-				{modeLabel(mode, workFree)}
+				{modeLabel(activeMode, workFree)}
 			</Typography>
 			{showTaskBadge && taskId && taskName ? (
 				<TimerTaskBadge
@@ -316,7 +318,7 @@ export default function NavBarTimer({
 			<Tooltip
 				title={
 					workFree
-						? mode === 'work'
+						? activeMode === 'work'
 							? 'Switch to rest'
 							: 'Switch to work'
 						: 'Skip'

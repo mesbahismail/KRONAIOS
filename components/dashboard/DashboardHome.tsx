@@ -668,13 +668,17 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				showKronaSuccess('Already in today’s daily challenges.');
 				return;
 			}
+			// Match ChallengesApp default: highlight/prioritize when added to daily challenges.
+			if (!isTaskPrioritized(task.id, task.prioritized)) {
+				toggleTaskPriority(task.id);
+			}
 			showKronaSuccess(
 				result.created
 					? 'Added to a new daily challenge.'
 					: 'Added to today’s daily challenges.',
 			);
 		},
-		[],
+		[toggleTaskPriority],
 	);
 
 	const handleRemoveTaskFromDailyChallenges = React.useCallback(

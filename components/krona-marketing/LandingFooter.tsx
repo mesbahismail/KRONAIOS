@@ -5,27 +5,27 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import KronaSocialLinks from '@/components/KronaSocialLinks';
 import {
+	LANDING_NAV_LOGO_SIZE,
 	landingContainerClass,
 	landingLogoSrc,
 	landingWordmarkSize,
 } from './landingLayout';
-import { useMarketingTheme } from './MarketingThemeShell';
 
-const FOOTER_LOGO_SIZE = landingWordmarkSize(36);
+/** Same wordmark as the nav, scaled +20%. */
+const FOOTER_LOGO_SIZE = landingWordmarkSize(
+	Math.round(LANDING_NAV_LOGO_SIZE.height * 1.2),
+);
 
 export default function LandingFooter() {
-	const { theme } = useMarketingTheme();
-
 	return (
-		<footer className="mt-auto w-full border-t border-[var(--km-border)] py-10">
+		<footer className="mt-auto w-full bg-transparent py-10">
 			<div className={`${landingContainerClass} flex flex-col items-center gap-6 text-center`}>
-				<Link href="/" className="inline-flex items-center no-underline">
+				<Link href="/" className="inline-flex items-center no-underline" aria-label="Krona home">
 					<Logo
-						src={landingLogoSrc(theme)}
+						src={landingLogoSrc()}
 						variant="marketing"
 						width={FOOTER_LOGO_SIZE.width}
 						height={FOOTER_LOGO_SIZE.height}
-						className="krona-landing-wordmark"
 					/>
 				</Link>
 

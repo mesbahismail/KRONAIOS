@@ -201,13 +201,16 @@ export function buildAiHintsFromSnapshot(
 		if (target > 0 && progress < target) {
 			const left = Math.max(0, target - progress);
 			const isFocus = challenge.challenge_type === 'focus_minutes';
+			const isRest = challenge.challenge_type === 'rest_minutes';
 			hints.push({
 				id: `challenge:${challenge.id}:${snapshot.localDate}`,
 				kind: 'challenge',
 				title: 'Daily challenge',
 				body: isFocus
 					? `“${title}” — ${left} focus min left.`
-					: `“${title}” — ${left} left today.`,
+					: isRest
+						? `“${title}” — ${left} rest min left.`
+						: `“${title}” — ${left} left today.`,
 				cta: 'View challenge',
 				view: {
 					kind: 'challenge',
