@@ -1,7 +1,7 @@
 export const LANDING_FAQS = [
 	{
 		q: 'What’s free, and what’s in Krona Pro?',
-		a: 'You can use Krona free with the Home dashboard, focus timer, tasks & projects, and reminders. Krona Pro unlocks Notes, Routines, Daily Challenges, Performance insights, and Krona AI. Start a 7-day free trial to try the full workspace before you subscribe.',
+		a: 'Create an account and use Krona free with the Home dashboard, focus timer, tasks & projects, and reminders. Krona Pro unlocks Notes, Routines, Daily Challenges, Performance insights, and Krona AI. You can try Pro with a 7-day free trial before you subscribe.',
 	},
 	{
 		q: 'How does the focus timer work?',

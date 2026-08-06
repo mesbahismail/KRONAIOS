@@ -24,12 +24,13 @@ export function LandingCTA() {
 				</h2>
 				<p className="relative mx-auto mt-4 max-w-xl text-[1.0625rem] font-normal leading-[1.625] text-white/[0.72]">
 					Bring your focus, projects, schedule, and growth into one clean workspace.
+					Create an account and use Krona free—upgrade only when you need Pro.
 				</p>
 				<Link
 					href="/signin/signup"
 					className="krona-btn-gradient krona-landing-cta-full relative mt-8 inline-flex items-center justify-center gap-2 px-10 py-4 text-base"
 				>
-					Build Your Workspace
+					Create free account
 					<ArrowRight size={18} aria-hidden />
 				</Link>
 			</motion.div>

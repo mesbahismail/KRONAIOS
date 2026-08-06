@@ -74,7 +74,7 @@ export default function LandingFeatures() {
 											href="/signin/signup"
 											className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
 										>
-											Start Your First Focus Session
+											Use Krona free
 											<ArrowRight size={16} aria-hidden />
 										</Link>
 									</div>

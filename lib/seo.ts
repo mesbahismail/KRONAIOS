@@ -80,6 +80,6 @@ export const softwareApplicationJsonLd = {
 		'@type': 'Offer',
 		price: '0',
 		priceCurrency: 'USD',
-		description: '7-day free trial with full workspace access',
+		description: 'Free account with core workspace features; Pro available with a 7-day trial',
 	},
 };

@@ -39,7 +39,7 @@ export default function AboutPage() {
 										href="/signin/signup"
 										className="krona-btn-gradient inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold"
 									>
-										Start free trial
+										Create free account
 										<ArrowRight size={16} aria-hidden />
 									</Link>
 									<a

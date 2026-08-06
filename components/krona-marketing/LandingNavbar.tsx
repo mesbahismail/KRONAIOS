@@ -90,7 +90,7 @@ export default function LandingNavbar() {
 							href="/signin/signup"
 							className="krona-btn-gradient krona-landing-nav-btn inline-flex items-center gap-2 px-5 text-sm"
 						>
-							Build Your Workspace
+							Create free account
 							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
 								<path
 									d="M5 12h14M13 6l6 6-6 6"
@@ -148,7 +148,7 @@ export default function LandingNavbar() {
 							className="krona-btn-gradient krona-landing-cta-full inline-flex w-full items-center justify-center gap-2 py-3.5 text-sm"
 							onClick={closeMenu}
 						>
-							Build Your Workspace
+							Create free account
 							<ArrowRight size={16} aria-hidden />
 						</Link>
 					</div>

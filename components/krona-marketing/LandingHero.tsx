@@ -11,9 +11,9 @@ import LandingDemoModal from './LandingDemoModal';
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
 const TRUST_ITEMS = [
-	'7-day free trial',
-	'Full workspace access',
-	'Cancel anytime',
+	'Free to create an account',
+	'Use Krona free',
+	'Upgrade anytime',
 ] as const;
 
 export default function LandingHero() {
@@ -67,9 +67,9 @@ export default function LandingHero() {
 						</p>
 
 						<p className="relative mt-6 max-w-xl text-[calc(1.0625rem-2px)] leading-[1.625] font-normal text-[var(--km-text-muted)]">
-							Plan projects, manage tasks, use Krona AI, track work sessions,
-							monitor deadlines, and stay focused—without switching between multiple
-							apps.
+							Plan projects, manage tasks, track work sessions, monitor deadlines,
+							and stay focused—without switching between multiple apps. Create an
+							account and use Krona free.
 						</p>
 
 						<div className="relative mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -77,7 +77,7 @@ export default function LandingHero() {
 								href="/signin/signup"
 								className="krona-btn-gradient krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
 							>
-								Master Your Work Today
+								Create free account
 								<ArrowRight size={18} aria-hidden />
 							</Link>
 							<button

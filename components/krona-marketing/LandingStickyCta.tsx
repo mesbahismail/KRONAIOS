@@ -29,7 +29,7 @@ export default function LandingStickyCta() {
 				className="krona-btn-gradient krona-landing-cta-full inline-flex w-full items-center justify-center gap-2 py-3.5 text-base"
 				tabIndex={visible ? 0 : -1}
 			>
-				Master Your Work Today
+				Create free account
 				<ArrowRight size={18} aria-hidden />
 			</Link>
 		</div>

@@ -5,7 +5,7 @@ import {
 	completeProfileAction,
 	type CompleteProfileState,
 } from '@/app/complete-profile/actions';
-import KronaDatePickerInput from '@/components/krona/KronaDatePickerInput';
+import SignupBirthDateFields from '@/components/auth-forms/SignupBirthDateFields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,18 +62,17 @@ export default function CompleteProfileForm({
 
 			<div className="space-y-2">
 				<Label htmlFor="birth_date">Birth date</Label>
-				<KronaDatePickerInput
+				<SignupBirthDateFields
 					id="birth_date"
 					name="birth_date"
 					required
 					value={birthDate}
 					onChange={setBirthDate}
-					placeholder={kronaPlaceholders.auth.birthDate}
 					disabled={pending}
 				/>
 			</div>
 
-			<Button type="submit" variant="krona" disabled={pending}>
+			<Button type="submit" variant="krona" disabled={pending || !birthDate}>
 				{pending ? 'Saving…' : 'Save and continue'}
 			</Button>
 		</form>
