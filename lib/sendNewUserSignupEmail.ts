@@ -4,6 +4,7 @@ import {
 	getResendApiKey,
 	getResendFromEmail,
 	getResendReplyTo,
+	KRONA_SYSTEM_FROM_EMAIL,
 } from '@/lib/resendConfig';
 
 export type SendNewUserSignupEmailInput = {
@@ -17,13 +18,12 @@ export async function sendNewUserSignupEmail(
 	input: SendNewUserSignupEmailInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
 	const apiKey = getResendApiKey();
-	const from = getResendFromEmail();
+	const from = getResendFromEmail() || KRONA_SYSTEM_FROM_EMAIL;
 
-	if (!apiKey || !from) {
+	if (!apiKey) {
 		return {
 			ok: false,
-			error:
-				'Resend is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL.',
+			error: 'Resend is not configured. Set RESEND_API_KEY.',
 		};
 	}
 
@@ -46,6 +46,7 @@ export async function sendNewUserSignupEmail(
 	const { error } = await resend.emails.send({
 		from,
 		to: [to],
+		// Keep Reply-To as the new user so you can answer them; From stays Krona.
 		replyTo: input.email?.trim() || getResendReplyTo(),
 		subject,
 		text,
@@ -59,11 +60,12 @@ export async function sendNewUserSignupEmail(
 	return { ok: true };
 }
 
-/** Fire-and-forget so signup is never blocked by mail delivery. */
-export function notifyNewUserSignup(input: SendNewUserSignupEmailInput) {
-	void sendNewUserSignupEmail(input).then((result) => {
-		if (!result.ok) {
-			console.warn('[signup-notify] skipped or failed:', result.error);
-		}
-	});
+/** Prefer awaiting this in request handlers so serverless runtimes do not freeze mid-send. */
+export async function notifyNewUserSignup(
+	input: SendNewUserSignupEmailInput,
+): Promise<void> {
+	const result = await sendNewUserSignupEmail(input);
+	if (!result.ok) {
+		console.warn('[signup-notify] skipped or failed:', result.error);
+	}
 }

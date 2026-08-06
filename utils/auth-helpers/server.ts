@@ -282,7 +282,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 				sameSite: 'lax',
 			});
-			notifyNewUserSignup({
+			await notifyNewUserSignup({
 				userId: data.user?.id || '',
 				email,
 				name: fullName,
@@ -318,7 +318,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 				sameSite: 'lax',
 			});
-			notifyNewUserSignup({
+			await notifyNewUserSignup({
 				userId: data.user.id,
 				email,
 				name: fullName,

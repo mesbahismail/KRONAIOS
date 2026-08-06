@@ -7,6 +7,7 @@ import {
 	Box,
 	IconButton,
 	Chip,
+	Tooltip,
 } from '@mui/joy';
 import { useRouter, usePathname } from 'next/navigation';
 import {
@@ -161,16 +162,18 @@ export default function Top({
 							gap: 0.5,
 						}}
 					>
-						<IconButton
-							size="sm"
-							variant="plain"
-							aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
-							aria-pressed={aiOpen}
-							onClick={toggleAiChat}
-							sx={kronaNavTimerControlSx}
-						>
-							<BotMessageSquare size={18} />
-						</IconButton>
+						<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
+							<IconButton
+								size="sm"
+								variant="plain"
+								aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+								aria-pressed={aiOpen}
+								onClick={toggleAiChat}
+								sx={kronaNavTimerControlSx}
+							>
+								<BotMessageSquare size={18} />
+							</IconButton>
+						</Tooltip>
 						<UserAccountControls />
 					</Box>
 				</Box>
@@ -259,31 +262,35 @@ export default function Top({
 								}}
 							>
 								<KronaChallengeNavProgress />
-								<IconButton
-									size="sm"
-									variant="plain"
-									aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
-									aria-pressed={aiOpen}
-									onClick={toggleAiChat}
-									sx={kronaNavTimerControlSx}
-								>
-									<BotMessageSquare size={18} />
-								</IconButton>
+								<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
+									<IconButton
+										size="sm"
+										variant="plain"
+										aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+										aria-pressed={aiOpen}
+										onClick={toggleAiChat}
+										sx={kronaNavTimerControlSx}
+									>
+										<BotMessageSquare size={18} />
+									</IconButton>
+								</Tooltip>
 								<UserAccountControls />
 							</Box>
 						) : (
 							<>
 								<KronaChallengeNavProgress />
-								<IconButton
-									size="sm"
-									variant="plain"
-									aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
-									aria-pressed={aiOpen}
-									onClick={toggleAiChat}
-									sx={kronaNavTimerControlSx}
-								>
-									<BotMessageSquare size={18} />
-								</IconButton>
+								<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
+									<IconButton
+										size="sm"
+										variant="plain"
+										aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+										aria-pressed={aiOpen}
+										onClick={toggleAiChat}
+										sx={kronaNavTimerControlSx}
+									>
+										<BotMessageSquare size={18} />
+									</IconButton>
+								</Tooltip>
 								<UserAccountControls />
 							</>
 						)}

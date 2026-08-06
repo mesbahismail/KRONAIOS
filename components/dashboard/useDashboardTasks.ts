@@ -62,7 +62,14 @@ export function useDashboardTasks() {
 	const tasks = dashboard ? dashboard.tasks : localTasks;
 	const projects = dashboard ? dashboard.projects : localProjects;
 	const loading = dashboard ? dashboard.loading : localLoading;
-	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => {
+		if (typeof window === 'undefined') return null;
+		try {
+			return window.localStorage.getItem('krona:selectedTaskId');
+		} catch {
+			return null;
+		}
+	});
 	const [sortBy, setSortBy] = useState<DashboardTaskSortKey>(() => readDashboardTaskSort());
 	const [priorityTick, setPriorityTick] = useState(0);
 	const userIdRef = useRef<string | null>(dashboard?.userId ?? null);
@@ -204,15 +211,6 @@ export function useDashboardTasks() {
 			window.removeEventListener('krona:task-status-changed', onTaskStatusChanged);
 		};
 	}, [reloadTasks, dashboard]);
-
-	useEffect(() => {
-		try {
-			const raw = window.localStorage.getItem('krona:selectedTaskId');
-			if (raw) setSelectedTaskId(raw);
-		} catch {
-			/* ignore */
-		}
-	}, []);
 
 	useEffect(() => {
 		if (!selectedTaskId) return;

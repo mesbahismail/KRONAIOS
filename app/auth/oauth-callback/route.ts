@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
 					.join(' ') ||
 				user.email ||
 				'New user';
-			notifyNewUserSignup({
+			await notifyNewUserSignup({
 				userId: user.id,
 				email: user.email,
 				name: fullName,

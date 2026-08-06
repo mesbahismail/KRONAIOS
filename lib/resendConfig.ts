@@ -9,14 +9,20 @@ export function getResendApiKey(): string | null {
 	return process.env.RESEND_API_KEY?.trim() || null;
 }
 
+function isKronaSender(from: string): boolean {
+	return /@getkrona\.app\s*>?\s*$/i.test(from) || /@getkrona\.app$/i.test(from);
+}
+
 /**
- * Verified sender in Resend.
- * Prefer EMAIL_FROM, then RESEND_FROM_EMAIL; otherwise hello@getkrona.app when the API key is set.
+ * Verified sender in Resend — always Krona @ getkrona.app.
+ * Ignores sandbox/dev addresses (e.g. onboarding@resend.dev) if set by mistake.
  */
 export function getResendFromEmail(): string | null {
 	const configured =
 		process.env.EMAIL_FROM?.trim() || process.env.RESEND_FROM_EMAIL?.trim();
-	if (configured) return configured;
+	if (configured && isKronaSender(configured)) {
+		return configured;
+	}
 	if (process.env.RESEND_API_KEY?.trim()) {
 		return KRONA_SYSTEM_FROM_EMAIL;
 	}
@@ -24,9 +30,11 @@ export function getResendFromEmail(): string | null {
 }
 
 export function getResendReplyTo(): string {
-	return (
-		process.env.EMAIL_REPLY_TO?.trim() || KRONA_SYSTEM_REPLY_TO
-	);
+	const configured = process.env.EMAIL_REPLY_TO?.trim();
+	if (configured && /@getkrona\.app$/i.test(configured)) {
+		return configured;
+	}
+	return KRONA_SYSTEM_REPLY_TO;
 }
 
 /** Inbox that receives in-app feedback submissions. */

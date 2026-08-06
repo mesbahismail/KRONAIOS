@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Button, LinearProgress, Menu, MenuItem, Typography } from '@mui/joy';
+import { Box, Button, LinearProgress, Menu, MenuItem, Tooltip, Typography } from '@mui/joy';
 import { Trophy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -50,88 +50,90 @@ export default function KronaChallengeNavProgress() {
 
 	return (
 		<>
-			<Box
-				component="button"
-				type="button"
-				ref={anchorRef}
-				aria-label={DAILY_CHALLENGE_TITLE}
-				aria-expanded={open}
-				aria-haspopup="menu"
-				onClick={() => setOpen((prev) => !prev)}
-				sx={{
-					display: 'inline-flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					width: NAV_CHALLENGE_WIDTH_PX,
-					minWidth: NAV_CHALLENGE_WIDTH_PX,
-					height: 'var(--krona-control-height)',
-					minHeight: 'var(--krona-control-height)',
-					px: 0.75,
-					borderRadius: '999px',
-					border: '1px solid var(--krona-secondary-border)',
-					background: 'var(--krona-secondary-bg)',
-					cursor: 'pointer',
-					flexShrink: 0,
-					position: 'relative',
-					overflow: 'hidden',
-					'&:hover': { opacity: 0.92 },
-				}}
-			>
+			<Tooltip title={DAILY_CHALLENGE_TITLE} disableHoverListener={open}>
 				<Box
+					component="button"
+					type="button"
+					ref={anchorRef}
+					aria-label={DAILY_CHALLENGE_TITLE}
+					aria-expanded={open}
+					aria-haspopup="menu"
+					onClick={() => setOpen((prev) => !prev)}
 					sx={{
-						position: 'absolute',
-						inset: 0,
-						width: `${progress}%`,
-						background: 'var(--krona-accent-gradient)',
-						opacity: 0.35,
-						transition: 'width 0.35s ease',
-					}}
-				/>
-				<Box
-					sx={{
-						position: 'relative',
-						zIndex: 1,
-						display: 'flex',
+						display: 'inline-flex',
 						alignItems: 'center',
-						gap: 0.5,
-						width: '100%',
-						px: 0.25,
+						justifyContent: 'center',
+						width: NAV_CHALLENGE_WIDTH_PX,
+						minWidth: NAV_CHALLENGE_WIDTH_PX,
+						height: 'var(--krona-control-height)',
+						minHeight: 'var(--krona-control-height)',
+						px: 0.75,
+						borderRadius: '999px',
+						border: '1px solid var(--krona-secondary-border)',
+						background: 'var(--krona-secondary-bg)',
+						cursor: 'pointer',
+						flexShrink: 0,
+						position: 'relative',
+						overflow: 'hidden',
+						'&:hover': { opacity: 0.92 },
 					}}
 				>
-					<Trophy size={14} color="var(--krona-text)" aria-hidden />
 					<Box
 						sx={{
-							flex: 1,
-							height: 6,
-							borderRadius: 999,
-							bgcolor: 'var(--krona-progress-track)',
-							overflow: 'hidden',
+							position: 'absolute',
+							inset: 0,
+							width: `${progress}%`,
+							background: 'var(--krona-accent-gradient)',
+							opacity: 0.35,
+							transition: 'width 0.35s ease',
+						}}
+					/>
+					<Box
+						sx={{
+							position: 'relative',
+							zIndex: 1,
+							display: 'flex',
+							alignItems: 'center',
+							gap: 0.5,
+							width: '100%',
+							px: 0.25,
 						}}
 					>
+						<Trophy size={14} color="var(--krona-text)" aria-hidden />
 						<Box
 							sx={{
-								height: '100%',
-								width: `${progress}%`,
+								flex: 1,
+								height: 6,
 								borderRadius: 999,
-								background: 'var(--krona-accent-gradient)',
-								transition: 'width 0.35s ease',
+								bgcolor: 'var(--krona-progress-track)',
+								overflow: 'hidden',
 							}}
-						/>
+						>
+							<Box
+								sx={{
+									height: '100%',
+									width: `${progress}%`,
+									borderRadius: 999,
+									background: 'var(--krona-accent-gradient)',
+									transition: 'width 0.35s ease',
+								}}
+							/>
+						</Box>
+						<Typography
+							level="body-xs"
+							sx={{
+								fontSize: 10,
+								fontWeight: 700,
+								color: 'var(--krona-text)',
+								minWidth: 24,
+								textAlign: 'right',
+							}}
+						>
+							{loading ? '…' : `${progress}%`}
+						</Typography>
 					</Box>
-					<Typography
-						level="body-xs"
-						sx={{
-							fontSize: 10,
-							fontWeight: 700,
-							color: 'var(--krona-text)',
-							minWidth: 24,
-							textAlign: 'right',
-						}}
-					>
-						{loading ? '…' : `${progress}%`}
-					</Typography>
 				</Box>
-			</Box>
+			</Tooltip>
 
 			<Menu
 				anchorEl={anchorRef.current}

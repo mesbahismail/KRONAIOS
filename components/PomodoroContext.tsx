@@ -188,20 +188,33 @@ export const PomodoroProvider = ({
 	children: React.ReactNode;
 }) => {
 	const [durationsSeconds, setDurationsSeconds] =
-		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
+		useState<PomodoroDurationsSeconds>(() => readPomodoroDurations());
 
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
 	const [viewMode, setViewModeState] = useState<'work' | 'break' | 'longBreak'>('work');
-	const [remaining, setRemaining] = useState<number>(DEFAULT_WORK_SECONDS);
+	const [remaining, setRemaining] = useState<number>(() => {
+		if (typeof window === 'undefined') return DEFAULT_WORK_SECONDS;
+		return readTimerStyle() === 'workFree' ? 0 : readPomodoroDurations().work;
+	});
 	const [running, setRunning] = useState<boolean>(false);
 	const [todayKey, setTodayKey] = useState<string | null>(null);
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
-	const [timerStyle, setTimerStyleState] = useState<TimerStyle>('pomodoro');
+	const [timerStyle, setTimerStyleState] = useState<TimerStyle>(() =>
+		typeof window === 'undefined' ? 'pomodoro' : readTimerStyle(),
+	);
 
-	const [sessions, setSessions] = useState<SessionEntry[]>([]);
+	// Seed from localStorage so the first persist cannot wipe hours with [].
+	const [sessions, setSessions] = useState<SessionEntry[]>(() =>
+		typeof window === 'undefined' ? [] : readLocalSessions(SESSIONS_KEY),
+	);
 
-	const [restSessions, setRestSessions] = useState<SessionEntry[]>([]);
+	const [restSessions, setRestSessions] = useState<SessionEntry[]>(() =>
+		typeof window === 'undefined' ? [] : readLocalSessions(REST_SESSIONS_KEY),
+	);
+
+	/** Persist only after timer state has been restored (avoids writing running:false over a live session). */
+	const [storageReady, setStorageReady] = useState(false);
 
 	const [inProgressWorkSeconds, setInProgressWorkSeconds] = useState(0);
 	const [inProgressRestSeconds, setInProgressRestSeconds] = useState(0);
@@ -290,7 +303,10 @@ export const PomodoroProvider = ({
 	const syncRemainingFromDeadline = useCallback(() => {
 		if (!runningRef.current) return;
 		if (timerStyleRef.current === 'workFree') {
-			if (activeStartAtRef.current == null) return;
+			// Never freeze a running Work Free clock — re-arm the segment if cleared.
+			if (activeStartAtRef.current == null) {
+				activeStartAtRef.current = Date.now();
+			}
 			const next =
 				workFreeBaseRef.current +
 				Math.max(0, Math.floor((Date.now() - activeStartAtRef.current) / 1000));
@@ -300,7 +316,12 @@ export const PomodoroProvider = ({
 			}
 			return;
 		}
-		if (periodEndAtRef.current == null) return;
+		if (periodEndAtRef.current == null) {
+			// Rebuild deadline from remaining so a lost periodEndAt cannot stall the UI.
+			const secs = Math.max(0, remainingRef.current);
+			if (secs <= 0) return;
+			periodEndAtRef.current = Date.now() + secs * 1000;
+		}
 		const next = Math.max(
 			0,
 			Math.ceil((periodEndAtRef.current - Date.now()) / 1000),
@@ -497,8 +518,10 @@ export const PomodoroProvider = ({
 				if (row.session_kind === 'work') work.push(entry);
 				else rest.push(entry);
 			}
-			setSessions(mergeSessions(localWork, work));
-			setRestSessions(mergeSessions(localRest, rest));
+			// Merge into current React state so just-flushed sessions are never dropped
+			// when localStorage has not caught up yet.
+			setSessions((prev) => mergeSessions(prev, localWork, work));
+			setRestSessions((prev) => mergeSessions(prev, localRest, rest));
 		} catch {
 			/* ignore */
 		}
@@ -509,23 +532,7 @@ export const PomodoroProvider = ({
 
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
-		const raw = localStorage.getItem(SESSIONS_KEY);
-		if (raw) {
-			try {
-				setSessions(JSON.parse(raw));
-			} catch {
-				setSessions([]);
-			}
-		}
-		const rawRest = localStorage.getItem(REST_SESSIONS_KEY);
-		if (rawRest) {
-			try {
-				setRestSessions(JSON.parse(rawRest));
-			} catch {
-				setRestSessions([]);
-			}
-		}
-		// Local sessions paint immediately; defer the 30-day DB pull so the
+		// Sessions already seeded from localStorage; defer the 30-day DB pull so the
 		// dashboard bundle wins the network on refresh/back.
 		let cancelled = false;
 		const runHydrate = () => {
@@ -535,6 +542,8 @@ export const PomodoroProvider = ({
 		};
 		const deferId = window.setTimeout(runHydrate, 250);
 		const onFocus = () => {
+			// Never clobber an active clock's in-memory flushes mid-session.
+			if (runningRef.current) return;
 			if (Date.now() - lastHydrateAtRef.current < HYDRATE_FOCUS_MIN_MS) return;
 			lastHydrateAtRef.current = Date.now();
 			void hydrateSessionsFromDb();
@@ -547,7 +556,9 @@ export const PomodoroProvider = ({
 		};
 	}, [hydrateSessionsFromDb]);
 
-	useEffect(() => {
+	// Restore clock from localStorage BEFORE paint/persist effects so we never write
+	// default running:false over a live session (Strict Mode remounts included).
+	useLayoutEffect(() => {
 		if (typeof window === 'undefined') return;
 
 		const durations = readPomodoroDurations();
@@ -577,8 +588,6 @@ export const PomodoroProvider = ({
 								: durations.longBreak,
 					};
 					setDurationsSeconds(updated);
-					// Timer style is hydrated separately via hydrateTimerStyleFromDb
-					// so a concurrent user change is not overwritten here.
 				}
 			} catch {
 				/* ignore */
@@ -631,57 +640,88 @@ export const PomodoroProvider = ({
 						: base;
 					setModeState(workFreeMode);
 					setViewModeState(workFreeMode);
+					modeRef.current = workFreeMode;
+					viewModeRef.current = workFreeMode;
 					setRemaining(elapsed);
 					remainingRef.current = elapsed;
 					setRunning(shouldRun);
+					runningRef.current = shouldRun;
 					if (shouldRun) {
 						activeStartAtRef.current = startedAt;
 						activeTaskIdRef.current =
 							workFreeMode === 'work' ? getSelectedTaskId() : null;
+					} else {
+						activeStartAtRef.current = null;
+						activeTaskIdRef.current = null;
 					}
 					periodEndAtRef.current = null;
 				} else {
-				const maxForMode = secondsForMode(restoredMode, durations);
-				let clampedRemaining = maxForMode;
-				let shouldRun = false;
+					const maxForMode = secondsForMode(restoredMode, durations);
+					let clampedRemaining = maxForMode;
+					let shouldRun = false;
 
-				if (
-					wasRunning &&
-					typeof periodEndAt === 'number' &&
-					Number.isFinite(periodEndAt)
-				) {
-					periodEndAtRef.current = periodEndAt;
-					const fromDeadline = Math.max(
-						0,
-						Math.ceil((periodEndAt - Date.now()) / 1000),
-					);
-					clampedRemaining = Math.min(maxForMode, fromDeadline);
-					shouldRun = fromDeadline > 0;
-				} else {
-					const restoredRemaining = Number(r);
-					clampedRemaining =
-						isFinite(restoredRemaining) && restoredRemaining > 0
-							? Math.min(maxForMode, restoredRemaining)
-							: maxForMode;
-					shouldRun = Boolean(wasRunning);
-				}
-
-				setModeState(restoredMode);
-				setViewModeState(restoredMode);
-				setRemaining(clampedRemaining);
-				setRunning(shouldRun);
-				if (shouldRun && restoredMode === 'work') {
-					activeTaskIdRef.current = getSelectedTaskId();
 					if (
-						typeof workStartedAt === 'number' &&
-						Number.isFinite(workStartedAt)
+						wasRunning &&
+						typeof periodEndAt === 'number' &&
+						Number.isFinite(periodEndAt)
 					) {
-						activeStartAtRef.current = workStartedAt;
+						const fromDeadline = Math.max(
+							0,
+							Math.ceil((periodEndAt - Date.now()) / 1000),
+						);
+						clampedRemaining = Math.min(maxForMode, fromDeadline);
+						if (fromDeadline > 0) {
+							periodEndAtRef.current = periodEndAt;
+							shouldRun = true;
+						} else {
+							// Expired while away — stay idle; do not leave a stale deadline
+							// that would re-fire period completion.
+							periodEndAtRef.current = null;
+							shouldRun = false;
+							clampedRemaining = maxForMode;
+						}
 					} else {
-						const elapsed = Math.max(0, maxForMode - clampedRemaining);
-						activeStartAtRef.current = Date.now() - elapsed * 1000;
+						const restoredRemaining = Number(r);
+						clampedRemaining =
+							isFinite(restoredRemaining) && restoredRemaining > 0
+								? Math.min(maxForMode, restoredRemaining)
+								: maxForMode;
+						shouldRun = Boolean(wasRunning) && clampedRemaining > 0;
+						// Rebuild deadline if we were running but lost periodEndAt.
+						periodEndAtRef.current = shouldRun
+							? Date.now() + clampedRemaining * 1000
+							: null;
 					}
-				}
+
+					setModeState(restoredMode);
+					setViewModeState(restoredMode);
+					modeRef.current = restoredMode;
+					viewModeRef.current = restoredMode;
+					setRemaining(clampedRemaining);
+					remainingRef.current = clampedRemaining;
+					setRunning(shouldRun);
+					runningRef.current = shouldRun;
+					if (shouldRun) {
+						const elapsed = Math.max(0, maxForMode - clampedRemaining);
+						if (restoredMode === 'work') {
+							activeTaskIdRef.current = getSelectedTaskId();
+							if (
+								typeof workStartedAt === 'number' &&
+								Number.isFinite(workStartedAt)
+							) {
+								activeStartAtRef.current = workStartedAt;
+							} else {
+								activeStartAtRef.current = Date.now() - elapsed * 1000;
+							}
+						} else {
+							// Break/longBreak: keep live rest totals accurate while counting down.
+							activeTaskIdRef.current = null;
+							activeStartAtRef.current = Date.now() - elapsed * 1000;
+						}
+					} else {
+						activeStartAtRef.current = null;
+						activeTaskIdRef.current = null;
+					}
 				}
 			} else {
 				setRemaining(
@@ -707,6 +747,7 @@ export const PomodoroProvider = ({
 		syncTodayKey();
 		const interval = setInterval(syncTodayKey, 60_000);
 		clientReadyRef.current = true;
+		setStorageReady(true);
 		return () => clearInterval(interval);
 	}, []);
 
@@ -735,22 +776,22 @@ export const PomodoroProvider = ({
 	}, [running, mode]);
 
 	useEffect(() => {
-		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		if (!storageReady || typeof window === 'undefined') return;
 		localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-	}, [sessions]);
+	}, [sessions, storageReady]);
 
 	useEffect(() => {
-		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		if (!storageReady || typeof window === 'undefined') return;
 		localStorage.setItem(REST_SESSIONS_KEY, JSON.stringify(restSessions));
-	}, [restSessions]);
+	}, [restSessions, storageReady]);
 
 	useEffect(() => {
-		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		if (!storageReady || typeof window === 'undefined') return;
 		localStorage.setItem(POMODORO_CONFIG_KEY, JSON.stringify(durationsSeconds));
-	}, [durationsSeconds]);
+	}, [durationsSeconds, storageReady]);
 
 	useEffect(() => {
-		if (!clientReadyRef.current || typeof window === 'undefined') return;
+		if (!storageReady || typeof window === 'undefined') return;
 		localStorage.setItem(
 			'pomodoro_state',
 			JSON.stringify({
@@ -765,7 +806,7 @@ export const PomodoroProvider = ({
 					running && mode === 'work' ? activeStartAtRef.current : null,
 			}),
 		);
-	}, [remaining, mode, running, timerStyle]);
+	}, [remaining, mode, running, timerStyle, storageReady]);
 
 	useEffect(() => {
 		if (!running) return;
@@ -799,8 +840,9 @@ export const PomodoroProvider = ({
 			workPeriodEndHandledRef.current = false;
 			return;
 		}
-		// Ignore idle zeros (e.g. just switched into a style that resets the clock).
-		if (!runningRef.current && periodEndAtRef.current == null) {
+		// Only complete a period that was actually running — never re-fire from an
+		// idle remaining===0 left over after restore/style switch.
+		if (!runningRef.current) {
 			workPeriodEndHandledRef.current = false;
 			return;
 		}
@@ -1198,6 +1240,8 @@ export const PomodoroProvider = ({
 		}
 		if (modeRef.current === 'work') {
 			flushActiveWork();
+		} else {
+			flushActiveRest();
 		}
 		setRunning(false);
 	}, []);
