@@ -529,9 +529,13 @@ export default function App() {
 		React.useState<number | null>(null);
 	const [challengeTaskDelete, setChallengeTaskDelete] = React.useState<{
 		type: 'pending' | 'done';
-		idx: number;
+		task: Task;
 		taskName: string;
 	} | null>(null);
+	const challengeTaskDeleteRef = React.useRef(challengeTaskDelete);
+	React.useEffect(() => {
+		challengeTaskDeleteRef.current = challengeTaskDelete;
+	}, [challengeTaskDelete]);
 
 	// Undo assigned-time edit state
 	const [showAssignedTimeUndoToast, setShowAssignedTimeUndoToast] =
@@ -1690,21 +1694,6 @@ export default function App() {
 	};
 
 	// Delete task
-	const removeTaskFromProjectState = (
-		projectIdx: number,
-		type: 'pending' | 'done',
-		idx: number,
-	) => {
-		setProjects((prev) =>
-			prev.map((proj, pIdx) => {
-				if (pIdx !== projectIdx) return proj;
-				const tasks = { ...proj.tasks };
-				tasks[type] = tasks[type].filter((_, i) => i !== idx);
-				return { ...proj, tasks };
-			}),
-		);
-	};
-
 	const restoreTaskInProjectState = React.useCallback((snapshot: DeletedTaskUndoSnapshot) => {
 		setProjects((prev) =>
 			prev.map((proj, pIdx) => {
@@ -1803,10 +1792,12 @@ export default function App() {
 	});
 
 	const performDeleteTask = React.useCallback(
-		(type: 'pending' | 'done', idx: number) => {
+		(type: 'pending' | 'done', task: Task) => {
 			const project = projects[selectedProjectIdx];
-			const task = project?.tasks[type][idx];
 			if (!task?.id || !userId || !project?.id) return;
+
+			const idx = project.tasks[type].findIndex((item) => item.id === task.id);
+			const liveTask = idx >= 0 ? project.tasks[type][idx] : task;
 
 			let wasSelectedForTimer = false;
 			try {
@@ -1821,9 +1812,12 @@ export default function App() {
 				projectIdx: selectedProjectIdx,
 				projectId: project.id,
 				type,
-				idx,
-				task: { ...task, time: task.time ? { ...task.time } : task.time },
-				wasPrioritized: Boolean(task.prioritized),
+				idx: idx >= 0 ? idx : project.tasks[type].length,
+				task: {
+					...liveTask,
+					time: liveTask.time ? { ...liveTask.time } : liveTask.time,
+				},
+				wasPrioritized: Boolean(liveTask.prioritized),
 				wasSelectedForTimer,
 			};
 
@@ -1836,7 +1830,8 @@ export default function App() {
 			}
 
 			void stageTaskDeleteSnapshot(snapshot, () => {
-				removeTaskFromProjectState(selectedProjectIdx, type, idx);
+				// Remove by id so a stale list index cannot no-op the delete.
+				setProjects((prev) => removeTaskFromProjectList(prev, task.id!));
 				notifyTaskPendingDelete(task.id!);
 			});
 		},
@@ -1855,16 +1850,27 @@ export default function App() {
 		if (!task?.id || !userId || !project?.id) return;
 
 		if (dailyChallengeTaskIds.has(task.id)) {
-			setChallengeTaskDelete({
+			// Defer so the task row menu can close before the confirm modal opens.
+			const pending = {
 				type,
-				idx,
+				task: { ...task, time: task.time ? { ...task.time } : task.time },
 				taskName: task.text,
+			};
+			window.requestAnimationFrame(() => {
+				setChallengeTaskDelete(pending);
 			});
 			return;
 		}
 
-		performDeleteTask(type, idx);
+		performDeleteTask(type, task);
 	};
+
+	const confirmChallengeTaskDelete = React.useCallback(() => {
+		const pending = challengeTaskDeleteRef.current;
+		if (!pending?.task.id) return;
+		setChallengeTaskDelete(null);
+		performDeleteTask(pending.type, pending.task);
+	}, [performDeleteTask]);
 
 	// Mark task as done
 	const handleCompleteTask = (taskIdx: number) => {
@@ -3090,18 +3096,6 @@ export default function App() {
 								</ModalDialog>
 							</Modal>
 
-							<TaskDailyChallengeDeleteModal
-								open={challengeTaskDelete !== null}
-								taskName={challengeTaskDelete?.taskName ?? ''}
-								onClose={() => setChallengeTaskDelete(null)}
-								onConfirm={() => {
-									if (!challengeTaskDelete) return;
-									const { type, idx } = challengeTaskDelete;
-									setChallengeTaskDelete(null);
-									performDeleteTask(type, idx);
-								}}
-							/>
-
 							</>
 						}
 						detail={
@@ -3650,6 +3644,14 @@ export default function App() {
 					bottomOffset={
 						showAssignedTimeUndoToast || showDeleteProjectUndoToast ? 88 : 24
 					}
+				/>
+
+				{/* Keep outside the split sidebar — on mobile that panel is display:none while viewing tasks. */}
+				<TaskDailyChallengeDeleteModal
+					open={challengeTaskDelete !== null}
+					taskName={challengeTaskDelete?.taskName ?? ''}
+					onClose={() => setChallengeTaskDelete(null)}
+					onConfirm={confirmChallengeTaskDelete}
 				/>
 			</Box>
 		</CssVarsProvider>

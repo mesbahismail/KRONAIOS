@@ -59,10 +59,24 @@ export default function TaskDailyChallengeDeleteModal({
 					those challenges.
 				</Typography>
 				<Box sx={{ display: 'flex', gap: 1 }}>
-					<Button fullWidth onClick={onClose} sx={kronaSecondaryButtonSx}>
+					<Button
+						type="button"
+						fullWidth
+						onClick={onClose}
+						sx={kronaSecondaryButtonSx}
+					>
 						Cancel
 					</Button>
-					<Button fullWidth onClick={onConfirm} sx={kronaDeleteButtonSx}>
+					<Button
+						type="button"
+						fullWidth
+						onClick={(event) => {
+							event.preventDefault();
+							event.stopPropagation();
+							onConfirm();
+						}}
+						sx={kronaDeleteButtonSx}
+					>
 						Delete task
 					</Button>
 				</Box>

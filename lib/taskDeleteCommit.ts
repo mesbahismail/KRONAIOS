@@ -139,6 +139,10 @@ export async function commitTaskDeleteToServer(
 		/* ignore */
 	}
 
+	// Unlink from daily challenges before deleting the row so challenge sync
+	// cannot keep treating this task as live during/after delete.
+	await removeTaskFromTodayDailyChallenges(input.taskId);
+
 	let result = await deleteTaskRow(input.userId, input.taskId);
 	if (!result.ok) {
 		// One retry for transient failures.
@@ -156,8 +160,6 @@ export async function commitTaskDeleteToServer(
 	} catch (error) {
 		console.warn('[tasks] note cleanup after delete failed', error);
 	}
-
-	await removeTaskFromTodayDailyChallenges(input.taskId);
 
 	markTaskDeleteCommitted(input.taskId);
 	committedIds?.add(input.taskId);
