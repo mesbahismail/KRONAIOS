@@ -44,14 +44,24 @@ export function EmailLayout({
 					style={{
 						maxWidth: emailTokens.width,
 						margin: '0 auto',
-						backgroundColor: emailTokens.colors.surface,
-						borderRadius: emailTokens.radius.card,
-						border: `1px solid ${emailTokens.colors.border}`,
-						overflow: 'hidden',
 					}}
 				>
+					{/* Logo sits above the white card */}
 					<EmailHeader />
-					<Section style={{ padding: '8px 32px 28px' }}>{children}</Section>
+
+					{/* White content card */}
+					<Section
+						style={{
+							backgroundColor: emailTokens.colors.surface,
+							borderRadius: emailTokens.radius.card,
+							border: `1px solid ${emailTokens.colors.border}`,
+							overflow: 'hidden',
+						}}
+					>
+						<Section style={{ padding: '28px 32px' }}>{children}</Section>
+					</Section>
+
+					{/* Social / unsubscribe / legal sit below the white card */}
 					<EmailFooter
 						marketing={marketing}
 						unsubscribeUrl={unsubscribeUrl}

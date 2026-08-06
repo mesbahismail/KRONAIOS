@@ -1268,7 +1268,7 @@ export default function ChallengesApp() {
 				height: '100%',
 				maxHeight: '100%',
 				overflow: 'hidden',
-				px: { xs: 2, md: 3 },
+				px: { xs: 0, md: 3 },
 				pt: vacationActive ? { xs: 2, md: 3 } : 0,
 				pb: 0,
 				boxSizing: 'border-box',
@@ -1286,7 +1286,7 @@ export default function ChallengesApp() {
 						alignItems: 'center',
 						justifyContent: 'center',
 						flex: 1,
-						px: 2,
+						px: 0,
 					}}
 				>
 					<Box

@@ -1798,7 +1798,7 @@ export default function RemindersPage() {
 							minHeight: 0,
 							minWidth: 0,
 							overflow: 'hidden',
-							px: { xs: 2, md: 0 },
+							px: { xs: 0, md: 0 },
 							pb: { xs: 2, md: 0 },
 						}}
 					>

@@ -122,7 +122,7 @@ export function KronaRouteLoadingFallback({
 export function ProjectsRouteSkeleton() {
 	return (
 		<KronaRouteLoadingFallback>
-			<Box sx={{ flex: 1, px: { xs: 2, md: 0 }, py: 2, minHeight: 0 }}>
+			<Box sx={{ flex: 1, px: { xs: 0, md: 0 }, py: 2, minHeight: 0 }}>
 				<ProjectsListSkeleton />
 			</Box>
 		</KronaRouteLoadingFallback>
@@ -272,7 +272,7 @@ export function RoutineViewPageSkeleton() {
 				width: '100%',
 				maxWidth: ROUTINE_VIEW_PAGE_MAX_WIDTH,
 				mx: 'auto',
-				px: { xs: 2, md: 0 },
+				px: { xs: 0, md: 0 },
 				py: { xs: 2, md: 3 },
 				pointerEvents: 'none',
 			}}
@@ -454,7 +454,7 @@ export function PasswordPageSkeleton() {
 				width: '100%',
 				maxWidth: SETTINGS_PAGE_MAX_WIDTH,
 				mx: 'auto',
-				px: { xs: 2, md: 3 },
+				px: { xs: 0, md: 3 },
 				py: 2,
 				display: 'flex',
 				flexDirection: 'column',

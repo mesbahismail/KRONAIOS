@@ -66,7 +66,7 @@ function PasswordPageLoading() {
 				<Background />
 				<Box sx={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column' }}>
 					<Top title="Password" />
-					<Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', px: { xs: 2, md: 3 }, py: 2 }}>
+					<Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', px: { xs: '16px', md: 3 }, py: 2 }}>
 						<PasswordPageSkeleton />
 					</Box>
 				</Box>
@@ -179,7 +179,7 @@ function PasswordPageContent() {
 					<Box
 						sx={{
 							flex: 1,
-							px: { xs: 2, md: 4 },
+							px: { xs: 0, md: 4 },
 							py: { xs: 3, md: 4 },
 							maxWidth: SETTINGS_PAGE_MAX_WIDTH,
 							mx: 'auto',

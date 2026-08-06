@@ -596,7 +596,7 @@ export default function App() {
 								xs: 'auto',
 								md: 'calc(100vh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px))',
 							},
-							px: { xs: 2, md: 0 },
+							px: { xs: 0, md: 0 },
 							pt: { xs: 2, md: 0 },
 							pb: {
 								xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px) + 16px)',

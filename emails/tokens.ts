@@ -10,6 +10,32 @@ export const emailTokens = {
 	logoUrl: 'https://www.getkrona.app/logo-light.svg',
 	logoDarkUrl: 'https://www.getkrona.app/logo-dark.svg',
 	width: 600,
+	socialLinks: [
+		{
+			href: 'https://x.com/mesbahlab',
+			label: 'X',
+			icon: 'x' as const,
+		},
+		{
+			href: 'https://www.instagram.com/thekronaapp/',
+			label: 'Instagram',
+			icon: 'instagram' as const,
+		},
+		{
+			href: 'https://www.youtube.com/@kronaapp',
+			label: 'YouTube',
+			icon: 'youtube' as const,
+		},
+		{
+			href: 'https://www.facebook.com/profile.php?id=61592421406712',
+			label: 'Facebook',
+			icon: 'facebook' as const,
+		},
+	] as const,
+	legalLinks: [
+		{ href: 'https://www.getkrona.app/terms', label: 'Terms of Service' },
+		{ href: 'https://www.getkrona.app/privacy', label: 'Privacy Policy' },
+	] as const,
 	colors: {
 		background: '#eef1fb',
 		surface: '#ffffff',

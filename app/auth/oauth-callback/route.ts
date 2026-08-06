@@ -3,6 +3,11 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
 import { notifyUserConfirmed } from '@/lib/email/hooks';
+import {
+	ONBOARDING_PENDING_COOKIE,
+	ONBOARDING_PENDING_MAX_AGE_SEC,
+	ONBOARDING_QUERY_PARAM,
+} from '@/lib/onboarding';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
 	getAuthRedirectOrigin,
@@ -20,6 +25,24 @@ function isLikelyNewAuthUser(createdAt: string | undefined): boolean {
 	if (!Number.isFinite(createdMs)) return false;
 	// OAuth new accounts usually land here within seconds of creation.
 	return Date.now() - createdMs < 5 * 60 * 1000;
+}
+
+/** Prefer home with onboarding flag for brand-new OAuth accounts. */
+function redirectPathForNewUser(next: string): string {
+	const pathOnly = next.split('?')[0] || '/';
+	if (pathOnly !== '/') return next;
+	const params = new URLSearchParams(
+		next.includes('?') ? next.slice(next.indexOf('?') + 1) : '',
+	);
+	params.set(ONBOARDING_QUERY_PARAM, '1');
+	const qs = params.toString();
+	return qs ? `/?${qs}` : '/?onboarding=1';
+}
+
+function copyResponseCookies(from: NextResponse, to: NextResponse) {
+	from.cookies.getAll().forEach((cookie) => {
+		to.cookies.set(cookie.name, cookie.value);
+	});
 }
 
 export async function GET(request: NextRequest) {
@@ -66,7 +89,8 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	let response = NextResponse.redirect(buildRedirectUrl(requestUrl, next));
+	let redirectNext = next;
+	let response = NextResponse.redirect(buildRedirectUrl(requestUrl, redirectNext));
 	response.headers.set('Cache-Control', 'no-store');
 
 	const supabase = createServerClient(supabaseUrl, supabaseKey, {
@@ -78,7 +102,7 @@ export async function GET(request: NextRequest) {
 				cookiesToSet.forEach(({ name, value }) => {
 					request.cookies.set(name, value);
 				});
-				response = NextResponse.redirect(buildRedirectUrl(requestUrl, next));
+				response = NextResponse.redirect(buildRedirectUrl(requestUrl, redirectNext));
 				response.headers.set('Cache-Control', 'no-store');
 				cookiesToSet.forEach(({ name, value, options }) => {
 					response.cookies.set(name, value, options);
@@ -120,6 +144,20 @@ export async function GET(request: NextRequest) {
 				method: 'oauth',
 			});
 			notifyUserConfirmed(user.id);
+
+			// Match email signup: queue the in-app get-started tour for new Google users.
+			redirectNext = redirectPathForNewUser(next);
+			const withOnboarding = NextResponse.redirect(
+				buildRedirectUrl(requestUrl, redirectNext),
+			);
+			withOnboarding.headers.set('Cache-Control', 'no-store');
+			copyResponseCookies(response, withOnboarding);
+			withOnboarding.cookies.set(ONBOARDING_PENDING_COOKIE, '1', {
+				path: '/',
+				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
+				sameSite: 'lax',
+			});
+			return withOnboarding;
 		}
 	} catch (err) {
 		console.warn('[oauth-callback] signup notify failed:', err);

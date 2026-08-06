@@ -15,7 +15,8 @@ const MOBILE_SECONDARY_WIDGET_ID_SET = new Set<DashboardWidgetId>(
 	MOBILE_SECONDARY_WIDGET_IDS,
 );
 
-const MOBILE_NAV_MQ = '(max-width: 899px)';
+const TABLET_EQUAL_HEIGHT_MQ =
+	'(min-width: 800px) and (max-width: 1199px)';
 const HEIGHT_EPSILON_PX = 2;
 const SCROLL_MEASURE_BLOCK_MS = 350;
 
@@ -47,7 +48,7 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 	const measure = React.useCallback(() => {
 		if (typeof window === 'undefined') return;
 		if (isScrollingRef.current) return;
-		if (!window.matchMedia(MOBILE_NAV_MQ).matches) {
+		if (!window.matchMedia(TABLET_EQUAL_HEIGHT_MQ).matches) {
 			setHeight(null);
 			return;
 		}
@@ -127,7 +128,7 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 	React.useLayoutEffect(() => {
 		if (typeof window === 'undefined') return;
 
-		const mq = window.matchMedia(MOBILE_NAV_MQ);
+		const mq = window.matchMedia(TABLET_EQUAL_HEIGHT_MQ);
 		const observer = new ResizeObserver(() => scheduleMeasure());
 		observerRef.current = observer;
 

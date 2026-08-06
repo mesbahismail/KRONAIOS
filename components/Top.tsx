@@ -133,11 +133,7 @@ export default function Top({
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
-						{greetingLabel ? (
-							<KronaPageNavDropdown title={greetingLabel} />
-						) : title ? (
-							<KronaPageNavDropdown title={title} />
-						) : null}
+						{/* Title + page switcher live in the bottom tab bar on mobile */}
 					</Box>
 
 					<Box

@@ -254,7 +254,7 @@ export default function RoutinePage() {
 							display: 'flex',
 							flexDirection: 'column',
 							alignItems: 'stretch',
-							px: { xs: 2, sm: 3 },
+							px: { xs: 0, md: 3 },
 							pb: 4,
 							pt: { xs: 1, sm: 2 },
 							maxWidth: ROUTINE_VIEW_PAGE_MAX_WIDTH,

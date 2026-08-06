@@ -591,7 +591,7 @@ export default function App() {
 							justifyContent: 'flex-start',
 							alignItems: 'stretch',
 							width: '100%',
-							px: { xs: 2, md: 3 },
+							px: { xs: 0, md: 3 },
 							py: { xs: 2, md: 3 },
 						}}
 					>

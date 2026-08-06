@@ -2214,15 +2214,15 @@ export default function App() {
 						}}
 						sidebarSx={{
 							gap: 0,
-							pl: { xs: 2, md: 0 },
+							pl: { xs: 0, md: 0 },
 							pt: { xs: 2, md: 0 },
 							pb: { xs: 2, md: 0 },
 							position: 'relative',
 						}}
 						detailSx={{
 							gap: 2,
-							pl: { xs: 2, md: undefined },
-							pr: { xs: 2, md: 0 },
+							pl: { xs: 0, md: undefined },
+							pr: { xs: 0, md: 0 },
 							pt: { xs: 2, md: 0 },
 							pb: { xs: 2, md: 0 },
 						}}

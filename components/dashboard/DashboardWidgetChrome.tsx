@@ -197,14 +197,17 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 				mobileSecondaryHeights?.height
 					? {
 							height: {
-								xs: mobileSecondaryHeights.height,
+								xs: 'auto',
+								tablet: mobileSecondaryHeights.height,
 							},
 							maxHeight: {
-								xs: mobileSecondaryHeights.height,
-								md: 'none',
+								xs: 'none',
+								tablet: mobileSecondaryHeights.height,
+								lg: 'none',
 							},
 							minHeight: {
-								xs: mobileSecondaryHeights.height,
+								xs: 0,
+								tablet: mobileSecondaryHeights.height,
 							},
 						}
 					: null,

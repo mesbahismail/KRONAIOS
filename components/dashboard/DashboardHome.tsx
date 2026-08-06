@@ -86,7 +86,7 @@ import {
 import { DashboardPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
-import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
+import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX, KRONA_TABLET_MIN_PX } from '@/lib/kronaBreakpoints';
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
@@ -808,7 +808,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 
 	React.useLayoutEffect(() => {
 		if (typeof window === 'undefined') return;
-		const mq = window.matchMedia(`(max-width: ${KRONA_TABLET_MAX_PX}px)`);
+		// Match timer height only in the 2-column tablet band — on phones a fixed
+		// height traps scroll inside the tasks widget and fights page scrolling.
+		const mq = window.matchMedia(
+			`(min-width: ${KRONA_TABLET_MIN_PX}px) and (max-width: ${KRONA_TABLET_MAX_PX}px)`,
+		);
 		const measure = () => {
 			if (!mq.matches) {
 				setMobileTasksHeight(null);
@@ -841,11 +845,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				sx={{
 					minHeight: 0,
 					height: {
-						xs: mobileTasksHeight ?? 'auto',
+						xs: 'auto',
+						tablet: mobileTasksHeight ?? 'auto',
 						lg: '100%',
 					},
 					maxHeight: {
-						xs: mobileTasksHeight ?? 'none',
+						xs: 'none',
+						tablet: mobileTasksHeight ?? 'none',
 						lg: 'none',
 					},
 					display: 'flex',
@@ -1314,7 +1320,6 @@ function DashboardHomeContent() {
 				maxHeight: { xs: 'none', lg: '100%' },
 				minHeight: { xs: 'auto', lg: 0 },
 				overflow: { xs: 'visible', lg: 'hidden' },
-				overscrollBehaviorY: { xs: 'none', lg: 'auto' },
 				color: 'var(--krona-text)',
 				display: 'flex',
 				flexDirection: 'column',
@@ -1330,10 +1335,10 @@ function DashboardHomeContent() {
 				sx={{
 					pt: 'calc(var(--krona-top-height, 60px) + 24px)',
 					pb: {
-						xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px))',
+						xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px) + 16px)',
 						md: 3,
 					},
-					px: 3,
+					px: { xs: '16px', md: 3 },
 					width: '100%',
 					boxSizing: 'border-box',
 					flex: { xs: '0 0 auto', lg: 1 },

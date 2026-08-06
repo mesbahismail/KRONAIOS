@@ -244,7 +244,7 @@
 @media (max-width: 899px) {
 	.krona-main-content {
 		padding-bottom: calc(
-			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px)
+			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px) + 16px
 		);
 	}
 }
@@ -256,7 +256,7 @@
 @media (max-width: 899px) {
 	.krona-main-content.krona-notes-page {
 		padding-bottom: calc(
-			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px)
+			var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px) + 16px
 		) !important;
 	}
 }
