@@ -88,6 +88,7 @@ import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutC
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
 import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
+import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import { useVacationMode } from '@/components/VacationModeContext';
@@ -123,9 +124,10 @@ const UNASSIGNED_FOLDER_ID = '__unassigned__';
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { format, formatHours, running, mode } = usePomodoroTimer();
 	const dashboard = useDashboardData();
+	const challengesSync = useChallengesSyncOptional();
 	const dailyChallengeTaskIds = React.useMemo(
-		() => getTodayActiveTaskChallengeTaskIds(dashboard.challenges),
-		[dashboard.challenges],
+		() => getTodayActiveTaskChallengeTaskIds(challengesSync?.challenges ?? []),
+		[challengesSync?.challenges],
 	);
 	const {
 		sortedTasks,

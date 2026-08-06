@@ -148,7 +148,6 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		const onNotesUpdated = () => void refetch('all');
 		const onRemindersUpdated = () => void refetch('all');
 		const onRoutinesUpdated = () => void refetch('all');
-		const onChallengesUpdated = () => void refetch('all');
 		const onTaskPendingDelete = (event: Event) => {
 			const taskId = (event as CustomEvent<TaskPendingDeleteDetail>).detail?.taskId;
 			if (!taskId) return;
@@ -182,7 +181,8 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 		window.addEventListener('krona:notes-updated', onNotesUpdated);
 		window.addEventListener('krona:reminders-updated', onRemindersUpdated);
 		window.addEventListener('krona:routines-updated', onRoutinesUpdated);
-		window.addEventListener('krona:challenges-updated', onChallengesUpdated);
+		// Challenge progress lives in ChallengesSync — do not refetch the whole
+		// dashboard when goals update (Work Free / rest sync made this noisy).
 		window.addEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
 		window.addEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 
@@ -191,7 +191,6 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 			window.removeEventListener('krona:notes-updated', onNotesUpdated);
 			window.removeEventListener('krona:reminders-updated', onRemindersUpdated);
 			window.removeEventListener('krona:routines-updated', onRoutinesUpdated);
-			window.removeEventListener('krona:challenges-updated', onChallengesUpdated);
 			window.removeEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
 			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 		};

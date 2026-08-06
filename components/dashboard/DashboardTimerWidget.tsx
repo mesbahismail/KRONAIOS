@@ -92,6 +92,10 @@ export default function DashboardTimerWidget({
 		return 'Long break';
 	};
 
+	const showTaskChip = Boolean(selectedTaskLabel && viewMode === 'work');
+	/** Task chip adds height; keep clear air between tabs and the clock in Work Free. */
+	const workFreeWithTask = workFree && showTaskChip;
+
 	return (
 		<Box
 			sx={{
@@ -131,11 +135,12 @@ export default function DashboardTimerWidget({
 					display: 'flex',
 					flexDirection: 'column',
 					alignItems: 'center',
-					justifyContent: 'center',
+					justifyContent: workFreeWithTask ? 'flex-start' : 'center',
 					gap: TIMER_STACK_GAP,
 					width: '100%',
 					minHeight: 0,
-					py: 1,
+					pt: workFreeWithTask ? 2.5 : workFree ? 1.5 : 1,
+					pb: 1,
 				}}
 			>
 				<Box sx={{ textAlign: 'center', width: '100%' }}>
@@ -148,7 +153,7 @@ export default function DashboardTimerWidget({
 							gap: 1,
 							color: 'var(--krona-text)',
 							opacity: 0.92,
-							mb: 0.5,
+							mb: workFreeWithTask ? 1.25 : 0.5,
 							fontWeight: 500,
 						}}
 					>
@@ -190,14 +195,14 @@ export default function DashboardTimerWidget({
 					</Box>
 				) : null}
 
-				{selectedTaskLabel && viewMode === 'work' ? (
+				{showTaskChip ? (
 					<Box
 						sx={{
 							...kronaActiveTaskChipSx,
 							mx: 'auto',
-							opacity: viewMode === 'work' ? 1 : 0.88,
+							opacity: 1,
 						}}
-						title={selectedTaskLabel}
+						title={selectedTaskLabel ?? undefined}
 					>
 						<Clock size={16} strokeWidth={2.25} color="var(--krona-text)" aria-hidden />
 						<Typography

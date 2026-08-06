@@ -25,7 +25,8 @@ type ChallengesSyncState = {
 
 const ChallengesSyncContext = React.createContext<ChallengesSyncState | null>(null);
 
-const EVENT_REFETCH_DEBOUNCE_MS = 150;
+/** Work Free flushes many short sessions — debounce harder than tasks events. */
+const EVENT_REFETCH_DEBOUNCE_MS = 450;
 
 let syncPromise: Promise<void> | null = null;
 
@@ -64,6 +65,7 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 	const [loading, setLoading] = React.useState(true);
 	const userIdRef = React.useRef<string | null>(null);
 	const reloadDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+	const initialLoadDoneRef = React.useRef(false);
 
 	const reload = React.useCallback(async (options?: ReloadOptions) => {
 		const { data: userRes } = await supabase.auth.getUser();
@@ -76,12 +78,23 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 		}
 		userIdRef.current = user.id;
 
-		if (!options?.fetchOnly) {
-			await syncChallengesOnce(user.id);
+		const fetchOnly = Boolean(options?.fetchOnly);
+		const isInitial = !initialLoadDoneRef.current;
+
+		// First paint: read challenges immediately so the dashboard isn't stuck
+		// behind focus/rest session merges added with Work Free.
+		if (isInitial || fetchOnly) {
+			setChallenges(await fetchChallengesForUser(user.id));
+			setLoading(false);
+			initialLoadDoneRef.current = true;
 		}
 
+		if (fetchOnly) return;
+
+		await syncChallengesOnce(user.id);
 		setChallenges(await fetchChallengesForUser(user.id));
 		setLoading(false);
+		initialLoadDoneRef.current = true;
 	}, []);
 
 	React.useEffect(() => {

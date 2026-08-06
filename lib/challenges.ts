@@ -347,10 +347,10 @@ function computeTaskProgressFromTasks(
 	return doneCount;
 }
 
-async function computeFocusProgress(userId: string, dateKey: string): Promise<number> {
+async function fetchTodaySessionRows(userId: string, dateKey: string) {
 	const startIso = dayjs(dateKey).startOf('day').toISOString();
 	const endIso = dayjs(dateKey).endOf('day').toISOString();
-	const rows = await fetchMergedSessionsInRange(userId, startIso, {
+	return fetchMergedSessionsInRange(userId, startIso, {
 		awaitBackfill: false,
 		endIso,
 		includeLocal: true,
@@ -358,37 +358,21 @@ async function computeFocusProgress(userId: string, dateKey: string): Promise<nu
 		prefetchHours: 24,
 		skipBackfill: true,
 	});
-
-	let totalSeconds = 0;
-	for (const row of rows) {
-		if (row.session_kind !== 'work') continue;
-		if (sessionCompletionDateKey(row) !== dateKey) continue;
-		totalSeconds += Number(row.duration_seconds ?? 0);
-	}
-
-	totalSeconds += readInProgressWorkSeconds();
-	return Math.floor(totalSeconds / 60);
 }
 
-async function computeRestProgress(userId: string, dateKey: string): Promise<number> {
-	const startIso = dayjs(dateKey).startOf('day').toISOString();
-	const endIso = dayjs(dateKey).endOf('day').toISOString();
-	const rows = await fetchMergedSessionsInRange(userId, startIso, {
-		awaitBackfill: false,
-		endIso,
-		includeLocal: true,
-		prefetchHours: 24,
-		skipBackfill: true,
-	});
-
+async function computeTimeProgressFromRows(
+	rows: Awaited<ReturnType<typeof fetchMergedSessionsInRange>>,
+	dateKey: string,
+	kind: 'work' | 'rest',
+): Promise<number> {
 	let totalSeconds = 0;
 	for (const row of rows) {
-		if (row.session_kind !== 'rest') continue;
+		if (row.session_kind !== kind) continue;
 		if (sessionCompletionDateKey(row) !== dateKey) continue;
 		totalSeconds += Number(row.duration_seconds ?? 0);
 	}
-
-	totalSeconds += readInProgressRestSeconds();
+	totalSeconds +=
+		kind === 'work' ? readInProgressWorkSeconds() : readInProgressRestSeconds();
 	return Math.floor(totalSeconds / 60);
 }
 
@@ -1088,16 +1072,50 @@ export async function syncDailyChallengeProgress(
 	const needsTasks = challenges.some((c) => c.challenge_type === 'tasks');
 	const needsFocus = challenges.some((c) => c.challenge_type === 'focus_minutes');
 	const needsRest = challenges.some((c) => c.challenge_type === 'rest_minutes');
+	const needsSessions = needsFocus || needsRest;
 
-	const [tasksResult, focusMinutes, restMinutes] = await Promise.all([
+	const taskIdsForProgress = Array.from(
+		new Set(
+			challenges
+				.filter((c) => c.challenge_type === 'tasks')
+				.flatMap((c) => c.task_ids)
+				.filter(Boolean),
+		),
+	);
+
+	const [tasksResult, sessionRows] = await Promise.all([
 		needsTasks
-			? supabase
-					.from('tasks')
-					.select('id, status, updated_at')
-					.eq('user_id', userId)
-			: Promise.resolve({ data: [] as Array<{ id: string; status: string | null; updated_at: string | null }> }),
-		needsFocus ? computeFocusProgress(userId, dateKey) : Promise.resolve(0),
-		needsRest ? computeRestProgress(userId, dateKey) : Promise.resolve(0),
+			? taskIdsForProgress.length > 0
+				? supabase
+						.from('tasks')
+						.select('id, status, updated_at')
+						.eq('user_id', userId)
+						.in('id', taskIdsForProgress)
+				: supabase
+						.from('tasks')
+						.select('id, status, updated_at')
+						.eq('user_id', userId)
+			: Promise.resolve({
+					data: [] as Array<{
+						id: string;
+						status: string | null;
+						updated_at: string | null;
+					}>,
+				}),
+		needsSessions
+			? fetchTodaySessionRows(userId, dateKey)
+			: Promise.resolve(
+					[] as Awaited<ReturnType<typeof fetchMergedSessionsInRange>>,
+				),
+	]);
+
+	const [focusMinutes, restMinutes] = await Promise.all([
+		needsFocus
+			? computeTimeProgressFromRows(sessionRows, dateKey, 'work')
+			: Promise.resolve(0),
+		needsRest
+			? computeTimeProgressFromRows(sessionRows, dateKey, 'rest')
+			: Promise.resolve(0),
 	]);
 
 	const allTasks = tasksResult.data ?? [];
