@@ -527,17 +527,13 @@ export const PomodoroProvider = ({
 		}
 		// Local sessions paint immediately; defer the 30-day DB pull so the
 		// dashboard bundle wins the network on refresh/back.
-		let idleHandle: number | null = null;
-		let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+		let cancelled = false;
 		const runHydrate = () => {
+			if (cancelled) return;
 			void hydrateSessionsFromDb();
 			lastHydrateAtRef.current = Date.now();
 		};
-		if ('requestIdleCallback' in window) {
-			idleHandle = window.requestIdleCallback(runHydrate, { timeout: 1500 });
-		} else {
-			timeoutHandle = window.setTimeout(runHydrate, 250);
-		}
+		const deferId = window.setTimeout(runHydrate, 250);
 		const onFocus = () => {
 			if (Date.now() - lastHydrateAtRef.current < HYDRATE_FOCUS_MIN_MS) return;
 			lastHydrateAtRef.current = Date.now();
@@ -545,11 +541,9 @@ export const PomodoroProvider = ({
 		};
 		window.addEventListener('focus', onFocus);
 		return () => {
+			cancelled = true;
+			window.clearTimeout(deferId);
 			window.removeEventListener('focus', onFocus);
-			if (idleHandle != null && 'cancelIdleCallback' in window) {
-				window.cancelIdleCallback(idleHandle);
-			}
-			if (timeoutHandle != null) window.clearTimeout(timeoutHandle);
 		};
 	}, [hydrateSessionsFromDb]);
 
