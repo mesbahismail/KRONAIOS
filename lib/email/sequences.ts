@@ -202,7 +202,10 @@ export async function cancelFreeMarketingSequences(
 	await cancelSequenceEnrollment(userId, 'free_to_pro', reason);
 }
 
-export async function enrollInNewUserOnboarding(userId: string): Promise<{
+export async function enrollInNewUserOnboarding(
+	userId: string,
+	options?: { welcomeAlreadySent?: boolean },
+): Promise<{
 	ok: boolean;
 	created?: boolean;
 	error?: string;
@@ -219,9 +222,20 @@ export async function enrollInNewUserOnboarding(userId: string): Promise<{
 	const email = await resolveUserEmail(userId);
 	if (!email) return { ok: false, error: 'missing_email' };
 
+	const welcomeAlreadySent = Boolean(options?.welcomeAlreadySent);
 	const inserted = await insertEnrollment({
 		userId,
 		sequenceKey: 'new_user_onboarding',
+		metadata: welcomeAlreadySent
+			? {
+					welcome_sent_directly: true,
+					steps: buildStepSchedule('new_user_onboarding').map((step) =>
+						step.emailKey === 'onboarding.welcome'
+							? { ...step, sentAt: new Date().toISOString() }
+							: step,
+					),
+				}
+			: undefined,
 	});
 	if (!inserted.ok) return { ok: false, error: inserted.error };
 	if (!inserted.created) return { ok: true, created: false };
@@ -251,7 +265,9 @@ export async function enrollInNewUserOnboarding(userId: string): Promise<{
 		);
 	}
 
-	if (shouldRunLocalSequenceRunner()) {
+	// Day-0 welcome is sent transactionally in notifyUserConfirmed; only run
+	// remaining local steps when the runner is enabled.
+	if (shouldRunLocalSequenceRunner() && !welcomeAlreadySent) {
 		await processDueSequenceSteps({ userId, sequenceKey: 'new_user_onboarding' });
 	}
 

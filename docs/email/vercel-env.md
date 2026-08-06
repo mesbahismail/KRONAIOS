@@ -12,7 +12,9 @@ Set these in **Production** (and Preview as needed). Never use `NEXT_PUBLIC_` fo
 | `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS origin |
 | `RESEND_WEBHOOK_SECRET` | From Resend webhook |
 | `EMAIL_UNSUBSCRIBE_SECRET` | HMAC for prefs / unsubscribe links |
-| `CRON_SECRET` | Protects `/api/cron/email-sequences` |
+| `CRON_SECRET` | Protects `/api/cron/email-sequences` and `/api/cron/signup-notify` |
+| `FEEDBACK_TO_EMAIL` | Admin inbox for new-signup alerts (default `mesbahismailone@gmail.com`) |
+| `SUPABASE_NEW_USER_WEBHOOK_SECRET` | Optional; Authorization bearer for `/api/webhooks/supabase/new-user` (falls back to `CRON_SECRET`) |
 
 ## Lifecycle / automations
 

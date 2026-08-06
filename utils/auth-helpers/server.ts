@@ -289,7 +289,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 				method: 'email',
 			});
 			if (newUserId) {
-				notifyUserConfirmed(newUserId);
+				await notifyUserConfirmed(newUserId);
 			}
 			return {
 				message: 'Account created. Welcome to Krona!',

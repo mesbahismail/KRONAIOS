@@ -131,7 +131,7 @@ export async function GET(request: NextRequest) {
 			const {
 				data: { user },
 			} = await supabase.auth.getUser();
-			if (user?.id) notifyUserConfirmed(user.id);
+			if (user?.id) await notifyUserConfirmed(user.id);
 		} catch (err) {
 			console.warn('[auth/callback] lifecycle enroll skipped:', err);
 		}
@@ -144,7 +144,7 @@ export async function GET(request: NextRequest) {
 			if (user?.id && user.created_at) {
 				const createdMs = Date.parse(user.created_at);
 				if (Number.isFinite(createdMs) && Date.now() - createdMs < 60 * 60 * 1000) {
-					notifyUserConfirmed(user.id);
+					await notifyUserConfirmed(user.id);
 				}
 			}
 		} catch (err) {

@@ -24,7 +24,8 @@ function isLikelyNewAuthUser(createdAt: string | undefined): boolean {
 	const createdMs = Date.parse(createdAt);
 	if (!Number.isFinite(createdMs)) return false;
 	// OAuth new accounts usually land here within seconds of creation.
-	return Date.now() - createdMs < 5 * 60 * 1000;
+	// Keep a wider window so slow redirects still get the admin alert.
+	return Date.now() - createdMs < 60 * 60 * 1000;
 }
 
 /** Prefer home with onboarding flag for brand-new OAuth accounts. */
@@ -143,7 +144,7 @@ export async function GET(request: NextRequest) {
 				name: fullName,
 				method: 'oauth',
 			});
-			notifyUserConfirmed(user.id);
+			await notifyUserConfirmed(user.id);
 
 			// Match email signup: queue the in-app get-started tour for new Google users.
 			redirectNext = redirectPathForNewUser(next);

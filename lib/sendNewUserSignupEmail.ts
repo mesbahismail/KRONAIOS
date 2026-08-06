@@ -14,9 +14,12 @@ export type SendNewUserSignupEmailInput = {
 	method: 'email' | 'oauth';
 };
 
+/**
+ * Email mesbahismailone@gmail.com (FEEDBACK_TO_EMAIL) that a new Krona user signed up.
+ */
 export async function sendNewUserSignupEmail(
 	input: SendNewUserSignupEmailInput,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; id?: string } | { ok: false; error: string }> {
 	const apiKey = getResendApiKey();
 	const from = getResendFromEmail() || KRONA_SYSTEM_FROM_EMAIL;
 
@@ -43,28 +46,60 @@ export async function sendNewUserSignupEmail(
 		`Time: ${new Date().toISOString()}`,
 	].join('\n');
 
-	const { error } = await resend.emails.send({
-		from,
-		to: [to],
-		// Keep Reply-To as the new user so you can answer them; From stays Krona.
-		replyTo: input.email?.trim() || getResendReplyTo(),
-		subject,
-		text,
-	});
+	try {
+		const { data, error } = await resend.emails.send(
+			{
+				from,
+				to: [to],
+				// Keep Reply-To as the new user so you can answer them; From stays Krona.
+				replyTo: input.email?.trim() || getResendReplyTo(),
+				subject,
+				text,
+				tags: [
+					{ name: 'category', value: 'admin_signup_notify' },
+					{ name: 'method', value: input.method },
+				],
+			},
+			{
+				idempotencyKey: `krona-admin-signup:${input.userId}`,
+			},
+		);
 
-	if (error) {
-		console.error('[signup-notify] Resend failed:', error.message);
-		return { ok: false, error: error.message };
+		if (error) {
+			console.error('[signup-notify] Resend failed:', error.message, {
+				to,
+				userId: input.userId,
+			});
+			return { ok: false, error: error.message };
+		}
+
+		console.info('[signup-notify] sent', {
+			to,
+			userId: input.userId,
+			id: data?.id,
+		});
+		return { ok: true, id: data?.id };
+	} catch (err) {
+		const message = err instanceof Error ? err.message : 'Unknown send error';
+		console.error('[signup-notify] Resend error:', message, {
+			to,
+			userId: input.userId,
+		});
+		return { ok: false, error: message };
 	}
-
-	return { ok: true };
 }
 
-/** Prefer awaiting this in request handlers so serverless runtimes do not freeze mid-send. */
+/**
+ * Prefer awaiting this in request handlers so serverless runtimes do not freeze mid-send.
+ * Queues + sends the admin alert (idempotent per user).
+ */
 export async function notifyNewUserSignup(
 	input: SendNewUserSignupEmailInput,
 ): Promise<void> {
-	const result = await sendNewUserSignupEmail(input);
+	const { deliverSignupAdminNotification } = await import(
+		'@/lib/signupAdminNotify'
+	);
+	const result = await deliverSignupAdminNotification(input);
 	if (!result.ok) {
 		console.warn('[signup-notify] skipped or failed:', result.error);
 	}
