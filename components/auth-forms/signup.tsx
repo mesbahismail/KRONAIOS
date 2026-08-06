@@ -1,11 +1,13 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import SignupBirthDateFields from '@/components/auth-forms/SignupBirthDateFields';
 import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -28,6 +30,7 @@ export default function SignUp(props: SignUpProps) {
 	const [email, setEmail] = React.useState('');
 	const [birthDate, setBirthDate] = React.useState('');
 	const [password, setPassword] = React.useState('');
+	const [marketingEmails, setMarketingEmails] = React.useState(true);
 
 	const { mutate: submitStep1, isPending: isCreating } = useMutation({
 		mutationFn: signUpStep1,
@@ -66,6 +69,7 @@ export default function SignUp(props: SignUpProps) {
 					formData.set('email', email);
 					formData.set('birth_date', birthDate);
 					formData.set('password', password);
+					formData.set('marketing_emails', marketingEmails ? 'true' : 'false');
 					submitStep1(formData);
 				}}
 			>
@@ -146,6 +150,45 @@ export default function SignUp(props: SignUpProps) {
 							/>
 							<PasswordGuidelines password={password} />
 						</Field>
+						<div className="flex items-start gap-3 pt-1">
+							<Checkbox
+								id="marketing_emails"
+								checked={marketingEmails}
+								disabled={isCreating}
+								onCheckedChange={(checked) =>
+									setMarketingEmails(checked === true)
+								}
+								className="mt-0.5 border-[var(--km-border)] data-[state=checked]:border-[var(--km-accent)] data-[state=checked]:bg-[var(--km-accent)]"
+							/>
+							<label
+								htmlFor="marketing_emails"
+								className="text-xs leading-5 text-[var(--km-text-muted)] cursor-pointer"
+							>
+								Send me product tips, onboarding guidance, and occasional Pro
+								offers. You can change this anytime in email preferences.
+							</label>
+						</div>
+						<p className="text-xs leading-5 text-[var(--km-text-muted)]">
+							By creating an account, you agree to our{' '}
+							<Link
+								href="/terms"
+								className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Terms of Service
+							</Link>{' '}
+							and{' '}
+							<Link
+								href="/privacy"
+								className="font-medium text-[var(--km-text)] underline-offset-2 hover:underline"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Privacy Policy
+							</Link>
+							.
+						</p>
 					</FieldSet>
 					<Button
 						type="submit"

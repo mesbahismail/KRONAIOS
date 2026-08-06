@@ -7,6 +7,7 @@ import {
 	getAuthRedirectOrigin,
 	getErrorRedirect,
 } from '@/utils/helpers';
+import { notifyUserConfirmed } from '@/lib/email/hooks';
 
 function isEmailOtpType(value: string): value is EmailOtpType {
 	return ['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email'].includes(
@@ -118,6 +119,37 @@ export async function GET(request: NextRequest) {
 				"Sorry, we weren't able to log you in. The link may have expired — request a new magic link.",
 			),
 		);
+	}
+
+	// Enrollment for newly confirmed accounts (signup / email OTP). Idempotent.
+	if (
+		typeParam === 'signup' ||
+		typeParam === 'email' ||
+		typeParam === 'invite'
+	) {
+		try {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (user?.id) notifyUserConfirmed(user.id);
+		} catch (err) {
+			console.warn('[auth/callback] lifecycle enroll skipped:', err);
+		}
+	} else if (code && !typeParam) {
+		// PKCE confirm flows may omit type; enroll only for freshly created users.
+		try {
+			const {
+				data: { user },
+			} = await supabase.auth.getUser();
+			if (user?.id && user.created_at) {
+				const createdMs = Date.parse(user.created_at);
+				if (Number.isFinite(createdMs) && Date.now() - createdMs < 60 * 60 * 1000) {
+					notifyUserConfirmed(user.id);
+				}
+			}
+		} catch (err) {
+			console.warn('[auth/callback] lifecycle enroll skipped:', err);
+		}
 	}
 
 	return response;

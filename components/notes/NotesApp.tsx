@@ -13,6 +13,7 @@ import {
 import {
 	Plus,
 	Search,
+	X,
 	FileText,
 	Table2,
 	PanelLeftClose,
@@ -379,6 +380,30 @@ export default function NotesApp() {
 					<Box sx={kronaSideListToolbarRowSx}>
 					<Input
 						startDecorator={<Search size={16} aria-hidden />}
+						endDecorator={
+							query.trim() ? (
+								<IconButton
+									size="sm"
+									variant="plain"
+									aria-label="Clear search"
+									onClick={() => setQuery('')}
+									sx={{
+										'--IconButton-size': '28px',
+										minWidth: 28,
+										minHeight: 28,
+										borderRadius: '999px',
+										color: 'var(--krona-text-muted)',
+										mr: -0.5,
+										'&:hover': {
+											color: 'var(--krona-text)',
+											bgcolor: 'var(--krona-overlay-hover)',
+										},
+									}}
+								>
+									<X size={14} aria-hidden />
+								</IconButton>
+							) : null
+						}
 						placeholder={kronaPlaceholders.search.notes}
 						slotProps={{
 							input: {

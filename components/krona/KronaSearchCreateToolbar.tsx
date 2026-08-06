@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Box, Button, IconButton, Input, Tooltip } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import {
 	kronaPrimaryIconButtonSx,
 	kronaSearchToolbarButtonSx,
@@ -38,6 +38,8 @@ export default function KronaSearchCreateToolbar({
 	endSlot,
 	sx,
 }: KronaSearchCreateToolbarProps) {
+	const hasSearch = searchValue.trim().length > 0;
+
 	return (
 		<Box
 			sx={
@@ -48,6 +50,30 @@ export default function KronaSearchCreateToolbar({
 		>
 			<Input
 				startDecorator={<Search size={16} aria-hidden />}
+				endDecorator={
+					hasSearch ? (
+						<IconButton
+							size="sm"
+							variant="plain"
+							aria-label="Clear search"
+							onClick={() => onSearchChange('')}
+							sx={{
+								'--IconButton-size': '28px',
+								minWidth: 28,
+								minHeight: 28,
+								borderRadius: '999px',
+								color: 'var(--krona-text-muted)',
+								mr: -0.5,
+								'&:hover': {
+									color: 'var(--krona-text)',
+									bgcolor: 'var(--krona-overlay-hover)',
+								},
+							}}
+						>
+							<X size={14} aria-hidden />
+						</IconButton>
+					) : null
+				}
 				placeholder={searchPlaceholder}
 				slotProps={{
 					input: {

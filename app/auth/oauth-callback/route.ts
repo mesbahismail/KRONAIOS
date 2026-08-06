@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
+import { notifyUserConfirmed } from '@/lib/email/hooks';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
 	getAuthRedirectOrigin,
@@ -118,6 +119,7 @@ export async function GET(request: NextRequest) {
 				name: fullName,
 				method: 'oauth',
 			});
+			notifyUserConfirmed(user.id);
 		}
 	} catch (err) {
 		console.warn('[oauth-callback] signup notify failed:', err);

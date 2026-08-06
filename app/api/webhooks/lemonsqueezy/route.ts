@@ -9,6 +9,8 @@ import {
 } from '@/lib/lemonsqueezyWebhook';
 import { resolveUserIdByEmail } from '@/lib/subscriptionUserResolve';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { notifyUserUpgradedToPro } from '@/lib/email/hooks';
+import { hasAppAccess } from '@/lib/subscription';
 
 export const runtime = 'nodejs';
 
@@ -91,6 +93,20 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ ok: true, warning: 'no_user_or_subscription' });
 		}
 
+		const { data: previous } = await admin
+			.from('user_subscriptions')
+			.select('status,trial_ends_at,current_period_end,ends_at')
+			.eq('user_id', userId)
+			.maybeSingle();
+
+		const hadAccess = hasAppAccess(previous);
+		const willHaveAccess = hasAppAccess({
+			status: row.status,
+			trial_ends_at: row.trial_ends_at ?? null,
+			current_period_end: row.current_period_end ?? null,
+			ends_at: row.ends_at ?? null,
+		});
+
 		const { error } = await admin.from('user_subscriptions').upsert(
 			{
 				user_id: userId,
@@ -103,6 +119,11 @@ export async function POST(request: NextRequest) {
 		if (error) {
 			console.error('[lemonsqueezy webhook] upsert failed:', error.message);
 			return NextResponse.json({ error: 'Database error' }, { status: 500 });
+		}
+
+		// Only enroll Pro onboarding on a real free→paid/trialing transition.
+		if (!hadAccess && willHaveAccess) {
+			notifyUserUpgradedToPro(userId);
 		}
 	} catch (err) {
 		console.error('[lemonsqueezy webhook]', err);

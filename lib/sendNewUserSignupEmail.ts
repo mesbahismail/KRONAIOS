@@ -3,6 +3,7 @@ import {
 	getFeedbackToEmail,
 	getResendApiKey,
 	getResendFromEmail,
+	getResendReplyTo,
 } from '@/lib/resendConfig';
 
 export type SendNewUserSignupEmailInput = {
@@ -45,7 +46,7 @@ export async function sendNewUserSignupEmail(
 	const { error } = await resend.emails.send({
 		from,
 		to: [to],
-		replyTo: input.email?.trim() || undefined,
+		replyTo: input.email?.trim() || getResendReplyTo(),
 		subject,
 		text,
 	});

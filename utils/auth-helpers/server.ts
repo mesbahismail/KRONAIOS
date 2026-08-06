@@ -9,6 +9,8 @@ import { getAuthTypes } from '@/utils/auth-helpers/settings';
 import { validateStrongPassword } from '@/lib/passwordPolicy';
 import { parseBirthDateInput } from '@/lib/profileBirthday';
 import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
+import { notifyUserConfirmed } from '@/lib/email/hooks';
+import { setSignupMarketingConsent } from '@/lib/email/preferences';
 import {
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_MAX_AGE_SEC,
@@ -202,6 +204,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 	const email = String(formData.get('email')).trim();
 	const birthDate = String(formData.get('birth_date')).trim();
 	const password = String(formData.get('password')).trim();
+	const marketingEmailsRaw = String(formData.get('marketing_emails') ?? 'true');
+	const marketingEmails =
+		marketingEmailsRaw === 'true' ||
+		marketingEmailsRaw === 'on' ||
+		marketingEmailsRaw === '1';
 
 	const fullName = `${firstName} ${lastName}`.trim();
 
@@ -238,6 +245,7 @@ export async function signUpStep1(formData: FormData): Promise<{
 					last_name: lastName,
 					birth_date: normalizedBirthDate,
 					working_days: [1, 2, 3, 4, 5],
+					marketing_emails: marketingEmails,
 				},
 			},
 		});
@@ -259,6 +267,15 @@ export async function signUpStep1(formData: FormData): Promise<{
 			};
 		}
 
+		const newUserId = data.user?.id;
+		if (newUserId) {
+			try {
+				await setSignupMarketingConsent(newUserId, marketingEmails);
+			} catch (prefsErr) {
+				console.warn('[signup] marketing consent persist failed:', prefsErr);
+			}
+		}
+
 		if (data.session) {
 			cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
 				path: '/',
@@ -271,6 +288,9 @@ export async function signUpStep1(formData: FormData): Promise<{
 				name: fullName,
 				method: 'email',
 			});
+			if (newUserId) {
+				notifyUserConfirmed(newUserId);
+			}
 			return {
 				message: 'Account created. Welcome to Krona!',
 				type: 'success',
