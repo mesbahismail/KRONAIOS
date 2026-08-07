@@ -2,8 +2,9 @@ import * as React from 'react';
 import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
+import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type WelcomeToProEmailProps = {
 	firstName?: string;
@@ -23,16 +24,24 @@ export function WelcomeToProEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Welcome to Krona Pro — your full workspace is unlocked."
+			preview="Welcome to Krona Pro — Notes, Routines, Challenges, Performance, and AI are unlocked. Use them today."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('pro.welcome')}
+			headerImageAlt="Krona Pro workspace"
 		>
-			<Text style={headingStyle}>Welcome to Krona Pro</Text>
+			<Text style={headingStyle}>You’re Pro. Use the whole stack.</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>You’re in. Notes, Routines, Daily Challenges, Performance, and Krona AI are now part of your workspace.</Text>
-			<Text style={bodyStyle}>Open Krona and explore one Pro feature today — small steps still win.</Text>
+			<Text style={bodyStyle}>
+				Everything’s unlocked. Don’t leave value on the table — hit at least one Pro feature in the next 10 minutes.
+			</Text>
 
+			<FeatureRow title="Notes" description="Capture the plan next to the work." emoji="📝" />
+			<FeatureRow title="Routines & reminders" description="Build a day that repeats." emoji="🔁" />
+			<FeatureRow title="Daily Challenges" description="Set today’s work / rest / task targets." emoji="🎯" />
+			<FeatureRow title="Performance" description="Open insights and see your real hours." emoji="📊" />
+			<FeatureRow title="Krona AI" description="Ask for a plan, a rewrite, or the next three tasks." emoji="✨" />
 
 			<EmailButton href={href}>Open Krona Pro</EmailButton>
 			<Text style={mutedStyle}>

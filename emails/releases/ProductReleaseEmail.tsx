@@ -5,7 +5,7 @@ import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProductReleaseEmailProps = {
 	firstName?: string;
@@ -52,6 +52,8 @@ export function ProductReleaseEmail({
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('release.product')}
+			headerImageAlt="What’s new in Krona"
 		>
 			<Text style={headingStyle}>{releaseTitle}</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>

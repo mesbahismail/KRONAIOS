@@ -2,8 +2,10 @@ import * as React from 'react';
 import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
+import { EmailCard } from '../components/EmailCard';
+import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type FirstFocusSessionEmailProps = {
 	firstName?: string;
@@ -23,16 +25,28 @@ export function FirstFocusSessionEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Start a focus session and make your time count."
+			preview="Start a Krona focus session — Pomodoro or Work Free. Make today’s hours count."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('onboarding.first_focus')}
+			headerImageAlt="Focus timer in Krona"
 		>
-			<Text style={headingStyle}>Protect an hour of focus</Text>
+			<Text style={headingStyle}>Start a focus session. Now.</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>Time is your most valuable asset. Krona’s timer helps you work in clear sessions — Pomodoro or Work Free.</Text>
-			<Text style={bodyStyle}>Pick a task, start a session, and watch today’s progress build.</Text>
+			<Text style={bodyStyle}>
+				Open Krona, pick a task, hit start. That’s how progress actually happens — not later, today.
+			</Text>
 
+			<FeatureRow title="Pomodoro" description="Short sprints with breaks built in." emoji="🍅" />
+			<FeatureRow title="Work Free" description="Longer deep work when you need flow." emoji="🌊" />
+			<FeatureRow title="Task-linked time" description="Attach sessions to real work, not vague “busy.”" emoji="🔗" />
+			<FeatureRow title="Daily totals" description="Watch today’s focus minutes stack up." emoji="📊" />
+
+			<EmailCard title="Want the full loop?">
+				Pro adds Daily Challenges, Performance insights, and Krona AI on top of your timer. Yearly Pro:{' '}
+				{emailTokens.pricing.yearly} ({emailTokens.pricing.yearlyBadge}).
+			</EmailCard>
 
 			<EmailButton href={href}>Start a focus session</EmailButton>
 			<Text style={mutedStyle}>

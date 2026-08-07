@@ -2,9 +2,10 @@ import * as React from 'react';
 import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
+import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type UpgradeValueEmailProps = {
 	firstName?: string;
@@ -21,23 +22,35 @@ export function UpgradeValueEmail({
 	unsubscribeUrl,
 	preferencesUrl,
 }: UpgradeValueEmailProps) {
-	const href = ctaUrl || workspaceUrl;
+	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="See what Krona Pro unlocks for notes, routines, challenges, and AI."
+			preview={`Unlock Krona Pro — Notes, Routines, Challenges, AI. Yearly from ${emailTokens.pricing.yearly}.`}
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('conversion.upgrade_value')}
+			headerImageAlt="Krona Pro workspace"
 		>
-			<Text style={headingStyle}>What Pro unlocks for you</Text>
+			<Text style={headingStyle}>Stop leaving Pro features on the table</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>You’re building momentum on the free plan. Pro deepens the same workspace you already use.</Text>
-			<Text style={bodyStyle}>Unlock Notes, Routines, Daily Challenges, Performance insights, and Krona AI — without changing how you work.</Text>
+			<Text style={bodyStyle}>
+				Free Krona gets you started. Krona Pro is the full system — same workspace, every tool unlocked.
+			</Text>
 
-			<FeatureRow title="Notes & routines" description="Capture ideas and build habits that stick." emoji="📝" />
-			<FeatureRow title="Challenges & insights" description="Turn consistency into visible progress." emoji="📈" />
-			<FeatureRow title="Krona AI" description="Plan, refine, and move faster with an assistant that knows your workspace." emoji="✨" />
-			<EmailButton href={href}>Explore Krona Pro</EmailButton>
+			<FeatureRow title="Unlimited Notes" description="Capture ideas, plans, and meeting notes next to your work." emoji="📝" />
+			<FeatureRow title="Routines" description="Build morning/evening systems you actually stick to." emoji="🔁" />
+			<FeatureRow title="Daily Challenges" description="Work, rest, and task goals that keep you honest." emoji="🎯" />
+			<FeatureRow title="Performance insights" description="See where your hours went — and fix the week." emoji="📈" />
+			<FeatureRow title="Reminders that stick" description="Never drop the things that matter." emoji="⏰" />
+			<FeatureRow title="Krona AI" description="Plan tasks, rewrite notes, and move faster inside Krona." emoji="✨" />
+
+			<EmailCard title={`Best deal: Yearly Pro (${emailTokens.pricing.yearlyBadge})`}>
+				{emailTokens.pricing.yearlyPitch} {emailTokens.pricing.yearlyPerMonth}. Or go month-to-month at{' '}
+				{emailTokens.pricing.monthly}.
+			</EmailCard>
+
+			<EmailButton href={href}>Upgrade to Krona Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>
@@ -51,6 +64,7 @@ export function UpgradeValueEmail({
 UpgradeValueEmail.PreviewProps = {
 	firstName: 'Amine',
 	workspaceUrl: 'https://www.getkrona.app/',
+	ctaUrl: 'https://www.getkrona.app/subscribe',
 	unsubscribeUrl: 'https://www.getkrona.app/email-preferences?token=preview',
 	preferencesUrl: 'https://www.getkrona.app/email-preferences?token=preview',
 } satisfies UpgradeValueEmailProps;

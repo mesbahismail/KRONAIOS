@@ -23,7 +23,7 @@
 		"supabase:generate-seed": "npx supabase db dump --data-only -f supabase/seed.sql",
 		"supabase:push": "npx supabase db push",
 		"supabase:pull": "npx supabase db pull",
-		"email:dev": "email dev --dir emails --port 3001",
+		"email:dev": "EMAIL_PREVIEW=1 email dev --dir emails --port 3001",
 		"email:sync-auth": "npx tsx scripts/sync-auth-email-templates.mts"
 	},
 	"dependencies": {

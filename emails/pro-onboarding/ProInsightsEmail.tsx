@@ -2,8 +2,9 @@ import * as React from 'react';
 import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
+import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProInsightsEmailProps = {
 	firstName?: string;
@@ -23,16 +24,23 @@ export function ProInsightsEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Use Performance insights to improve how you spend your time."
+			preview="Open Performance — see focus time, challenges, and where next week should change."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('pro.insights')}
+			headerImageAlt="Performance insights in Krona"
 		>
-			<Text style={headingStyle}>Read the story in your hours</Text>
+			<Text style={headingStyle}>Open Performance. Adjust the week.</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>Performance shows where your focus went — and where it can go next.</Text>
-			<Text style={bodyStyle}>Review this week’s pattern, then adjust one project or routine accordingly.</Text>
+			<Text style={bodyStyle}>
+				You’re paying for clarity — use it. Performance turns sessions into decisions.
+			</Text>
 
+			<FeatureRow title="Focus totals" description="See how many hours actually went to deep work." emoji="⏱️" />
+			<FeatureRow title="Project breakdown" description="Spot which work ate the week." emoji="📁" />
+			<FeatureRow title="Challenge streaks" description="Work / rest / tasks — keep the streak honest." emoji="🎯" />
+			<FeatureRow title="One change rule" description="Pick one project or routine to fix tomorrow." emoji="🔧" />
 
 			<EmailButton href={href}>View your insights</EmailButton>
 			<Text style={mutedStyle}>

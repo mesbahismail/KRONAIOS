@@ -47,6 +47,21 @@ export const emailTokens = {
 		buttonText: '#ffffff',
 		footer: 'rgba(26, 16, 46, 0.55)',
 		cardBg: '#f7f8fd',
+		socialBg: 'rgba(255, 255, 255, 0.72)',
+		socialIcon: '#5c5670',
+	},
+	/** Matches `--krona-accent-gradient` (Outlook falls back to `colors.accent`). */
+	buttonGradient:
+		'linear-gradient(45deg, #6320de 0%, #534fff 34%, #15a1f1 68%, #00bdd3 100%)',
+	/** Checkout / subscribe landing used in CTAs. */
+	subscribeUrl: 'https://www.getkrona.app/subscribe',
+	/** Display pricing — keep in sync with `lib/billingPlans.ts`. */
+	pricing: {
+		monthly: '$9/month',
+		yearly: '$86/year',
+		yearlyBadge: 'Save 20%',
+		yearlyPitch: 'Yearly Pro is $86 — save 20% vs paying monthly.',
+		yearlyPerMonth: 'About $7.17/month when billed yearly',
 	},
 	fonts: {
 		sans: "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
@@ -59,3 +74,70 @@ export const emailTokens = {
 } as const;
 
 export type EmailTokens = typeof emailTokens;
+
+/** Files in `public/email/media/` — use via `emailMediaUrl(...)`. */
+export const emailMediaFiles = {
+	aiAssistant: 'ai-assistant.jpg',
+	balance: 'Balance.jpg',
+	challenges: 'Challenges.jpg',
+	performance: 'Performance.jpg',
+	reminders: 'Reminders.jpg',
+	responsive01: 'responsive-01.jpg',
+	responsive02: 'responsive-02.jpg',
+	routine: 'Routine.jpg',
+	time: 'Time.jpg',
+	timer: 'Timer.jpg',
+} as const;
+
+export type EmailMediaKey = keyof typeof emailMediaFiles;
+
+/**
+ * Preview (`npm run email:dev`) serves `emails/static` at `/static`.
+ * Sent emails use absolute URLs under `/email/media` on the app host.
+ */
+function emailMediaBaseUrl(): string {
+	if (process.env.EMAIL_PREVIEW === '1') {
+		return '/static/media';
+	}
+	const appUrl = (
+		process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+		emailTokens.siteUrl
+	).replace(/\/$/, '');
+	return `${appUrl}/email/media`;
+}
+
+export function emailMediaUrl(key: EmailMediaKey): string {
+	return `${emailMediaBaseUrl()}/${emailMediaFiles[key]}`;
+}
+
+/**
+ * Default header image per lifecycle / auth template.
+ * Keep in sync with `public/email/media/`.
+ */
+export const emailHeaderByTemplate = {
+	'auth.confirm_registration': 'responsive01',
+	'auth.magic_link': 'responsive02',
+	'auth.reset_password': 'balance',
+	'auth.email_change': 'balance',
+	'onboarding.welcome': 'responsive01',
+	'onboarding.first_project': 'time',
+	'onboarding.first_focus': 'timer',
+	'onboarding.routines_reminders': 'routine',
+	'onboarding.progress': 'performance',
+	'conversion.upgrade_value': 'responsive02',
+	'conversion.pro_features': 'challenges',
+	'conversion.free_reminder': 'time',
+	'conversion.upgrade_final': 'balance',
+	'pro.welcome': 'responsive02',
+	'pro.productivity': 'timer',
+	'pro.insights': 'performance',
+	'pro.ai': 'aiAssistant',
+	'pro.success': 'challenges',
+	'release.product': 'responsive02',
+} as const satisfies Record<string, EmailMediaKey>;
+
+export function emailHeaderUrl(
+	templateKey: keyof typeof emailHeaderByTemplate,
+): string {
+	return emailMediaUrl(emailHeaderByTemplate[templateKey]);
+}

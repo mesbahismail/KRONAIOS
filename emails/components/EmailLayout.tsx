@@ -4,6 +4,7 @@ import {
 	Container,
 	Head,
 	Html,
+	Img,
 	Preview,
 	Section,
 } from '@react-email/components';
@@ -18,6 +19,9 @@ export type EmailLayoutProps = {
 	marketing?: boolean;
 	unsubscribeUrl?: string;
 	preferencesUrl?: string;
+	/** Full-width image at the top of the white card (`public/email/media`). */
+	headerImageUrl?: string;
+	headerImageAlt?: string;
 };
 
 export function EmailLayout({
@@ -26,6 +30,8 @@ export function EmailLayout({
 	marketing = false,
 	unsubscribeUrl,
 	preferencesUrl,
+	headerImageUrl,
+	headerImageAlt = 'Krona',
 }: EmailLayoutProps) {
 	return (
 		<Html lang="en">
@@ -58,6 +64,21 @@ export function EmailLayout({
 							overflow: 'hidden',
 						}}
 					>
+						{headerImageUrl ? (
+							<Img
+								src={headerImageUrl}
+								alt={headerImageAlt}
+								width={emailTokens.width}
+								style={{
+									display: 'block',
+									width: '100%',
+									maxWidth: emailTokens.width,
+									height: 'auto',
+									border: 0,
+									outline: 'none',
+								}}
+							/>
+						) : null}
 						<Section style={{ padding: '28px 32px' }}>{children}</Section>
 					</Section>
 

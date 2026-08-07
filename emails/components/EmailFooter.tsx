@@ -29,7 +29,7 @@ const socialIconButtonStyle = {
 	height: 36,
 	borderRadius: '999px',
 	border: `1px solid ${emailTokens.colors.border}`,
-	backgroundColor: 'rgba(255,255,255,0.72)',
+	backgroundColor: emailTokens.colors.socialBg,
 	textDecoration: 'none' as const,
 	verticalAlign: 'middle' as const,
 };

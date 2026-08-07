@@ -2,8 +2,10 @@ import * as React from 'react';
 import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
+import { EmailCard } from '../components/EmailCard';
+import { FeatureRow } from '../components/FeatureRow';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailTokens } from '../tokens';
+import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type UpgradeFinalEmailProps = {
 	firstName?: string;
@@ -20,19 +22,33 @@ export function UpgradeFinalEmail({
 	unsubscribeUrl,
 	preferencesUrl,
 }: UpgradeFinalEmailProps) {
-	const href = ctaUrl || workspaceUrl;
+	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="A final note on unlocking Krona Pro — only if it’s useful for you."
+			preview={`Last call: Krona Pro + Yearly ${emailTokens.pricing.yearly} (save 20%). Unlock everything.`}
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
+			headerImageUrl={emailHeaderUrl('conversion.upgrade_final')}
+			headerImageAlt="Calm focus with Krona"
 		>
-			<Text style={headingStyle}>One last note on Pro</Text>
+			<Text style={headingStyle}>Last email. Clear offer.</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>This is the last message in this series. If Krona already helps you stay organized and focused, Pro simply extends that foundation.</Text>
-			<Text style={bodyStyle}>Whenever you’re ready, you can unlock Notes, Routines, Challenges, Performance, and AI in one place.</Text>
+			<Text style={bodyStyle}>
+				This is the last Pro nudge in this series. If Krona already helps you focus, Pro is the upgrade that removes the ceiling.
+			</Text>
 
+			<Text style={bodyStyle}>Unlock all of this today:</Text>
+			<FeatureRow title="Notes" description="Write where you work." emoji="📝" />
+			<FeatureRow title="Routines & reminders" description="Consistency on autopilot." emoji="🔁" />
+			<FeatureRow title="Daily Challenges" description="Daily wins you can measure." emoji="🎯" />
+			<FeatureRow title="Performance" description="See your real focus patterns." emoji="📊" />
+			<FeatureRow title="Krona AI" description="Plan and execute faster." emoji="✨" />
+
+			<EmailCard title="Do this: pick Yearly Pro">
+				{emailTokens.pricing.yearly} ({emailTokens.pricing.yearlyBadge}) — {emailTokens.pricing.yearlyPerMonth}. Monthly is{' '}
+				{emailTokens.pricing.monthly} if you want flexibility. Either way: one upgrade, full Krona.
+			</EmailCard>
 
 			<EmailButton href={href}>Unlock Krona Pro</EmailButton>
 			<Text style={mutedStyle}>
@@ -48,6 +64,7 @@ export function UpgradeFinalEmail({
 UpgradeFinalEmail.PreviewProps = {
 	firstName: 'Amine',
 	workspaceUrl: 'https://www.getkrona.app/',
+	ctaUrl: 'https://www.getkrona.app/subscribe',
 	unsubscribeUrl: 'https://www.getkrona.app/email-preferences?token=preview',
 	preferencesUrl: 'https://www.getkrona.app/email-preferences?token=preview',
 } satisfies UpgradeFinalEmailProps;

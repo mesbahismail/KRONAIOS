@@ -1,6 +1,7 @@
 import * as React from 'react';
+import { emailTokens } from '../tokens';
 
-const ICON_COLOR = '#5c5670';
+const ICON_COLOR = emailTokens.colors.socialIcon;
 
 type SocialIconId = 'x' | 'instagram' | 'youtube' | 'facebook';
 

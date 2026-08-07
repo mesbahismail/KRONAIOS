@@ -4,6 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { emailHeaderUrl } from '../tokens';
 
 export type MagicLinkEmailProps = {
 	firstName?: string;
@@ -17,7 +18,11 @@ export function MagicLinkEmail({
 	expiresIn = '1 hour',
 }: MagicLinkEmailProps) {
 	return (
-		<EmailLayout preview="Your secure sign-in link for Krona.">
+		<EmailLayout
+			preview="Your secure sign-in link for Krona."
+			headerImageUrl={emailHeaderUrl('auth.magic_link')}
+			headerImageAlt="Krona workspace"
+		>
 			<Text style={headingStyle}>Sign in to Krona</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
 			<Text style={bodyStyle}>Use this secure link to sign in without a password.</Text>

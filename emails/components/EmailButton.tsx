@@ -13,7 +13,8 @@ export function EmailButton({ href, children }: EmailButtonProps) {
 			href={href}
 			style={{
 				display: 'inline-block',
-				background: 'linear-gradient(135deg, #6320de 0%, #534fff 40%, #15a1f1 100%)',
+				backgroundImage: emailTokens.buttonGradient,
+				background: emailTokens.buttonGradient,
 				backgroundColor: emailTokens.colors.accent,
 				color: emailTokens.colors.buttonText,
 				fontFamily: emailTokens.fonts.sans,
@@ -24,6 +25,7 @@ export function EmailButton({ href, children }: EmailButtonProps) {
 				textAlign: 'center' as const,
 				padding: '14px 28px',
 				borderRadius: emailTokens.radius.button,
+				border: '0',
 			}}
 		>
 			{children}
