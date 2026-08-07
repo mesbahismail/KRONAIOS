@@ -11,6 +11,7 @@ Set these in **Production** (and Preview as needed). Never use `NEXT_PUBLIC_` fo
 | `EMAIL_REPLY_TO` | `hello@getkrona.app` |
 | `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS origin |
 | `RESEND_WEBHOOK_SECRET` | From Resend webhook |
+| `SEND_EMAIL_HOOK_SECRET` | From Supabase Auth → Hooks → Send Email (`v1,whsec_…`) |
 | `EMAIL_UNSUBSCRIBE_SECRET` | HMAC for prefs / unsubscribe links |
 | `CRON_SECRET` | Protects `/api/cron/email-sequences` and `/api/cron/signup-notify` |
 | `FEEDBACK_TO_EMAIL` | Admin inbox for new-signup alerts (default `mesbahismailone@gmail.com`) |

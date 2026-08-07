@@ -1,35 +1,47 @@
-# Supabase Auth SMTP (Resend)
+# Supabase Auth emails (Krona branding)
 
-Auth emails (confirm signup, magic link, reset password, email change) are sent by **Supabase Auth**, not by Next.js. Brand them by pointing Supabase Custom SMTP at Resend.
+Auth emails go out through **Resend SMTP** (`hello@getkrona.app`). Branding/copy come from Krona templates — **not** Supabase defaults.
 
-This repository includes React Email templates under `emails/auth/` as the visual source of truth for copy and design. Supabase dashboard templates should be updated to match (HTML can be exported from `npm run email:dev` / React Email).
+## Preferred path A — Send Email Hook (React Email live)
 
-## Dashboard fields (do not claim complete until verified)
+Hook endpoint (already in the app):
 
-In **Supabase → Project Settings → Authentication → SMTP settings**:
+`POST https://www.getkrona.app/api/webhooks/supabase/send-email`
 
-| Field | Value |
+1. Supabase → **Authentication → Hooks → Send Email** (HTTPS)
+2. URL above + generate secret → `SEND_EMAIL_HOOK_SECRET` in `.env` and Vercel
+3. Redeploy, then test signup
+
+When the hook is **enabled**, Supabase stops using dashboard HTML templates for those emails.
+
+## Path B — SMTP dashboard templates (Krona HTML)
+
+Rendered from `emails/auth/*` into `supabase/templates/*.html`.
+
+```bash
+# regenerate HTML from React Email
+npm run email:sync-auth
+
+# push subjects + HTML into hosted Auth config
+SUPABASE_ACCESS_TOKEN=sbp_… npm run email:sync-auth -- --push
+```
+
+Create the token at: https://supabase.com/dashboard/account/tokens
+
+Subjects pushed:
+
+| Template | Subject |
 | --- | --- |
-| Enable custom SMTP | On |
-| Sender email | `hello@getkrona.app` |
-| Sender name | `Krona` |
-| Host | `smtp.resend.com` |
-| Port | `465` (SSL) or `587` (STARTTLS) |
-| Username | `resend` |
-| Password | Resend API key (`re_…`) — store only in Supabase secrets, never in git |
+| Confirm signup | Confirm your Krona account |
+| Magic link | Your Krona sign-in link |
+| Reset password | Reset your Krona password |
+| Email change | Confirm your new Krona email |
+| Invite | You’re invited to Krona |
 
-Also confirm:
+Also set SMTP sender name to **Krona** (not “Krona App”):
 
-- Site URL and redirect URLs include production + local callback routes (`/auth/callback`, `/auth/oauth-callback`, `/auth/reset_password`)
-- Email confirmations / magic link settings match product policy
-- Rate limits are acceptable for signup volume
+**Authentication → SMTP** → Sender name = `Krona`, Sender email = `hello@getkrona.app`
 
-## Security
+## Verify
 
-- Do not log confirmation tokens or magic links
-- Keep Auth emails transactional (no marketing unsubscribe required)
-- Use clear security copy (see `emails/auth/*`)
-
-## Status
-
-Dashboard SMTP configuration is **manual** and must be verified in Supabase + a real signup/reset test. Code cannot complete this step.
+Sign up with a new address. Subject should be **Confirm your Krona account** and the body should match the React Email preview (logo, gradient button, Security tip card).
