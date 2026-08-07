@@ -131,6 +131,7 @@ export async function GET() {
 	const checkoutUrl = await createSubscriptionCheckoutUrl({
 		userId: user.id,
 		email: user.email,
+		interval: 'yearly',
 	});
 
 	const blockReason = getAccessBlockReason({

@@ -16,7 +16,7 @@ export default function LandingFAQ() {
 			<div className={landingContainerClass}>
 				<div className="mx-auto max-w-2xl">
 				<h2 className="text-center text-3xl font-bold text-[var(--km-text)] sm:text-4xl">FAQs</h2>
-				<p className="mt-3 text-center krona-landing-body">Everything you need to know</p>
+				<p className="mt-3 text-center krona-landing-body">A few common questions</p>
 				<Accordion type="single" collapsible className="mt-10 w-full space-y-2">
 					{LANDING_FAQS.map((item, i) => (
 						<AccordionItem

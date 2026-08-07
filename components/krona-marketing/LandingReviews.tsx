@@ -7,32 +7,32 @@ const REVIEWS = [
 	{
 		name: 'Dylan R.',
 		role: 'Web designer',
-		text: 'I used to bounce between a timer, a task app, and my calendar. Krona keeps the essentials in one place.',
+		text: 'I used to bounce between a timer, a task app, and my calendar. Krona keeps the basics in one place.',
 	},
 	{
 		name: 'Sofia M.',
 		role: 'Brand designer',
-		text: 'Client deadlines land in reminders automatically. I stopped double-checking spreadsheets every morning.',
+		text: 'Client deadlines show up in reminders automatically. I stopped double-checking spreadsheets every morning.',
 	},
 	{
 		name: 'Mark T.',
 		role: 'Freelance developer',
-		text: 'The focus timer sitting next to my task list sounds simple, but it is the combo I actually use daily.',
+		text: 'Having the focus timer next to my task list sounds obvious, but it’s the combo I actually open every day.',
 	},
 	{
 		name: 'Alex R.',
 		role: 'Product designer',
-		text: 'Krona AI, tasks, and schedule in one view means less tab-hopping when a client message comes in.',
+		text: 'AI help, tasks, and my schedule in one view means fewer tabs when a client message comes in.',
 	},
 	{
 		name: 'Jordan L.',
 		role: 'Remote developer',
-		text: 'I review my weekly stats on Fridays. Nothing flashy—just enough to see if I am slipping.',
+		text: 'I check my weekly stats on Fridays. Nothing flashy—just enough to see if I’m slipping.',
 	},
 	{
 		name: 'Morgan C.',
 		role: 'Indie creator',
-		text: 'Project deadlines sync to reminders without me setting them twice. Small detail, big difference.',
+		text: 'Project deadlines sync to reminders without me setting them twice. Small thing, big difference.',
 	},
 ];
 
@@ -95,7 +95,7 @@ export default function LandingReviews() {
 			<div className={landingContainerClass}>
 				<div className="mx-auto max-w-2xl text-center">
 					<h2 className="text-3xl font-bold tracking-tight text-[var(--km-text)] sm:text-4xl">
-						Loved by focused builders
+						What people say after switching
 					</h2>
 				</div>
 			</div>

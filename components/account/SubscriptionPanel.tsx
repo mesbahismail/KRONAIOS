@@ -8,10 +8,16 @@ import Chip from '@mui/joy/Chip';
 import Divider from '@mui/joy/Divider';
 import Typography from '@mui/joy/Typography';
 import { CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import BillingIntervalToggle from '@/components/subscribe/BillingIntervalToggle';
 import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 } from '@/lib/kronaStyles';
+import {
+	BILLING_PLANS,
+	DEFAULT_BILLING_INTERVAL,
+	type BillingInterval,
+} from '@/lib/billingPlans';
 import {
 	isCancelledDuringTrial,
 	type SubscriptionStatus,
@@ -78,11 +84,14 @@ export default function SubscriptionPanel() {
 	const [details, setDetails] = React.useState<SubscriptionDetails | null>(
 		null,
 	);
+	const [billingInterval, setBillingInterval] =
+		React.useState<BillingInterval>(DEFAULT_BILLING_INTERVAL);
 	const {
 		startCheckout,
 		loading: checkoutLoading,
 		error: checkoutError,
 	} = useStartCheckout({ signInNext: '/settings?tab=subscription' });
+	const selectedPlan = BILLING_PLANS[billingInterval];
 
 	const loadDetails = React.useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
@@ -319,10 +328,22 @@ export default function SubscriptionPanel() {
 					</Box>
 				) : showStartTrialInCard ? (
 					<>
+						<Box sx={{ mt: 2 }}>
+							<BillingIntervalToggle
+								value={billingInterval}
+								onChange={setBillingInterval}
+							/>
+						</Box>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text)', fontWeight: 700, mt: 1.5 }}
+						>
+							{selectedPlan.priceLine}
+						</Typography>
 						<Button
-							onClick={() => void startCheckout()}
+							onClick={() => void startCheckout(billingInterval)}
 							disabled={checkoutLoading}
-							sx={{ ...kronaPrimaryButtonSx, mt: 2 }}
+							sx={{ ...kronaPrimaryButtonSx, mt: 1.5 }}
 						>
 							{checkoutLoading ? 'Opening checkout…' : 'Start 7-day free trial'}
 						</Button>
@@ -362,8 +383,18 @@ export default function SubscriptionPanel() {
 								? 'Your subscription has ended. Resubscribe to unlock premium features again.'
 								: 'Start your free trial to unlock routines, challenges, performance, and notes.'}
 					</Typography>
+					<BillingIntervalToggle
+						value={billingInterval}
+						onChange={setBillingInterval}
+					/>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text)', fontWeight: 700, mt: 1.25, mb: 1.25 }}
+					>
+						{selectedPlan.priceLine}
+					</Typography>
 					<Button
-						onClick={() => void startCheckout()}
+						onClick={() => void startCheckout(billingInterval)}
 						disabled={checkoutLoading}
 						sx={kronaPrimaryButtonSx}
 					>

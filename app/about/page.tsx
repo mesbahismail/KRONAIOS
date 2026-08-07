@@ -21,18 +21,16 @@ export default function AboutPage() {
 									About Krona
 								</p>
 								<h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--km-text)] sm:text-4xl lg:text-5xl">
-									Built for freelancers who want one calm workspace
+									One workspace for freelancers who hate tab chaos
 								</h1>
 								<p className="mt-5 text-[1.0625rem] leading-relaxed text-[var(--km-text-muted)]">
-									Krona brings focus sessions, projects, tasks, notes, routines, and
-									performance tracking together so you can plan work, stay in deep
-									focus, and see what actually gets done — without juggling a stack
-									of apps.
+									Krona brings together a focus timer, projects, tasks, notes,
+									routines, and performance tracking—so you can plan the day and
+									see what you finished without five different apps.
 								</p>
 								<p className="mt-4 text-[1.0625rem] leading-relaxed text-[var(--km-text-muted)]">
-									Whether you&apos;re shipping client projects or building your own
-									product, Krona is designed to keep your day clear and your
-									momentum visible.
+									Whether you&apos;re on client work or your own product, the goal
+									is simple: a clearer day, and a record of what you actually did.
 								</p>
 								<div className="mt-8 flex flex-wrap gap-3">
 									<Link

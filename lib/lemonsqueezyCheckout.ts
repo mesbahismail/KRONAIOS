@@ -1,7 +1,11 @@
 import { createCheckout } from '@lemonsqueezy/lemonsqueezy.js';
 import {
+	DEFAULT_BILLING_INTERVAL,
+	type BillingInterval,
+} from '@/lib/billingPlans';
+import {
 	getAppOrigin,
-	getLemonSqueezyApiVariantId,
+	getLemonSqueezyVariantIdForInterval,
 	isLemonSqueezyApiConfigured,
 	lemonSqueezyVariantIdLooksLikeBuySlug,
 } from '@/lib/lemonsqueezyConfig';
@@ -11,9 +15,11 @@ import { buildCheckoutUrl, getPostCheckoutRedirectUrl } from '@/lib/subscription
 export async function createSubscriptionCheckoutUrl(options: {
 	userId: string;
 	email?: string | null;
+	interval?: BillingInterval;
 	/** When true, never fall back to static share links (required for redirect_url). */
 	requireApi?: boolean;
 }): Promise<string> {
+	const interval = options.interval ?? DEFAULT_BILLING_INTERVAL;
 	const appOrigin = getAppOrigin();
 	const redirectUrl = getPostCheckoutRedirectUrl(appOrigin);
 
@@ -27,14 +33,19 @@ export async function createSubscriptionCheckoutUrl(options: {
 		return buildCheckoutUrl({ ...options, appOrigin });
 	}
 
-	const variantId = getLemonSqueezyApiVariantId();
+	const variantId = getLemonSqueezyVariantIdForInterval(interval);
 	if (!variantId) {
+		if (interval === 'monthly') {
+				throw new Error(
+					'Monthly plan is not configured. Set LEMONSQUEEZY_MONTHLY_VARIANT_ID to your Lemon Squeezy monthly variant id.',
+				);
+		}
 		if (options.requireApi) {
-			throw new Error('LEMONSQUEEZY_VARIANT_ID must be the numeric API variant id');
+			throw new Error('LEMONSQUEEZY_YEARLY_VARIANT_ID must be the numeric API variant id');
 		}
 		if (lemonSqueezyVariantIdLooksLikeBuySlug()) {
 			console.warn(
-				'[lemonsqueezy] LEMONSQUEEZY_VARIANT_ID is a checkout /buy/ slug, not the numeric API variant id. Static checkout will not redirect back to Krona. Set LEMONSQUEEZY_VARIANT_ID to the number from Product → variant → Copy ID.',
+				'[lemonsqueezy] Variant env is a checkout /buy/ slug, not the numeric API variant id. Static checkout will not redirect back to Krona. Set the numeric id from Product → variant → Copy ID.',
 			);
 		}
 		return buildCheckoutUrl({ ...options, appOrigin });
@@ -69,7 +80,7 @@ export async function createSubscriptionCheckoutUrl(options: {
 	console.warn(
 		'[lemonsqueezy] createCheckout failed, using static checkout URL:',
 		detail ?? error?.message,
-		`(store=${storeId}, variant=${variantId})`,
+		`(store=${storeId}, variant=${variantId}, interval=${interval})`,
 	);
 	return buildCheckoutUrl({ ...options, appOrigin });
 }

@@ -3,7 +3,13 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
+import BillingIntervalToggle from '@/components/subscribe/BillingIntervalToggle';
 import { useStartCheckout } from '@/hooks/useStartCheckout';
+import {
+	BILLING_PLANS,
+	DEFAULT_BILLING_INTERVAL,
+	type BillingInterval,
+} from '@/lib/billingPlans';
 import type { AccessBlockReason } from '@/lib/subscription';
 import {
 	FREE_TIER_FEATURES,
@@ -52,11 +58,15 @@ export default function SubscribeLockedActions({
 }) {
 	const [details, setDetails] = useState<SubscriptionDetails | null>(null);
 	const [refreshing, setRefreshing] = useState(false);
+	const [billingInterval, setBillingInterval] = useState<BillingInterval>(
+		DEFAULT_BILLING_INTERVAL,
+	);
 	const {
 		startCheckout,
 		loading: checkoutLoading,
 		error: checkoutError,
 	} = useStartCheckout({ signInNext: '/subscribe' });
+	const selectedPlan = BILLING_PLANS[billingInterval];
 
 	const loadDetails = useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
@@ -121,7 +131,7 @@ export default function SubscribeLockedActions({
 			return;
 		}
 		if (showCheckout) {
-			void startCheckout();
+			void startCheckout(billingInterval);
 		}
 	};
 
@@ -144,6 +154,12 @@ export default function SubscribeLockedActions({
 							Current
 						</span>
 					</div>
+					<p className="mt-1 text-sm font-medium text-[var(--km-text-muted)]">
+						Starter
+					</p>
+					<p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--km-text)]">
+						Free
+					</p>
 					<p className="mt-2 text-left text-sm text-[var(--km-text-muted)]">
 						Everything you need to plan tasks and stay on top of reminders.
 					</p>
@@ -187,6 +203,17 @@ export default function SubscribeLockedActions({
 							Recommended
 						</span>
 					</div>
+					{showCheckout ? (
+						<div className="relative mt-3">
+							<BillingIntervalToggle
+								value={billingInterval}
+								onChange={setBillingInterval}
+							/>
+						</div>
+					) : null}
+					<p className="relative mt-3 text-2xl font-semibold tracking-tight text-[var(--km-text)]">
+						{selectedPlan.priceLine}
+					</p>
 					<p className="relative mt-2 text-left text-sm text-[var(--km-text-muted)]">
 						Unlock the full Krona workspace with a 7-day free trial. Cancel
 						anytime.

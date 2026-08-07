@@ -10,27 +10,27 @@ import { FeatureVisual } from './mockups';
 const FEATURES = [
 	{
 		title: 'Focus Timer',
-		body: 'Run structured focus sessions built for deep work—not just a countdown on your desk.\nSet work and break intervals, stay on task, and build a sustainable rhythm that protects your best hours.',
+		body: 'Set work and break lengths, then start a session while you work.\nAttach it to a task so the time shows up on that project—not just as a random number on a clock.',
 	},
 	{
 		title: 'Tasks & Projects',
-		body: 'Keep client work, personal to-dos, and long-term projects in one organized workspace.\nPrioritize what moves the needle, track progress at a glance, and never lose sight of what is due next.',
+		body: 'Client jobs and personal to-dos live in the same place.\nPrioritize, check things off, and see what’s due next without opening another app.',
 	},
 	{
 		title: 'Healthy Schedule',
-		body: 'Design a workday that matches how you actually operate—not an ideal you cannot maintain.\nPlan routines, protect focus blocks, and build habits that keep you consistent week after week.',
+		body: 'Build a routine that fits how you actually work—not some perfect day you’ll abandon by Wednesday.\nBlock focus time and keep habits you can stick with.',
 	},
 	{
 		title: 'Krona AI',
-		body: 'Generate content, automate tasks, and get answers without leaving your workspace.\nAsk Krona AI to help you plan, write, organize, and move work forward—so you spend less time juggling tools and more time creating.',
+		body: 'Ask for help planning the day, drafting a note, or creating tasks—right inside Krona.\nYou’re still in charge of what gets saved.',
 	},
 	{
 		title: 'Daily Challenges',
-		body: 'Create a challenge for the day, set a customized reward, and track your progress as you go.\nTurn intention into momentum—whether you are shipping client work, hitting focus targets, or building better habits.',
+		body: 'Pick something for today, set a reward if you want, and track progress as you go.\nHandy when you need a little push to finish what you started.',
 	},
 	{
 		title: 'Performance Tracking',
-		body: 'Turn your work patterns into clear, actionable insight across weeks, months, and quarters.\nSee where your time goes, measure consistency, and make smarter decisions as your workload grows.',
+		body: 'Look back at where your time went by week or month.\nSpot patterns, adjust your week, and skip the spreadsheet.',
 	},
 ];
 
@@ -46,7 +46,7 @@ export default function LandingFeatures() {
 					transition={{ duration: 0.5 }}
 				>
 					<h2 className="text-3xl font-bold leading-[1.5] tracking-tight text-[var(--km-text)] sm:text-4xl">
-						Built for Freelancers, Remote Workers & Indie Creators
+						For freelancers, remote workers, and indie creators
 					</h2>
 				</motion.div>
 
@@ -74,7 +74,7 @@ export default function LandingFeatures() {
 											href="/signin/signup"
 											className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
 										>
-											Use Krona free
+											Try it free
 											<ArrowRight size={16} aria-hidden />
 										</Link>
 									</div>

@@ -1,3 +1,8 @@
+import {
+	DEFAULT_YEARLY_VARIANT_ID,
+	type BillingInterval,
+} from '@/lib/billingPlans';
+
 /** Parse LEMONSQUEEZY_STORE_ID — accepts `381977` or dashboard URL. */
 export function getLemonSqueezyStoreId(): string | null {
 	const raw = process.env.LEMONSQUEEZY_STORE_ID?.trim();
@@ -24,19 +29,64 @@ export function getLemonSqueezyWebhookSecret(): string | null {
 }
 
 export const LEMON_CHECKOUT_BUY_SLUG = '8048262e-0da2-41ed-9650-20cc11ee1200';
-/**
- * Numeric variant ID for the Checkouts API (Product → variant → Copy ID).
- * Do not use the /checkout/buy/{uuid} slug here.
- */
-export function getLemonSqueezyApiVariantId(): string | null {
-	const raw = process.env.LEMONSQUEEZY_VARIANT_ID?.trim();
-	if (!raw) return null;
-	return /^\d+$/.test(raw) ? raw : null;
+
+function numericVariantId(raw: string | undefined | null): string | null {
+	const value = raw?.trim();
+	if (!value) return null;
+	return /^\d+$/.test(value) ? value : null;
 }
 
-/** True when LEMONSQUEEZY_VARIANT_ID is set but is a buy-link UUID, not an API id. */
+/**
+ * Numeric variant ID for the Checkouts API (Product → variant → Copy ID).
+ * Prefer getLemonSqueezyVariantIdForInterval('monthly' | 'yearly').
+ */
+export function getLemonSqueezyApiVariantId(): string | null {
+	return (
+		getLemonSqueezyVariantIdForInterval('yearly') ??
+		getLemonSqueezyVariantIdForInterval('monthly')
+	);
+}
+
+/** Monthly Pro variant — requires LEMONSQUEEZY_MONTHLY_VARIANT_ID (distinct from yearly). */
+export function getLemonSqueezyMonthlyVariantId(): string | null {
+	return numericVariantId(process.env.LEMONSQUEEZY_MONTHLY_VARIANT_ID);
+}
+
+/**
+ * Yearly Pro variant — LEMONSQUEEZY_YEARLY_VARIANT_ID, else LEMONSQUEEZY_VARIANT_ID,
+ * else default 1778511.
+ */
+export function getLemonSqueezyYearlyVariantId(): string | null {
+	return (
+		numericVariantId(process.env.LEMONSQUEEZY_YEARLY_VARIANT_ID) ??
+		numericVariantId(process.env.LEMONSQUEEZY_VARIANT_ID) ??
+		numericVariantId(DEFAULT_YEARLY_VARIANT_ID)
+	);
+}
+
+/**
+ * Variant id for a billing interval.
+ * Monthly must be distinct from yearly so a monthly checkout never opens the yearly product.
+ */
+export function getLemonSqueezyVariantIdForInterval(
+	interval: BillingInterval,
+): string | null {
+	if (interval === 'yearly') {
+		return getLemonSqueezyYearlyVariantId();
+	}
+	const monthly = getLemonSqueezyMonthlyVariantId();
+	const yearly = getLemonSqueezyYearlyVariantId();
+	if (!monthly) return null;
+	if (yearly && monthly === yearly) return null;
+	return monthly;
+}
+
+/** True when a variant env is set but is a buy-link UUID, not an API id. */
 export function lemonSqueezyVariantIdLooksLikeBuySlug(): boolean {
-	const raw = process.env.LEMONSQUEEZY_VARIANT_ID?.trim();
+	const raw =
+		process.env.LEMONSQUEEZY_YEARLY_VARIANT_ID?.trim() ||
+		process.env.LEMONSQUEEZY_VARIANT_ID?.trim() ||
+		process.env.LEMONSQUEEZY_MONTHLY_VARIANT_ID?.trim();
 	if (!raw) return false;
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
 		raw,

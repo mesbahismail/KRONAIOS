@@ -44,8 +44,8 @@ export default function LandingTrustMetrics() {
 						viewport={{ once: true }}
 						transition={{ duration: 0.45 }}
 					>
-						<h2 className="whitespace-nowrap text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
-							Everything You Need. All in One Place.
+						<h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
+							Tools that usually live in separate apps
 						</h2>
 					</motion.div>
 

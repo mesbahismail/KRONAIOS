@@ -46,21 +46,22 @@ export default function AuthPageShell({ children }: AuthPageShellProps) {
 					width: '100%',
 					maxWidth: '100%',
 					minWidth: 0,
-					minHeight:
-						'calc(100dvh - var(--krona-top-height, 60px) - var(--krona-top-gap, 24px) - 48px)',
+					minHeight: 0,
 					boxSizing: 'border-box',
-					pt: 'var(--krona-top-gap, 24px)',
-					pb: { xs: 4, md: 6 },
+					/* Center the auth card between logo and footer; 120px clearance each side. */
+					pt: '120px',
+					pb: '120px',
 					px: { xs: '16px', sm: 3 },
 					display: 'flex',
 					flexDirection: 'column',
 					alignItems: 'center',
-					justifyContent: 'flex-start',
+					justifyContent: 'center',
+					overflowY: 'auto',
 				}}
 			>
 				{children}
 			</Box>
-			<Box sx={{ position: 'relative', zIndex: 1 }}>
+			<Box sx={{ position: 'relative', zIndex: 1, flexShrink: 0 }}>
 				<LandingFooter />
 			</Box>
 		</Box>

@@ -11,9 +11,9 @@ import LandingDemoModal from './LandingDemoModal';
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
 const TRUST_ITEMS = [
-	'Free to create an account',
-	'Use Krona free',
-	'Upgrade anytime',
+	'Free to sign up',
+	'Use the free plan',
+	'Upgrade when you want',
 ] as const;
 
 export default function LandingHero() {
@@ -51,25 +51,23 @@ export default function LandingHero() {
 								))}
 							</div>
 							<p className="text-sm text-[var(--krona-accent)]">
-								&ldquo;One tab instead of four—finally.&rdquo;
+								&ldquo;One tab instead of four. Finally.&rdquo;
 							</p>
 						</div>
 
 						<h1 className="relative mt-5 text-[calc(1.75rem+8px)] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-[calc(2.25rem+8px)] lg:text-[calc(2.5rem+8px)] xl:text-[calc(2.75rem+8px)]">
-							<span className="block">Stay organized.</span>
-							<span className="block">Stay focused.</span>
-							<span className="krona-gradient-text block">Get more done</span>
+							<span className="block">Stop hopping between apps</span>
+							<span className="krona-gradient-text block">just to get work done.</span>
 						</h1>
 
 						<p className="relative mt-3 max-w-xl text-[1.0625rem] font-semibold leading-[1.5] text-[var(--km-text)]">
-							Krona helps freelancers and creators organize tasks, stay in deep
-							focus, and track what actually gets done.
+							Krona puts your tasks, focus timer, projects, and reminders in one
+							place—made for freelancers and creators.
 						</p>
 
 						<p className="relative mt-6 max-w-xl text-[calc(1.0625rem-2px)] leading-[1.625] font-normal text-[var(--km-text-muted)]">
-							Plan projects, manage tasks, track work sessions, monitor deadlines,
-							and stay focused—without switching between multiple apps. Create an
-							account and use Krona free.
+							Set up projects, run focus sessions, and keep deadlines in view. Sign
+							up free and use it as long as you like.
 						</p>
 
 						<div className="relative mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -86,7 +84,7 @@ export default function LandingHero() {
 								className="krona-landing-btn krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
 							>
 								<Play size={18} aria-hidden className="fill-current opacity-80" />
-								See Krona in Action
+								See how it works
 							</button>
 						</div>
 

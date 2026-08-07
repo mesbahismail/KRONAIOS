@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Box, CircularProgress, Typography } from '@mui/joy';
 import type { Editor } from '@tiptap/react';
-import { X } from 'lucide-react';
+import { SpellCheck2, X } from 'lucide-react';
 import { showKronaToast } from '@/lib/kronaToast';
 import { KRONA_DROPDOWN_POPOVER_Z_INDEX } from '@/lib/kronaStyles';
 
@@ -255,7 +255,9 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 			>
 				{busy ? (
 					<CircularProgress size="sm" sx={{ '--CircularProgress-size': '12px' }} />
-				) : null}
+				) : (
+					<SpellCheck2 size={13} strokeWidth={2.25} aria-hidden />
+				)}
 				<Typography
 					level="body-xs"
 					sx={{

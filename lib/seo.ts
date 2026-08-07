@@ -8,7 +8,7 @@ export const SITE_NAME = 'Krona';
 export const DEFAULT_TITLE =
 	'Krona — Focus timer, projects & performance for freelancers';
 export const DEFAULT_DESCRIPTION =
-	'Krona is the freelancer workspace for focus sessions, tasks, projects, notes, routines, and performance tracking — all in one place.';
+	'Krona is a workspace for freelancers and creators: focus timer, tasks, projects, notes, routines, and performance—without juggling five apps.';
 export const SHARE_IMAGE = {
 	url: '/krona-share.png',
 	width: 1024,
