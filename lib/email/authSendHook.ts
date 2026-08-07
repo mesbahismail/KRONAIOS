@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Webhook } from 'standardwebhooks';
+import { getAppBaseUrl } from '@/lib/email/config';
 import { sendTransactionalEmail } from '@/lib/email/send';
 import { renderEmailTemplate } from '@/lib/email/templates';
 import type { EmailTemplateKey } from '@/lib/email/types';
@@ -71,25 +72,23 @@ export function verifySupabaseSendEmailHook(
 	return verified;
 }
 
-function getSupabaseApiUrl(): string {
-	const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-	if (!url) {
-		throw new Error('NEXT_PUBLIC_SUPABASE_URL is not configured');
-	}
-	return url.replace(/\/+$/, '');
+function getAppAuthBaseUrl(): string {
+	return getAppBaseUrl().replace(/\/+$/, '');
 }
 
-function buildVerifyUrl(options: {
+/**
+ * Point auth emails at Krona's callback routes so we set the onboarding cookie
+ * and exchange the OTP in-app (not a bare Supabase /verify → Site URL hop).
+ */
+function buildAppAuthActionUrl(options: {
 	tokenHash: string;
 	type: string;
-	redirectTo: string;
 }): string {
-	const url = new URL(`${getSupabaseApiUrl()}/auth/v1/verify`);
-	url.searchParams.set('token', options.tokenHash);
+	const path =
+		options.type === 'recovery' ? '/auth/reset_password' : '/auth/callback';
+	const url = new URL(`${getAppAuthBaseUrl()}${path}`);
+	url.searchParams.set('token_hash', options.tokenHash);
 	url.searchParams.set('type', options.type);
-	if (options.redirectTo) {
-		url.searchParams.set('redirect_to', options.redirectTo);
-	}
 	return url.toString();
 }
 
@@ -162,7 +161,6 @@ export async function handleSupabaseSendEmailHook(
 	const { user, email_data: emailData } = payload;
 	const action = emailData.email_action_type;
 	const firstName = firstNameFromUser(user);
-	const redirectTo = emailData.redirect_to || '';
 
 	// Security notification types — simple branded text until dedicated templates exist.
 	if (action.endsWith('_notification')) {
@@ -202,10 +200,9 @@ export async function handleSupabaseSendEmailHook(
 			const newEmail = user.new_email?.trim();
 
 			if (currentEmail && emailData.token_hash_new) {
-				const actionUrl = buildVerifyUrl({
+				const actionUrl = buildAppAuthActionUrl({
 					tokenHash: emailData.token_hash_new,
 					type: 'email_change',
-					redirectTo,
 				});
 				const result = await sendAuthTemplate({
 					to: currentEmail,
@@ -220,10 +217,9 @@ export async function handleSupabaseSendEmailHook(
 			}
 
 			if (newEmail && emailData.token_hash) {
-				const actionUrl = buildVerifyUrl({
+				const actionUrl = buildAppAuthActionUrl({
 					tokenHash: emailData.token_hash,
 					type: 'email_change',
-					redirectTo,
 				});
 				const result = await sendAuthTemplate({
 					to: newEmail,
@@ -246,10 +242,9 @@ export async function handleSupabaseSendEmailHook(
 		if (!to || !emailData.token_hash) {
 			return { ok: false, error: 'missing_email_change_fields' };
 		}
-		const actionUrl = buildVerifyUrl({
+		const actionUrl = buildAppAuthActionUrl({
 			tokenHash: emailData.token_hash,
 			type: 'email_change',
-			redirectTo,
 		});
 		const result = await sendAuthTemplate({
 			to,
@@ -283,10 +278,9 @@ export async function handleSupabaseSendEmailHook(
 						? 'magiclink'
 						: action;
 
-	const actionUrl = buildVerifyUrl({
+	const actionUrl = buildAppAuthActionUrl({
 		tokenHash: emailData.token_hash,
 		type: verifyType,
-		redirectTo,
 	});
 
 	const result = await sendAuthTemplate({

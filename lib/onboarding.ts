@@ -65,9 +65,11 @@ export function hasPendingOnboardingCookie(): boolean {
 }
 
 export function shouldLaunchOnboarding(searchParams: URLSearchParams): boolean {
-	if (readOnboardingDone()) return false;
+	// Explicit post-signup signals win over a stale localStorage "done" flag
+	// (e.g. deleted account + new signup in the same browser).
 	if (searchParams.get(ONBOARDING_QUERY_PARAM) === '1') return true;
 	if (hasPendingOnboardingCookie()) return true;
+	if (readOnboardingDone()) return false;
 	return false;
 }
 

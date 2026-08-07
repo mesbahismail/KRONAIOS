@@ -10,6 +10,7 @@ import { Field, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
+import { hasPendingOnboardingCookie } from '@/lib/onboarding';
 import { signInWithPassword } from '@/utils/auth-helpers/server';
 
 // Define prop type with allowEmail boolean
@@ -34,7 +35,9 @@ export default function PasswordSignIn({
 				toast.error(result.message.toString());
 			} else {
 				toast.success(result.message.toString());
-				router.push('/');
+				router.push(
+					hasPendingOnboardingCookie() ? '/?onboarding=1' : '/',
+				);
 			}
 		},
 	});
