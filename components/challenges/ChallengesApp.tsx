@@ -89,6 +89,7 @@ import {
 	notifyTaskStatusChanged,
 	notifyTasksUpdated,
 } from '@/lib/kronaDataEvents';
+import { persistTaskCompletion } from '@/lib/persistTaskCompletion';
 import { taskDeepLink } from '@/lib/reminderSync';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import { setTaskPrioritized } from '@/lib/taskPriority';
@@ -647,35 +648,27 @@ export default function ChallengesApp() {
 				),
 			);
 
-			const { data: userRes } = await supabase.auth.getUser();
-			const user = userRes.user;
-			if (!user) {
+			const result = await persistTaskCompletion({
+				taskId: task.id,
+				completed,
+			});
+
+			if (!result.ok) {
 				setTasks((current) =>
 					current.map((item) =>
 						item.id === task.id ? { ...item, isDone: previousDone } : item,
 					),
 				);
-				showKronaError('Sign in to update this task.');
-				return;
-			}
-
-			const { error } = await supabase
-				.from('tasks')
-				.update({ status: completed ? 'done' : 'pending' })
-				.eq('id', task.id)
-				.eq('user_id', user.id);
-
-			if (error) {
-				setTasks((current) =>
-					current.map((item) =>
-						item.id === task.id ? { ...item, isDone: previousDone } : item,
-					),
+				showKronaError(
+					result.error === 'not_signed_in'
+						? 'Sign in to update this task.'
+						: 'Could not update this task.',
 				);
-				showKronaError('Could not update this task.');
 				return;
 			}
 
-			notifyTaskStatusChanged(task.id, completed ? 'done' : 'pending');
+			// Broadcast so Projects, Dashboard, timer, etc. move the task immediately.
+			notifyTaskStatusChanged(task.id, result.status);
 			notifyTasksUpdated();
 			notifyChallengesSyncNow();
 			await syncDailyChallengeProgress(todayKey);
@@ -874,93 +867,123 @@ export default function ChallengesApp() {
 							const label = task.projectName
 								? `${task.projectName} · ${task.name}`
 								: task.name;
-							const rowBody = (
-								<>
-									<KronaTaskCheckbox
-										checked={task.isDone}
-										aria-label={
-											task.isDone
-												? `Mark ${task.name} incomplete`
-												: `Mark ${task.name} complete`
-										}
-										onClick={(event) => {
-											event.preventDefault();
-											event.stopPropagation();
-											void handleChallengeTaskCompletion(task, !task.isDone);
-										}}
-										sx={{
-											width: 22,
-											height: 22,
-											minWidth: 22,
-											minHeight: 22,
-											borderRadius: '6px',
-										}}
-									/>
-									<Typography
-										level="body-sm"
-										sx={{
-											flex: 1,
-											minWidth: 0,
-											color: task.isDone
-												? 'var(--krona-text-muted)'
-												: 'var(--krona-text)',
-											fontWeight: 600,
-											textDecoration: task.isDone ? 'line-through' : 'none',
-											overflow: 'hidden',
-											textOverflow: 'ellipsis',
-											whiteSpace: 'nowrap',
-										}}
-									>
-										{label}
-									</Typography>
-									{href ? (
-										<Box
-											className="krona-challenge-task-nav-hint"
-											sx={kronaWidgetNavHintSx}
-										>
-											<Typography
-												level="body-xs"
-												className="krona-widget-nav-hint-label"
-											>
-												Go to task
-											</Typography>
-											<ArrowUpRight
-												className="krona-widget-nav-arrow"
-												size={16}
-												aria-hidden
-											/>
-										</Box>
-									) : null}
-								</>
-							);
-							const rowSx = {
-								...kronaWidgetListItemSx,
-								display: 'flex',
-								alignItems: 'center',
-								gap: 1,
-								p: 1.25,
-								textDecoration: 'none',
-								color: 'inherit',
-								...(href
-									? {
-											cursor: 'pointer',
-											'&:hover .krona-challenge-task-nav-hint, &:focus-within .krona-challenge-task-nav-hint':
-												kronaWidgetNavHintRevealSx,
-										}
-									: {}),
-							};
-
-							if (!href) {
-								return (
-									<Box key={taskId} sx={rowSx}>
-										{rowBody}
-									</Box>
-								);
-							}
 
 							return (
-								<Box key={taskId} component={NextLink} href={href} sx={rowSx}>
-									{rowBody}
+								<Box
+									key={taskId}
+									sx={{
+										...kronaWidgetListItemSx,
+										display: 'flex',
+										alignItems: 'center',
+										gap: 1,
+										p: 1.25,
+										...(href
+											? {
+													'&:hover .krona-challenge-task-nav-hint, &:focus-within .krona-challenge-task-nav-hint':
+														kronaWidgetNavHintRevealSx,
+												}
+											: {}),
+									}}
+								>
+									{/* Checkbox must stay outside any link — nested <button> in <a> races navigation vs DB write. */}
+									<Box
+										component="span"
+										sx={{ display: 'inline-flex', flexShrink: 0 }}
+										onMouseDown={(event) => {
+											event.preventDefault();
+											event.stopPropagation();
+										}}
+										onClick={(event) => event.stopPropagation()}
+									>
+										<KronaTaskCheckbox
+											checked={task.isDone}
+											aria-label={
+												task.isDone
+													? `Mark ${task.name} incomplete`
+													: `Mark ${task.name} complete`
+											}
+											onClick={(event) => {
+												event.preventDefault();
+												event.stopPropagation();
+												void handleChallengeTaskCompletion(task, !task.isDone);
+											}}
+											sx={{
+												width: 22,
+												height: 22,
+												minWidth: 22,
+												minHeight: 22,
+												borderRadius: '6px',
+											}}
+										/>
+									</Box>
+									{href ? (
+										<Box
+											component={NextLink}
+											href={href}
+											sx={{
+												display: 'flex',
+												alignItems: 'center',
+												gap: 1,
+												flex: 1,
+												minWidth: 0,
+												textDecoration: 'none',
+												color: 'inherit',
+												cursor: 'pointer',
+											}}
+										>
+											<Typography
+												level="body-sm"
+												sx={{
+													flex: 1,
+													minWidth: 0,
+													color: task.isDone
+														? 'var(--krona-text-muted)'
+														: 'var(--krona-text)',
+													fontWeight: 600,
+													textDecoration: task.isDone ? 'line-through' : 'none',
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+													whiteSpace: 'nowrap',
+												}}
+											>
+												{label}
+											</Typography>
+											<Box
+												className="krona-challenge-task-nav-hint"
+												sx={kronaWidgetNavHintSx}
+											>
+												<Typography
+													level="body-xs"
+													className="krona-widget-nav-hint-label"
+												>
+													Go to task
+												</Typography>
+												<ArrowUpRight
+													className="krona-widget-nav-arrow"
+													size={16}
+													aria-hidden
+												/>
+											</Box>
+										</Box>
+									) : (
+										<Typography
+											level="body-sm"
+											sx={{
+												flex: 1,
+												minWidth: 0,
+												color: task.isDone
+													? 'var(--krona-text-muted)'
+													: 'var(--krona-text)',
+												fontWeight: 600,
+												textDecoration: task.isDone ? 'line-through' : 'none',
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+											}}
+										>
+											{label}
+										</Typography>
+									)}
 								</Box>
 							);
 						})}

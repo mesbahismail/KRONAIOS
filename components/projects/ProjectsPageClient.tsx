@@ -76,6 +76,7 @@ import {
 	applyTaskStatusToProjectList,
 	removeTaskFromProjectList,
 } from '@/lib/crossPageTaskSync';
+import { persistTaskCompletion } from '@/lib/persistTaskCompletion';
 import {
 	shouldHideDeletedTask,
 	pruneCommittedDeletesNotInFetch,
@@ -1892,11 +1893,16 @@ export default function App() {
 		);
 		if (task?.id && userId) {
 			void (async () => {
-				await supabase
-					.from('tasks')
-					.update({ status: 'done' })
-					.eq('id', task.id)
-					.eq('user_id', userId);
+				const result = await persistTaskCompletion({
+					taskId: task.id!,
+					completed: true,
+					userId,
+				});
+				if (!result.ok) {
+					showKronaError('Could not mark this task as done.');
+					notifyTasksUpdated();
+					return;
+				}
 				notifyTaskStatusChanged(task.id!, 'done');
 				notifyTasksUpdated();
 				notifyChallengesSyncNow();
@@ -2057,11 +2063,16 @@ export default function App() {
 		);
 		if (task?.id && userId) {
 			void (async () => {
-				await supabase
-					.from('tasks')
-					.update({ status: 'pending' })
-					.eq('id', task.id)
-					.eq('user_id', userId);
+				const result = await persistTaskCompletion({
+					taskId: task.id!,
+					completed: false,
+					userId,
+				});
+				if (!result.ok) {
+					showKronaError('Could not mark this task as incomplete.');
+					notifyTasksUpdated();
+					return;
+				}
 				notifyTaskStatusChanged(task.id!, 'pending');
 				notifyTasksUpdated();
 				notifyChallengesSyncNow();
@@ -2214,14 +2225,12 @@ export default function App() {
 						}}
 						sidebarSx={{
 							gap: 0,
-							pl: { xs: 0, md: 0 },
 							pt: { xs: 2, md: 0 },
 							pb: { xs: 2, md: 0 },
 							position: 'relative',
 						}}
 						detailSx={{
 							gap: 2,
-							pl: { xs: 0, md: undefined },
 							pr: { xs: 0, md: 0 },
 							pt: { xs: 2, md: 0 },
 							pb: { xs: 2, md: 0 },

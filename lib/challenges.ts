@@ -319,7 +319,7 @@ export function challengeGift(challenge: DailyChallenge): ChallengeGift | undefi
 	return getChallengeGift(challenge.gift_key);
 }
 
-function todayDateKey(): string {
+export function todayDateKey(): string {
 	return dayjs().format('YYYY-MM-DD');
 }
 
@@ -456,8 +456,7 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 		.from('daily_challenges')
 		.select('id')
 		.eq('user_id', userId)
-		.eq('challenge_date', dateKey)
-		.limit(1);
+		.eq('challenge_date', dateKey);
 
 	if ((existingToday?.length ?? 0) >= MAX_DAILY_CHALLENGES) return;
 
@@ -475,7 +474,7 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 
 	if (!template || template.challenge_date === dateKey) return;
 
-	void createDailyChallenge({
+	const created = await createDailyChallenge({
 		challenge_type: 'focus_minutes',
 		target_value: Number(template.target_value),
 		gift_key: String(template.gift_key),
@@ -483,6 +482,9 @@ export async function ensureRepeatDailyFocusChallenge(options?: {
 		challenge_date: dateKey,
 		repeat_daily: true,
 	});
+	if (!created.ok) {
+		console.warn('[challenges] repeat focus carry-over failed:', created.error);
+	}
 }
 
 export async function ensureRepeatDailyRestChallenge(options?: {
@@ -529,7 +531,7 @@ export async function ensureRepeatDailyRestChallenge(options?: {
 
 	if (!template || template.challenge_date === dateKey) return;
 
-	void createDailyChallenge({
+	const created = await createDailyChallenge({
 		challenge_type: 'rest_minutes',
 		target_value: Number(template.target_value),
 		gift_key: String(template.gift_key),
@@ -537,6 +539,9 @@ export async function ensureRepeatDailyRestChallenge(options?: {
 		challenge_date: dateKey,
 		repeat_daily: true,
 	});
+	if (!created.ok) {
+		console.warn('[challenges] repeat rest carry-over failed:', created.error);
+	}
 }
 
 export type ChallengeSaveResult =

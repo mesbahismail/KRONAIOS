@@ -93,8 +93,9 @@ export default function DashboardTimerWidget({
 	};
 
 	const showTaskChip = Boolean(selectedTaskLabel && viewMode === 'work');
-	/** Task chip adds height; keep clear air between tabs and the clock in Work Free. */
-	const workFreeWithTask = workFree && showTaskChip;
+	/** Task chip adds a row — tighten vertical rhythm so the play button stays inside the card. */
+	const compactStack = showTaskChip;
+	const stackGap = compactStack ? 1.25 : TIMER_STACK_GAP;
 
 	return (
 		<Box
@@ -135,12 +136,12 @@ export default function DashboardTimerWidget({
 					display: 'flex',
 					flexDirection: 'column',
 					alignItems: 'center',
-					justifyContent: workFreeWithTask ? 'flex-start' : 'center',
-					gap: TIMER_STACK_GAP,
+					justifyContent: 'center',
+					gap: stackGap,
 					width: '100%',
 					minHeight: 0,
-					pt: workFreeWithTask ? 2.5 : workFree ? 1.5 : 1,
-					pb: 1,
+					pt: compactStack ? 0.5 : workFree ? 1.5 : 1,
+					pb: compactStack ? 0.5 : 1,
 				}}
 			>
 				<Box sx={{ textAlign: 'center', width: '100%' }}>
@@ -153,13 +154,24 @@ export default function DashboardTimerWidget({
 							gap: 1,
 							color: 'var(--krona-text)',
 							opacity: 0.92,
-							mb: workFreeWithTask ? 1.25 : 0.5,
+							mb: compactStack ? 0.25 : 0.5,
 							fontWeight: 500,
 						}}
 					>
 						{statusLine}
 					</Typography>
-					<Typography level="h1" sx={kronaTimerCounterSx}>
+					<Typography
+						level="h1"
+						sx={{
+							...kronaTimerCounterSx,
+							...(compactStack
+								? {
+										fontSize: { xs: '48px', sm: '56px', md: '64px' },
+										lineHeight: 1.05,
+									}
+								: null),
+						}}
+					>
 						{format(displayRemaining)}
 					</Typography>
 				</Box>
@@ -168,7 +180,7 @@ export default function DashboardTimerWidget({
 					<Box
 						sx={{
 							display: 'flex',
-							gap: 2,
+							gap: compactStack ? 1.5 : 2,
 							justifyContent: 'center',
 							flexWrap: 'wrap',
 							width: '100%',
@@ -176,7 +188,11 @@ export default function DashboardTimerWidget({
 					>
 						<Typography
 							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', fontWeight: 600 }}
+							sx={{
+								color: 'var(--krona-text-muted)',
+								fontWeight: 600,
+								lineHeight: 1.2,
+							}}
 						>
 							Work today{' '}
 							<Box component="span" sx={{ color: 'var(--krona-text)' }}>
@@ -185,7 +201,11 @@ export default function DashboardTimerWidget({
 						</Typography>
 						<Typography
 							level="body-sm"
-							sx={{ color: 'var(--krona-text-muted)', fontWeight: 600 }}
+							sx={{
+								color: 'var(--krona-text-muted)',
+								fontWeight: 600,
+								lineHeight: 1.2,
+							}}
 						>
 							Rest today{' '}
 							<Box component="span" sx={{ color: 'var(--krona-text)' }}>
@@ -201,16 +221,18 @@ export default function DashboardTimerWidget({
 							...kronaActiveTaskChipSx,
 							mx: 'auto',
 							opacity: 1,
+							py: 0.5,
+							px: 1,
 						}}
 						title={selectedTaskLabel ?? undefined}
 					>
-						<Clock size={16} strokeWidth={2.25} color="var(--krona-text)" aria-hidden />
+						<Clock size={14} strokeWidth={2.25} color="var(--krona-text)" aria-hidden />
 						<Typography
 							level="body-sm"
 							sx={{
 								fontWeight: 600,
-								fontSize: 13,
-								lineHeight: 1.25,
+								fontSize: 12,
+								lineHeight: 1.2,
 								color: 'var(--krona-text)',
 								overflow: 'hidden',
 								textOverflow: 'ellipsis',
@@ -223,7 +245,15 @@ export default function DashboardTimerWidget({
 					</Box>
 				) : null}
 
-				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+				<Box
+					sx={{
+						display: 'flex',
+						gap: 2,
+						alignItems: 'center',
+						flexShrink: 0,
+						mt: compactStack ? 0.25 : 0,
+					}}
+				>
 					{!workFree ? (
 						<IconButton
 							className="krona-timer-control"

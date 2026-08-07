@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { logEventSync } from '@/lib/telemetry';
 import { createReminderForTask, deleteRemindersForTask } from '@/lib/createTaskReminder';
 import { notifyRemindersUpdated, notifyTasksUpdated, notifyChallengesSyncNow, notifyTaskPendingDelete, notifyTaskStatusChanged } from '@/lib/kronaDataEvents';
+import { persistTaskCompletion } from '@/lib/persistTaskCompletion';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
 	clearTaskPrioritized,
@@ -344,26 +345,24 @@ export function useDashboardTasks() {
 			const uid = await resolveUserId();
 			if (!uid) return false;
 
-			const { error } = await supabase
-				.from('tasks')
-				.update({ status: completed ? 'done' : 'pending' })
-				.eq('id', taskId)
-				.eq('user_id', uid);
-			if (error) {
+			const result = await persistTaskCompletion({
+				taskId,
+				completed,
+				userId: uid,
+			});
+			if (!result.ok) {
 				await reloadTasks();
 				return false;
 			}
 			// Notify before clearing selection so the timer can flush time to this task.
-			notifyTaskStatusChanged(taskId, completed ? 'done' : 'pending');
+			notifyTaskStatusChanged(taskId, result.status);
 			if (completed) {
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
 			skipNextTasksUpdatedReloadRef.current = true;
 			await reloadTasks();
 			notifyTasksUpdated();
-			if (completed) {
-				notifyChallengesSyncNow();
-			}
+			notifyChallengesSyncNow();
 			return true;
 		},
 		[reloadTasks, resolveUserId],

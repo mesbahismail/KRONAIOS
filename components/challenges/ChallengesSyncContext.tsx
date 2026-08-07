@@ -9,6 +9,7 @@ import {
 	fetchDailyChallenges,
 	getTodayChallenges,
 	syncDailyChallengeProgress,
+	todayDateKey,
 	type DailyChallenge,
 } from '@/lib/challenges';
 
@@ -63,6 +64,7 @@ export function useChallengesSyncOptional(): ChallengesSyncState | null {
 export function ChallengesSyncProvider({ children }: { children: React.ReactNode }) {
 	const [challenges, setChallenges] = React.useState<DailyChallenge[]>([]);
 	const [loading, setLoading] = React.useState(true);
+	const [dateKey, setDateKey] = React.useState(todayDateKey);
 	const userIdRef = React.useRef<string | null>(null);
 	const reloadDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 	const initialLoadDoneRef = React.useRef(false);
@@ -77,6 +79,7 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 			return;
 		}
 		userIdRef.current = user.id;
+		setDateKey(todayDateKey());
 
 		const fetchOnly = Boolean(options?.fetchOnly);
 		const isInitial = !initialLoadDoneRef.current;
@@ -99,6 +102,30 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 
 	React.useEffect(() => {
 		void reload();
+	}, [reload]);
+
+	// After midnight (or when returning to a tab left open overnight), rematerialize
+	// repeat_daily focus/rest goals for the new calendar day — fetchOnly skips ensure.
+	React.useEffect(() => {
+		const lastDateKeyRef = { current: todayDateKey() };
+		const rematerializeIfDayChanged = () => {
+			const nextKey = todayDateKey();
+			if (nextKey === lastDateKeyRef.current) return;
+			lastDateKeyRef.current = nextKey;
+			setDateKey(nextKey);
+			void reload();
+		};
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') rematerializeIfDayChanged();
+		};
+		const intervalId = window.setInterval(rematerializeIfDayChanged, 60_000);
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('focus', rematerializeIfDayChanged);
+		return () => {
+			window.clearInterval(intervalId);
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('focus', rematerializeIfDayChanged);
+		};
 	}, [reload]);
 
 	React.useEffect(() => {
@@ -145,8 +172,8 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 	}, [reload]);
 
 	const todayChallenges = React.useMemo(
-		() => getTodayChallenges(challenges),
-		[challenges],
+		() => getTodayChallenges(challenges, dateKey),
+		[challenges, dateKey],
 	);
 
 	const value = React.useMemo(
