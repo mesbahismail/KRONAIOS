@@ -5,6 +5,7 @@ import {
 	userHasAppAccess,
 } from '@/lib/access';
 import { createSubscriptionCheckoutUrl } from '@/lib/lemonsqueezyCheckout';
+import { DEFAULT_BILLING_INTERVAL } from '@/lib/billingPlans';
 import {
 	fetchLemonSubscriptionDetails,
 	syncSubscriptionFromLemonSqueezy,
@@ -131,7 +132,7 @@ export async function GET() {
 	const checkoutUrl = await createSubscriptionCheckoutUrl({
 		userId: user.id,
 		email: user.email,
-		interval: 'yearly',
+		interval: DEFAULT_BILLING_INTERVAL,
 	});
 
 	const blockReason = getAccessBlockReason({

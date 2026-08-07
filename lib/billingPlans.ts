@@ -28,5 +28,5 @@ export const BILLING_PLANS = {
 /** Default Lemon Squeezy API variant id for Krona Pro yearly. */
 export const DEFAULT_YEARLY_VARIANT_ID = '1778511';
 
-/** Preferred default when both plans exist — yearly is the live Lemon product. */
-export const DEFAULT_BILLING_INTERVAL: BillingInterval = 'yearly';
+/** Preferred default billing tab on upgrade. */
+export const DEFAULT_BILLING_INTERVAL: BillingInterval = 'monthly';

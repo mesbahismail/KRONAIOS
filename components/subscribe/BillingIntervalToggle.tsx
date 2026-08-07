@@ -32,13 +32,24 @@ export default function BillingIntervalToggle({
 						type="button"
 						aria-pressed={selected}
 						onClick={() => onChange(interval)}
-						className={`rounded-full px-3 py-2 text-sm font-semibold transition ${
+						className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition ${
 							selected
 								? 'bg-[var(--krona-accent)] text-white shadow-sm'
 								: 'text-[var(--km-text-muted,var(--krona-text-muted))] hover:text-[var(--km-text,var(--krona-text))]'
 						}`}
 					>
 						{plan.label}
+						{interval === 'yearly' ? (
+							<span
+								className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+									selected
+										? 'bg-white/20 text-white'
+										: 'bg-[color-mix(in_srgb,#15a1f1_22%,transparent)] text-[#15a1f1]'
+								}`}
+							>
+								20% off
+							</span>
+						) : null}
 					</button>
 				);
 			})}

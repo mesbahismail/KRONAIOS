@@ -109,7 +109,7 @@ export default async function SubscribePage({
 	const copy = pageCopy();
 
 	return (
-		<div className="mx-auto flex w-full max-w-3xl flex-col items-center px-1 pb-4 pt-2 text-center sm:px-2">
+		<div className="mx-auto flex w-full max-w-[57.6rem] flex-col items-center px-1 pb-4 pt-2 text-center sm:px-2">
 			<h1 className="text-3xl font-semibold tracking-tight text-[var(--km-text)] sm:text-4xl">
 				{copy.title}
 			</h1>

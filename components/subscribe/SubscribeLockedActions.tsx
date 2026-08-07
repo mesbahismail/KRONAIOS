@@ -136,7 +136,7 @@ export default function SubscribeLockedActions({
 	};
 
 	return (
-		<div className="mt-8 w-full max-w-3xl text-left">
+		<div className="mt-8 w-full max-w-[57.6rem] text-left">
 			<div className="grid gap-6 sm:grid-cols-2">
 				{/* Free plan */}
 				<section
@@ -182,8 +182,17 @@ export default function SubscribeLockedActions({
 
 				{/* Pro plan */}
 				<section
-					className="relative flex flex-col overflow-hidden rounded-[var(--km-radius-xl,28px)] border border-[color-mix(in_srgb,var(--krona-accent)_45%,transparent)] bg-[var(--km-surface)] p-6 text-left"
+					className="krona-pro-plan-card relative flex flex-col rounded-[var(--km-radius-xl,28px)] p-6 text-left"
 					aria-labelledby="pro-plan-title"
+					style={{
+						border: '2px solid transparent',
+						backgroundImage:
+							'linear-gradient(var(--km-surface), var(--km-surface)), var(--km-gradient)',
+						backgroundOrigin: 'border-box',
+						backgroundClip: 'padding-box, border-box',
+						boxShadow:
+							'0 0 0 1px color-mix(in srgb, #15a1f1 35%, transparent), 0 0 28px rgba(21, 161, 241, 0.45), 0 0 56px rgba(99, 32, 222, 0.28)',
+					}}
 				>
 					<div
 						className="pointer-events-none absolute inset-0 opacity-40"
