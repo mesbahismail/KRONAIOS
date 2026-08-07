@@ -70,3 +70,26 @@ export function shouldLaunchOnboarding(searchParams: URLSearchParams): boolean {
 	if (hasPendingOnboardingCookie()) return true;
 	return false;
 }
+
+/**
+ * Append ?onboarding=1 when the post-auth destination is home.
+ * Deep links keep their path; the pending cookie still covers those.
+ */
+export function redirectPathForOnboarding(next: string): string {
+	const pathOnly = next.split('?')[0] || '/';
+	if (pathOnly !== '/') return next;
+	const params = new URLSearchParams(
+		next.includes('?') ? next.slice(next.indexOf('?') + 1) : '',
+	);
+	params.set(ONBOARDING_QUERY_PARAM, '1');
+	const qs = params.toString();
+	return qs ? `/?${qs}` : `/?${ONBOARDING_QUERY_PARAM}=1`;
+}
+
+/** Cookie options so the client tour can read the pending flag via document.cookie. */
+export const ONBOARDING_PENDING_COOKIE_OPTIONS = {
+	path: '/',
+	maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
+	sameSite: 'lax' as const,
+	httpOnly: false,
+};

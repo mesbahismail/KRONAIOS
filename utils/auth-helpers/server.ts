@@ -13,7 +13,7 @@ import { notifyUserConfirmed } from '@/lib/email/hooks';
 import { setSignupMarketingConsent } from '@/lib/email/preferences';
 import {
 	ONBOARDING_PENDING_COOKIE,
-	ONBOARDING_PENDING_MAX_AGE_SEC,
+	ONBOARDING_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
@@ -277,11 +277,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 		}
 
 		if (data.session) {
-			cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
-				path: '/',
-				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
-				sameSite: 'lax',
-			});
+			cookieStore.set(
+				ONBOARDING_PENDING_COOKIE,
+				'1',
+				ONBOARDING_PENDING_COOKIE_OPTIONS,
+			);
 			await notifyNewUserSignup({
 				userId: data.user?.id || '',
 				email,
@@ -313,11 +313,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 
 		if (data.user) {
 			cookieStore.set('signupEmail', email, { path: '/' });
-			cookieStore.set(ONBOARDING_PENDING_COOKIE, '1', {
-				path: '/',
-				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
-				sameSite: 'lax',
-			});
+			cookieStore.set(
+				ONBOARDING_PENDING_COOKIE,
+				'1',
+				ONBOARDING_PENDING_COOKIE_OPTIONS,
+			);
 			await notifyNewUserSignup({
 				userId: data.user.id,
 				email,

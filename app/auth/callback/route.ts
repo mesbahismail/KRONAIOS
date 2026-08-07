@@ -4,6 +4,11 @@ import type { NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
+	ONBOARDING_PENDING_COOKIE,
+	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	redirectPathForOnboarding,
+} from '@/lib/onboarding';
+import {
 	getAuthRedirectOrigin,
 	getErrorRedirect,
 } from '@/utils/helpers';
@@ -18,6 +23,38 @@ function isEmailOtpType(value: string): value is EmailOtpType {
 function buildRedirectUrl(requestUrl: URL, next: string): string {
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
 	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
+}
+
+function isLikelyNewAuthUser(createdAt: string | undefined): boolean {
+	if (!createdAt) return false;
+	const createdMs = Date.parse(createdAt);
+	if (!Number.isFinite(createdMs)) return false;
+	return Date.now() - createdMs < 60 * 60 * 1000;
+}
+
+function copyResponseCookies(from: NextResponse, to: NextResponse) {
+	from.cookies.getAll().forEach((cookie) => {
+		to.cookies.set(cookie.name, cookie.value);
+	});
+}
+
+function withOnboardingRedirect(
+	requestUrl: URL,
+	baseResponse: NextResponse,
+	next: string,
+): NextResponse {
+	const redirectNext = redirectPathForOnboarding(next);
+	const withOnboarding = NextResponse.redirect(
+		buildRedirectUrl(requestUrl, redirectNext),
+	);
+	withOnboarding.headers.set('Cache-Control', 'no-store');
+	copyResponseCookies(baseResponse, withOnboarding);
+	withOnboarding.cookies.set(
+		ONBOARDING_PENDING_COOKIE,
+		'1',
+		ONBOARDING_PENDING_COOKIE_OPTIONS,
+	);
+	return withOnboarding;
 }
 
 export async function GET(request: NextRequest) {
@@ -121,31 +158,34 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	// Enrollment for newly confirmed accounts (signup / email OTP). Idempotent.
-	if (
+	const isSignupConfirm =
 		typeParam === 'signup' ||
 		typeParam === 'email' ||
-		typeParam === 'invite'
-	) {
+		typeParam === 'invite';
+
+	// Enrollment + onboarding for newly confirmed accounts (signup / email OTP).
+	if (isSignupConfirm) {
 		try {
 			const {
 				data: { user },
 			} = await supabase.auth.getUser();
 			if (user?.id) await notifyUserConfirmed(user.id);
+			return withOnboardingRedirect(requestUrl, response, next);
 		} catch (err) {
 			console.warn('[auth/callback] lifecycle enroll skipped:', err);
+			return withOnboardingRedirect(requestUrl, response, next);
 		}
-	} else if (code && !typeParam) {
-		// PKCE confirm flows may omit type; enroll only for freshly created users.
+	}
+
+	if (code && !typeParam) {
+		// PKCE confirm flows may omit type; treat fresh accounts like signup.
 		try {
 			const {
 				data: { user },
 			} = await supabase.auth.getUser();
-			if (user?.id && user.created_at) {
-				const createdMs = Date.parse(user.created_at);
-				if (Number.isFinite(createdMs) && Date.now() - createdMs < 60 * 60 * 1000) {
-					await notifyUserConfirmed(user.id);
-				}
+			if (user?.id && isLikelyNewAuthUser(user.created_at)) {
+				await notifyUserConfirmed(user.id);
+				return withOnboardingRedirect(requestUrl, response, next);
 			}
 		} catch (err) {
 			console.warn('[auth/callback] lifecycle enroll skipped:', err);

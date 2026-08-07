@@ -5,8 +5,8 @@ import { notifyNewUserSignup } from '@/lib/sendNewUserSignupEmail';
 import { notifyUserConfirmed } from '@/lib/email/hooks';
 import {
 	ONBOARDING_PENDING_COOKIE,
-	ONBOARDING_PENDING_MAX_AGE_SEC,
-	ONBOARDING_QUERY_PARAM,
+	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	redirectPathForOnboarding,
 } from '@/lib/onboarding';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
@@ -26,18 +26,6 @@ function isLikelyNewAuthUser(createdAt: string | undefined): boolean {
 	// OAuth new accounts usually land here within seconds of creation.
 	// Keep a wider window so slow redirects still get the admin alert.
 	return Date.now() - createdMs < 60 * 60 * 1000;
-}
-
-/** Prefer home with onboarding flag for brand-new OAuth accounts. */
-function redirectPathForNewUser(next: string): string {
-	const pathOnly = next.split('?')[0] || '/';
-	if (pathOnly !== '/') return next;
-	const params = new URLSearchParams(
-		next.includes('?') ? next.slice(next.indexOf('?') + 1) : '',
-	);
-	params.set(ONBOARDING_QUERY_PARAM, '1');
-	const qs = params.toString();
-	return qs ? `/?${qs}` : '/?onboarding=1';
 }
 
 function copyResponseCookies(from: NextResponse, to: NextResponse) {
@@ -147,17 +135,17 @@ export async function GET(request: NextRequest) {
 			await notifyUserConfirmed(user.id);
 
 			// Match email signup: queue the in-app get-started tour for new Google users.
-			redirectNext = redirectPathForNewUser(next);
+			redirectNext = redirectPathForOnboarding(next);
 			const withOnboarding = NextResponse.redirect(
 				buildRedirectUrl(requestUrl, redirectNext),
 			);
 			withOnboarding.headers.set('Cache-Control', 'no-store');
 			copyResponseCookies(response, withOnboarding);
-			withOnboarding.cookies.set(ONBOARDING_PENDING_COOKIE, '1', {
-				path: '/',
-				maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
-				sameSite: 'lax',
-			});
+			withOnboarding.cookies.set(
+				ONBOARDING_PENDING_COOKIE,
+				'1',
+				ONBOARDING_PENDING_COOKIE_OPTIONS,
+			);
 			return withOnboarding;
 		}
 	} catch (err) {
