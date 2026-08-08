@@ -20,6 +20,7 @@ import {
 	type TaskPendingDeleteDetail,
 	type TaskStatusChangedDetail,
 } from '@/lib/kronaDataEvents';
+import { localDateKey } from '@/lib/localDate';
 import { filterOutPendingTaskDeletes } from '@/lib/pendingTaskDeletes';
 import { flushPendingTaskDeletes } from '@/lib/taskDeleteCommit';
 
@@ -141,6 +142,23 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 
 	React.useEffect(() => {
 		void refetch('all');
+	}, [refetch]);
+
+	// After local midnight, refetch so completed repeatable tasks reset for the new day.
+	React.useEffect(() => {
+		const lastDateKeyRef = { current: localDateKey() };
+		const rematerializeIfDayChanged = () => {
+			const nextKey = localDateKey();
+			if (nextKey === lastDateKeyRef.current) return;
+			lastDateKeyRef.current = nextKey;
+			void refetch('all');
+		};
+		const intervalId = window.setInterval(rematerializeIfDayChanged, 60_000);
+		window.addEventListener('focus', rematerializeIfDayChanged);
+		return () => {
+			window.clearInterval(intervalId);
+			window.removeEventListener('focus', rematerializeIfDayChanged);
+		};
 	}, [refetch]);
 
 	React.useEffect(() => {

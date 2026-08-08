@@ -26,6 +26,7 @@ import {
 	writeDashboardTaskSort,
 	type DashboardTaskSortKey,
 } from '@/lib/dashboardTaskSort';
+import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
 export type TaskSortKey = 'newest' | 'oldest' | 'name' | 'timeWorked';
 
 export type { DashboardTaskSortKey };
@@ -40,6 +41,7 @@ export type DashboardTask = {
 	createdAt: Date;
 	status: string;
 	prioritized?: boolean;
+	repeatable?: boolean;
 };
 
 type TaskRow = {
@@ -51,6 +53,7 @@ type TaskRow = {
 	project_id: string | null;
 	status: string | null;
 	prioritized?: boolean | null;
+	repeatable?: boolean | null;
 };
 
 export type DashboardProject = { id: string; name: string };
@@ -99,11 +102,12 @@ export function useDashboardTasks() {
 				createdAt: new Date(t.created_at),
 				status: t.status || 'pending',
 				prioritized: isTaskPrioritized(t.id, t.prioritized),
+				repeatable: Boolean(t.repeatable),
 			})),
 		[],
 	);
 
-	const reloadTasks = useCallback(async () => {
+	const reloadTasks = useCallback(async (options?: { skipRepeatableReset?: boolean }) => {
 		if (dashboard) {
 			await dashboard.refetch('all');
 			return;
@@ -118,13 +122,16 @@ export function useDashboardTasks() {
 			}
 			userIdRef.current = user.id;
 			void flushPendingTaskDeletes(user.id);
+			if (!options?.skipRepeatableReset) {
+				await resetStaleRepeatableTasks(user.id, supabase, { notify: false });
+			}
 
 			const [{ data: projectRows }, { data: taskRows, error }] = await Promise.all([
 				supabase.from('projects').select('id,name').eq('user_id', user.id),
 				supabase
 					.from('tasks')
 					.select(
-						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,prioritized',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,prioritized,repeatable',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false }),
@@ -134,7 +141,7 @@ export function useDashboardTasks() {
 				const fallback = await supabase
 					.from('tasks')
 					.select(
-						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status',
+						'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,repeatable',
 					)
 					.eq('user_id', user.id)
 					.order('created_at', { ascending: false });
@@ -289,6 +296,7 @@ export function useDashboardTasks() {
 				name: string;
 				projectId: string | null;
 				assignedHours: number | null;
+				repeatable?: boolean;
 			},
 		) => {
 			const uid = await resolveUserId();
@@ -303,11 +311,14 @@ export function useDashboardTasks() {
 					time_assigned_minutes: hasAssigned
 						? Math.round(input.assignedHours! * 60)
 						: 0,
+					...(typeof input.repeatable === 'boolean'
+						? { repeatable: input.repeatable }
+						: {}),
 				})
 				.eq('id', taskId)
 				.eq('user_id', uid);
 			if (error) return false;
-			await reloadTasks();
+			await reloadTasks({ skipRepeatableReset: true });
 			notifyTasksUpdated();
 			return true;
 		},
@@ -360,7 +371,7 @@ export function useDashboardTasks() {
 				setSelectedTaskId((prev) => (prev === taskId ? null : prev));
 			}
 			skipNextTasksUpdatedReloadRef.current = true;
-			await reloadTasks();
+			await reloadTasks({ skipRepeatableReset: true });
 			notifyTasksUpdated();
 			notifyChallengesSyncNow();
 			return true;
@@ -375,6 +386,7 @@ export function useDashboardTasks() {
 			assignedHours: number | null;
 			deadline: Date | null;
 			addToReminders: boolean;
+			repeatable?: boolean;
 		}) => {
 			const uid = await resolveUserId();
 			if (!uid || !input.name.trim()) return null;
@@ -397,6 +409,7 @@ export function useDashboardTasks() {
 						schedule_mode: hasDeadline ? 'deadline' : 'manual',
 						daily_goal_minutes: 0,
 						reminder: hasDeadline,
+						repeatable: Boolean(input.repeatable),
 					},
 				])
 				.select('id')
@@ -415,7 +428,7 @@ export function useDashboardTasks() {
 					/* ignore */
 				}
 			}
-			await reloadTasks();
+			await reloadTasks({ skipRepeatableReset: true });
 			notifyTasksUpdated();
 			return data.id as string;
 		},

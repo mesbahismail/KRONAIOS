@@ -94,6 +94,7 @@ import VacationModeBanner from '@/components/VacationModeBanner';
 import { useVacationMode } from '@/components/VacationModeContext';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
+import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import TaskDailyChallengeDeleteModal from '@/components/tasks/TaskDailyChallengeDeleteModal';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
@@ -154,6 +155,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [newTaskHasTime, setNewTaskHasTime] = React.useState(true);
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
 	const [newTaskReminder, setNewTaskReminder] = React.useState(false);
+	const [newTaskRepeatable, setNewTaskRepeatable] = React.useState(false);
 	const [newProjectName, setNewProjectName] = React.useState('');
 	const [showNewProjectInput, setShowNewProjectInput] = React.useState(false);
 	const [savingTask, setSavingTask] = React.useState(false);
@@ -605,6 +607,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setNewTaskHasTime(true);
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
+		setNewTaskRepeatable(false);
 		setNewTaskProjectId(null);
 		setNewProjectName('');
 		setShowNewProjectInput(false);
@@ -712,6 +715,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		}
 		setNewTaskDeadline('');
 		setNewTaskReminder(false);
+		setNewTaskRepeatable(Boolean(task.repeatable));
 		setAddOpen(true);
 	};
 
@@ -750,6 +754,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					newTaskHasTime && newTaskHours.trim()
 						? Number(newTaskHours) || 0
 						: null,
+				repeatable: newTaskRepeatable,
 			});
 			setSavingTask(false);
 			if (ok) {
@@ -787,6 +792,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					: null,
 			deadline,
 			addToReminders: newTaskReminder && Boolean(deadline),
+			repeatable: newTaskRepeatable,
 		});
 		setSavingTask(false);
 		if (id) {
@@ -1201,6 +1207,31 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</Box>
 						</>
 					)}
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: 1,
+							mb: 1.25,
+						}}
+					>
+						<Box>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+								Repeatable daily
+							</Typography>
+							<Typography
+								level="body-xs"
+								sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+							>
+								Resets to undone each new day after you complete it.
+							</Typography>
+						</Box>
+						<RepeatableTaskToggleButton
+							active={newTaskRepeatable}
+							onToggle={() => setNewTaskRepeatable((prev) => !prev)}
+						/>
+					</Box>
 					<Button
 						type="submit"
 						fullWidth

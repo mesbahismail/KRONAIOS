@@ -16,6 +16,7 @@ import {
 	filterOutPendingTaskDeletes,
 	pruneCommittedDeletesNotInFetch,
 } from '@/lib/pendingTaskDeletes';
+import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
 
 const NOTES_LIMIT = 8;
 const REMINDERS_LIMIT = 4;
@@ -24,7 +25,7 @@ const REMINDERS_FETCH_LIMIT = 40;
 const TASKS_LIMIT = 300;
 
 const TASK_SELECT_BASE =
-	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at';
+	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at,repeatable';
 
 async function fetchDashboardTaskRows(
 	supabase: SupabaseClient,
@@ -66,6 +67,7 @@ type TaskRow = {
 	status: string | null;
 	updated_at?: string | null;
 	prioritized?: boolean | null;
+	repeatable?: boolean | null;
 };
 
 function mapTaskRows(rows: TaskRow[], projectMap: Map<string, string>): DashboardTask[] {
@@ -82,6 +84,7 @@ function mapTaskRows(rows: TaskRow[], projectMap: Map<string, string>): Dashboar
 		createdAt: new Date(t.created_at),
 		status: t.status || 'pending',
 		prioritized: isTaskPrioritized(t.id, t.prioritized),
+		repeatable: Boolean(t.repeatable),
 	}));
 }
 
@@ -105,6 +108,8 @@ export async function loadDashboardBundle(
 	const startOfToday = new Date();
 	startOfToday.setHours(0, 0, 0, 0);
 	const startIso = startOfToday.toISOString();
+
+	await resetStaleRepeatableTasks(userId, supabase, { notify: false });
 
 	const [personalRes, projectRes, taskRows, notesRes, remindersRes, routineRows] =
 		await Promise.all([

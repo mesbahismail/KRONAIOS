@@ -46,12 +46,15 @@ import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
+import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import {
 	compareDashboardTasksBySortKey,
 	readDashboardTaskSort,
 	writeDashboardTaskSort,
 	type DashboardTaskSortKey,
 } from '@/lib/dashboardTaskSort';
+import { localDateKey } from '@/lib/localDate';
+import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import { useRouter } from 'next/navigation';
@@ -263,7 +266,7 @@ function sortPendingTasks(tasks: Task[]): Task[] {
 }
 
 const TASK_SELECT_BASE =
-	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at';
+	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at, repeatable';
 
 function mapTaskRow(
 	row: {
@@ -474,6 +477,7 @@ export default function App() {
 	const [newTask, setNewTask] = React.useState('');
 	const [newTaskTime, setNewTaskTime] = React.useState<number>(0);
 	const [newTaskDeadline, setNewTaskDeadline] = React.useState('');
+	const [newTaskRepeatable, setNewTaskRepeatable] = React.useState(false);
 	const addTaskInputRef = React.useRef<HTMLInputElement>(null);
 	const [editingProjectIdx, setEditingProjectIdx] = React.useState<
 		number | null
@@ -577,6 +581,7 @@ export default function App() {
 			}
 			setUserId(user.id);
 			void flushPendingTaskDeletes(user.id);
+			await resetStaleRepeatableTasks(user.id, supabase, { notify: false });
 			const [{ data: projectRows }, taskResult] = await Promise.all([
 				supabase
 					.from('projects')
@@ -681,6 +686,23 @@ export default function App() {
 			window.removeEventListener(KRONA_TASKS_UPDATED, reload);
 			window.removeEventListener(KRONA_TASK_PENDING_DELETE, onTaskPendingDelete);
 			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
+		};
+	}, []);
+
+	// After local midnight, reset completed repeatable tasks for the new day.
+	React.useEffect(() => {
+		const lastDateKeyRef = { current: localDateKey() };
+		const rematerializeIfDayChanged = () => {
+			const nextKey = localDateKey();
+			if (nextKey === lastDateKeyRef.current) return;
+			lastDateKeyRef.current = nextKey;
+			notifyTasksUpdated();
+		};
+		const intervalId = window.setInterval(rematerializeIfDayChanged, 60_000);
+		window.addEventListener('focus', rematerializeIfDayChanged);
+		return () => {
+			window.clearInterval(intervalId);
+			window.removeEventListener('focus', rematerializeIfDayChanged);
 		};
 	}, []);
 
@@ -1123,6 +1145,7 @@ export default function App() {
 		setNewTask('');
 		setNewTaskTime(0);
 		setNewTaskDeadline('');
+		setNewTaskRepeatable(false);
 		setAddTaskModalOpen(true);
 	};
 
@@ -1217,6 +1240,7 @@ export default function App() {
 					status: 'pending' as const,
 					schedule_mode: hasDeadline ? ('deadline' as const) : ('manual' as const),
 					daily_goal_minutes: hasDeadline ? 120 : 0,
+					repeatable: newTaskRepeatable,
 				};
 
 				let { data, error } = await supabase
@@ -1291,6 +1315,7 @@ export default function App() {
 		setNewTask('');
 		setNewTaskTime(0);
 		setNewTaskDeadline('');
+		setNewTaskRepeatable(false);
 		if (options?.fromModal) {
 			closeAddTaskModal();
 			return;
@@ -3031,6 +3056,35 @@ export default function App() {
 												width="100%"
 											/>
 										</FormControl>
+										<Box
+											sx={{
+												display: 'flex',
+												alignItems: 'center',
+												justifyContent: 'space-between',
+												gap: 1,
+											}}
+										>
+											<Box>
+												<Typography
+													level="body-sm"
+													sx={{ color: 'var(--krona-text)' }}
+												>
+													Repeatable daily
+												</Typography>
+												<Typography
+													level="body-xs"
+													sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+												>
+													Resets to undone each new day after you complete it.
+												</Typography>
+											</Box>
+											<RepeatableTaskToggleButton
+												active={newTaskRepeatable}
+												onToggle={() =>
+													setNewTaskRepeatable((prev) => !prev)
+												}
+											/>
+										</Box>
 										<Button type="submit" fullWidth sx={kronaPrimaryButtonSx}>
 											Add task
 										</Button>
@@ -3388,6 +3442,10 @@ export default function App() {
 									onChange={setNewTaskDeadline}
 									placeholder={kronaPlaceholders.projects.deadlineToolbar}
 									width={{ xs: '100%', md: '125px' }}
+								/>
+								<RepeatableTaskToggleButton
+									active={newTaskRepeatable}
+									onToggle={() => setNewTaskRepeatable((prev) => !prev)}
 								/>
 								<Button type="submit" sx={kronaPrimaryButtonSx}>
 									Add
