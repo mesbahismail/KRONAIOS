@@ -150,7 +150,13 @@ function settingsTabIndexFromQuery(tabParam: string | null): number | null {
 	return null;
 }
 
-type AccountBaseline = { name: string; email: string };
+type AccountBaseline = {
+	name: string;
+	email: string;
+	job: string;
+	country: string;
+	workHoursDaily: string;
+};
 type AccountUnsavedAction = 'tab' | 'leave' | 'signout';
 
 function SettingsField({
@@ -193,6 +199,9 @@ export default function App() {
 	const [tab, setTab] = React.useState(0);
 	const [name, setName] = React.useState('John Doe');
 	const [email, setEmail] = React.useState('john@example.com');
+	const [job, setJob] = React.useState('');
+	const [country, setCountry] = React.useState('');
+	const [workHoursDaily, setWorkHoursDaily] = React.useState('');
 	const [background, setBackground] = React.useState('default');
 	const [colorMode, setColorMode] = React.useState<'light' | 'dark'>('light'); // Rename from theme to colorMode
 	const { durations, setDurations, timerStyle, setTimerStyle } =
@@ -224,6 +233,9 @@ export default function App() {
 		{
 			name: '',
 			email: '',
+			job: '',
+			country: '',
+			workHoursDaily: '',
 		},
 	);
 	const [unsavedModalOpen, setUnsavedModalOpen] = React.useState(false);
@@ -258,10 +270,18 @@ export default function App() {
 				const profile = await loadPersonalProfile(user.id);
 				let loadedName = '';
 				let loadedEmail = user.email || '';
+				let loadedJob = '';
+				let loadedCountry = '';
+				let loadedWorkHours = '';
 				if (profile) {
 					const full = `${profile.first_name} ${profile.last_name}`.trim();
 					loadedName = full || user.email?.split('@')[0] || '';
 					loadedEmail = profile.email_address || user.email || '';
+					loadedJob = profile.profession?.trim() || '';
+					loadedCountry = profile.country?.trim() || '';
+					const hours = Number(profile.work_hours_target_daily);
+					loadedWorkHours =
+						Number.isFinite(hours) && hours > 0 ? String(hours) : '';
 				} else {
 					loadedName =
 						(typeof user.user_metadata?.full_name === 'string' &&
@@ -271,7 +291,16 @@ export default function App() {
 				}
 				setName(loadedName);
 				setEmail(loadedEmail);
-				setAccountBaseline({ name: loadedName, email: loadedEmail });
+				setJob(loadedJob);
+				setCountry(loadedCountry);
+				setWorkHoursDaily(loadedWorkHours);
+				setAccountBaseline({
+					name: loadedName,
+					email: loadedEmail,
+					job: loadedJob,
+					country: loadedCountry,
+					workHoursDaily: loadedWorkHours,
+				});
 				accountDirtyToastShownRef.current = false;
 			} catch {
 				/* ignore */
@@ -310,10 +339,29 @@ export default function App() {
 			const firstName = parts[0] || '';
 			const lastName = parts.slice(1).join(' ') || '';
 
+			const workHoursRaw = workHoursDaily.trim();
+			let workHoursTargetDaily = 0;
+			if (workHoursRaw) {
+				const parsed = Number(workHoursRaw);
+				if (Number.isNaN(parsed) || parsed < 0 || parsed > 24) {
+					showKronaError('Daily work hours must be between 0 and 24.');
+					return;
+				}
+				workHoursTargetDaily = parsed;
+			}
+
+			const savedJob = job.trim();
+			const savedCountry = country.trim();
+			const savedWorkHours =
+				workHoursTargetDaily > 0 ? String(workHoursTargetDaily) : '';
+
 			const saved = await savePersonalProfile(user.id, {
 				firstName,
 				lastName,
 				email,
+				profession: savedJob,
+				country: savedCountry,
+				workHoursTargetDaily,
 			});
 			if (!saved) {
 				showKronaError('Could not save profile. Please try again.');
@@ -332,7 +380,16 @@ export default function App() {
 
 			const savedName = name.trim();
 			const savedEmail = email.trim();
-			setAccountBaseline({ name: savedName, email: savedEmail });
+			setJob(savedJob);
+			setCountry(savedCountry);
+			setWorkHoursDaily(savedWorkHours);
+			setAccountBaseline({
+				name: savedName,
+				email: savedEmail,
+				job: savedJob,
+				country: savedCountry,
+				workHoursDaily: savedWorkHours,
+			});
 			accountDirtyToastShownRef.current = false;
 			showKronaSuccess('Account settings saved.');
 		} finally {
@@ -344,13 +401,27 @@ export default function App() {
 		if (!accountLoaded) return false;
 		return (
 			name.trim() !== accountBaseline.name.trim() ||
-			email.trim() !== accountBaseline.email.trim()
+			email.trim() !== accountBaseline.email.trim() ||
+			job.trim() !== accountBaseline.job.trim() ||
+			country.trim() !== accountBaseline.country.trim() ||
+			workHoursDaily.trim() !== accountBaseline.workHoursDaily.trim()
 		);
-	}, [accountLoaded, name, email, accountBaseline]);
+	}, [
+		accountLoaded,
+		name,
+		email,
+		job,
+		country,
+		workHoursDaily,
+		accountBaseline,
+	]);
 
 	const resetAccountForm = React.useCallback(() => {
 		setName(accountBaseline.name);
 		setEmail(accountBaseline.email);
+		setJob(accountBaseline.job);
+		setCountry(accountBaseline.country);
+		setWorkHoursDaily(accountBaseline.workHoursDaily);
 		accountDirtyToastShownRef.current = false;
 	}, [accountBaseline]);
 
@@ -933,6 +1004,61 @@ export default function App() {
 														}}
 													/>
 												</SettingsField>
+												<SettingsField label="Job / role">
+													<Input
+														placeholder="e.g. Freelance designer"
+														value={job}
+														onChange={(e) => setJob(e.target.value)}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<SettingsField label="Country">
+													<Input
+														placeholder="e.g. United States"
+														value={country}
+														onChange={(e) => setCountry(e.target.value)}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<SettingsField label="Daily work hours needed">
+													<Input
+														type="number"
+														placeholder="e.g. 6"
+														value={workHoursDaily}
+														slotProps={{
+															input: {
+																min: 0,
+																max: 24,
+																step: 0.5,
+															},
+														}}
+														onChange={(e) => setWorkHoursDaily(e.target.value)}
+														sx={{
+															...kronaSettingsInputSx,
+															color: 'var(--krona-text)',
+															'& input': { color: 'var(--krona-text)' },
+														}}
+													/>
+												</SettingsField>
+												<Typography
+													level="body-sm"
+													sx={{
+														color: 'var(--krona-text-muted)',
+														mt: -0.5,
+														maxWidth: { xs: '100%', md: 480 },
+													}}
+												>
+													Job, country, and daily hours help Krona AI personalize
+													suggestions later.
+												</Typography>
 												<Box
 													sx={{
 														display: 'flex',

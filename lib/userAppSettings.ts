@@ -126,6 +126,9 @@ export type PersonalProfileRow = {
 	first_name: string;
 	last_name: string;
 	email_address: string;
+	profession: string | null;
+	country: string | null;
+	work_hours_target_daily: number;
 };
 
 export async function loadPersonalProfile(
@@ -133,7 +136,9 @@ export async function loadPersonalProfile(
 ): Promise<PersonalProfileRow | null> {
 	const { data } = await supabase
 		.from('personal')
-		.select('first_name, last_name, email_address')
+		.select(
+			'first_name, last_name, email_address, profession, country, work_hours_target_daily',
+		)
 		.eq('user_id', userId)
 		.maybeSingle();
 
@@ -143,15 +148,30 @@ export async function loadPersonalProfile(
 
 export async function savePersonalProfile(
 	userId: string,
-	input: { firstName: string; lastName: string; email: string },
+	input: {
+		firstName: string;
+		lastName: string;
+		email: string;
+		profession?: string;
+		country?: string;
+		workHoursTargetDaily?: number;
+	},
 ): Promise<boolean> {
 	const settings = await loadUserAppSettings(userId);
+	const workHours =
+		typeof input.workHoursTargetDaily === 'number' &&
+		Number.isFinite(input.workHoursTargetDaily)
+			? Math.min(24, Math.max(0, input.workHoursTargetDaily))
+			: 0;
 	const { error } = await supabase.from('personal').upsert(
 		{
 			user_id: userId,
 			first_name: input.firstName,
 			last_name: input.lastName,
 			email_address: input.email,
+			profession: input.profession?.trim() || null,
+			country: input.country?.trim() || null,
+			work_hours_target_daily: workHours,
 			app_settings: settings,
 		},
 		{ onConflict: 'user_id' },

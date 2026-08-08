@@ -223,7 +223,7 @@ export async function POST(request: Request) {
 
 	const { data: personal } = await supabase
 		.from('personal')
-		.select('app_settings')
+		.select('app_settings, profession, country, work_hours_target_daily')
 		.eq('user_id', user.id)
 		.maybeSingle();
 	const settings =
@@ -236,6 +236,13 @@ export async function POST(request: Request) {
 		(typeof body.preferences === 'string' && body.preferences.trim()) ||
 		settings.ai?.preferences ||
 		'';
+	const workHoursRaw = personal?.work_hours_target_daily;
+	const workHoursTargetDaily =
+		typeof workHoursRaw === 'number'
+			? workHoursRaw
+			: typeof workHoursRaw === 'string'
+				? Number(workHoursRaw)
+				: null;
 
 	const attachedProjectIds = parseAttachedProjectIds(body.context);
 	const attachedFoldersContext = attachedProjectIds.length
@@ -283,6 +290,13 @@ export async function POST(request: Request) {
 				today: localDate,
 				attachedFoldersContext,
 				attachedLocalContext,
+				userProfile: {
+					profession: personal?.profession,
+					country: personal?.country,
+					workHoursTargetDaily: Number.isFinite(workHoursTargetDaily)
+						? workHoursTargetDaily
+						: null,
+				},
 			}),
 		},
 		...conversationMessages,

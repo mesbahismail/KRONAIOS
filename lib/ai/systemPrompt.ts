@@ -292,11 +292,31 @@ export function buildKronaAiSystemPrompt(input: {
 	attachedFoldersContext?: string;
 	/** Compact snapshot of local PC folders/files the user attached. */
 	attachedLocalContext?: string;
+	/** Optional profile facts from Account Settings for personalization. */
+	userProfile?: {
+		profession?: string | null;
+		country?: string | null;
+		workHoursTargetDaily?: number | null;
+	};
 }): string {
 	const tone =
 		input.tone === 'detailed'
 			? 'Be warm and clear. Prefer short paragraphs over long dumps.'
 			: 'Be warm, clear, and human. Prefer short replies.';
+
+	const profileBits: string[] = [];
+	const profession = input.userProfile?.profession?.trim();
+	const country = input.userProfile?.country?.trim();
+	const workHours = input.userProfile?.workHoursTargetDaily;
+	if (profession) profileBits.push(`Job / role: ${profession}`);
+	if (country) profileBits.push(`Country: ${country}`);
+	if (
+		typeof workHours === 'number' &&
+		Number.isFinite(workHours) &&
+		workHours > 0
+	) {
+		profileBits.push(`Daily work hours target: ${workHours}`);
+	}
 
 	return [
 		'You are Krona AI — a friendly in-app personal assistant for Krona (projects, tasks, routines, notes, reminders, focus timer, daily challenges).',
@@ -304,6 +324,12 @@ export function buildKronaAiSystemPrompt(input: {
 		'Theme and navigation are actions you can perform directly. When the user asks to switch/change/toggle light or dark mode, call set_theme. When the user asks to open, go to, show, or take them to a page (home, projects, notes, routine, reminders, challenges, settings, performance, help, timer), call navigate_app. Never refuse these requests and never just describe how the user could do it themselves — always call the tool.',
 		`Today's local date context: ${input.today}.`,
 		tone,
+		profileBits.length
+			? [
+					'User profile (from Account Settings — use when relevant for planning, tone, or context; do not recite unless asked):',
+					...profileBits,
+				].join('\n')
+			: '',
 		'Two modes:',
 		'1) ACTION mode — you just ran tools / are presenting results. One short confirmation naming the thing, then “What should I do next?” Do not narrate steps, paste content, or restate tool dumps. The UI already shows result cards.',
 		'2) CONVERSATION mode — no tools, no lists/cards to present. Talk like a real assistant: answer the user, banter, ask a natural follow-up question, show personality. Do NOT pivot back to notes/tasks/projects unless they asked. Do NOT end every message with “What should I do next?” or “Would you like me to adjust the note…”.',
