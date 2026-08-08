@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { landingContainerClass } from './landingLayout';
 
@@ -10,12 +9,8 @@ export function LandingCTA() {
 	return (
 		<section className="py-16">
 			<div className={landingContainerClass}>
-			<motion.div
+			<div
 				className="krona-landing-cta-surface relative w-full overflow-hidden rounded-[var(--km-radius-xl)] px-6 py-16 text-center sm:px-12 sm:py-20"
-				initial={{ opacity: 0, scale: 0.98 }}
-				whileInView={{ opacity: 1, scale: 1 }}
-				viewport={{ once: true }}
-				transition={{ duration: 0.5 }}
 				style={{ background: 'var(--km-banner-gradient)' }}
 			>
 				<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.2),transparent_50%)]" />
@@ -33,7 +28,7 @@ export function LandingCTA() {
 					Create free account
 					<ArrowRight size={18} aria-hidden />
 				</Link>
-			</motion.div>
+			</div>
 			</div>
 		</section>
 	);

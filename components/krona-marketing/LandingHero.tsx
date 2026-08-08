@@ -31,7 +31,7 @@ export default function LandingHero() {
 					>
 						{/* Ambient light behind hero copy only */}
 						<div
-							className="pointer-events-none absolute -left-24 -top-16 h-[320px] w-[320px] rounded-full opacity-20 blur-3xl sm:h-[420px] sm:w-[420px]"
+							className="pointer-events-none absolute -left-24 -top-16 h-[240px] w-[240px] rounded-full opacity-15 blur-2xl sm:h-[320px] sm:w-[320px]"
 							aria-hidden
 							style={{ background: 'radial-gradient(circle, #6320de 0%, transparent 70%)' }}
 						/>

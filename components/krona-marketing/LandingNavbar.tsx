@@ -10,40 +10,50 @@ import {
 	landingLogoSrc,
 } from './landingLayout';
 
-const navLink =
-	'text-sm font-medium text-[var(--km-text-muted)] transition hover:text-[var(--km-text)]';
-
 const mobileNavLink =
 	'block rounded-xl px-4 py-3 text-base font-medium text-[var(--km-text)] no-underline transition hover:bg-[var(--km-surface-hover)]';
 
 const SCROLL_THRESHOLD_PX = 12;
 
-const NAV_ITEMS = [
+/** Mobile menu only — desktop center links removed for a cleaner web nav. */
+const MOBILE_NAV_ITEMS = [
 	{ href: '#features', label: 'Features' },
 	{ href: '#faq', label: 'FAQ' },
 ] as const;
 
 export default function LandingNavbar() {
-	const [scrolled, setScrolled] = React.useState(false);
+	const navRef = React.useRef<HTMLElement>(null);
 	const [menuOpen, setMenuOpen] = React.useState(false);
 
 	React.useEffect(() => {
-		const onScroll = () => {
+		const nav = navRef.current;
+		if (!nav) return;
+
+		let ticking = false;
+		let lastScrolled = false;
+
+		const update = () => {
+			ticking = false;
 			const y =
 				window.scrollY ||
 				document.documentElement.scrollTop ||
 				document.body.scrollTop ||
 				0;
-			setScrolled(y > SCROLL_THRESHOLD_PX);
+			const scrolled = y > SCROLL_THRESHOLD_PX;
+			if (scrolled === lastScrolled) return;
+			lastScrolled = scrolled;
+			nav.classList.toggle('krona-landing-nav--scrolled', scrolled);
 		};
 
-		onScroll();
-		window.addEventListener('scroll', onScroll, { passive: true });
-		document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-		return () => {
-			window.removeEventListener('scroll', onScroll);
-			document.removeEventListener('scroll', onScroll, true);
+		const onScroll = () => {
+			if (ticking) return;
+			ticking = true;
+			window.requestAnimationFrame(update);
 		};
+
+		update();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => window.removeEventListener('scroll', onScroll);
 	}, []);
 
 	React.useEffect(() => {
@@ -57,7 +67,8 @@ export default function LandingNavbar() {
 
 	return (
 		<header
-			className={`krona-landing-nav sticky top-0 z-50 w-full ${scrolled ? 'krona-landing-nav--scrolled' : ''}`}
+			ref={navRef}
+			className="krona-landing-nav sticky top-0 z-50 w-full"
 		>
 			<div className={`${landingContainerClass} krona-landing-nav-row`}>
 				<Link href="/" className="krona-marketing-wordmark" aria-label="Krona home">
@@ -68,14 +79,6 @@ export default function LandingNavbar() {
 						height={LANDING_NAV_LOGO_SIZE.height}
 					/>
 				</Link>
-
-				<nav className="krona-landing-nav-links">
-					{NAV_ITEMS.map((item) => (
-						<a key={item.href} href={item.href} className={navLink}>
-							{item.label}
-						</a>
-					))}
-				</nav>
 
 				<div className="krona-landing-nav-actions">
 					<div className="krona-landing-nav-action-group">
@@ -122,7 +125,7 @@ export default function LandingNavbar() {
 			>
 				<div className={`${landingContainerClass} py-4`}>
 					<nav className="flex flex-col gap-1" aria-label="Mobile">
-						{NAV_ITEMS.map((item) => (
+						{MOBILE_NAV_ITEMS.map((item) => (
 							<a
 								key={item.href}
 								href={item.href}

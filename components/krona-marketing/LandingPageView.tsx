@@ -13,7 +13,7 @@ export default function LandingPageView() {
 	return (
 		<>
 			<LandingTopChrome />
-			<main className="krona-landing-main overflow-x-clip">
+			<main className="krona-landing-main">
 				<LandingHero />
 				<LandingFeatures />
 				<LandingFAQ />

@@ -61,6 +61,12 @@ export function readOnboardingDone(): boolean {
 	return localStorage.getItem(ONBOARDING_DONE_KEY) === '1';
 }
 
+/** Clear local "done" so a new signup in the same browser can see the tour again. */
+export function clearOnboardingDone() {
+	if (typeof window === 'undefined') return;
+	localStorage.removeItem(ONBOARDING_DONE_KEY);
+}
+
 export function markOnboardingDone() {
 	if (typeof window === 'undefined') return;
 	localStorage.setItem(ONBOARDING_DONE_KEY, '1');

@@ -70,11 +70,7 @@ export function HeroDashboardMockup({
 					? 'krona-web-mockup--hero krona-web-mockup--hero-mobile'
 					: 'krona-web-mockup--hero'
 			}
-			imageClassName={
-				isMobile
-					? 'block h-auto w-full object-contain object-center'
-					: 'block h-full w-full object-cover object-center'
-			}
+			imageClassName="block h-auto w-full object-contain object-center"
 		/>
 	);
 }

@@ -30,6 +30,8 @@ export async function completeProfileAction(
 	const firstName = String(formData.get('first_name') ?? '').trim();
 	const lastName = String(formData.get('last_name') ?? '').trim();
 	const birthDate = parseBirthDateInput(String(formData.get('birth_date') ?? ''));
+	const job = String(formData.get('job') ?? '').trim();
+	const country = String(formData.get('country') ?? '').trim();
 
 	if (!birthDate) {
 		return { error: 'Please enter a valid birth date.' };
@@ -42,6 +44,8 @@ export async function completeProfileAction(
 			first_name: firstName,
 			last_name: lastName,
 			birthday: birthDate,
+			...(job ? { profession: job } : {}),
+			...(country ? { country } : {}),
 		},
 		{ onConflict: 'user_id' },
 	);
@@ -61,6 +65,8 @@ export async function completeProfileAction(
 				last_name: lastName,
 				full_name: `${firstName} ${lastName}`.trim(),
 				birth_date: birthDate,
+				...(job ? { job } : {}),
+				...(country ? { country } : {}),
 			},
 		})
 		.catch((err) => {

@@ -15,12 +15,16 @@ type CompleteProfileFormProps = {
 	firstName: string;
 	lastName: string;
 	birthDefault: string;
+	jobDefault?: string;
+	countryDefault?: string;
 };
 
 export default function CompleteProfileForm({
 	firstName,
 	lastName,
 	birthDefault,
+	jobDefault = '',
+	countryDefault = '',
 }: CompleteProfileFormProps) {
 	const [birthDate, setBirthDate] = useState(birthDefault);
 	const [state, formAction, pending] = useActionState<
@@ -68,6 +72,34 @@ export default function CompleteProfileForm({
 					required
 					value={birthDate}
 					onChange={setBirthDate}
+					disabled={pending}
+				/>
+			</div>
+
+			<div className="space-y-2">
+				<Label htmlFor="job">
+					Job / role <span className="text-[var(--km-text-muted)]">(optional)</span>
+				</Label>
+				<Input
+					id="job"
+					name="job"
+					defaultValue={jobDefault}
+					placeholder="e.g. Freelance designer"
+					type="text"
+					disabled={pending}
+				/>
+			</div>
+
+			<div className="space-y-2">
+				<Label htmlFor="country">
+					Country <span className="text-[var(--km-text-muted)]">(optional)</span>
+				</Label>
+				<Input
+					id="country"
+					name="country"
+					defaultValue={countryDefault}
+					placeholder="e.g. United States"
+					type="text"
 					disabled={pending}
 				/>
 			</div>

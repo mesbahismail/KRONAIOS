@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import AuthPageShell from '@/components/AuthPageShell';
 import CompleteProfileForm from '@/components/auth/CompleteProfileForm';
 import { hasBirthday, resolveBirthday } from '@/lib/profileBirthday';
@@ -6,6 +7,10 @@ import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
 } from '@/lib/access';
+import {
+	ONBOARDING_PENDING_COOKIE,
+	ONBOARDING_PENDING_COOKIE_OPTIONS,
+} from '@/lib/onboarding';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function CompleteProfilePage() {
@@ -25,12 +30,18 @@ export default async function CompleteProfilePage() {
 
 	const { data: personal } = await supabase
 		.from('personal')
-		.select('first_name,last_name,birthday')
+		.select('first_name,last_name,birthday,profession,country')
 		.eq('user_id', user.id)
 		.maybeSingle();
 
 	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
-		redirect('/');
+		const cookieStore = await cookies();
+		cookieStore.set(
+			ONBOARDING_PENDING_COOKIE,
+			'1',
+			ONBOARDING_PENDING_COOKIE_OPTIONS,
+		);
+		redirect('/?onboarding=1');
 	}
 
 	const meta = user.user_metadata as Record<string, unknown> | undefined;
@@ -46,6 +57,11 @@ export default async function CompleteProfilePage() {
 		personal?.birthday,
 		user.user_metadata as Record<string, unknown>,
 	);
+	const jobDefault =
+		personal?.profession?.trim() ||
+		(typeof meta?.job === 'string' ? meta.job : '') ||
+		'';
+	const countryDefault = personal?.country?.trim() || '';
 
 	return (
 		<AuthPageShell>
@@ -55,12 +71,15 @@ export default async function CompleteProfilePage() {
 				</h1>
 				<p className="mt-2 text-sm text-[var(--km-text-muted)]">
 					Google sign-in does not always include birthday. Add it once to continue.
+					Job and country are optional.
 				</p>
 
 				<CompleteProfileForm
 					firstName={firstName}
 					lastName={lastName}
 					birthDefault={birthDefault}
+					jobDefault={jobDefault}
+					countryDefault={countryDefault}
 				/>
 			</div>
 		</AuthPageShell>
