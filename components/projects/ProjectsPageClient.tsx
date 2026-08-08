@@ -37,6 +37,7 @@ import {
 	Sparkles,
 	Timer,
 	Trophy,
+	Repeat2,
 	X,
 } from 'lucide-react';
 
@@ -221,6 +222,7 @@ type Task = {
 	prioritized?: boolean;
 	time?: TaskTime;
 	createdAt?: Date;
+	repeatable?: boolean;
 };
 
 const SORT_EPOCH = new Date(0);
@@ -279,6 +281,7 @@ function mapTaskRow(
 		daily_goal_minutes: number | null;
 		prioritized?: boolean | null;
 		created_at?: string | null;
+		repeatable?: boolean | null;
 	},
 ): Task {
 	return {
@@ -286,6 +289,7 @@ function mapTaskRow(
 		text: row.name,
 		createdAt: row.created_at ? new Date(row.created_at) : undefined,
 		prioritized: isTaskPrioritized(row.id, row.prioritized),
+		repeatable: Boolean(row.repeatable),
 		time: {
 			mode: row.schedule_mode === 'deadline' ? 'deadline' : 'manual',
 			manualHours:
@@ -515,6 +519,7 @@ export default function App() {
 
 	// Task edit modal state (name + time)
 	const [taskEditModalOpen, setTaskEditModalOpen] = React.useState(false);
+	const [taskEditRepeatable, setTaskEditRepeatable] = React.useState(false);
 	const [taskTimeMode, setTaskTimeMode] = React.useState<'manual' | 'deadline'>(
 		'manual',
 	);
@@ -1524,6 +1529,7 @@ export default function App() {
 		setEditingTask(null);
 		setTaskEditName('');
 		setTaskFormErrors({});
+		setTaskEditRepeatable(false);
 		setTaskTimeMode('manual');
 		setTaskTimeManualHours(0);
 		setTaskTimeDeadline(null);
@@ -1537,6 +1543,7 @@ export default function App() {
 		setEditingTask({ type, idx });
 		setTaskEditName(task.text);
 		setTaskFormErrors({});
+		setTaskEditRepeatable(Boolean(task.repeatable));
 
 		if (task.time) {
 			setTaskTimeMode(task.time.mode);
@@ -1557,6 +1564,49 @@ export default function App() {
 		setTaskEditModalOpen(true);
 	};
 
+	const handleToggleTaskRepeatable = (
+		type: 'pending' | 'done',
+		idx: number,
+	) => {
+		const task = projects[selectedProjectIdx]?.tasks[type][idx];
+		if (!task?.id || !userId) return;
+		const nextRepeatable = !Boolean(task.repeatable);
+
+		setProjects((prev) =>
+			prev.map((proj, pIdx) => {
+				if (pIdx !== selectedProjectIdx) return proj;
+				return {
+					...proj,
+					tasks: {
+						...proj.tasks,
+						[type]: proj.tasks[type].map((t, i) =>
+							i === idx ? { ...t, repeatable: nextRepeatable } : t,
+						),
+					},
+				};
+			}),
+		);
+
+		void (async () => {
+			const { error } = await supabase
+				.from('tasks')
+				.update({ repeatable: nextRepeatable })
+				.eq('id', task.id!)
+				.eq('user_id', userId);
+			if (error) {
+				console.warn('[projects] toggle repeatable failed', error.message);
+				notifyTasksUpdated();
+				return;
+			}
+			showKronaSuccess(
+				nextRepeatable
+					? 'Task set as repeatable daily.'
+					: 'Task is no longer repeatable.',
+			);
+			notifyTasksUpdated();
+		})();
+	};
+
 	const handleSaveTaskEdit = () => {
 		if (!editingTask) return;
 
@@ -1571,6 +1621,7 @@ export default function App() {
 		if (!task) return;
 
 		const trackedHours = task.time?.trackedHours ?? 0;
+		const nextRepeatable = taskEditRepeatable;
 		const timeData: TaskTime = {
 			mode: taskTimeMode,
 			trackedHours,
@@ -1590,6 +1641,7 @@ export default function App() {
 					...tasks[editingTask.type][editingTask.idx],
 					text: name,
 					time: timeData,
+					repeatable: nextRepeatable,
 				};
 				return { ...proj, tasks };
 			}),
@@ -1628,6 +1680,7 @@ export default function App() {
 						daily_goal_minutes:
 							taskTimeMode === 'deadline' ? Math.round(taskTimeDailyGoal * 60) : 0,
 						reminder: taskReminder,
+						repeatable: nextRepeatable,
 					})
 					.eq('id', task.id)
 					.eq('user_id', userId);
@@ -2963,6 +3016,36 @@ export default function App() {
 											</FormControl>
 										</>
 									)}
+									<Box
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'space-between',
+											gap: 1,
+											mb: 1.25,
+										}}
+									>
+										<Box>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'var(--krona-text)' }}
+											>
+												Repeatable daily
+											</Typography>
+											<Typography
+												level="body-xs"
+												sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+											>
+												Resets to undone each new day after you complete it.
+											</Typography>
+										</Box>
+										<RepeatableTaskToggleButton
+											active={taskEditRepeatable}
+											onToggle={() =>
+												setTaskEditRepeatable((prev) => !prev)
+											}
+										/>
+									</Box>
 									<Button
 										type="submit"
 										fullWidth
@@ -3552,6 +3635,9 @@ export default function App() {
 																			task,
 																		)
 																	}
+																	onToggleRepeatable={() =>
+																		handleToggleTaskRepeatable('pending', index)
+																	}
 																/>
 															);
 														})}
@@ -3609,6 +3695,9 @@ export default function App() {
 																		void handleRemoveTaskFromDailyChallenges(
 																			task,
 																		)
+																	}
+																	onToggleRepeatable={() =>
+																		handleToggleTaskRepeatable('done', index)
 																	}
 																/>
 															);
@@ -3914,6 +4003,7 @@ function TaskItem({
 	inDailyChallenges = false,
 	onAddToDailyChallenges,
 	onRemoveFromDailyChallenges,
+	onToggleRepeatable,
 }: {
 	task: Task;
 	completed?: boolean;
@@ -3935,6 +4025,7 @@ function TaskItem({
 	inDailyChallenges?: boolean;
 	onAddToDailyChallenges?: () => void;
 	onRemoveFromDailyChallenges?: () => void;
+	onToggleRepeatable?: () => void;
 }) {
 	const taskTime = task.time ?? {
 		mode: 'manual' as const,
@@ -4129,6 +4220,18 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
+							{onToggleRepeatable ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() => onToggleRepeatable());
+									}}
+								>
+									<Repeat2 size={16} style={{ marginRight: 8 }} />
+									{task.repeatable
+										? 'Remove repeatable'
+										: 'Make repeatable daily'}
+								</MenuItem>
+							) : null}
 							{inDailyChallenges && onRemoveFromDailyChallenges ? (
 								<MenuItem
 									onClick={() => {
@@ -4178,6 +4281,18 @@ function TaskItem({
 								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
+							{onToggleRepeatable ? (
+								<MenuItem
+									onClick={() => {
+										window.requestAnimationFrame(() => onToggleRepeatable());
+									}}
+								>
+									<Repeat2 size={16} style={{ marginRight: 8 }} />
+									{task.repeatable
+										? 'Remove repeatable'
+										: 'Make repeatable daily'}
+								</MenuItem>
+							) : null}
 							{inDailyChallenges && onRemoveFromDailyChallenges ? (
 								<MenuItem
 									onClick={() => {

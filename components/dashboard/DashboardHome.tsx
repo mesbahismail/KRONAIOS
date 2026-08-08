@@ -29,6 +29,7 @@ import {
 	Folder,
 	ChevronLeft,
 	Trophy,
+	Repeat2,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
@@ -142,6 +143,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		updateTask,
 		setTaskCompleted,
 		toggleTaskPriority,
+		setTaskRepeatable,
 		projects,
 	} = useDashboardTasks();
 	const [taskSearch, setTaskSearch] = React.useState('');
@@ -561,6 +563,29 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								}}
 							>
 								Edit
+							</MenuItem>
+							<MenuItem
+								onClick={(e) => {
+									e.stopPropagation();
+									void (async () => {
+										const next = !Boolean(task.repeatable);
+										const ok = await setTaskRepeatable(task.id, next);
+										if (!ok) {
+											showKronaError('Could not update repeatable setting.');
+											return;
+										}
+										showKronaSuccess(
+											next
+												? 'Task set as repeatable daily.'
+												: 'Task is no longer repeatable.',
+										);
+									})();
+								}}
+							>
+								<Repeat2 size={16} style={{ marginRight: 8 }} />
+								{task.repeatable
+									? 'Remove repeatable'
+									: 'Make repeatable daily'}
 							</MenuItem>
 							{dailyChallengeTaskIds.has(task.id) ? (
 								<MenuItem

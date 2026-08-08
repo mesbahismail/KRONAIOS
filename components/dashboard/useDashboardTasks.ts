@@ -467,6 +467,36 @@ export function useDashboardTasks() {
 		[tasks, dashboard, resolveUserId],
 	);
 
+	const setTaskRepeatable = useCallback(
+		async (taskId: string, repeatable: boolean) => {
+			const uid = await resolveUserId();
+			if (!uid) return false;
+
+			if (dashboard) {
+				dashboard.patchTask(taskId, { repeatable });
+			} else {
+				setLocalTasks((prev) =>
+					prev.map((item) =>
+						item.id === taskId ? { ...item, repeatable } : item,
+					),
+				);
+			}
+
+			const { error } = await supabase
+				.from('tasks')
+				.update({ repeatable })
+				.eq('id', taskId)
+				.eq('user_id', uid);
+			if (error) {
+				await reloadTasks({ skipRepeatableReset: true });
+				return false;
+			}
+			notifyTasksUpdated();
+			return true;
+		},
+		[dashboard, reloadTasks, resolveUserId],
+	);
+
 	const selectedTask = enrichedTasks.find((t) => t.id === selectedTaskId);
 
 	return {
@@ -485,6 +515,7 @@ export function useDashboardTasks() {
 		deleteTask,
 		setTaskCompleted,
 		toggleTaskPriority,
+		setTaskRepeatable,
 		reloadTasks,
 	};
 }
