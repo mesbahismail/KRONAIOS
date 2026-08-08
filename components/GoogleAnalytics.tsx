@@ -3,70 +3,14 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
+import {
+	GA_MEASUREMENT_ID,
+	GA_SIGNUP_CONVERSION_PARAM,
+	trackPageview,
+	trackSignupConversion,
+} from '@/lib/analytics/ga';
 
-/** Google Analytics measurement ID (gtag) — must match the KRONA web stream. */
-export const GA_MEASUREMENT_ID = 'G-ZRQX3P735L';
-
-/** Query flag set after confirmed signup (auth callback / OAuth). */
-export const GA_SIGNUP_CONVERSION_PARAM = 'ga_signup';
-
-const SIGNUP_CONVERSION_STORAGE_KEY = 'krona_ga_signup_conversion';
-
-declare global {
-	interface Window {
-		dataLayer?: unknown[];
-		gtag?: (...args: unknown[]) => void;
-	}
-}
-
-function trackPageview(pagePath: string) {
-	if (typeof window.gtag !== 'function') return;
-	window.gtag('event', 'page_view', {
-		page_path: pagePath,
-		page_location: window.location.href,
-		page_title: document.title,
-		send_to: GA_MEASUREMENT_ID,
-	});
-}
-
-/**
- * Google Ads / GA4 signup conversion.
- * Event name must match the conversion tag: `conversion_event_signup`.
- * Deduped per browser session so form submit + email confirm don't double-count.
- */
-export function trackSignupConversion(source: string = 'signup'): boolean {
-	if (typeof window === 'undefined') return false;
-	try {
-		if (sessionStorage.getItem(SIGNUP_CONVERSION_STORAGE_KEY) === '1') {
-			return false;
-		}
-	} catch {
-		// sessionStorage may be unavailable; still attempt the event once.
-	}
-
-	const fire = () => {
-		if (typeof window.gtag !== 'function') return false;
-		window.gtag('event', 'conversion_event_signup', {
-			event_source: source,
-		});
-		try {
-			sessionStorage.setItem(SIGNUP_CONVERSION_STORAGE_KEY, '1');
-		} catch {
-			// ignore
-		}
-		return true;
-	};
-
-	if (fire()) return true;
-
-	// gtag may still be loading (afterInteractive)
-	let attempts = 0;
-	const id = window.setInterval(() => {
-		attempts += 1;
-		if (fire() || attempts >= 25) window.clearInterval(id);
-	}, 100);
-	return true;
-}
+export { GA_MEASUREMENT_ID, GA_SIGNUP_CONVERSION_PARAM, trackSignupConversion };
 
 function GaPageViews() {
 	const pathname = usePathname();
@@ -76,7 +20,6 @@ function GaPageViews() {
 		const query = searchParams?.toString();
 		const pagePath = query ? `${pathname}?${query}` : pathname;
 
-		// Retry briefly until gtag.js has loaded (afterInteractive).
 		let attempts = 0;
 		const id = window.setInterval(() => {
 			attempts += 1;
@@ -103,12 +46,15 @@ function GaSignupConversion() {
 	useEffect(() => {
 		if (searchParams.get(GA_SIGNUP_CONVERSION_PARAM) !== '1') return;
 
-		trackSignupConversion('auth_callback');
-
-		const url = new URL(window.location.href);
-		url.searchParams.delete(GA_SIGNUP_CONVERSION_PARAM);
-		const next = url.pathname + (url.search ? url.search : '');
-		router.replace(next, { scroll: false });
+		trackSignupConversion('auth_callback', {
+			onDone: () => {
+				const url = new URL(window.location.href);
+				if (!url.searchParams.has(GA_SIGNUP_CONVERSION_PARAM)) return;
+				url.searchParams.delete(GA_SIGNUP_CONVERSION_PARAM);
+				const next = url.pathname + (url.search ? url.search : '');
+				router.replace(next, { scroll: false });
+			},
+		});
 	}, [searchParams, pathname, router]);
 
 	return null;
