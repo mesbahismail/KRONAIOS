@@ -10,7 +10,7 @@ export const GA_MEASUREMENT_ID = 'G-ZRQX3P735L';
 /** Query flag set after confirmed signup (auth callback / OAuth). */
 export const GA_SIGNUP_CONVERSION_PARAM = 'ga_signup';
 
-const SIGNUP_CONVERSION_STORAGE_KEY = 'krona_ga_signup_conversion';
+const SIGNUP_CONVERSION_STORAGE_KEY = 'krona_ga_sign_up';
 
 declare global {
 	interface Window {
@@ -56,10 +56,10 @@ function wantsGaDebug(): boolean {
 }
 
 /**
- * Fire Google Ads / GA4 signup conversion: `conversion_event_signup`.
+ * Fire GA4 recommended signup event: `sign_up`.
  *
- * Call only after Supabase `signUp` (or auth callback) has confirmed account
- * creation. Deduped once per browser session.
+ * Call only after the account is confirmed (email verify / OAuth / no-verify
+ * redirect with ?ga_signup=1). Deduped once per browser session.
  *
  * Uses `transport_type: 'beacon'` so client navigations do not drop the hit.
  */
@@ -89,7 +89,7 @@ export function trackSignupConversion(
 
 		const params: Record<string, unknown> = {
 			send_to: GA_MEASUREMENT_ID,
-			event_source: source,
+			method: source,
 			// Beacon survives SPA navigations right after signup.
 			transport_type: 'beacon',
 		};
@@ -97,7 +97,7 @@ export function trackSignupConversion(
 			params.debug_mode = true;
 		}
 
-		window.gtag('event', 'conversion_event_signup', params);
+		window.gtag('event', 'sign_up', params);
 		markSignupTracked();
 		return true;
 	};

@@ -3,10 +3,11 @@
 import * as React from 'react';
 
 /** Bump when replacing files in /public/app-screens so browsers skip stale caches. */
-const SCREEN_ASSET_VERSION = '20260806c';
+const SCREEN_ASSET_VERSION = '20260808a';
 
 const APP_SCREENS = {
 	hero: '/app-screens/Hero.png',
+	heroMobile: '/app-screens/hero-mobile.png',
 	dashboard: '/app-screens/Dashboard.png',
 	projects: '/app-screens/Projects.png',
 	routine: '/app-screens/Routine.png',
@@ -35,7 +36,7 @@ function AppScreenMockup({
 }) {
 	return (
 		<div
-			className={`krona-web-mockup relative w-full min-w-0 overflow-hidden ${frameClassName}`.trim()}
+			className={`krona-web-mockup relative w-full min-w-0 ${frameClassName}`.trim()}
 		>
 			{/* Native img avoids stale Next.js optimizer cache when public screenshots are replaced. */}
 			{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -51,14 +52,29 @@ function AppScreenMockup({
 	);
 }
 
-export function HeroDashboardMockup() {
+export function HeroDashboardMockup({
+	variant = 'desktop',
+}: {
+	variant?: 'desktop' | 'mobile';
+}) {
+	const isMobile = variant === 'mobile';
+	const src = isMobile ? APP_SCREENS.heroMobile : APP_SCREENS.hero;
+
 	return (
 		<AppScreenMockup
-			src={APP_SCREENS.hero}
+			src={src}
 			alt="Krona home dashboard — tasks, timer, AI, and daily progress in one view"
 			eager
-			frameClassName="krona-web-mockup--hero"
-			imageClassName="block h-full w-full object-cover object-center"
+			frameClassName={
+				isMobile
+					? 'krona-web-mockup--hero krona-web-mockup--hero-mobile'
+					: 'krona-web-mockup--hero'
+			}
+			imageClassName={
+				isMobile
+					? 'block h-auto w-full object-contain object-center'
+					: 'block h-full w-full object-cover object-center'
+			}
 		/>
 	);
 }

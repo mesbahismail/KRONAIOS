@@ -134,8 +134,10 @@ export async function GET(request: NextRequest) {
 			});
 			await notifyUserConfirmed(user.id);
 
-			// Match email signup: queue the in-app get-started tour for new Google users.
-			redirectNext = redirectPathForOnboarding(next);
+			// Match email signup: onboarding + single GA `sign_up` via ?ga_signup=1.
+			redirectNext = redirectPathForOnboarding(next, {
+				signupConversion: true,
+			});
 			const withOnboarding = NextResponse.redirect(
 				buildRedirectUrl(requestUrl, redirectNext),
 			);

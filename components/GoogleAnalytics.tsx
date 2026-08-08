@@ -37,7 +37,7 @@ function GaPageViews() {
 	return null;
 }
 
-/** Fires signup conversion when auth callback redirects with ?ga_signup=1. */
+/** Fires the single GA4 `sign_up` event when redirected with ?ga_signup=1. */
 function GaSignupConversion() {
 	const searchParams = useSearchParams();
 	const pathname = usePathname();
@@ -46,7 +46,7 @@ function GaSignupConversion() {
 	useEffect(() => {
 		if (searchParams.get(GA_SIGNUP_CONVERSION_PARAM) !== '1') return;
 
-		trackSignupConversion('auth_callback', {
+		trackSignupConversion('confirmed', {
 			onDone: () => {
 				const url = new URL(window.location.href);
 				if (!url.searchParams.has(GA_SIGNUP_CONVERSION_PARAM)) return;

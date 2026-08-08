@@ -72,7 +72,7 @@ export default function LandingFeatures() {
 										</p>
 										<Link
 											href="/signin/signup"
-											className="krona-btn-gradient krona-landing-cta-full mt-8 inline-flex items-center justify-center gap-2 px-7 py-3 text-sm"
+											className="krona-btn-gradient krona-landing-feature-cta mt-8 hidden items-center justify-center gap-2 px-7 py-3 text-sm lg:inline-flex"
 										>
 											Try it free
 											<ArrowRight size={16} aria-hidden />

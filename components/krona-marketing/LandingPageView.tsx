@@ -3,8 +3,6 @@
 import * as React from 'react';
 import LandingTopChrome from './LandingTopChrome';
 import LandingHero from './LandingHero';
-import LandingReviews from './LandingReviews';
-import LandingTrustMetrics from './LandingTrustMetrics';
 import LandingFeatures from './LandingFeatures';
 import LandingFAQ from './LandingFAQ';
 import { LandingCTA } from './LandingCTA';
@@ -17,8 +15,6 @@ export default function LandingPageView() {
 			<LandingTopChrome />
 			<main className="krona-landing-main overflow-x-clip">
 				<LandingHero />
-				<LandingReviews />
-				<LandingTrustMetrics />
 				<LandingFeatures />
 				<LandingFAQ />
 				<LandingCTA />

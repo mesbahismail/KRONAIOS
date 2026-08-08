@@ -1,7 +1,7 @@
 export const ONBOARDING_DONE_KEY = 'krona-onboarding-done';
 export const ONBOARDING_PENDING_COOKIE = 'krona_pending_onboarding';
 export const ONBOARDING_QUERY_PARAM = 'onboarding';
-/** Marks a confirmed signup redirect for Google `conversion_event_signup`. */
+/** Marks a confirmed signup redirect for GA4 `sign_up`. */
 export const SIGNUP_CONVERSION_QUERY_PARAM = 'ga_signup';
 
 /** Cookie lifetime for pending get-started guide (7 days). */

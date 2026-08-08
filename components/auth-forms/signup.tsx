@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { isStrongPassword } from '@/lib/passwordPolicy';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
-import { trackSignupConversion } from '@/lib/analytics/ga';
+import { GA_SIGNUP_CONVERSION_PARAM } from '@/lib/analytics/ga';
 import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 interface SignUpProps {
@@ -49,18 +49,14 @@ export default function SignUp(props: SignUpProps) {
 				return;
 			}
 			toast.success(result.message);
-			// Fire GA4 conversion only after Supabase account creation succeeded,
-			// then navigate (event_callback / timeout) so the hit is not dropped.
-			trackSignupConversion('signup_form', {
-				onDone: () => {
-					if (result.needsEmailVerification) {
-						router.push('/signin/email_verification');
-						return;
-					}
-					router.push('/?onboarding=1');
-					router.refresh();
-				},
-			});
+			// GA `sign_up` fires once via ?ga_signup=1 after confirmed session
+			// (email verify callback, OAuth, or immediate no-verify redirect below).
+			if (result.needsEmailVerification) {
+				router.push('/signin/email_verification');
+				return;
+			}
+			router.push(`/?onboarding=1&${GA_SIGNUP_CONVERSION_PARAM}=1`);
+			router.refresh();
 		},
 	});
 

@@ -24,7 +24,7 @@ export default function LandingHero() {
 			<div className={`${landingContainerClass} relative pt-0 pb-12 sm:pt-0 sm:pb-16 lg:pt-2 lg:pb-20`}>
 				<div className="krona-landing-hero-split">
 					<motion.div
-						className="krona-landing-hero-copy relative min-w-0"
+						className="krona-landing-hero-copy relative flex min-w-0 flex-col"
 						initial={{ opacity: 0, y: 24 }}
 						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.55, ease: motionEase }}
@@ -36,7 +36,7 @@ export default function LandingHero() {
 							style={{ background: 'radial-gradient(circle, #6320de 0%, transparent 70%)' }}
 						/>
 
-						<div className="krona-landing-hero-rating relative flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+						<div className="krona-landing-hero-rating relative order-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
 							<div
 								className="flex items-center gap-0.5"
 								aria-label="Rated 5 out of 5 stars"
@@ -55,22 +55,23 @@ export default function LandingHero() {
 							</p>
 						</div>
 
-						<h1 className="relative mt-5 text-[calc(1.75rem+8px)] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-[calc(2.25rem+8px)] lg:text-[calc(2.5rem+8px)] xl:text-[calc(2.75rem+8px)]">
-							<span className="block">Stop hopping between apps</span>
-							<span className="krona-gradient-text block">just to get work done.</span>
+						<h1 className="krona-landing-hero-title relative order-2 mt-5 text-[calc(1.75rem+8px)] font-extrabold leading-[1.15] tracking-tight text-[var(--km-text)] sm:text-[calc(2.25rem+8px)] lg:text-[calc(2.5rem+8px)] xl:text-[calc(2.75rem+8px)]">
+							<span className="block">Stay Organized.</span>
+							<span className="block">Stay Focused.</span>
+							<span className="krona-gradient-text block">Get More Done.</span>
 						</h1>
 
-						<p className="relative mt-3 max-w-xl text-[1.0625rem] font-semibold leading-[1.5] text-[var(--km-text)]">
+						<p className="krona-landing-hero-lead relative order-5 mt-8 max-w-xl text-[1.0625rem] font-semibold leading-[1.5] text-[var(--km-text)] lg:order-3 lg:mt-3">
 							Krona puts your tasks, focus timer, projects, and reminders in one
 							place—made for freelancers and creators.
 						</p>
 
-						<p className="relative mt-6 max-w-xl text-[calc(1.0625rem-2px)] leading-[1.625] font-normal text-[var(--km-text-muted)]">
+						<p className="krona-landing-hero-support relative order-6 mt-6 max-w-xl text-[calc(1.0625rem-2px)] leading-[1.625] font-normal text-[var(--km-text-muted)] lg:order-4">
 							Set up projects, run focus sessions, and keep deadlines in view. Sign
 							up free and use it as long as you like.
 						</p>
 
-						<div className="relative mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+						<div className="krona-landing-hero-actions relative order-3 mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 lg:order-5">
 							<Link
 								href="/signin/signup"
 								className="krona-btn-gradient krona-landing-cta-full inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base"
@@ -88,7 +89,7 @@ export default function LandingHero() {
 							</button>
 						</div>
 
-						<ul className="relative mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+						<ul className="krona-landing-hero-trust relative order-7 mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6 lg:order-6">
 							{TRUST_ITEMS.map((item) => (
 								<li
 									key={item}
@@ -103,15 +104,21 @@ export default function LandingHero() {
 								</li>
 							))}
 						</ul>
+
+						{/* Mobile only: image before lead/support/trust */}
+						<div className="krona-landing-hero-mockup-mobile relative order-4 mt-8 lg:hidden">
+							<HeroDashboardMockup variant="mobile" />
+						</div>
 					</motion.div>
 
+					{/* Desktop / large: mockup in side column */}
 					<motion.div
-						className="krona-landing-hero-mockup-col min-w-0"
+						className="krona-landing-hero-mockup-col hidden min-w-0 lg:block"
 						initial={{ opacity: 0, y: 28 }}
 						animate={{ opacity: 1, y: 0 }}
 						transition={{ duration: 0.6, delay: 0.08, ease: motionEase }}
 					>
-						<HeroDashboardMockup />
+						<HeroDashboardMockup variant="desktop" />
 					</motion.div>
 				</div>
 			</div>

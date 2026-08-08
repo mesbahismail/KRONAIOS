@@ -19,7 +19,6 @@ const mobileNavLink =
 const SCROLL_THRESHOLD_PX = 12;
 
 const NAV_ITEMS = [
-	{ href: '#reviews', label: 'Reviews' },
 	{ href: '#features', label: 'Features' },
 	{ href: '#faq', label: 'FAQ' },
 ] as const;
