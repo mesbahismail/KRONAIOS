@@ -137,3 +137,107 @@ export function trackPageview(pagePath: string) {
 	}
 	window.gtag('event', 'page_view', params);
 }
+
+export type TrackPurchaseInput = {
+	transactionId: string;
+	value: number;
+	currency: string;
+	itemId: string;
+	itemName: string;
+};
+
+function purchaseStorageKey(transactionId: string): string {
+	return `krona_ga_purchase_${transactionId}`;
+}
+
+function alreadyTrackedPurchase(transactionId: string): boolean {
+	try {
+		return localStorage.getItem(purchaseStorageKey(transactionId)) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function markPurchaseTracked(transactionId: string) {
+	try {
+		localStorage.setItem(purchaseStorageKey(transactionId), '1');
+	} catch {
+		// ignore
+	}
+}
+
+/**
+ * GA4 recommended ecommerce `purchase` event.
+ * Fire only after Lemon confirms payment. Deduped by Lemon order id.
+ */
+export function trackPurchase(
+	input: TrackPurchaseInput,
+	options: { onDone?: () => void } = {},
+): boolean {
+	if (typeof window === 'undefined') {
+		options.onDone?.();
+		return false;
+	}
+
+	const transactionId = input.transactionId.trim();
+	if (!transactionId || !(input.value > 0)) {
+		options.onDone?.();
+		return false;
+	}
+
+	let finished = false;
+	const finish = () => {
+		if (finished) return;
+		finished = true;
+		options.onDone?.();
+	};
+
+	if (alreadyTrackedPurchase(transactionId)) {
+		finish();
+		return false;
+	}
+
+	const queueEvent = (): boolean => {
+		if (typeof window.gtag !== 'function') return false;
+
+		const params: Record<string, unknown> = {
+			send_to: GA_MEASUREMENT_ID,
+			transaction_id: transactionId,
+			value: input.value,
+			currency: input.currency.toUpperCase(),
+			items: [
+				{
+					item_id: input.itemId,
+					item_name: input.itemName,
+				},
+			],
+			transport_type: 'beacon',
+		};
+		if (wantsGaDebug()) {
+			params.debug_mode = true;
+		}
+
+		window.gtag('event', 'purchase', params);
+		markPurchaseTracked(transactionId);
+		return true;
+	};
+
+	if (queueEvent()) {
+		window.setTimeout(finish, 0);
+		return true;
+	}
+
+	let attempts = 0;
+	const id = window.setInterval(() => {
+		attempts += 1;
+		if (queueEvent()) {
+			window.clearInterval(id);
+			window.setTimeout(finish, 0);
+		} else if (attempts >= 25) {
+			window.clearInterval(id);
+			finish();
+		}
+	}, 100);
+
+	return true;
+}

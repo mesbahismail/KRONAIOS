@@ -7,12 +7,23 @@ import {
 	parseUserIdFromWebhook,
 	subscriptionRowFromWebhook,
 } from '@/lib/lemonsqueezyWebhook';
+import {
+	parsePurchaseFromLemonWebhook,
+	upsertPurchaseEvent,
+} from '@/lib/purchaseTracking';
 import { resolveUserIdByEmail } from '@/lib/subscriptionUserResolve';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { notifyUserUpgradedToPro } from '@/lib/email/hooks';
 import { hasAppAccess } from '@/lib/subscription';
 
 export const runtime = 'nodejs';
+
+/** Events that may record a GA4 purchase receipt (paid only). */
+const LEMON_PURCHASE_EVENTS = new Set([
+	'subscription_payment_success',
+	'subscription_payment_recovered',
+	'order_created',
+]);
 
 function verifySignature(rawBody: string, signatureHeader: string): boolean {
 	const secret = getLemonSqueezyWebhookSecret();
@@ -54,25 +65,20 @@ export async function POST(request: NextRequest) {
 		meta?: { event_name?: string };
 	};
 	const eventName = body.meta?.event_name;
-	if (!eventName || !LEMON_SUBSCRIPTION_EVENTS.has(eventName)) {
+	if (
+		!eventName ||
+		(!LEMON_SUBSCRIPTION_EVENTS.has(eventName) &&
+			!LEMON_PURCHASE_EVENTS.has(eventName))
+	) {
 		return NextResponse.json({ ok: true, skipped: true });
 	}
 
 	const typedPayload = payload as Parameters<typeof parseUserIdFromWebhook>[0];
-	const row = subscriptionRowFromWebhook(
-		payload as Parameters<typeof subscriptionRowFromWebhook>[0],
-	);
-
-	if (!row) {
-		console.warn('[lemonsqueezy webhook] missing subscription data', { eventName });
-		return NextResponse.json({ ok: true, warning: 'no_subscription_data' });
-	}
-
-	let userId = parseUserIdFromWebhook(typedPayload);
 
 	try {
 		const admin = createAdminClient();
 
+		let userId = parseUserIdFromWebhook(typedPayload);
 		if (!userId) {
 			const email = parseCustomerEmailFromWebhook(typedPayload);
 			if (email) {
@@ -86,11 +92,48 @@ export async function POST(request: NextRequest) {
 			}
 		}
 
+		// Record paid purchases for GA4 (deduped by lemon_order_id).
+		if (userId && LEMON_PURCHASE_EVENTS.has(eventName)) {
+			const purchase = parsePurchaseFromLemonWebhook(
+				payload as Parameters<typeof parsePurchaseFromLemonWebhook>[0],
+			);
+			if (purchase) {
+				const recorded = await upsertPurchaseEvent(admin, {
+					userId,
+					...purchase,
+				});
+				if (!recorded.ok) {
+					console.error(
+						'[lemonsqueezy webhook] purchase_events upsert failed:',
+						recorded.error,
+					);
+				}
+			}
+		}
+
+		if (!LEMON_SUBSCRIPTION_EVENTS.has(eventName)) {
+			return NextResponse.json({ ok: true });
+		}
+
+		const row = subscriptionRowFromWebhook(
+			payload as Parameters<typeof subscriptionRowFromWebhook>[0],
+		);
+
+		if (!row) {
+			console.warn('[lemonsqueezy webhook] missing subscription data', {
+				eventName,
+			});
+			return NextResponse.json({ ok: true, warning: 'no_subscription_data' });
+		}
+
 		if (!userId) {
 			console.warn('[lemonsqueezy webhook] missing user_id or subscription data', {
 				eventName,
 			});
-			return NextResponse.json({ ok: true, warning: 'no_user_or_subscription' });
+			return NextResponse.json({
+				ok: true,
+				warning: 'no_user_or_subscription',
+			});
 		}
 
 		const { data: previous } = await admin
@@ -121,7 +164,6 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: 'Database error' }, { status: 500 });
 		}
 
-		// Only enroll Pro onboarding on a real free→paid/trialing transition.
 		if (!hadAccess && willHaveAccess) {
 			notifyUserUpgradedToPro(userId);
 		}
