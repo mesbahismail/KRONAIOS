@@ -43,7 +43,7 @@ export default function EmailSignIn({
 	};
 
 	return (
-		<form className="mt-6" noValidate={true} onSubmit={(e) => handleSubmit(e)}>
+		<form noValidate={true} onSubmit={(e) => handleSubmit(e)}>
 			<FieldGroup>
 				<FieldSet>
 					<Field>

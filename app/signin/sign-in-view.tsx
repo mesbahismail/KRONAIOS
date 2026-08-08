@@ -68,10 +68,10 @@ export default async function SignInView(props: {
 					(viewProp === 'password_signin' ||
 						viewProp === 'email_signin' ||
 						viewProp === 'signup') && (
-						<div className="mx-auto mb-4 inline-flex rounded-full border border-[var(--km-border)] bg-[var(--km-bg-elevated)] p-1">
+						<div className="mx-auto mb-4 flex w-[11.5rem] rounded-full border border-[var(--km-border)] bg-[var(--km-bg-elevated)] p-1">
 							<Link
 								href="/signin/password_signin"
-								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+								className={`flex flex-1 items-center justify-center rounded-full py-1.5 text-sm font-medium transition ${
 									viewProp !== 'signup'
 										? 'krona-btn-gradient text-white'
 										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
@@ -81,7 +81,7 @@ export default async function SignInView(props: {
 							</Link>
 							<Link
 								href="/signin/signup"
-								className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+								className={`flex flex-1 items-center justify-center rounded-full py-1.5 text-sm font-medium transition ${
 									viewProp === 'signup'
 										? 'krona-btn-gradient text-white'
 										: 'text-[var(--km-text-muted)] hover:text-[var(--km-text)]'
@@ -109,28 +109,18 @@ export default async function SignInView(props: {
 				)}
 				{viewProp === 'signup' && (
 					<p className="text-sm text-[var(--km-text-muted)]">
-						{'Already have an account?'}{' '}
-						<Link href="/signin" className="font-medium text-[var(--km-text)] hover:underline">
-							{'Login now'}
-						</Link>
+						Create your account — you can personalize your workspace anytime in
+						settings.
 					</p>
 				)}
 				{viewProp === 'password_signin' && (
 					<p className="text-sm text-[var(--km-text-muted)]">
-						{'First time here?'}{' '}
-						<Link
-							href="/signin/signup"
-							className="font-medium text-[var(--km-text)] hover:underline"
-						>
-							{'Sign up now'}
-						</Link>
+						Sign in to your Krona workspace.
 					</p>
 				)}
 				{viewProp === 'email_signin' && (
 					<p className="text-sm text-[var(--km-text-muted)]">
-						{
-							'Enter your email and we’ll email you a magic link for a password-free sign in.'
-						}
+						We’ll email you a magic link to sign in.
 					</p>
 				)}
 			</div>
@@ -138,17 +128,39 @@ export default async function SignInView(props: {
 			{viewProp === 'email_verification' && (
 				<EmailVerification signUpEmail={signUpEmail} />
 			)}
+			{(viewProp === 'password_signin' ||
+				viewProp === 'email_signin' ||
+				viewProp === 'signup') &&
+				allowOauth && (
+					<div>
+						<OauthSignIn view={viewProp} />
+						<div className="relative my-6">
+							<div className="absolute inset-0 flex items-center">
+								<Separator className="w-full" />
+							</div>
+							<div className="relative flex justify-center text-xs uppercase">
+								<span className="bg-[var(--km-surface)] px-2 text-[var(--km-text-muted)]">
+									or
+								</span>
+							</div>
+						</div>
+					</div>
+				)}
 			{viewProp === 'password_signin' && (
-				<PasswordSignIn
-					allowEmail={allowEmail}
-					redirectMethod={redirectMethod}
-				/>
+				<div className={allowOauth ? undefined : 'mt-6'}>
+					<PasswordSignIn
+						allowEmail={allowEmail}
+						redirectMethod={redirectMethod}
+					/>
+				</div>
 			)}
 			{viewProp === 'email_signin' && (
-				<EmailSignIn
-					allowPassword={allowPassword}
-					redirectMethod={redirectMethod}
-				/>
+				<div className={allowOauth ? undefined : 'mt-6'}>
+					<EmailSignIn
+						allowPassword={allowPassword}
+						redirectMethod={redirectMethod}
+					/>
+				</div>
 			)}
 			{viewProp === 'forgot_password' && (
 				<ForgotPassword
@@ -160,28 +172,10 @@ export default async function SignInView(props: {
 				<UpdatePassword redirectMethod={redirectMethod} />
 			)}
 			{viewProp === 'signup' && (
-				<SignUp allowEmail={allowEmail} redirectMethod={redirectMethod} />
+				<div className={allowOauth ? undefined : 'mt-6'}>
+					<SignUp allowEmail={allowEmail} redirectMethod={redirectMethod} />
+				</div>
 			)}
-
-			{(viewProp === 'email_signin' ||
-				viewProp === 'password_signin' ||
-				viewProp === 'signup') &&
-				allowOauth && (
-					<div>
-						{' '}
-						<div className="relative my-6">
-							<div className="absolute inset-0 flex items-center">
-								<Separator className="w-full" />
-							</div>
-							<div className="relative flex justify-center text-xs uppercase">
-								<span className="bg-[var(--km-surface)] px-2 text-[var(--km-text-muted)]">
-									or
-								</span>
-							</div>
-						</div>
-						<OauthSignIn view={viewProp} />
-					</div>
-				)}
 
 			<p className="mt-6 text-center text-xs text-[var(--km-text-muted)]">
 				By signing in, you agree to our{' '}

@@ -49,7 +49,7 @@ export default function PasswordSignIn({
 
 	return (
 		<>
-			<form className="mt-6" onSubmit={(e) => handleSubmit(e)}>
+			<form onSubmit={(e) => handleSubmit(e)}>
 				<FieldGroup>
 					<FieldSet>
 						<Field>

@@ -63,7 +63,6 @@ export default function SignUp(props: SignUpProps) {
 	return (
 		<div>
 			<form
-				className="mt-6"
 				onSubmit={(e) => {
 					e.preventDefault();
 					const formData = new FormData();
@@ -78,10 +77,6 @@ export default function SignUp(props: SignUpProps) {
 			>
 				<FieldGroup>
 					<FieldSet>
-						<p className="text-xs text-[var(--km-text-muted)]">
-							Create your account — you can personalize your workspace anytime in
-							settings.
-						</p>
 						<Field>
 							<FieldLabel>{'First Name'}</FieldLabel>
 							<Input
