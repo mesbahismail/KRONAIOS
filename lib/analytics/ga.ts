@@ -7,10 +7,20 @@
 
 export const GA_MEASUREMENT_ID = 'G-ZRQX3P735L';
 
+import {
+	GA_SIGNUP_PENDING_COOKIE,
+	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+} from '@/lib/onboarding';
+
 /** Query flag set after confirmed signup (auth callback / OAuth). */
 export const GA_SIGNUP_CONVERSION_PARAM = 'ga_signup';
 
-const SIGNUP_CONVERSION_STORAGE_KEY = 'krona_ga_sign_up';
+export {
+	GA_SIGNUP_PENDING_COOKIE,
+	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+};
+
+const SIGNUP_SESSION_KEY = 'krona_ga_sign_up';
 
 declare global {
 	interface Window {
@@ -20,24 +30,52 @@ declare global {
 }
 
 export type TrackSignupConversionOptions = {
-	/** Called after the event is queued (or if already tracked / gtag missing). */
+	/** Dedupes across form + callback for the same account. */
+	userId?: string;
+	/** Called after the event is queued, or if already tracked. Not called if gtag never loads. */
 	onDone?: () => void;
+	/** Called when the hit could not be sent (gtag missing after wait). */
+	onFailed?: () => void;
 };
 
-function alreadyTrackedSignup(): boolean {
-	try {
-		return sessionStorage.getItem(SIGNUP_CONVERSION_STORAGE_KEY) === '1';
-	} catch {
-		return false;
-	}
+function signupUserStorageKey(userId: string): string {
+	return `krona_ga_sign_up_${userId}`;
 }
 
-function markSignupTracked() {
+function alreadyTrackedSignup(userId?: string): boolean {
 	try {
-		sessionStorage.setItem(SIGNUP_CONVERSION_STORAGE_KEY, '1');
+		if (sessionStorage.getItem(SIGNUP_SESSION_KEY) === '1') return true;
+		if (userId && localStorage.getItem(signupUserStorageKey(userId)) === '1') {
+			return true;
+		}
 	} catch {
 		// ignore
 	}
+	return false;
+}
+
+function markSignupTracked(userId?: string) {
+	try {
+		sessionStorage.setItem(SIGNUP_SESSION_KEY, '1');
+		if (userId) {
+			localStorage.setItem(signupUserStorageKey(userId), '1');
+		}
+	} catch {
+		// ignore
+	}
+}
+
+export function hasPendingGaSignupCookie(): boolean {
+	if (typeof document === 'undefined') return false;
+	return document.cookie.split(';').some((part) => {
+		const [name, value] = part.trim().split('=');
+		return name === GA_SIGNUP_PENDING_COOKIE && value === '1';
+	});
+}
+
+export function clearPendingGaSignupCookie() {
+	if (typeof document === 'undefined') return;
+	document.cookie = `${GA_SIGNUP_PENDING_COOKIE}=; path=/; max-age=0`;
 }
 
 function wantsGaDebug(): boolean {
@@ -58,29 +96,34 @@ function wantsGaDebug(): boolean {
 /**
  * Fire GA4 recommended signup event: `sign_up`.
  *
- * Call only after the account is confirmed (email verify / OAuth / no-verify
- * redirect with ?ga_signup=1). Deduped once per browser session.
- *
- * Uses `transport_type: 'beacon'` so client navigations do not drop the hit.
+ * Call after account creation (email form) and/or when ?ga_signup=1 / pending
+ * cookie is present (OAuth / email confirm). Deduped once per session / userId.
  */
 export function trackSignupConversion(
 	source: string = 'signup',
 	options: TrackSignupConversionOptions = {},
 ): boolean {
 	if (typeof window === 'undefined') {
-		options.onDone?.();
+		options.onFailed?.();
 		return false;
 	}
 
 	let finished = false;
-	const finish = () => {
+	const finishOk = () => {
 		if (finished) return;
 		finished = true;
+		clearPendingGaSignupCookie();
 		options.onDone?.();
 	};
+	const finishFail = () => {
+		if (finished) return;
+		finished = true;
+		options.onFailed?.();
+	};
 
-	if (alreadyTrackedSignup()) {
-		finish();
+	if (alreadyTrackedSignup(options.userId)) {
+		clearPendingGaSignupCookie();
+		finishOk();
 		return false;
 	}
 
@@ -90,7 +133,6 @@ export function trackSignupConversion(
 		const params: Record<string, unknown> = {
 			send_to: GA_MEASUREMENT_ID,
 			method: source,
-			// Beacon survives SPA navigations right after signup.
 			transport_type: 'beacon',
 		};
 		if (wantsGaDebug()) {
@@ -98,13 +140,12 @@ export function trackSignupConversion(
 		}
 
 		window.gtag('event', 'sign_up', params);
-		markSignupTracked();
+		markSignupTracked(options.userId);
 		return true;
 	};
 
 	if (queueEvent()) {
-		// Let the dataLayer push flush before route change.
-		window.setTimeout(finish, 0);
+		window.setTimeout(finishOk, 0);
 		return true;
 	}
 
@@ -114,10 +155,10 @@ export function trackSignupConversion(
 		attempts += 1;
 		if (queueEvent()) {
 			window.clearInterval(id);
-			window.setTimeout(finish, 0);
-		} else if (attempts >= 25) {
+			window.setTimeout(finishOk, 0);
+		} else if (attempts >= 50) {
 			window.clearInterval(id);
-			finish();
+			finishFail();
 		}
 	}, 100);
 

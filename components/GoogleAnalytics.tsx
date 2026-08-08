@@ -6,6 +6,7 @@ import Script from 'next/script';
 import {
 	GA_MEASUREMENT_ID,
 	GA_SIGNUP_CONVERSION_PARAM,
+	hasPendingGaSignupCookie,
 	trackPageview,
 	trackSignupConversion,
 } from '@/lib/analytics/ga';
@@ -37,23 +38,30 @@ function GaPageViews() {
 	return null;
 }
 
-/** Fires the single GA4 `sign_up` event when redirected with ?ga_signup=1. */
+/**
+ * Fires the single GA4 `sign_up` event when ?ga_signup=1 or the pending cookie
+ * is set (cookie survives /complete-profile redirects that drop the query).
+ */
 function GaSignupConversion() {
 	const searchParams = useSearchParams();
 	const pathname = usePathname();
 	const router = useRouter();
 
 	useEffect(() => {
-		if (searchParams.get(GA_SIGNUP_CONVERSION_PARAM) !== '1') return;
+		const fromQuery = searchParams.get(GA_SIGNUP_CONVERSION_PARAM) === '1';
+		const fromCookie = hasPendingGaSignupCookie();
+		if (!fromQuery && !fromCookie) return;
 
 		trackSignupConversion('confirmed', {
 			onDone: () => {
+				if (!fromQuery) return;
 				const url = new URL(window.location.href);
 				if (!url.searchParams.has(GA_SIGNUP_CONVERSION_PARAM)) return;
 				url.searchParams.delete(GA_SIGNUP_CONVERSION_PARAM);
 				const next = url.pathname + (url.search ? url.search : '');
 				router.replace(next, { scroll: false });
 			},
+			// Keep ?ga_signup=1 / cookie if gtag never loaded so a later page can retry.
 		});
 	}, [searchParams, pathname, router]);
 

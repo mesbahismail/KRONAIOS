@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { isStrongPassword } from '@/lib/passwordPolicy';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
-import { GA_SIGNUP_CONVERSION_PARAM } from '@/lib/analytics/ga';
+import { GA_SIGNUP_CONVERSION_PARAM, trackSignupConversion } from '@/lib/analytics/ga';
 import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 interface SignUpProps {
@@ -49,14 +49,26 @@ export default function SignUp(props: SignUpProps) {
 				return;
 			}
 			toast.success(result.message);
-			// GA `sign_up` fires once via ?ga_signup=1 after confirmed session
-			// (email verify callback, OAuth, or immediate no-verify redirect below).
-			if (result.needsEmailVerification) {
-				router.push('/signin/email_verification');
-				return;
-			}
-			router.push(`/?onboarding=1&${GA_SIGNUP_CONVERSION_PARAM}=1`);
-			router.refresh();
+
+			const userId = result.data?.userId;
+			const goNext = () => {
+				if (result.needsEmailVerification) {
+					router.push('/signin/email_verification');
+					return;
+				}
+				router.push(`/?onboarding=1&${GA_SIGNUP_CONVERSION_PARAM}=1`);
+				router.refresh();
+			};
+
+			// Fire GA4 `sign_up` as soon as the account exists (before email confirm).
+			trackSignupConversion(
+				result.needsEmailVerification ? 'email_pending' : 'email',
+				{
+					userId: userId || undefined,
+					onDone: goNext,
+					onFailed: goNext,
+				},
+			);
 		},
 	});
 

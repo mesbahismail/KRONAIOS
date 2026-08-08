@@ -6,6 +6,8 @@ import { notifyUserConfirmed } from '@/lib/email/hooks';
 import {
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	GA_SIGNUP_PENDING_COOKIE,
+	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 	redirectPathForOnboarding,
 } from '@/lib/onboarding';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
@@ -147,6 +149,11 @@ export async function GET(request: NextRequest) {
 				ONBOARDING_PENDING_COOKIE,
 				'1',
 				ONBOARDING_PENDING_COOKIE_OPTIONS,
+			);
+			withOnboarding.cookies.set(
+				GA_SIGNUP_PENDING_COOKIE,
+				'1',
+				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 			);
 			return withOnboarding;
 		}

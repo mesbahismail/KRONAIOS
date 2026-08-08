@@ -294,9 +294,16 @@ export async function updateSession(request: NextRequest) {
 						profileComplete: true,
 					});
 				} else if (!profileExempt) {
-					const redirect = NextResponse.redirect(
-						new URL('/complete-profile', request.nextUrl.origin),
+					const redirectUrl = new URL(
+						'/complete-profile',
+						request.nextUrl.origin,
 					);
+					// Keep signup conversion + onboarding flags across the profile gate.
+					for (const key of ['ga_signup', 'onboarding']) {
+						const value = request.nextUrl.searchParams.get(key);
+						if (value) redirectUrl.searchParams.set(key, value);
+					}
+					const redirect = NextResponse.redirect(redirectUrl);
 					copyCookies(supabaseResponse, redirect);
 					return redirect;
 				}

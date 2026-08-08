@@ -14,6 +14,8 @@ import { setSignupMarketingConsent } from '@/lib/email/preferences';
 import {
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	GA_SIGNUP_PENDING_COOKIE,
+	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
@@ -282,6 +284,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 				'1',
 				ONBOARDING_PENDING_COOKIE_OPTIONS,
 			);
+			cookieStore.set(
+				GA_SIGNUP_PENDING_COOKIE,
+				'1',
+				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+			);
 			await notifyNewUserSignup({
 				userId: data.user?.id || '',
 				email,
@@ -317,6 +324,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 				ONBOARDING_PENDING_COOKIE,
 				'1',
 				ONBOARDING_PENDING_COOKIE_OPTIONS,
+			);
+			cookieStore.set(
+				GA_SIGNUP_PENDING_COOKIE,
+				'1',
+				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 			);
 			await notifyNewUserSignup({
 				userId: data.user.id,

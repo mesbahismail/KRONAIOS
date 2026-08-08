@@ -3,9 +3,18 @@ export const ONBOARDING_PENDING_COOKIE = 'krona_pending_onboarding';
 export const ONBOARDING_QUERY_PARAM = 'onboarding';
 /** Marks a confirmed signup redirect for GA4 `sign_up`. */
 export const SIGNUP_CONVERSION_QUERY_PARAM = 'ga_signup';
+/** Survives redirects that drop query params (e.g. /complete-profile). */
+export const GA_SIGNUP_PENDING_COOKIE = 'krona_pending_ga_signup';
 
 /** Cookie lifetime for pending get-started guide (7 days). */
 export const ONBOARDING_PENDING_MAX_AGE_SEC = 60 * 60 * 24 * 7;
+
+export const GA_SIGNUP_PENDING_COOKIE_OPTIONS = {
+	path: '/',
+	maxAge: 60 * 60,
+	sameSite: 'lax' as const,
+	httpOnly: false,
+};
 
 export type OnboardingStepIcon =
 	| 'sparkles'

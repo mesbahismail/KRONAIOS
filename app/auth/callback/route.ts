@@ -13,6 +13,10 @@ import {
 	getErrorRedirect,
 } from '@/utils/helpers';
 import { notifyUserConfirmed } from '@/lib/email/hooks';
+import {
+	GA_SIGNUP_PENDING_COOKIE,
+	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+} from '@/lib/onboarding';
 
 function isEmailOtpType(value: string): value is EmailOtpType {
 	return ['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email'].includes(
@@ -55,6 +59,11 @@ function withOnboardingRedirect(
 		ONBOARDING_PENDING_COOKIE,
 		'1',
 		ONBOARDING_PENDING_COOKIE_OPTIONS,
+	);
+	withOnboarding.cookies.set(
+		GA_SIGNUP_PENDING_COOKIE,
+		'1',
+		GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 	);
 	return withOnboarding;
 }
