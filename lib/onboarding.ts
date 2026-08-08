@@ -1,6 +1,8 @@
 export const ONBOARDING_DONE_KEY = 'krona-onboarding-done';
 export const ONBOARDING_PENDING_COOKIE = 'krona_pending_onboarding';
 export const ONBOARDING_QUERY_PARAM = 'onboarding';
+/** Marks a confirmed signup redirect for Google `conversion_event_signup`. */
+export const SIGNUP_CONVERSION_QUERY_PARAM = 'ga_signup';
 
 /** Cookie lifetime for pending get-started guide (7 days). */
 export const ONBOARDING_PENDING_MAX_AGE_SEC = 60 * 60 * 24 * 7;
@@ -74,16 +76,30 @@ export function shouldLaunchOnboarding(searchParams: URLSearchParams): boolean {
 }
 
 /**
- * Append ?onboarding=1 when the post-auth destination is home.
+ * Append ?onboarding=1 (and optionally ?ga_signup=1) when destination is home.
  * Deep links keep their path; the pending cookie still covers those.
  */
-export function redirectPathForOnboarding(next: string): string {
+export function redirectPathForOnboarding(
+	next: string,
+	options?: { signupConversion?: boolean },
+): string {
 	const pathOnly = next.split('?')[0] || '/';
-	if (pathOnly !== '/') return next;
+	if (pathOnly !== '/') {
+		if (!options?.signupConversion) return next;
+		const params = new URLSearchParams(
+			next.includes('?') ? next.slice(next.indexOf('?') + 1) : '',
+		);
+		params.set(SIGNUP_CONVERSION_QUERY_PARAM, '1');
+		const qs = params.toString();
+		return `${pathOnly}?${qs}`;
+	}
 	const params = new URLSearchParams(
 		next.includes('?') ? next.slice(next.indexOf('?') + 1) : '',
 	);
 	params.set(ONBOARDING_QUERY_PARAM, '1');
+	if (options?.signupConversion) {
+		params.set(SIGNUP_CONVERSION_QUERY_PARAM, '1');
+	}
 	const qs = params.toString();
 	return qs ? `/?${qs}` : `/?${ONBOARDING_QUERY_PARAM}=1`;
 }

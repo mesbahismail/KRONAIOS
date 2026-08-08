@@ -43,7 +43,9 @@ function withOnboardingRedirect(
 	baseResponse: NextResponse,
 	next: string,
 ): NextResponse {
-	const redirectNext = redirectPathForOnboarding(next);
+	const redirectNext = redirectPathForOnboarding(next, {
+		signupConversion: true,
+	});
 	const withOnboarding = NextResponse.redirect(
 		buildRedirectUrl(requestUrl, redirectNext),
 	);

@@ -16,6 +16,7 @@ import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { isStrongPassword } from '@/lib/passwordPolicy';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
 import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
+import { trackSignupConversion } from '@/components/GoogleAnalytics';
 
 interface SignUpProps {
 	allowEmail: boolean;
@@ -47,6 +48,7 @@ export default function SignUp(props: SignUpProps) {
 				toast.error(result.message);
 				return;
 			}
+			trackSignupConversion('signup_form');
 			toast.success(result.message);
 			if (result.needsEmailVerification) {
 				router.push('/signin/email_verification');
