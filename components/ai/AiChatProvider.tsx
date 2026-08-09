@@ -73,7 +73,6 @@ import {
 	DEFAULT_OPENAI_TTS_VOICE,
 	resolveOpenAiTtsVoice,
 } from '@/lib/ai/openaiTts';
-import AiVoicePicker from '@/components/ai/AiVoicePicker';
 import {
 	MAX_ATTACHED_PROJECTS,
 	dataTransferHasKronaProject,
@@ -1733,59 +1732,14 @@ function AiChatSidebar() {
 							'--Textarea-focusedHighlight': 'var(--krona-surface-border)',
 						}}
 					/>
-					<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-						<Button
-							size="sm"
-							variant={tone === 'concise' ? 'solid' : 'plain'}
-							onClick={() => void persistAiSettings({ tone: 'concise' })}
-						>
-							Concise
-						</Button>
-						<Button
-							size="sm"
-							variant={tone === 'detailed' ? 'solid' : 'plain'}
-							onClick={() => void persistAiSettings({ tone: 'detailed' })}
-						>
-							Detailed
-						</Button>
-						{voiceCommandsAllowed ? (
-							<Button
-								size="sm"
-								variant={voiceEnabled ? 'solid' : 'plain'}
-								disabled={!voiceSupported}
-								onClick={() =>
-									void persistAiSettings({ voiceEnabled: !voiceEnabled })
-								}
-							>
-								Voice {voiceEnabled ? 'on' : 'off'}
-							</Button>
-						) : null}
-						<Button
-							size="sm"
-							variant="soft"
-							onClick={() => void persistAiSettings({ preferences })}
-						>
-							Save preferences
-						</Button>
-					</Box>
-					{voiceCommandsAllowed ? (
-						<AiVoicePicker
-							compact
-							value={voiceId}
-							disabled={sending}
-							onChange={(next) => {
-								void persistAiSettings({ voiceId: next });
-							}}
-						/>
-					) : null}
-					{!voiceSupported ? (
-						<Typography
-							level="body-xs"
-							sx={{ color: 'var(--krona-text-muted)' }}
-						>
-							Voice commands need Chrome, Edge, or Safari.
-						</Typography>
-					) : null}
+					<Button
+						size="sm"
+						variant="soft"
+						onClick={() => void persistAiSettings({ preferences })}
+						sx={{ alignSelf: 'flex-start' }}
+					>
+						Save preferences
+					</Button>
 				</Box>
 			) : null}
 

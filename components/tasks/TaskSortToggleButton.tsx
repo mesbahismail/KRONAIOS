@@ -1,40 +1,158 @@
 'use client';
 
-import { IconButton, Tooltip } from '@mui/joy';
-import { ArrowDownAZ, ArrowDownWideNarrow } from 'lucide-react';
-import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
-import type { DashboardTaskSortKey } from '@/lib/dashboardTaskSort';
+import {
+	Box,
+	Checkbox,
+	Dropdown,
+	IconButton,
+	Menu,
+	MenuButton,
+	MenuItem,
+	Typography,
+} from '@mui/joy';
+import { ListFilter } from 'lucide-react';
+import {
+	kronaMenuItemSx,
+	kronaMenuSx,
+	kronaSecondaryIconButtonSx,
+	kronaSelectedMenuItemProps,
+	kronaToggleIconButtonSx,
+} from '@/lib/kronaStyles';
+import type {
+	DashboardTaskSortKey,
+	TaskListFilters,
+} from '@/lib/dashboardTaskSort';
+
+const SORT_OPTIONS: { key: DashboardTaskSortKey; label: string }[] = [
+	{ key: 'newest', label: 'Date · newest first' },
+	{ key: 'oldest', label: 'Date · oldest first' },
+	{ key: 'name', label: 'Alphabetic · A–Z' },
+	{ key: 'nameDesc', label: 'Alphabetic · Z–A' },
+];
 
 export default function TaskSortToggleButton({
 	sortBy,
-	onToggle,
+	onSortChange,
+	filters,
+	onFiltersChange,
 	size = 'sm',
 	disabled = false,
 }: {
 	sortBy: DashboardTaskSortKey;
-	onToggle: () => void;
+	onSortChange: (next: DashboardTaskSortKey) => void;
+	filters: TaskListFilters;
+	onFiltersChange: (next: TaskListFilters) => void;
 	size?: 'sm' | 'md';
 	disabled?: boolean;
 }) {
 	const iconSize = size === 'md' ? 18 : 16;
-	const isNameSort = sortBy === 'name';
-	const label = isNameSort
-		? 'Sorted A–Z. Click for newest first'
-		: 'Sorted newest first. Click for A–Z';
-	const Icon = isNameSort ? ArrowDownAZ : ArrowDownWideNarrow;
+	const filtersActive = filters.repeatableOnly || filters.favoritesOnly;
 
 	return (
-		<Tooltip title={label}>
-			<IconButton
-				size={size}
-				aria-label={label}
-				aria-pressed={isNameSort}
-				disabled={disabled}
-				onClick={onToggle}
-				sx={kronaSecondaryIconButtonSx}
+		<Dropdown>
+			<MenuButton
+				slots={{ root: IconButton }}
+				slotProps={{
+					root: {
+						size,
+						disabled,
+						'aria-label': 'Sort and filter tasks',
+						sx: filtersActive
+							? kronaToggleIconButtonSx(true)
+							: kronaSecondaryIconButtonSx,
+					},
+				}}
 			>
-				<Icon size={iconSize} />
-			</IconButton>
-		</Tooltip>
+				<ListFilter size={iconSize} />
+			</MenuButton>
+			<Menu
+				placement="bottom-end"
+				sx={{
+					...kronaMenuSx,
+					minWidth: 220,
+					maxWidth: 280,
+				}}
+			>
+				<MenuItem disabled sx={kronaMenuItemSx}>
+					<Typography
+						level="body-xs"
+						sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+					>
+						Sort
+					</Typography>
+				</MenuItem>
+				{SORT_OPTIONS.map((option) => (
+					<MenuItem
+						key={option.key}
+						{...kronaSelectedMenuItemProps(sortBy === option.key)}
+						onClick={() => onSortChange(option.key)}
+					>
+						{option.label}
+					</MenuItem>
+				))}
+				<MenuItem disabled sx={kronaMenuItemSx}>
+					<Typography
+						level="body-xs"
+						sx={{ fontWeight: 700, color: 'var(--krona-text-muted)' }}
+					>
+						Filter
+					</Typography>
+				</MenuItem>
+				<MenuItem
+					sx={kronaMenuItemSx}
+					onClick={() =>
+						onFiltersChange({
+							...filters,
+							repeatableOnly: !filters.repeatableOnly,
+						})
+					}
+				>
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 1,
+							width: '100%',
+						}}
+					>
+						<Checkbox
+							size="sm"
+							checked={filters.repeatableOnly}
+							tabIndex={-1}
+							onClick={(e) => e.preventDefault()}
+							sx={{ color: 'var(--krona-text)', pointerEvents: 'none' }}
+						/>
+						Repeatable
+					</Box>
+				</MenuItem>
+				<MenuItem
+					sx={kronaMenuItemSx}
+					onClick={() =>
+						onFiltersChange({
+							...filters,
+							favoritesOnly: !filters.favoritesOnly,
+						})
+					}
+				>
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 1,
+							width: '100%',
+						}}
+					>
+						<Checkbox
+							size="sm"
+							checked={filters.favoritesOnly}
+							tabIndex={-1}
+							onClick={(e) => e.preventDefault()}
+							sx={{ color: 'var(--krona-text)', pointerEvents: 'none' }}
+						/>
+						Favorites
+					</Box>
+				</MenuItem>
+			</Menu>
+		</Dropdown>
 	);
 }

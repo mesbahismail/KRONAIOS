@@ -50,9 +50,12 @@ import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import {
 	compareDashboardTasksBySortKey,
+	DEFAULT_TASK_LIST_FILTERS,
 	readDashboardTaskSort,
+	taskMatchesListFilters,
 	writeDashboardTaskSort,
 	type DashboardTaskSortKey,
+	type TaskListFilters,
 } from '@/lib/dashboardTaskSort';
 import { localDateKey } from '@/lib/localDate';
 import { resetStaleRepeatableTasks } from '@/lib/repeatableTasks';
@@ -509,6 +512,9 @@ export default function App() {
 	const [sortBy, setSortBy] = React.useState<DashboardTaskSortKey>(() =>
 		readDashboardTaskSort(),
 	);
+	const [taskListFilters, setTaskListFilters] = React.useState<TaskListFilters>(
+		DEFAULT_TASK_LIST_FILTERS,
+	);
 	const [highlightTaskId, setHighlightTaskId] = React.useState<string | null>(null);
 	const { taskId: selectedTimerTaskId } = useSelectedTimerTask();
 	const [dailyChallengeTaskIds, setDailyChallengeTaskIds] = React.useState<
@@ -850,12 +856,9 @@ export default function App() {
 		[filteredDoneProjects, sortBy],
 	);
 
-	const toggleSortBy = React.useCallback(() => {
-		setSortBy((prev) => {
-			const next = prev === 'name' ? 'newest' : 'name';
-			writeDashboardTaskSort(next);
-			return next;
-		});
+	const handleTaskSortChange = React.useCallback((next: DashboardTaskSortKey) => {
+		setSortBy(next);
+		writeDashboardTaskSort(next);
 	}, []);
 
 	const resetAddProjectForm = () => {
@@ -2220,9 +2223,29 @@ export default function App() {
 		[searchQuery, selectedProject?.name],
 	);
 	const filteredPendingTasks =
-		selectedProject?.tasks.pending.filter(matchesTaskSearch) ?? [];
+		selectedProject?.tasks.pending.filter(
+			(task) =>
+				matchesTaskSearch(task) &&
+				taskMatchesListFilters(
+					{
+						repeatable: task.repeatable,
+						prioritized: isTaskPrioritized(task.id, task.prioritized),
+					},
+					taskListFilters,
+				),
+		) ?? [];
 	const filteredDoneTasks =
-		selectedProject?.tasks.done.filter(matchesTaskSearch) ?? [];
+		selectedProject?.tasks.done.filter(
+			(task) =>
+				matchesTaskSearch(task) &&
+				taskMatchesListFilters(
+					{
+						repeatable: task.repeatable,
+						prioritized: isTaskPrioritized(task.id, task.prioritized),
+					},
+					taskListFilters,
+				),
+		) ?? [];
 	const displaySortedPendingTasks = React.useMemo(
 		() => sortPendingTasksForDisplay(filteredPendingTasks, sortBy),
 		[filteredPendingTasks, sortBy],
@@ -2368,7 +2391,12 @@ export default function App() {
 									searchValue={projectSearch}
 									onSearchChange={setProjectSearch}
 									beforeCreateSlot={
-										<TaskSortToggleButton sortBy={sortBy} onToggle={toggleSortBy} />
+										<TaskSortToggleButton
+											sortBy={sortBy}
+											onSortChange={handleTaskSortChange}
+											filters={taskListFilters}
+											onFiltersChange={setTaskListFilters}
+										/>
 									}
 									createLabel="Create project"
 									createIconOnly
@@ -3454,21 +3482,35 @@ export default function App() {
 									</Box>
 								</Box>
 								</Box>
-								<IconButton
-									aria-label="Add task"
-									onClick={openAddTaskModal}
+								<Box
 									sx={{
-										...kronaPrimaryIconButtonSx,
 										display: { xs: 'inline-flex', md: 'none' },
-										width: 44,
-										height: 44,
-										minWidth: 44,
+										alignItems: 'center',
+										gap: 0.75,
 										flexShrink: 0,
 										mt: 0.25,
 									}}
 								>
-									<Plus size={22} />
-								</IconButton>
+									<TaskSortToggleButton
+										sortBy={sortBy}
+										onSortChange={handleTaskSortChange}
+										filters={taskListFilters}
+										onFiltersChange={setTaskListFilters}
+										size="md"
+									/>
+									<IconButton
+										aria-label="Add task"
+										onClick={openAddTaskModal}
+										sx={{
+											...kronaPrimaryIconButtonSx,
+											width: 44,
+											height: 44,
+											minWidth: 44,
+										}}
+									>
+										<Plus size={22} />
+									</IconButton>
+								</Box>
 							</Box>
 
 							<Box
@@ -3529,6 +3571,12 @@ export default function App() {
 								<RepeatableTaskToggleButton
 									active={newTaskRepeatable}
 									onToggle={() => setNewTaskRepeatable((prev) => !prev)}
+								/>
+								<TaskSortToggleButton
+									sortBy={sortBy}
+									onSortChange={handleTaskSortChange}
+									filters={taskListFilters}
+									onFiltersChange={setTaskListFilters}
 								/>
 								<Button type="submit" sx={kronaPrimaryButtonSx}>
 									Add
@@ -4112,57 +4160,81 @@ function TaskItem({
 					>
 						{task.text}
 					</Typography>
-					{(isManualTime || timeDisplay) && (
+					{(isManualTime || timeDisplay || task.repeatable) && (
 						<Box
 							sx={{
 								display: 'flex',
 								alignItems: 'center',
 								gap: 0.5,
 								flexShrink: 0,
+								flexWrap: 'wrap',
 								color: 'var(--krona-text-64)',
 							}}
 						>
-							<Clock size={14} color="var(--krona-text-64)" />
-							{isManualTime ? (
+							{(isManualTime || timeDisplay) && (
 								<>
-									<Typography
-										level="body-sm"
-										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
-									>
-										{formatDecimalHoursLabel(taskTime.trackedHours ?? 0)}
-									</Typography>
-									<Typography
-										level="body-sm"
-										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
-									>
-										/
-									</Typography>
-									<EditableAssignedHours
-										hours={taskTime.manualHours ?? 0}
-										onSave={(hours) => onSaveAssignedTime?.(hours)}
-										idleSx={{
-											color: 'inherit',
-											fontSize: 13,
-											lineHeight: 1.35,
-										}}
-										inputSx={{
-											'& input': { color: 'var(--krona-text)' },
-										}}
-									/>
+									<Clock size={14} color="var(--krona-text-64)" />
+									{isManualTime ? (
+										<>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+											>
+												{formatDecimalHoursLabel(taskTime.trackedHours ?? 0)}
+											</Typography>
+											<Typography
+												level="body-sm"
+												sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+											>
+												/
+											</Typography>
+											<EditableAssignedHours
+												hours={taskTime.manualHours ?? 0}
+												onSave={(hours) => onSaveAssignedTime?.(hours)}
+												idleSx={{
+													color: 'inherit',
+													fontSize: 13,
+													lineHeight: 1.35,
+												}}
+												inputSx={{
+													'& input': { color: 'var(--krona-text)' },
+												}}
+											/>
+										</>
+									) : (
+										<Typography
+											level="body-sm"
+											sx={{
+												color: 'inherit',
+												fontSize: 13,
+												lineHeight: 1.35,
+												whiteSpace: 'nowrap',
+											}}
+										>
+											{timeDisplay}
+										</Typography>
+									)}
 								</>
-							) : (
-								<Typography
-									level="body-sm"
-									sx={{
-										color: 'inherit',
-										fontSize: 13,
-										lineHeight: 1.35,
-										whiteSpace: 'nowrap',
-									}}
-								>
-									{timeDisplay}
-								</Typography>
 							)}
+							{task.repeatable ? (
+								<Box
+									sx={{
+										display: 'inline-flex',
+										alignItems: 'center',
+										gap: 0.35,
+										ml: isManualTime || timeDisplay ? 0.25 : 0,
+									}}
+									aria-label="Repeatable daily"
+								>
+									<Repeat2 size={13} aria-hidden />
+									<Typography
+										level="body-sm"
+										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+									>
+										Daily
+									</Typography>
+								</Box>
+							) : null}
 						</Box>
 					)}
 				</Box>

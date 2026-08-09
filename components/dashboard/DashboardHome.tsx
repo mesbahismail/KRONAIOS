@@ -106,6 +106,11 @@ import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import { isTaskPrioritized, setTaskPrioritized } from '@/lib/taskPriority';
 import { persistSelectedTimerTask } from '@/lib/selectedTimerTask';
 import {
+	DEFAULT_TASK_LIST_FILTERS,
+	taskMatchesListFilters,
+	type TaskListFilters,
+} from '@/lib/dashboardTaskSort';
+import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
@@ -138,7 +143,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		selectedTaskId,
 		setSelectedTaskId,
 		sortBy,
-		toggleTaskSortBy,
+		setSortBy,
 		createTask,
 		updateTask,
 		setTaskCompleted,
@@ -147,6 +152,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		projects,
 	} = useDashboardTasks();
 	const [taskSearch, setTaskSearch] = React.useState('');
+	const [taskListFilters, setTaskListFilters] = React.useState<TaskListFilters>(
+		DEFAULT_TASK_LIST_FILTERS,
+	);
 	const [addOpen, setAddOpen] = React.useState(false);
 	const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
 	const [newTaskName, setNewTaskName] = React.useState('');
@@ -282,10 +290,19 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 
 	const filteredTasks = React.useMemo(
 		() =>
-			scopedTasks.filter((t) =>
-				t.name.toLowerCase().includes(taskSearch.trim().toLowerCase()),
-			),
-		[scopedTasks, taskSearch],
+			scopedTasks.filter((t) => {
+				if (!t.name.toLowerCase().includes(taskSearch.trim().toLowerCase())) {
+					return false;
+				}
+				return taskMatchesListFilters(
+					{
+						repeatable: t.repeatable,
+						prioritized: isTaskPrioritized(t.id, t.prioritized),
+					},
+					taskListFilters,
+				);
+			}),
+		[scopedTasks, taskSearch, taskListFilters],
 	);
 	const activeTasks = React.useMemo(
 		() => filteredTasks.filter((t) => !isDashboardTaskDone(t.status)),
@@ -420,7 +437,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			: '—';
 		const workedLabel =
 			task.totalTime >= 3600 ? formatHours(task.totalTime) : format(task.totalTime);
-		const metaLine = `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked`;
+		const metaLine = task.repeatable
+			? `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked · Daily`
+			: `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked`;
 
 		return (
 			<Box
@@ -514,6 +533,24 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<Box component="span" sx={{ flexShrink: 0 }}>
 								{workedLabel} worked
 							</Box>
+							{task.repeatable ? (
+								<>
+									<Box component="span" sx={kronaMetaDotSx} aria-hidden />
+									<Box
+										component="span"
+										sx={{
+											flexShrink: 0,
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.35,
+										}}
+										aria-label="Repeatable daily"
+									>
+										<Repeat2 size={12} aria-hidden />
+										Daily
+									</Box>
+								</>
+							) : null}
 						</Typography>
 					</Box>
 					<Box className="krona-task-row-actions" sx={kronaTaskRowActionsSx}>
@@ -921,7 +958,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							{!folderBrowseOpen || selectedFolderProjectId ? (
 								<TaskSortToggleButton
 									sortBy={sortBy}
-									onToggle={toggleTaskSortBy}
+									onSortChange={setSortBy}
+									filters={taskListFilters}
+									onFiltersChange={setTaskListFilters}
 								/>
 							) : null}
 							<TaskFolderFilterButton

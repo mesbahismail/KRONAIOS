@@ -273,10 +273,6 @@ export function useDashboardTasks() {
 		writeDashboardTaskSort(next);
 	}, []);
 
-	const toggleTaskSortBy = useCallback(() => {
-		setTaskSortBy(sortBy === 'name' ? 'newest' : 'name');
-	}, [setTaskSortBy, sortBy]);
-
 	const resolveUserId = useCallback(async (): Promise<string | null> => {
 		if (userIdRef.current) return userIdRef.current;
 		if (dashboard?.userId) {
@@ -509,7 +505,6 @@ export function useDashboardTasks() {
 		setSelectedTaskId,
 		sortBy,
 		setSortBy: setTaskSortBy,
-		toggleTaskSortBy,
 		createTask,
 		updateTask,
 		deleteTask,
