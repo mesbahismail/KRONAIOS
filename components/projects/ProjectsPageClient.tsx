@@ -140,6 +140,7 @@ import {
 	kronaTaskListRowSx,
 	kronaTaskListCheckboxContentGap,
 	kronaTaskListItemNameSx,
+	kronaMetaDotSx,
 	kronaTaskListNameDetailsGap,
 	kronaTaskRowActionsSx,
 	kronaToolbarRowSx,
@@ -3572,12 +3573,6 @@ export default function App() {
 									active={newTaskRepeatable}
 									onToggle={() => setNewTaskRepeatable((prev) => !prev)}
 								/>
-								<TaskSortToggleButton
-									sortBy={sortBy}
-									onSortChange={handleTaskSortChange}
-									filters={taskListFilters}
-									onFiltersChange={setTaskListFilters}
-								/>
 								<Button type="submit" sx={kronaPrimaryButtonSx}>
 									Add
 								</Button>
@@ -4217,23 +4212,27 @@ function TaskItem({
 								</>
 							)}
 							{task.repeatable ? (
-								<Box
-									sx={{
-										display: 'inline-flex',
-										alignItems: 'center',
-										gap: 0.35,
-										ml: isManualTime || timeDisplay ? 0.25 : 0,
-									}}
-									aria-label="Repeatable daily"
-								>
-									<Repeat2 size={13} aria-hidden />
-									<Typography
-										level="body-sm"
-										sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+								<>
+									{(isManualTime || timeDisplay) && (
+										<Box component="span" sx={kronaMetaDotSx} aria-hidden />
+									)}
+									<Box
+										sx={{
+											display: 'inline-flex',
+											alignItems: 'center',
+											gap: 0.35,
+										}}
+										aria-label="Repeatable daily"
 									>
-										Daily
-									</Typography>
-								</Box>
+										<Repeat2 size={13} aria-hidden />
+										<Typography
+											level="body-sm"
+											sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
+										>
+											Daily
+										</Typography>
+									</Box>
+								</>
 							) : null}
 						</Box>
 					)}
