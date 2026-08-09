@@ -6,6 +6,7 @@ import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import MetaPixel from '@/components/MetaPixel';
 import MicrosoftClarity from '@/components/MicrosoftClarity';
+import ApolloTracker from '@/components/ApolloTracker';
 import PurchaseEventDrain from '@/components/analytics/PurchaseEventDrain';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
@@ -94,6 +95,7 @@ export default function RootLayout({
 					<MetaPixel />
 				</Suspense>
 				<MicrosoftClarity />
+				<ApolloTracker />
 				<PurchaseEventDrain />
 				<Providers>
 					<div className="flex min-h-screen flex-col">
