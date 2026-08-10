@@ -4,9 +4,9 @@ import MarketingJsonLd from '@/components/krona-marketing/MarketingJsonLd';
 import { marketingMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = marketingMetadata({
-	title: 'About Krona — Freelancer focus & project workspace',
+	title: 'About Krona — One workspace for projects, tasks & focus',
 	description:
-		'What Krona is, who it’s for, and how freelancers and creators use it for focus, projects, and tracking work in one place.',
+		'Learn what Krona is and how remote workers stay organized with projects, tasks, focus time, and more in one workspace.',
 	path: '/about',
 });
 

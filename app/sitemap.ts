@@ -43,16 +43,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			priority: 0.3,
 		},
 		{
-			url: `${SITE_URL}/login`,
-			lastModified: now,
-			changeFrequency: 'monthly',
-			priority: 0.4,
-		},
-		{
 			url: `${SITE_URL}/signin`,
 			lastModified: now,
 			changeFrequency: 'monthly',
-			priority: 0.4,
+			priority: 0.5,
 		},
 	];
 }

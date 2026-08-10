@@ -2,28 +2,9 @@
 
 import * as React from 'react';
 
-export const KRONA_SOCIAL_LINKS = [
-	{
-		href: 'https://x.com/mesbahlab',
-		label: 'X',
-		icon: 'x',
-	},
-	{
-		href: 'https://www.instagram.com/thekronaapp/',
-		label: 'Instagram',
-		icon: 'instagram',
-	},
-	{
-		href: 'https://www.youtube.com/@kronaapp',
-		label: 'YouTube',
-		icon: 'youtube',
-	},
-	{
-		href: 'https://www.facebook.com/profile.php?id=61592421406712',
-		label: 'Facebook',
-		icon: 'facebook',
-	},
-] as const;
+import { KRONA_SOCIAL_LINKS } from '@/lib/kronaSocial';
+
+export { KRONA_SOCIAL_LINKS };
 
 function SocialIcon({ icon }: { icon: (typeof KRONA_SOCIAL_LINKS)[number]['icon'] }) {
 	switch (icon) {

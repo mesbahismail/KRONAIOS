@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import MarketingThemeShell from '@/components/krona-marketing/MarketingThemeShell';
 import MarketingJsonLd from '@/components/krona-marketing/MarketingJsonLd';
-import { marketingMetadata } from '@/lib/seo';
+import {
+	DEFAULT_DESCRIPTION,
+	DEFAULT_TITLE,
+	marketingMetadata,
+} from '@/lib/seo';
 
 export const metadata: Metadata = marketingMetadata({
-	title: 'Krona — Focus timer, projects & performance for freelancers',
-	description:
-		'Tasks, focus timer, projects, and reminders in one place—for freelancers and creators who are tired of hopping between apps.',
+	title: DEFAULT_TITLE,
+	description: DEFAULT_DESCRIPTION,
 	path: '/',
 });
 

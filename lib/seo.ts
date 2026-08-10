@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
 
 import { LEGAL_SUPPORT_EMAIL, LEGAL_WEBSITE_URL } from '@/lib/legal';
+import { KRONA_SOCIAL_LINKS } from '@/lib/kronaSocial';
 
 export const SITE_URL = LEGAL_WEBSITE_URL;
 export const SITE_NAME = 'Krona';
 
+/** Primary marketing title — keep in sync with landing hero messaging. */
 export const DEFAULT_TITLE =
-	'Krona — Focus timer, projects & performance for freelancers';
+	'Krona — Stay organized, stay focused, get more done';
 export const DEFAULT_DESCRIPTION =
-	'Krona is a workspace for freelancers and creators: focus timer, tasks, projects, notes, routines, and performance—without juggling five apps.';
+	'Krona helps you manage your daily workload by bringing projects, tasks, focus time, and more into one organized workspace. Free to use.';
+
 export const SHARE_IMAGE = {
 	url: '/krona-share.png',
 	width: 1024,
@@ -65,7 +68,7 @@ export const organizationJsonLd = {
 	url: SITE_URL,
 	logo: `${SITE_URL}/logo.svg`,
 	email: LEGAL_SUPPORT_EMAIL,
-	sameAs: [] as string[],
+	sameAs: KRONA_SOCIAL_LINKS.map((link) => link.href),
 };
 
 export const softwareApplicationJsonLd = {
@@ -80,6 +83,7 @@ export const softwareApplicationJsonLd = {
 		'@type': 'Offer',
 		price: '0',
 		priceCurrency: 'USD',
-		description: 'Free account with core workspace features; Pro available with a 7-day trial',
+		description:
+			'Free account with dashboard, tasks, projects, reminders, and focus timer; Pro available with a 7-day trial',
 	},
 };
