@@ -57,11 +57,11 @@ export const emailTokens = {
 	subscribeUrl: 'https://www.getkrona.app/subscribe',
 	/** Display pricing — keep in sync with `lib/billingPlans.ts`. */
 	pricing: {
-		monthly: '$9/month',
-		yearly: '$86/year',
-		yearlyBadge: 'Save 20%',
-		yearlyPitch: 'Yearly Pro is $86 — save 20% vs paying monthly.',
-		yearlyPerMonth: 'About $7.17/month when billed yearly',
+		monthly: '$16/month',
+		yearly: '$134/year',
+		yearlyBadge: 'Save 30%',
+		yearlyPitch: 'Yearly Pro is $134 — save 30% vs paying monthly.',
+		yearlyPerMonth: 'About $11.17/month when billed yearly',
 	},
 	fonts: {
 		sans: "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",

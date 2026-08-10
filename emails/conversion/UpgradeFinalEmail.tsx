@@ -25,7 +25,7 @@ export function UpgradeFinalEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview={`Last call: Krona Pro + Yearly ${emailTokens.pricing.yearly} (save 20%). Unlock everything.`}
+			preview={`Last call: Krona Pro + Yearly ${emailTokens.pricing.yearly} (save 30%). Unlock everything.`}
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}

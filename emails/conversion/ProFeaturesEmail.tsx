@@ -25,7 +25,7 @@ export function ProFeaturesEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Krona Pro checklist: Notes, Routines, Challenges, Performance, AI — yearly saves 20%."
+			preview="Krona Pro checklist: Notes, Routines, Challenges, Performance, AI — yearly saves 30%."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}

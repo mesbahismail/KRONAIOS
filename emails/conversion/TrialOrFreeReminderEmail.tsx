@@ -25,7 +25,7 @@ export function TrialOrFreeReminderEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview={`Still on free? Unlock Pro — yearly ${emailTokens.pricing.yearly} (20% off).`}
+			preview={`Still on free? Unlock Pro — yearly ${emailTokens.pricing.yearly} (30% off).`}
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}

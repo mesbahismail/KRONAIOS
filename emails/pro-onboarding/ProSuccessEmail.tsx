@@ -45,7 +45,7 @@ export function ProSuccessEmail({
 			<FeatureRow title="Krona AI" description="Speed up planning and writing when you’re stuck." emoji="✨" />
 
 			<EmailCard title="On monthly billing?">
-				Switching to Yearly saves 20% ({emailTokens.pricing.yearly}). Manage billing anytime in Settings — or reply here if you want help.
+				Switching to Yearly saves 30% ({emailTokens.pricing.yearly}). Manage billing anytime in Settings — or reply here if you want help.
 			</EmailCard>
 
 			<EmailButton href={href}>Continue in Krona</EmailButton>

@@ -1,4 +1,5 @@
 import {
+	DEFAULT_MONTHLY_VARIANT_ID,
 	DEFAULT_YEARLY_VARIANT_ID,
 	type BillingInterval,
 } from '@/lib/billingPlans';
@@ -47,9 +48,12 @@ export function getLemonSqueezyApiVariantId(): string | null {
 	);
 }
 
-/** Monthly Pro variant — requires LEMONSQUEEZY_MONTHLY_VARIANT_ID (distinct from yearly). */
+/** Monthly Pro variant — LEMONSQUEEZY_MONTHLY_VARIANT_ID, else default 1993100. */
 export function getLemonSqueezyMonthlyVariantId(): string | null {
-	return numericVariantId(process.env.LEMONSQUEEZY_MONTHLY_VARIANT_ID);
+	return (
+		numericVariantId(process.env.LEMONSQUEEZY_MONTHLY_VARIANT_ID) ??
+		numericVariantId(DEFAULT_MONTHLY_VARIANT_ID)
+	);
 }
 
 /**

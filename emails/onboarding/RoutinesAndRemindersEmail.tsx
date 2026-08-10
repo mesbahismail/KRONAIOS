@@ -25,7 +25,7 @@ export function RoutinesAndRemindersEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Routines & reminders are on Krona Pro — lock in consistency. Yearly saves 20%."
+			preview="Routines & reminders are on Krona Pro — lock in consistency. Yearly saves 30%."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}

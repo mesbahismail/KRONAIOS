@@ -25,7 +25,7 @@ export function ProgressInsightsEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="See the truth in your hours — Performance, Challenges & AI on Krona Pro. Yearly saves 20%."
+			preview="See the truth in your hours — Performance, Challenges & AI on Krona Pro. Yearly saves 30%."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}

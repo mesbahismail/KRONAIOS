@@ -11,19 +11,22 @@ export const BILLING_PLANS = {
 	monthly: {
 		interval: 'monthly' as const,
 		label: 'Monthly',
-		priceLabel: '$9',
+		priceLabel: '$16',
 		priceSuffix: 'monthly',
 		/** Short line under the Pro title */
-		priceLine: '$9 monthly',
+		priceLine: '$16 monthly',
 	},
 	yearly: {
 		interval: 'yearly' as const,
 		label: 'Yearly',
-		priceLabel: '$86',
+		priceLabel: '$134',
 		priceSuffix: 'yearly',
-		priceLine: '$86 yearly',
+		priceLine: '$134 yearly',
 	},
 } as const;
+
+/** Default Lemon Squeezy API variant id for Krona Pro monthly. */
+export const DEFAULT_MONTHLY_VARIANT_ID = '1993100';
 
 /** Default Lemon Squeezy API variant id for Krona Pro yearly. */
 export const DEFAULT_YEARLY_VARIANT_ID = '1778511';
