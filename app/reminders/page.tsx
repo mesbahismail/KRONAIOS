@@ -1774,11 +1774,17 @@ export default function RemindersPage() {
 					position: 'relative',
 					overflow: 'hidden',
 					color: 'var(--krona-text)',
+					boxSizing: 'border-box',
+					/* Reserve tab bar outside the flex scroll area (avoids dead list padding). */
+					pb: {
+						xs: 'calc(var(--krona-mobile-tab-height) + env(safe-area-inset-bottom, 0px))',
+						md: 0,
+					},
 				}}
 			>
 				<Background />
 				<Box
-					className="krona-main-content"
+					className="krona-main-content krona-reminders-page"
 					sx={{
 						flex: 1,
 						display: 'flex',
@@ -1799,7 +1805,6 @@ export default function RemindersPage() {
 							minWidth: 0,
 							overflow: 'hidden',
 							px: { xs: 0, md: 0 },
-							pb: { xs: 2, md: 0 },
 						}}
 					>
 						{remindersLoading ? (

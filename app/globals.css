@@ -275,6 +275,12 @@
 	}
 }
 
+/* Reminders: shell pb creates a non-scrolling dead band under a 100dvh flex
+   layout. Zero it here; mobile tab clearance lives on the outer page box. */
+.krona-main-content.krona-reminders-page {
+	padding-bottom: 0 !important;
+}
+
 @media (min-width: 900px) {
 	.krona-main-content {
 		margin-left: var(--krona-page-gap);

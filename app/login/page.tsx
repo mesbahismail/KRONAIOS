@@ -20,9 +20,10 @@ import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import AuthPageShell from '@/components/AuthPageShell';
+import AuthQueryBanner from '@/components/auth-forms/AuthQueryBanner';
 import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { kronaPrimaryButtonSx, kronaSecondaryButtonSx } from '@/lib/kronaStyles';
-import { getOAuthCallbackURL } from '@/utils/helpers';
+import { startOAuthSignIn } from '@/utils/auth-helpers/client';
 
 export default function LoginPage() {
 	const [email, setEmail] = React.useState('');
@@ -90,58 +91,16 @@ export default function LoginPage() {
 		}
 	};
 
-	const handleGoogleSignIn = async () => {
+	const handleGoogleSignIn = () => {
 		setLoading(true);
 		setError('');
-
-		const supabase = createClient();
-		const { data, error } = await supabase.auth.signInWithOAuth({
-			provider: 'google',
-			options: {
-				redirectTo: `${getOAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
-			},
-		});
-
-		if (error) {
-			setError(error.message);
-			setLoading(false);
-			return;
-		}
-
-		if (data?.url) {
-			window.location.assign(data.url);
-			return;
-		}
-
-		setError(
-			'Could not start Google sign-in. Enable Google in Supabase → Authentication → Providers and allow your callback URL under URL configuration.',
-		);
-		setLoading(false);
+		startOAuthSignIn('google', '/', '/login');
 	};
 
-	const handleTwitterSignIn = async () => {
+	const handleTwitterSignIn = () => {
 		setLoading(true);
-		const supabase = createClient();
-		const { data, error } = await supabase.auth.signInWithOAuth({
-			provider: 'twitter',
-			options: {
-				redirectTo: `${getOAuthCallbackURL(window.location.origin)}?next=${encodeURIComponent('/')}`,
-			},
-		});
-
-		if (error) {
-			setError(error.message);
-			setLoading(false);
-			return;
-		}
-
-		if (data?.url) {
-			window.location.assign(data.url);
-			return;
-		}
-
-		setError('Could not start Twitter sign-in. Check Supabase provider and URL configuration.');
-		setLoading(false);
+		setError('');
+		startOAuthSignIn('twitter', '/', '/login');
 	};
 
 	return (
@@ -224,6 +183,10 @@ export default function LoginPage() {
 							>
 								Login to your account
 							</Typography>
+
+							<React.Suspense fallback={null}>
+								<AuthQueryBanner variant="joy" />
+							</React.Suspense>
 
 							{error && (
 								<Typography level="body-sm" sx={{ color: '#f87171', mb: 1 }}>

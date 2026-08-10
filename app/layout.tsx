@@ -7,6 +7,7 @@ import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import MetaPixel from '@/components/MetaPixel';
 import MicrosoftClarity from '@/components/MicrosoftClarity';
+import CrispChat from '@/components/CrispChat';
 import ApolloTracker from '@/components/ApolloTracker';
 import PurchaseEventDrain from '@/components/analytics/PurchaseEventDrain';
 import '@/app/globals.css';
@@ -96,6 +97,7 @@ export default function RootLayout({
 					<MetaPixel />
 				</Suspense>
 				<MicrosoftClarity />
+				<CrispChat />
 				<ApolloTracker />
 				<PurchaseEventDrain />
 				<Providers>

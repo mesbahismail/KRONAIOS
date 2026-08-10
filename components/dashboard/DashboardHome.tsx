@@ -881,37 +881,35 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		`${selectedTask?.name ?? ''}:${mode}:${running ? 1 : 0}`,
 	);
 
-	// Plain px below desktop avoids Joy breakpoint merge issues; lg fills the grid cell.
-	const pairHeightSx =
-		pairHeight != null
-			? {
-					height: `${pairHeight}px`,
-					minHeight: `${pairHeight}px`,
-					maxHeight: `${pairHeight}px`,
-					[`@media (min-width: ${KRONA_DESKTOP_MIN_PX}px)`]: {
-						height: '100%',
-						minHeight: 0,
-						maxHeight: 'none',
-					},
-				}
-			: {
-					height: { xs: 'auto', lg: '100%' },
-					minHeight: 0,
-					maxHeight: 'none',
-				};
-
 	return (
 		<>
 			<DashboardWidgetShell
 				ref={tasksShellRef}
 				id="tasks"
 				sx={{
-					...pairHeightSx,
+					// Locked to timer content height below desktop (also set inline by the hook).
+					...(pairHeight != null
+						? {
+								height: `${pairHeight}px`,
+								minHeight: `${pairHeight}px`,
+								maxHeight: `${pairHeight}px`,
+							}
+						: {
+								height: { xs: 'auto', lg: '100%' },
+								minHeight: 0,
+								maxHeight: 'none',
+							}),
+					// Clear locked px heights on desktop so grid fill can apply.
+					[`@media (min-width: ${KRONA_DESKTOP_MIN_PX}px)`]: {
+						height: '100%',
+						minHeight: 0,
+						maxHeight: 'none',
+					},
 					overflow: 'hidden',
 					display: 'flex',
 					flexDirection: 'column',
 					flex: { xs: '0 0 auto', lg: 1 },
-					alignSelf: 'stretch',
+					alignSelf: { xs: 'start', lg: 'stretch' },
 				}}
 			>
 				<DashboardWidgetHeader
@@ -1324,10 +1322,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				ref={timerShellRef}
 				id="timer"
 				sx={{
-					...pairHeightSx,
+					// Content-sized below desktop; tasks mirrors this height.
+					height: { xs: 'auto', lg: '100%' },
+					minHeight: 0,
+					maxHeight: 'none',
 					overflow: 'hidden',
 					flex: { xs: '0 0 auto', lg: 1 },
-					alignSelf: 'stretch',
+					alignSelf: { xs: 'start', lg: 'stretch' },
 					display: 'flex',
 					flexDirection: 'column',
 				}}

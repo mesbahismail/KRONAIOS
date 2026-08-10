@@ -10,14 +10,15 @@ import {
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 	redirectPathForOnboarding,
 } from '@/lib/onboarding';
+import { sanitizeAuthReturnPath } from '@/lib/authRedirectMessage';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
-	getAuthRedirectOrigin,
 	getErrorRedirect,
+	getOAuthCookieOrigin,
 } from '@/utils/helpers';
 
 function buildRedirectUrl(requestUrl: URL, next: string): string {
-	const origin = getAuthRedirectOrigin(requestUrl.origin);
+	const origin = getOAuthCookieOrigin(requestUrl.origin);
 	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
 }
 
@@ -42,12 +43,16 @@ export async function GET(request: NextRequest) {
 	const oauthError = requestUrl.searchParams.get('error');
 	const oauthErrorDesc = requestUrl.searchParams.get('error_description');
 	const next = sanitizeRedirectPath(requestUrl.searchParams.get('next'));
-	const origin = getAuthRedirectOrigin(requestUrl.origin);
+	const returnPath = sanitizeAuthReturnPath(
+		requestUrl.searchParams.get('return'),
+	);
+	const origin = getOAuthCookieOrigin(requestUrl.origin);
+	const errorBase = `${origin}${returnPath}`;
 
 	if (oauthError) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				oauthError,
 				oauthErrorDesc ?? 'Sign-in was cancelled or failed.',
 			),
@@ -57,7 +62,7 @@ export async function GET(request: NextRequest) {
 	if (!code) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				'missing_auth',
 				'Missing sign-in code. Try Google sign-in again.',
 			),
@@ -73,7 +78,7 @@ export async function GET(request: NextRequest) {
 	if (!supabaseUrl || !supabaseKey) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				'configuration',
 				'Authentication is not configured on the server.',
 			),
@@ -105,11 +110,15 @@ export async function GET(request: NextRequest) {
 	const { error: authError } = await supabase.auth.exchangeCodeForSession(code);
 
 	if (authError) {
+		const raw = authError.message || '';
+		const missingVerifier = /code verifier|both auth code/i.test(raw);
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				'oauth_exchange',
-				authError.message,
+				missingVerifier
+					? 'Google sign-in expired or cookies were blocked. Allow cookies for this site and try again in the same browser window.'
+					: raw,
 			),
 		);
 	}

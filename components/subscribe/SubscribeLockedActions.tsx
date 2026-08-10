@@ -32,8 +32,8 @@ function PlanFeatureRow({
 	included: boolean;
 }) {
 	return (
-		<li
-			className={`flex items-start gap-2 text-left text-sm ${
+		<div
+			className={`relative flex items-start gap-2 text-left text-sm ${
 				included ? 'text-[var(--km-text)]' : 'text-[var(--km-text-muted)]'
 			}`}
 		>
@@ -47,7 +47,33 @@ function PlanFeatureRow({
 				<X size={16} className="mt-0.5 shrink-0 text-[#f87171]" aria-hidden />
 			)}
 			<span>{feature}</span>
-		</li>
+		</div>
+	);
+}
+
+/** Soft brand orbs — same language as the landing hero ambient light. */
+function ProFeaturesAmbientLights() {
+	return (
+		<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+			<div
+				className="absolute -left-10 top-0 h-[180px] w-[180px] rounded-full opacity-25 blur-2xl sm:h-[220px] sm:w-[220px]"
+				style={{
+					background: 'radial-gradient(circle, #6320de 0%, transparent 70%)',
+				}}
+			/>
+			<div
+				className="absolute -right-8 top-8 h-[160px] w-[160px] rounded-full opacity-20 blur-2xl sm:h-[200px] sm:w-[200px]"
+				style={{
+					background: 'radial-gradient(circle, #15a1f1 0%, transparent 70%)',
+				}}
+			/>
+			<div
+				className="absolute bottom-0 left-1/3 h-[140px] w-[140px] rounded-full opacity-15 blur-2xl"
+				style={{
+					background: 'radial-gradient(circle, #534fff 0%, transparent 70%)',
+				}}
+			/>
+		</div>
 	);
 }
 
@@ -165,11 +191,12 @@ export default function SubscribeLockedActions({
 					</p>
 					<ul className="mt-5 flex flex-1 flex-col gap-2.5">
 						{ALL_PLAN_FEATURES.map((feature) => (
-							<PlanFeatureRow
-								key={`free-${feature}`}
-								feature={feature}
-								included={FREE_FEATURE_SET.has(feature)}
-							/>
+							<li key={`free-${feature}`}>
+								<PlanFeatureRow
+									feature={feature}
+									included={FREE_FEATURE_SET.has(feature)}
+								/>
+							</li>
 						))}
 					</ul>
 					<Link
@@ -227,15 +254,25 @@ export default function SubscribeLockedActions({
 						Unlock the full Krona workspace with a 7-day free trial. Cancel
 						anytime.
 					</p>
-					<ul className="relative mt-5 flex flex-1 flex-col gap-2.5">
-						{ALL_PLAN_FEATURES.map((feature) => (
-							<PlanFeatureRow
-								key={`pro-${feature}`}
-								feature={feature}
-								included
-							/>
-						))}
-					</ul>
+					<div className="relative mt-5 flex flex-1 flex-col overflow-hidden rounded-2xl">
+						<ProFeaturesAmbientLights />
+						<ul className="relative flex flex-1 flex-col gap-2.5 py-1">
+							{ALL_PLAN_FEATURES.map((feature) => {
+								const isProFeature = !FREE_FEATURE_SET.has(feature);
+								return (
+									<li key={`pro-${feature}`} className="relative">
+										{isProFeature ? (
+											<span
+												className="pointer-events-none absolute -inset-x-1 -inset-y-0.5 rounded-lg bg-[color-mix(in_srgb,var(--krona-accent)_8%,transparent)]"
+												aria-hidden
+											/>
+										) : null}
+										<PlanFeatureRow feature={feature} included />
+									</li>
+								);
+							})}
+						</ul>
+					</div>
 
 					{needsPayment && portalUrl && paymentUrl !== portalUrl ? (
 						<a

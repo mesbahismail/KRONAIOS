@@ -1,33 +1,34 @@
 'use client';
 
 import * as React from 'react';
-import {
-	KRONA_DESKTOP_MIN_PX,
-	KRONA_MOBILE_MAX_PX,
-} from '@/lib/kronaBreakpoints';
+import { KRONA_DESKTOP_MIN_PX } from '@/lib/kronaBreakpoints';
 
 const HEIGHT_EPSILON_PX = 2;
-const MIN_PAIR_HEIGHT_PX = 280;
-/** Keep lower dashboard widgets reachable — don't let the pair eat the whole viewport. */
-const BELOW_PAIR_PEEK_PX = 168;
 
 /** Phone + tablet; desktop uses CSS grid fill instead. */
 const BELOW_DESKTOP_MQ = `(max-width: ${KRONA_DESKTOP_MIN_PX - 1}px)`;
 
-function readViewportCapPx(): number {
-	const tabsVisible = window.matchMedia(
-		`(max-width: ${KRONA_MOBILE_MAX_PX}px)`,
-	).matches;
-	const topChrome = 60 + 24;
-	const bottomChrome = tabsVisible ? 81 + 16 : 32;
-	return Math.max(
-		MIN_PAIR_HEIGHT_PX,
-		window.innerHeight - topChrome - bottomChrome - BELOW_PAIR_PEEK_PX,
-	);
+/** Clears below-desktop inline locks so desktop CSS (flex / align-self) can apply. */
+function clearLockedHeight(node: HTMLElement) {
+	node.style.removeProperty('height');
+	node.style.removeProperty('min-height');
+	node.style.removeProperty('max-height');
+	node.style.removeProperty('align-self');
+	node.style.removeProperty('flex');
 }
 
-/** Intrinsic height of the timer card (not inflated by grid stretch / locked px). */
-function readTimerNaturalHeight(timerNode: HTMLElement): number {
+function lockHeight(node: HTMLElement, px: number) {
+	const value = `${px}px`;
+	node.style.setProperty('height', value);
+	node.style.setProperty('min-height', value);
+	node.style.setProperty('max-height', value);
+}
+
+/**
+ * Intrinsic height of the timer card.
+ * Temporarily clears any locked sizing / stretch so we read content height only.
+ */
+function readTimerContentHeight(timerNode: HTMLElement): number {
 	const prev = {
 		height: timerNode.style.height,
 		minHeight: timerNode.style.minHeight,
@@ -40,6 +41,7 @@ function readTimerNaturalHeight(timerNode: HTMLElement): number {
 	timerNode.style.maxHeight = 'none';
 	timerNode.style.alignSelf = 'start';
 	timerNode.style.flex = '0 0 auto';
+	// Force layout, then read.
 	const height = Math.ceil(timerNode.getBoundingClientRect().height);
 	timerNode.style.height = prev.height;
 	timerNode.style.minHeight = prev.minHeight;
@@ -50,8 +52,7 @@ function readTimerNaturalHeight(timerNode: HTMLElement): number {
 }
 
 /**
- * Tasks + Timer always share one height below desktop.
- * Height is driven by the Timer’s natural size (tasks scroll inside).
+ * Rule: Timer sizes to its content. Tasks is forced to that same height.
  * Desktop returns null — CSS grid row span keeps them equal.
  */
 export function useDashboardTasksTimerEqualHeight(
@@ -61,25 +62,36 @@ export function useDashboardTasksTimerEqualHeight(
 ): number | null {
 	const [height, setHeight] = React.useState<number | null>(null);
 	const rafRef = React.useRef<number | null>(null);
+	const lastAppliedRef = React.useRef<number | null>(null);
 
 	const measure = React.useCallback(() => {
 		if (typeof window === 'undefined') return;
+
+		const timerNode = timerRef.current;
+		const tasksNode = tasksRef.current;
+
 		if (!window.matchMedia(BELOW_DESKTOP_MQ).matches) {
+			if (tasksNode) clearLockedHeight(tasksNode);
+			if (timerNode) clearLockedHeight(timerNode);
+			lastAppliedRef.current = null;
 			setHeight(null);
 			return;
 		}
 
-		const timerNode = timerRef.current;
-		const tasksNode = tasksRef.current;
 		if (!timerNode || !tasksNode) return;
 
-		const natural = readTimerNaturalHeight(timerNode);
-		if (natural <= 0) return;
+		// Timer must stay content-sized; never leave a lock on it.
+		clearLockedHeight(timerNode);
+		timerNode.style.alignSelf = 'start';
+		timerNode.style.flex = '0 0 auto';
 
-		const next = Math.min(
-			Math.max(natural, MIN_PAIR_HEIGHT_PX),
-			readViewportCapPx(),
-		);
+		const next = readTimerContentHeight(timerNode);
+		if (next <= 0) return;
+
+		lockHeight(tasksNode, next);
+		tasksNode.style.alignSelf = 'start';
+		tasksNode.style.flex = '0 0 auto';
+		lastAppliedRef.current = next;
 
 		setHeight((prev) =>
 			prev != null && Math.abs(prev - next) <= HEIGHT_EPSILON_PX ? prev : next,
@@ -89,8 +101,10 @@ export function useDashboardTasksTimerEqualHeight(
 	const scheduleMeasure = React.useCallback(() => {
 		if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
 		rafRef.current = requestAnimationFrame(() => {
-			rafRef.current = null;
-			measure();
+			rafRef.current = requestAnimationFrame(() => {
+				rafRef.current = null;
+				measure();
+			});
 		});
 	}, [measure]);
 
@@ -101,11 +115,10 @@ export function useDashboardTasksTimerEqualHeight(
 		const timerNode = timerRef.current;
 		const tasksNode = tasksRef.current;
 
+		// Only observe the timer — tasks height is derived from timer, so watching
+		// tasks would feedback-loop when we lock its height.
 		const observer = new ResizeObserver(() => scheduleMeasure());
 		if (timerNode) observer.observe(timerNode);
-		// Watch tasks for chrome changes (search/header), not list length — height
-		// is timer-driven, but header/toolbar wrap can still matter on rotate.
-		if (tasksNode) observer.observe(tasksNode);
 
 		const mutationObserver = timerNode
 			? new MutationObserver(() => scheduleMeasure())
@@ -122,9 +135,9 @@ export function useDashboardTasksTimerEqualHeight(
 		window.addEventListener('resize', onViewportChange);
 
 		scheduleMeasure();
-		const retryA = window.setTimeout(scheduleMeasure, 0);
-		const retryB = window.setTimeout(scheduleMeasure, 50);
-		const retryC = window.setTimeout(scheduleMeasure, 200);
+		const retries = [0, 50, 150, 400].map((ms) =>
+			window.setTimeout(scheduleMeasure, ms),
+		);
 
 		return () => {
 			observer.disconnect();
@@ -132,10 +145,11 @@ export function useDashboardTasksTimerEqualHeight(
 			mq.removeEventListener('change', onViewportChange);
 			window.removeEventListener('orientationchange', onViewportChange);
 			window.removeEventListener('resize', onViewportChange);
-			window.clearTimeout(retryA);
-			window.clearTimeout(retryB);
-			window.clearTimeout(retryC);
+			for (const id of retries) window.clearTimeout(id);
 			if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+			if (tasksNode) clearLockedHeight(tasksNode);
+			if (timerNode) clearLockedHeight(timerNode);
+			lastAppliedRef.current = null;
 		};
 	}, [tasksRef, timerRef, scheduleMeasure, remeasureKey]);
 

@@ -47,7 +47,7 @@ export default function BillingIntervalToggle({
 										: 'bg-[color-mix(in_srgb,#15a1f1_22%,transparent)] text-[#15a1f1]'
 								}`}
 							>
-								20% off
+								30% off
 							</span>
 						) : null}
 					</button>

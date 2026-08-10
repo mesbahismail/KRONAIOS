@@ -16,7 +16,7 @@ import {
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
 import { kronaMenuSx, kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 
-const MENU_OFFSET_PX = 28;
+const MENU_OFFSET_PX = 12;
 const NAV_CHALLENGE_WIDTH_PX = 120;
 
 export default function KronaChallengeNavProgress() {
@@ -50,7 +50,12 @@ export default function KronaChallengeNavProgress() {
 
 	return (
 		<>
-			<Tooltip title={DAILY_CHALLENGE_TITLE} disableHoverListener={open}>
+			<Tooltip
+				title={DAILY_CHALLENGE_TITLE}
+				disableHoverListener={open}
+				disableFocusListener={open}
+				disableTouchListener
+			>
 				<Box
 					component="button"
 					type="button"
@@ -140,14 +145,19 @@ export default function KronaChallengeNavProgress() {
 				open={open}
 				onClose={() => setOpen(false)}
 				placement="bottom-end"
-				modifiers={[
-					{
-						name: 'offset',
-						options: { offset: [0, MENU_OFFSET_PX] },
+				slotProps={{
+					root: {
+						modifiers: [
+							{
+								name: 'offset',
+								options: { offset: [0, MENU_OFFSET_PX] },
+							},
+						],
 					},
-				]}
+				}}
 				sx={{
 					...kronaMenuSx,
+					zIndex: 1400,
 					minWidth: 300,
 					maxWidth: 360,
 					p: 1,

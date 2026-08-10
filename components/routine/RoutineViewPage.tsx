@@ -6,6 +6,7 @@ import CssBaseline from '@mui/joy/CssBaseline';
 import Box from '@mui/joy/Box';
 import Typography from '@mui/joy/Typography';
 import Button from '@mui/joy/Button';
+import IconButton from '@mui/joy/IconButton';
 import Link from 'next/link';
 import Background from '@/components/Background';
 import { Clock, MoonIcon, Pencil } from 'lucide-react';
@@ -30,6 +31,7 @@ import { RoutineViewPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
+	kronaSecondaryIconButtonSx,
 	ROUTINE_VIEW_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
 
@@ -368,6 +370,20 @@ export default function RoutinePage() {
 							>
 								{routineTitle}
 							</Typography>
+							{/* Mobile: icon-only edit. Desktop: labeled button. */}
+							<IconButton
+								component={Link}
+								href="/routine/edit"
+								size="sm"
+								aria-label="Edit routine"
+								sx={{
+									...kronaSecondaryIconButtonSx,
+									display: { xs: 'inline-flex', md: 'none' },
+									textDecoration: 'none',
+								}}
+							>
+								<Pencil size={16} />
+							</IconButton>
 							<Button
 								component={Link}
 								href="/routine/edit"
@@ -375,6 +391,7 @@ export default function RoutinePage() {
 								startDecorator={<Pencil size={16} />}
 								sx={{
 									...kronaSecondaryButtonSx,
+									display: { xs: 'none', md: 'inline-flex' },
 									borderRadius: '999px',
 									px: 2,
 									flexShrink: 0,
@@ -501,7 +518,7 @@ export default function RoutinePage() {
 												<Box
 													component="span"
 													sx={{
-														fontSize: 28,
+														fontSize: { xs: 26, md: 28 },
 														lineHeight: 1,
 														flexShrink: 0,
 													}}
@@ -514,6 +531,7 @@ export default function RoutinePage() {
 													sx={{
 														fontWeight: 600,
 														fontFamily: 'Poppins, sans-serif',
+														fontSize: { xs: '14px', md: '16px' },
 														color: 'var(--krona-text)',
 														overflow: 'hidden',
 														textOverflow: 'ellipsis',

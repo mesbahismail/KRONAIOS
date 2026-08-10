@@ -207,6 +207,7 @@ export default function MobileAppTabBar() {
 									fontFamily: 'inherit',
 									textAlign: 'left',
 									color: active ? '#fff' : 'var(--krona-text)',
+									opacity: 1,
 									background: active
 										? 'var(--krona-accent-gradient)'
 										: 'transparent',
@@ -217,8 +218,20 @@ export default function MobileAppTabBar() {
 									},
 								}}
 							>
-								<Icon size={18} aria-hidden />
-								<Typography level="body-sm" sx={{ fontWeight: 600 }}>
+								<Icon
+									size={18}
+									aria-hidden
+									color={active ? '#fff' : 'currentColor'}
+									opacity={1}
+								/>
+								<Typography
+									level="body-sm"
+									sx={{
+										fontWeight: 600,
+										color: active ? '#fff' : 'var(--krona-text)',
+										opacity: 1,
+									}}
+								>
 									{label}
 								</Typography>
 							</Box>

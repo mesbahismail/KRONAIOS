@@ -77,11 +77,12 @@ export async function GET(request: NextRequest) {
 	const oauthErrorDesc = requestUrl.searchParams.get('error_description');
 	const next = sanitizeRedirectPath(requestUrl.searchParams.get('next'));
 	const origin = getAuthRedirectOrigin(requestUrl.origin);
+	const errorBase = `${origin}/signin/password_signin`;
 
 	if (oauthError) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				oauthError,
 				oauthErrorDesc ?? 'Sign-in was cancelled or failed.',
 			),
@@ -91,7 +92,7 @@ export async function GET(request: NextRequest) {
 	if (!code && !(token_hash && typeParam)) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				'missing_auth',
 				'Missing sign-in token. Open the latest link from your email or request a new magic link.',
 			),
@@ -107,7 +108,7 @@ export async function GET(request: NextRequest) {
 	if (!supabaseUrl || !supabaseKey) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				'configuration',
 				'Authentication is not configured on the server.',
 			),
@@ -141,7 +142,7 @@ export async function GET(request: NextRequest) {
 		if (!typeParam || !isEmailOtpType(typeParam)) {
 			return NextResponse.redirect(
 				getErrorRedirect(
-					`${origin}/signin`,
+					errorBase,
 					'invalid_type',
 					'Invalid sign-in link. Please request a new magic link.',
 				),
@@ -162,7 +163,7 @@ export async function GET(request: NextRequest) {
 	if (authError) {
 		return NextResponse.redirect(
 			getErrorRedirect(
-				`${origin}/signin`,
+				errorBase,
 				authError.name,
 				"Sorry, we weren't able to log you in. The link may have expired — request a new magic link.",
 			),

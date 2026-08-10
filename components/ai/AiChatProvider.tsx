@@ -1492,6 +1492,41 @@ function AiChatSidebar() {
 		voiceCommandsAllowed,
 	]);
 
+	/* Keep the panel inside the visible viewport on mobile Safari (URL bar / keyboard). */
+	React.useEffect(() => {
+		if (!open || typeof window === 'undefined') return;
+		const root = document.documentElement;
+		const vv = window.visualViewport;
+
+		const sync = () => {
+			if (vv) {
+				root.style.setProperty('--krona-ai-vvh', `${Math.round(vv.height)}px`);
+				root.style.setProperty(
+					'--krona-ai-vv-top',
+					`${Math.round(vv.offsetTop)}px`,
+				);
+				return;
+			}
+			root.style.setProperty(
+				'--krona-ai-vvh',
+				`${Math.round(window.innerHeight)}px`,
+			);
+			root.style.setProperty('--krona-ai-vv-top', '0px');
+		};
+
+		sync();
+		vv?.addEventListener('resize', sync);
+		vv?.addEventListener('scroll', sync);
+		window.addEventListener('resize', sync);
+		return () => {
+			vv?.removeEventListener('resize', sync);
+			vv?.removeEventListener('scroll', sync);
+			window.removeEventListener('resize', sync);
+			root.style.removeProperty('--krona-ai-vvh');
+			root.style.removeProperty('--krona-ai-vv-top');
+		};
+	}, [open]);
+
 	if (!open) return null;
 
 	const locked = hasAccess === false;
@@ -1516,10 +1551,12 @@ function AiChatSidebar() {
 			onDrop={handleFolderDrop}
 			sx={{
 				position: 'fixed',
-				top: 0,
+				/* visualViewport vars keep the panel inside mobile browser chrome */
+				top: 'var(--krona-ai-vv-top, 0px)',
 				right: 0,
-				width: { xs: '100vw', md: AI_PANEL_WIDTH },
-				height: '100vh',
+				width: { xs: '100%', md: AI_PANEL_WIDTH },
+				height: 'var(--krona-ai-vvh, 100dvh)',
+				maxHeight: 'var(--krona-ai-vvh, 100dvh)',
 				zIndex: 1400,
 				display: 'flex',
 				flexDirection: 'column',
@@ -1531,6 +1568,11 @@ function AiChatSidebar() {
 				'@keyframes kronaAiPanelIn': {
 					from: { transform: 'translateX(100%)' },
 					to: { transform: 'translateX(0)' },
+				},
+				/* Older browsers without dvh / visualViewport */
+				'@supports not (height: 100dvh)': {
+					height: '100vh',
+					maxHeight: '100vh',
 				},
 			}}
 		>
@@ -1777,6 +1819,7 @@ function AiChatSidebar() {
 						ref={listRef}
 						sx={{
 							flex: 1,
+							minHeight: 0,
 							overflowY: 'auto',
 							px: 2,
 							py: 2,
@@ -2058,7 +2101,10 @@ function AiChatSidebar() {
 							borderTop: '1px solid var(--krona-surface-border)',
 							px: 1.5,
 							pt: 1.25,
-							pb: 1.25,
+							pb: {
+								xs: 'max(12px, env(safe-area-inset-bottom, 0px))',
+								md: 1.25,
+							},
 							display: 'flex',
 							flexDirection: 'column',
 							gap: 1,

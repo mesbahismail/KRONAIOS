@@ -21,14 +21,36 @@ import PasswordSignIn from '@/components/auth-forms/password-login';
 import SignUp from '@/components/auth-forms/signup';
 import UpdatePassword from '@/components/auth-forms/update-password';
 
+function firstQueryValue(
+	value: string | string[] | undefined,
+): string | undefined {
+	if (Array.isArray(value)) return value[0];
+	return value;
+}
+
+function searchParamsToQuery(
+	searchParams: Record<string, string | string[] | undefined>,
+): string {
+	const qs = new URLSearchParams();
+	for (const [key, raw] of Object.entries(searchParams)) {
+		const value = firstQueryValue(raw);
+		if (value != null && value !== '') qs.set(key, value);
+	}
+	const serialized = qs.toString();
+	return serialized ? `?${serialized}` : '';
+}
+
 export default async function SignInView(props: {
 	params: Promise<{ id: string }>;
+	searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
 	const params = await props.params;
+	const searchParams = (await props.searchParams) ?? {};
 
 	const { allowOauth, allowEmail, allowPassword } = getAuthTypes();
 	const viewTypes = getViewTypes();
 	const redirectMethod = getRedirectMethod();
+	const query = searchParamsToQuery(searchParams);
 
 	let viewProp: string;
 
@@ -38,7 +60,7 @@ export default async function SignInView(props: {
 		const preferredSignInView =
 			(await cookies()).get('preferredSignInView')?.value || null;
 		viewProp = getDefaultSignInView(preferredSignInView);
-		return redirect(`/signin/${viewProp}`);
+		return redirect(`/signin/${viewProp}${query}`);
 	}
 
 	const supabase = await createClient();
@@ -53,7 +75,7 @@ export default async function SignInView(props: {
 	}
 
 	if (!user && viewProp === 'update_password') {
-		return redirect('/signin');
+		return redirect(`/signin${query}`);
 	}
 
 	// Recovery flow signs the user in before they set a new password — do not bounce them home.

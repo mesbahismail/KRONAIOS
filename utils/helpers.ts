@@ -16,6 +16,33 @@ export function getAuthRedirectOrigin(requestOrigin?: string): string {
 	return getCanonicalSiteOrigin();
 }
 
+function isLocalAuthOrigin(origin: string): boolean {
+	try {
+		const { hostname } = new URL(origin);
+		return (
+			hostname === 'localhost' ||
+			hostname === '127.0.0.1' ||
+			hostname === '[::1]' ||
+			hostname.endsWith('.localhost')
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Host that must own PKCE cookies for OAuth.
+ * Localhost keeps the request origin; production always uses NEXT_PUBLIC_SITE_URL
+ * so apex ↔ www never drops the code verifier (common Incognito failure).
+ */
+export function getOAuthCookieOrigin(requestOrigin?: string): string {
+	const live = requestOrigin?.replace(/\/+$/, '');
+	if (live && isLocalAuthOrigin(live)) {
+		return live;
+	}
+	return getCanonicalSiteOrigin();
+}
+
 export function getAuthCallbackURL(requestOrigin?: string): string {
 	const base = getAuthRedirectOrigin(requestOrigin);
 	return `${base}/auth/callback`;

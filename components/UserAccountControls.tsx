@@ -148,8 +148,27 @@ export default function UserAccountControls({
 					onClick={(e) => setAnchorEl(anchorEl ? null : e.currentTarget)}
 					sx={{
 						borderRadius: '999px',
-						p: 0.25,
+						p: 0,
+						flexShrink: 0,
 						border: '1px solid var(--krona-surface-border)',
+						// Match Krona AI nav control size on mobile; keep a slightly
+						// larger tap target on desktop.
+						width: {
+							xs: 'var(--krona-control-height)',
+							md: 40,
+						},
+						height: {
+							xs: 'var(--krona-control-height)',
+							md: 40,
+						},
+						minWidth: {
+							xs: 'var(--krona-control-height)',
+							md: 40,
+						},
+						minHeight: {
+							xs: 'var(--krona-control-height)',
+							md: 40,
+						},
 						'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 					}}
 				>
@@ -157,7 +176,17 @@ export default function UserAccountControls({
 						src={avatarUrl}
 						alt=""
 						size="sm"
-						sx={{ width: 36, height: 36, bgcolor: 'transparent' }}
+						sx={{
+							width: {
+								xs: 'calc(var(--krona-control-height) - 2px)',
+								md: 36,
+							},
+							height: {
+								xs: 'calc(var(--krona-control-height) - 2px)',
+								md: 36,
+							},
+							bgcolor: 'transparent',
+						}}
 					/>
 				</IconButton>
 				<Menu

@@ -106,72 +106,60 @@ export default function Top({
 	return (
 		<>
 			<Box ref={navRef} sx={topBarShellSx}>
-				{/* Mobile top bar */}
+				{/* Mobile top bar — timer centered between logo and AI */}
 				<Box
 					component="header"
 					sx={{
-						display: { xs: 'grid', md: 'none' },
-						gridTemplateColumns:
-							'minmax(0, 1fr) auto minmax(0, 1fr)',
+						display: { xs: 'flex', md: 'none' },
 						alignItems: 'center',
 						gap: 0.75,
 						px: '16px',
 						py: 0,
 						bgcolor: 'transparent',
 						height: '100%',
+						minWidth: 0,
 					}}
 				>
 					<Box
 						sx={{
-							...navSideSx,
+							display: 'flex',
+							alignItems: 'center',
 							gap: 0.75,
-							justifyContent: 'flex-start',
-							gridColumn: '1',
+							flexShrink: 0,
 						}}
 					>
 						{backButton}
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
-						{/* Title + page switcher live in the bottom tab bar on mobile */}
 					</Box>
 
 					<Box
 						sx={{
+							flex: '1 1 0',
+							minWidth: 0,
 							display: 'flex',
 							justifyContent: 'center',
 							alignItems: 'center',
-							minWidth: 0,
-							gridColumn: '2',
 							px: 0.5,
 						}}
 					>
 						<NavBarTimer compact />
 					</Box>
 
-					<Box
-						sx={{
-							...navSideSx,
-							...kronaHeaderActionsSx,
-							justifyContent: 'flex-end',
-							gridColumn: '3',
-							gap: 0.75,
-						}}
-					>
-						<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
-							<IconButton
-								size="sm"
-								variant="plain"
-								aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
-								aria-pressed={aiOpen}
-								onClick={toggleAiChat}
-								sx={kronaNavTimerControlSx}
-							>
-								<KronaAiNavIcon size={18} />
-							</IconButton>
-						</Tooltip>
-						<UserAccountControls />
-					</Box>
+					<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
+						<IconButton
+							size="sm"
+							variant="plain"
+							aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+							aria-pressed={aiOpen}
+							onClick={toggleAiChat}
+							sx={{ ...kronaNavTimerControlSx, flexShrink: 0 }}
+						>
+							<KronaAiNavIcon size={18} />
+						</IconButton>
+					</Tooltip>
+					<UserAccountControls />
 				</Box>
 
 				{/* Web top bar — pre-mobile layout */}
