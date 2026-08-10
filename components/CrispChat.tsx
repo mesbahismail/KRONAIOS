@@ -14,16 +14,6 @@ declare global {
 	}
 }
 
-function isCrispAllowedPath(pathname: string | null): boolean {
-	if (!pathname) return false;
-	return (
-		pathname === '/landing' ||
-		pathname.startsWith('/landing/') ||
-		pathname === '/help' ||
-		pathname.startsWith('/help/')
-	);
-}
-
 function crispPush(...args: unknown[]) {
 	if (typeof window === 'undefined') return;
 	window.$crisp = window.$crisp || [];
@@ -31,12 +21,51 @@ function crispPush(...args: unknown[]) {
 }
 
 /**
- * Crisp chat — Help and Landing only. Hidden on every other route.
+ * Marketing landing is `/` for logged-out visitors (`/landing` redirects there).
+ * Help is `/help`. Never show on the signed-in dashboard at `/`.
+ */
+function useCrispAllowed(pathname: string | null): boolean {
+	const [allowed, setAllowed] = React.useState(false);
+
+	React.useEffect(() => {
+		if (!pathname) {
+			setAllowed(false);
+			return;
+		}
+
+		if (pathname === '/help' || pathname.startsWith('/help/')) {
+			setAllowed(true);
+			return;
+		}
+
+		if (pathname === '/landing' || pathname.startsWith('/landing/')) {
+			setAllowed(true);
+			return;
+		}
+
+		// Logged-out landing lives at `/` inside MarketingThemeShell.
+		if (pathname === '/') {
+			const check = () =>
+				setAllowed(Boolean(document.querySelector('.krona-marketing')));
+			check();
+			// Children may paint a tick later than this layout effect.
+			const id = window.requestAnimationFrame(check);
+			return () => window.cancelAnimationFrame(id);
+		}
+
+		setAllowed(false);
+	}, [pathname]);
+
+	return allowed;
+}
+
+/**
+ * Crisp chat — Help and marketing Landing only.
  * Mounted from the root layout; visibility follows the pathname.
  */
 export default function CrispChat() {
 	const pathname = usePathname();
-	const allowed = isCrispAllowedPath(pathname);
+	const allowed = useCrispAllowed(pathname);
 	const [hasLoaded, setHasLoaded] = React.useState(false);
 
 	React.useEffect(() => {
