@@ -147,10 +147,22 @@ export default function AiHintsAlerts() {
 				(t) => (
 					<Box
 						sx={{
-							display: 'flex',
+							display: 'grid',
+							gridTemplateColumns: {
+								xs: 'auto minmax(0, 1fr) auto',
+								sm: 'auto minmax(0, 1fr) auto auto',
+							},
+							gridTemplateAreas: {
+								xs: `
+									"icon text close"
+									"cta cta cta"
+								`,
+								sm: `"icon text cta close"`,
+							},
 							alignItems: 'center',
-							gap: 1.5,
-							width: 'max-content',
+							columnGap: 1.5,
+							rowGap: { xs: 1.25, sm: 0 },
+							width: { xs: 'calc(100vw - 32px)', sm: 'max-content' },
 							maxWidth: 'calc(100vw - 32px)',
 							px: 2,
 							py: 1.5,
@@ -166,6 +178,7 @@ export default function AiHintsAlerts() {
 					>
 						<Box
 							sx={{
+								gridArea: 'icon',
 								width: 32,
 								height: 32,
 								borderRadius: '999px',
@@ -179,7 +192,7 @@ export default function AiHintsAlerts() {
 						>
 							<BotMessageSquare size={15} color="var(--krona-text)" />
 						</Box>
-						<Box sx={{ minWidth: 0, maxWidth: 320 }}>
+						<Box sx={{ gridArea: 'text', minWidth: 0, maxWidth: { sm: 320 } }}>
 							<Typography
 								level="body-sm"
 								sx={{
@@ -212,6 +225,7 @@ export default function AiHintsAlerts() {
 								openHintView(hint);
 							}}
 							sx={{
+								gridArea: 'cta',
 								color: 'var(--krona-text)',
 								minHeight: 32,
 								px: 1.5,
@@ -221,6 +235,8 @@ export default function AiHintsAlerts() {
 								textTransform: 'none',
 								border: '1px solid var(--krona-surface-border)',
 								flexShrink: 0,
+								justifySelf: { xs: 'stretch', sm: 'auto' },
+								width: { xs: '100%', sm: 'auto' },
 								'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 							}}
 						>
@@ -234,10 +250,12 @@ export default function AiHintsAlerts() {
 								visibleToastIdRef.current = null;
 							}}
 							sx={{
+								gridArea: 'close',
 								...kronaSecondaryIconButtonSx,
 								width: 28,
 								height: 28,
 								flexShrink: 0,
+								alignSelf: 'start',
 							}}
 						>
 							<X size={14} />

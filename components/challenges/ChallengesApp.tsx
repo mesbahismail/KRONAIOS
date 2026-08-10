@@ -70,6 +70,7 @@ import {
 	FOCUS_CHALLENGE_LIMIT_ERROR,
 	REST_CHALLENGE_LIMIT_ERROR,
 	TASKS_CHALLENGE_LIMIT_ERROR,
+	TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR,
 	getTodayChallenges,
 	hasFocusChallengeToday,
 	hasRestChallengeToday,
@@ -187,6 +188,7 @@ type TaskOption = {
 	projectName: string | null;
 	isDone: boolean;
 	createdAt: string;
+	repeatable: boolean;
 };
 
 function taskMatchesQuery(task: TaskOption, query: string): boolean {
@@ -273,7 +275,9 @@ export default function ChallengesApp() {
 
 			const { data, error } = await supabase
 				.from('tasks')
-				.select('id, name, status, project_id, created_at, projects(name)')
+				.select(
+					'id, name, status, project_id, created_at, repeatable, projects(name)',
+				)
 				.eq('user_id', user.id)
 				.order('created_at', { ascending: false });
 
@@ -294,6 +298,7 @@ export default function ChallengesApp() {
 						: null,
 				isDone: row.status === 'done',
 				createdAt: String(row.created_at ?? ''),
+				repeatable: Boolean(row.repeatable),
 			}));
 
 			setTasks(next);
@@ -476,8 +481,25 @@ export default function ChallengesApp() {
 	const handleSave = async () => {
 		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
-			setFormError('Pick at least one task, or switch to focus or rest time.');
+			setFormError('Pick at least one daily task, or switch to focus or rest time.');
 			return;
+		}
+		if (form.challenge_type === 'tasks') {
+			const previousIds = new Set(
+				isEditing && editingChallenge?.challenge_type === 'tasks'
+					? editingChallenge.task_ids
+					: [],
+			);
+			const newlyAdded = form.task_ids.filter((id) => !previousIds.has(id));
+			const byId = new Map(tasks.map((task) => [task.id, task]));
+			const hasNonDaily = newlyAdded.some((id) => {
+				const task = byId.get(id);
+				return !task || !task.repeatable;
+			});
+			if (hasNonDaily) {
+				setFormError(TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR);
+				return;
+			}
 		}
 		if (form.challenge_type === 'focus_minutes' && focusGoalBlocked) {
 			setFormError(FOCUS_CHALLENGE_LIMIT_ERROR);
@@ -1036,16 +1058,26 @@ export default function ChallengesApp() {
 
 	const filteredTasksForPicker = React.useMemo(() => {
 		const selectedIds = new Set(form.task_ids);
-		return tasks.filter((task) => !task.isDone || selectedIds.has(task.id));
+		return tasks.filter((task) => {
+			if (selectedIds.has(task.id)) return true;
+			if (task.isDone || !task.repeatable) return false;
+			return true;
+		});
 	}, [tasks, form.task_ids]);
 
 	const searchTaskMatches = React.useMemo(() => {
 		const query = taskPickerSearch.trim();
 		if (!query) return [];
 		return tasks.filter(
-			(task) => !task.isDone && taskMatchesQuery(task, query),
+			(task) =>
+				!task.isDone && task.repeatable && taskMatchesQuery(task, query),
 		);
 	}, [tasks, taskPickerSearch]);
+
+	const hasDailyTasksForPicker = React.useMemo(
+		() => tasks.some((task) => task.repeatable && !task.isDone),
+		[tasks],
+	);
 
 	const toggleTaskInForm = React.useCallback((taskId: string) => {
 		setForm((prev) => {
@@ -1586,7 +1618,8 @@ export default function ChallengesApp() {
 						) : null}
 						{tasksGoalBlocked ? (
 							<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
-								Only one tasks goal is allowed per day.
+								Only one tasks goal is allowed per day — and only daily
+								(repeatable) tasks can be added.
 							</FormHelperText>
 						) : null}
 					</FormControl>
@@ -1641,9 +1674,9 @@ export default function ChallengesApp() {
 								sx={{ mb: '12px', position: 'relative' }}
 								ref={taskSearchRef}
 							>
-								<FormLabel>Search tasks</FormLabel>
+								<FormLabel>Search daily tasks</FormLabel>
 								<Input
-									placeholder={kronaPlaceholders.search.tasks}
+									placeholder="Search for a daily task"
 									value={taskPickerSearch}
 									onChange={(e) => {
 										setTaskPickerSearch(e.target.value);
@@ -1678,7 +1711,9 @@ export default function ChallengesApp() {
 													py: 1.25,
 												}}
 											>
-												No tasks match your search.
+												{hasDailyTasksForPicker
+													? 'No daily tasks match your search.'
+													: 'No daily tasks yet. Mark a task as repeatable daily first.'}
 											</Typography>
 										) : (
 											<List>
@@ -1707,7 +1742,7 @@ export default function ChallengesApp() {
 								) : null}
 							</FormControl>
 							<FormControl sx={{ mb: '12px' }}>
-								<FormLabel>Tasks to complete</FormLabel>
+								<FormLabel>Daily tasks to complete</FormLabel>
 								<Select
 									multiple
 									value={form.task_ids}
@@ -1726,7 +1761,7 @@ export default function ChallengesApp() {
 										})
 									}
 									sx={kronaDropdownControlSx}
-									placeholder="Select tasks"
+									placeholder="Select daily tasks"
 									renderValue={() => {
 										if (form.task_ids.length === 0) {
 											return (
@@ -1734,7 +1769,7 @@ export default function ChallengesApp() {
 													level="body-sm"
 													sx={{ color: 'var(--krona-text-muted)' }}
 												>
-													Select tasks
+													Select daily tasks
 												</Typography>
 											);
 										}
@@ -1771,6 +1806,9 @@ export default function ChallengesApp() {
 										);
 									})}
 								</Select>
+								<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
+									Only tasks marked repeatable daily appear here.
+								</FormHelperText>
 							</FormControl>
 							<Box
 								sx={{

@@ -4314,7 +4314,7 @@ function TaskItem({
 									<Trophy size={16} style={{ marginRight: 8 }} />
 									Remove from daily challenges
 								</MenuItem>
-							) : onAddToDailyChallenges ? (
+							) : onAddToDailyChallenges && task.repeatable ? (
 								<MenuItem
 									onClick={() => {
 										window.requestAnimationFrame(() => onAddToDailyChallenges());
@@ -4375,7 +4375,7 @@ function TaskItem({
 									<Trophy size={16} style={{ marginRight: 8 }} />
 									Remove from daily challenges
 								</MenuItem>
-							) : onAddToDailyChallenges ? (
+							) : onAddToDailyChallenges && task.repeatable ? (
 								<MenuItem
 									onClick={() => {
 										window.requestAnimationFrame(() => onAddToDailyChallenges());

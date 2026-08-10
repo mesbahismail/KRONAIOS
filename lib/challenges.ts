@@ -34,6 +34,9 @@ export const REST_CHALLENGE_LIMIT_ERROR =
 export const TASKS_CHALLENGE_LIMIT_ERROR =
 	'You can only have one tasks goal per day.';
 
+export const TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR =
+	'Only daily (repeatable) tasks can be added to Complete tasks goals.';
+
 export type ChallengeType = 'tasks' | 'focus_minutes' | 'rest_minutes';
 export type ChallengeStatus = 'active' | 'completed' | 'archived';
 
@@ -80,6 +83,37 @@ function mapRow(row: Record<string, unknown>): DailyChallenge {
 		created_at: String(row.created_at ?? ''),
 		updated_at: String(row.updated_at ?? ''),
 	};
+}
+
+/** Complete-tasks goals may only include tasks marked repeatable (daily). */
+export async function assertRepeatableChallengeTasks(
+	userId: string,
+	taskIds: string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+	const unique = [...new Set(taskIds.filter(Boolean))];
+	if (unique.length === 0) return { ok: true };
+
+	const { data, error } = await supabase
+		.from('tasks')
+		.select('id, repeatable')
+		.eq('user_id', userId)
+		.in('id', unique);
+
+	if (error) {
+		console.warn('[challenges] repeatable task check failed', error.message);
+		return { ok: false, error: challengeSaveErrorMessage(error) };
+	}
+
+	const byId = new Map(
+		(data ?? []).map((row) => [String(row.id), Boolean(row.repeatable)]),
+	);
+	if (unique.some((id) => !byId.has(id))) {
+		return { ok: false, error: 'One or more selected tasks could not be found.' };
+	}
+	if (unique.some((id) => !byId.get(id))) {
+		return { ok: false, error: TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR };
+	}
+	return { ok: true };
 }
 
 export function challengeProgressPercent(challenge: DailyChallenge): number {
@@ -654,6 +688,14 @@ export async function createDailyChallenge(
 			if ((existingTasks?.length ?? 0) > 0) {
 				return { ok: false, error: TASKS_CHALLENGE_LIMIT_ERROR };
 			}
+
+			const repeatableCheck = await assertRepeatableChallengeTasks(
+				user.id,
+				input.task_ids ?? [],
+			);
+			if (!repeatableCheck.ok) {
+				return repeatableCheck;
+			}
 		}
 
 		const inheritedGift = existing?.[0]?.gift_key;
@@ -793,6 +835,23 @@ export async function updateDailyChallenge(
 
 			if ((existingTasks?.length ?? 0) > 0) {
 				return { ok: false, error: TASKS_CHALLENGE_LIMIT_ERROR };
+			}
+
+			// Only newly added task ids must be daily/repeatable (legacy picks can remain).
+			if (patch.task_ids !== undefined) {
+				const previousIds = new Set(
+					current.challenge_type === 'tasks' && Array.isArray(current.task_ids)
+						? (current.task_ids as string[])
+						: [],
+				);
+				const newlyAdded = patch.task_ids.filter((id) => !previousIds.has(id));
+				const repeatableCheck = await assertRepeatableChallengeTasks(
+					String(current.user_id),
+					newlyAdded,
+				);
+				if (!repeatableCheck.ok) {
+					return repeatableCheck;
+				}
 			}
 		}
 
@@ -990,6 +1049,12 @@ export async function addTaskToTodayDailyChallenges(
 	}
 
 	try {
+		const { data: userRes } = await supabase.auth.getUser();
+		const user = userRes.user;
+		if (!user) {
+			return { ok: false, error: 'Sign in to update daily challenges.' };
+		}
+
 		const challenges = await fetchDailyChallenges();
 		const todayTaskChallenges = getTodayChallenges(challenges).filter(
 			(challenge) =>
@@ -998,6 +1063,13 @@ export async function addTaskToTodayDailyChallenges(
 
 		if (todayTaskChallenges.some((challenge) => challenge.task_ids.includes(taskId))) {
 			return { ok: true, alreadyPresent: true, created: false };
+		}
+
+		const repeatableCheck = await assertRepeatableChallengeTasks(user.id, [
+			taskId,
+		]);
+		if (!repeatableCheck.ok) {
+			return { ok: false, error: repeatableCheck.error };
 		}
 
 		const existing = todayTaskChallenges[0];

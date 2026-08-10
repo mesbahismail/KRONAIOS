@@ -188,30 +188,23 @@ export const PomodoroProvider = ({
 	children: React.ReactNode;
 }) => {
 	const [durationsSeconds, setDurationsSeconds] =
-		useState<PomodoroDurationsSeconds>(() => readPomodoroDurations());
+		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
 
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
 	const [viewMode, setViewModeState] = useState<'work' | 'break' | 'longBreak'>('work');
-	const [remaining, setRemaining] = useState<number>(() => {
-		if (typeof window === 'undefined') return DEFAULT_WORK_SECONDS;
-		return readTimerStyle() === 'workFree' ? 0 : readPomodoroDurations().work;
-	});
+	// Keep SSR and the client's first paint identical — restore from localStorage in
+	// useLayoutEffect below (reading storage here causes hydration mismatches).
+	const [remaining, setRemaining] = useState<number>(DEFAULT_WORK_SECONDS);
 	const [running, setRunning] = useState<boolean>(false);
 	const [todayKey, setTodayKey] = useState<string | null>(null);
 
 	const [workCycleCount, setWorkCycleCount] = useState<number>(0);
-	const [timerStyle, setTimerStyleState] = useState<TimerStyle>(() =>
-		typeof window === 'undefined' ? 'pomodoro' : readTimerStyle(),
-	);
+	const [timerStyle, setTimerStyleState] = useState<TimerStyle>('pomodoro');
 
-	// Seed from localStorage so the first persist cannot wipe hours with [].
-	const [sessions, setSessions] = useState<SessionEntry[]>(() =>
-		typeof window === 'undefined' ? [] : readLocalSessions(SESSIONS_KEY),
-	);
+	// Seed empty on SSR/first paint; hydrate from localStorage in useLayoutEffect.
+	const [sessions, setSessions] = useState<SessionEntry[]>([]);
 
-	const [restSessions, setRestSessions] = useState<SessionEntry[]>(() =>
-		typeof window === 'undefined' ? [] : readLocalSessions(REST_SESSIONS_KEY),
-	);
+	const [restSessions, setRestSessions] = useState<SessionEntry[]>([]);
 
 	/** Persist only after timer state has been restored (avoids writing running:false over a live session). */
 	const [storageReady, setStorageReady] = useState(false);
@@ -563,6 +556,8 @@ export const PomodoroProvider = ({
 
 		const durations = readPomodoroDurations();
 		setDurationsSeconds(durations);
+		setSessions(readLocalSessions(SESSIONS_KEY));
+		setRestSessions(readLocalSessions(REST_SESSIONS_KEY));
 
 		void (async () => {
 			try {
@@ -619,6 +614,8 @@ export const PomodoroProvider = ({
 				const restoredMode: 'work' | 'break' | 'longBreak' =
 					m === 'break' || m === 'longBreak' ? m : 'work';
 				const restoredStyle = savedStyle ?? readTimerStyle();
+				setTimerStyleState(restoredStyle);
+				timerStyleRef.current = restoredStyle;
 				if (restoredStyle === 'workFree') {
 					const startedAt =
 						typeof segmentStartedAt === 'number' &&
@@ -724,17 +721,19 @@ export const PomodoroProvider = ({
 					}
 				}
 			} else {
+				const style = readTimerStyle();
+				setTimerStyleState(style);
+				timerStyleRef.current = style;
 				setRemaining(
-					readTimerStyle() === 'workFree'
-						? 0
-						: secondsForMode('work', durations),
+					style === 'workFree' ? 0 : secondsForMode('work', durations),
 				);
 			}
 		} catch {
+			const style = readTimerStyle();
+			setTimerStyleState(style);
+			timerStyleRef.current = style;
 			setRemaining(
-				readTimerStyle() === 'workFree'
-					? 0
-					: secondsForMode('work', durations),
+				style === 'workFree' ? 0 : secondsForMode('work', durations),
 			);
 		}
 

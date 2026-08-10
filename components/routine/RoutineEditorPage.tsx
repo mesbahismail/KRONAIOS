@@ -144,6 +144,9 @@ function RoutineActivityNameInput({
 						mt: 0.25,
 						lineHeight: 1.3,
 						textAlign: 'left',
+						overflow: 'hidden',
+						textOverflow: 'ellipsis',
+						whiteSpace: 'nowrap',
 					}}
 				>
 					{repeatLabel}
@@ -154,10 +157,12 @@ function RoutineActivityNameInput({
 }
 
 const routineTimeInputSx = {
-	width: 92,
+	width: { xs: 78, md: 92 },
+	minWidth: 0,
 	'& input': {
 		color: 'var(--krona-text)',
 		fontWeight: 600,
+		fontSize: { xs: 13, md: 14 },
 		p: 0,
 		pl: 0.25,
 	},
@@ -791,10 +796,22 @@ export default function RoutineEditorPage() {
 									handleReorder(fromIndex, idx);
 								}}
 								sx={{
-									display: 'flex',
+									display: 'grid',
+									gridTemplateColumns: {
+										xs: 'auto minmax(0, 1fr) auto',
+										md: 'auto minmax(0, 1fr) auto auto',
+									},
+									gridTemplateAreas: {
+										xs: `
+											"emoji name actions"
+											"times times times"
+										`,
+										md: '"emoji name times actions"',
+									},
 									alignItems: 'center',
-									gap: 1.5,
-									px: 2,
+									columnGap: { xs: 1.25, md: 1.5 },
+									rowGap: { xs: 1, md: 0 },
+									px: { xs: 1.5, md: 2 },
 									py: 1.5,
 									borderRadius: '16px',
 									border: isDragOver
@@ -808,27 +825,35 @@ export default function RoutineEditorPage() {
 									transition: 'border-color 0.15s, box-shadow 0.15s, opacity 0.15s',
 								}}
 							>
-								<RoutineActivityEmojiPicker
-									emoji={routineActivityEmoji(item.activity)}
-									onEmojiChange={(emoji) =>
-										updateActivityEmoji(item.editorKey, emoji)
-									}
-								/>
-								<RoutineActivityNameInput
-									key={item.editorKey}
-									activity={item.activity}
-									repeatDays={item.repeatDays}
-									anchorDay={anchorDay}
-									onLabelChange={(label) =>
-										updateActivityLabel(item.editorKey, label)
-									}
-								/>
+								<Box sx={{ gridArea: 'emoji' }}>
+									<RoutineActivityEmojiPicker
+										emoji={routineActivityEmoji(item.activity)}
+										onEmojiChange={(emoji) =>
+											updateActivityEmoji(item.editorKey, emoji)
+										}
+									/>
+								</Box>
+								<Box sx={{ gridArea: 'name', minWidth: 0 }}>
+									<RoutineActivityNameInput
+										key={item.editorKey}
+										activity={item.activity}
+										repeatDays={item.repeatDays}
+										anchorDay={anchorDay}
+										onLabelChange={(label) =>
+											updateActivityLabel(item.editorKey, label)
+										}
+									/>
+								</Box>
 								<Box
 									sx={{
+										gridArea: 'times',
 										display: 'flex',
 										alignItems: 'center',
 										gap: 0.5,
 										flexShrink: 0,
+										minWidth: 0,
+										pl: { xs: '52px', md: 0 },
+										justifyContent: { xs: 'flex-start', md: 'flex-end' },
 										color: 'color-mix(in srgb, var(--krona-text) 75%, transparent)',
 									}}
 								>
@@ -837,6 +862,7 @@ export default function RoutineEditorPage() {
 											display: 'flex',
 											alignItems: 'center',
 											gap: 0.25,
+											minWidth: 0,
 										}}
 									>
 										<Clock size={14} style={{ flexShrink: 0 }} />
@@ -855,6 +881,7 @@ export default function RoutineEditorPage() {
 										sx={{
 											color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
 											mx: 0.25,
+											flexShrink: 0,
 										}}
 									>
 										•
@@ -872,11 +899,12 @@ export default function RoutineEditorPage() {
 								</Box>
 								<Box
 									sx={{
+										gridArea: 'actions',
 										display: 'flex',
 										alignItems: 'center',
 										gap: 0.25,
 										flexShrink: 0,
-										ml: 0.25,
+										ml: { xs: 0, md: 0.25 },
 									}}
 								>
 									<RoutineRepeatDaysPicker

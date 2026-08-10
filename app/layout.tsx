@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
 
@@ -24,6 +25,8 @@ const fontVariables: CSSProperties & Record<string, string> = {
 	'--font-geist-mono':
 		'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace',
 };
+
+const KRONA_THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('krona-theme');var r=document.documentElement;if(t==='light')r.classList.remove('dark');else if(t==='dark')r.classList.add('dark');}catch(e){}})();`;
 
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),
@@ -80,14 +83,12 @@ export default function RootLayout({
 }>) {
 	return (
 		<html className="dark" lang="en" suppressHydrationWarning style={fontVariables}>
-			<head>
-				<script
-					dangerouslySetInnerHTML={{
-						__html: `(function(){try{var t=localStorage.getItem('krona-theme');var r=document.documentElement;if(t==='light')r.classList.remove('dark');else if(t==='dark')r.classList.add('dark');}catch(e){}})();`,
-					}}
-				/>
-			</head>
 			<body className="antialiased" suppressHydrationWarning>
+				<Script
+					id="krona-theme-init"
+					strategy="beforeInteractive"
+					dangerouslySetInnerHTML={{ __html: KRONA_THEME_INIT_SCRIPT }}
+				/>
 				<Suspense fallback={null}>
 					<GoogleAnalytics />
 				</Suspense>
