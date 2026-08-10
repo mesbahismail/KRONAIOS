@@ -13,8 +13,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import {
 	ChevronLeft,
 	CalendarDays,
-	BotMessageSquare,
 } from 'lucide-react';
+import KronaAiNavIcon from '@/components/krona/KronaAiNavIcon';
 import KronaChallengeNavProgress from '@/components/krona/KronaChallengeNavProgress';
 import Logo from '@/components/Logo';
 import MobileAppTabBar from '@/components/MobileAppTabBar';
@@ -155,7 +155,7 @@ export default function Top({
 							...kronaHeaderActionsSx,
 							justifyContent: 'flex-end',
 							gridColumn: '3',
-							gap: 0.5,
+							gap: 0.75,
 						}}
 					>
 						<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
@@ -167,7 +167,7 @@ export default function Top({
 								onClick={toggleAiChat}
 								sx={kronaNavTimerControlSx}
 							>
-								<BotMessageSquare size={18} />
+								<KronaAiNavIcon size={18} />
 							</IconButton>
 						</Tooltip>
 						<UserAccountControls />
@@ -267,7 +267,7 @@ export default function Top({
 										onClick={toggleAiChat}
 										sx={kronaNavTimerControlSx}
 									>
-										<BotMessageSquare size={18} />
+										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
 								<UserAccountControls />
@@ -284,7 +284,7 @@ export default function Top({
 										onClick={toggleAiChat}
 										sx={kronaNavTimerControlSx}
 									>
-										<BotMessageSquare size={18} />
+										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
 								<UserAccountControls />

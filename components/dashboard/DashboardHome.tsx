@@ -87,12 +87,13 @@ import {
 import { DashboardPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
-import { KRONA_DESKTOP_MIN_PX, KRONA_TABLET_MAX_PX, KRONA_TABLET_MIN_PX } from '@/lib/kronaBreakpoints';
+import { KRONA_DESKTOP_MIN_PX } from '@/lib/kronaBreakpoints';
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
 import { useVacationMode } from '@/components/VacationModeContext';
+import { useDashboardTasksTimerEqualHeight } from '@/components/dashboard/useDashboardTasksTimerEqualHeight';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
 import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
@@ -871,59 +872,46 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		}
 	};
 
+	const tasksShellRef = React.useRef<HTMLDivElement>(null);
 	const timerShellRef = React.useRef<HTMLDivElement>(null);
-	const [mobileTasksHeight, setMobileTasksHeight] = React.useState<number | null>(null);
+	const pairHeight = useDashboardTasksTimerEqualHeight(
+		tasksShellRef,
+		timerShellRef,
+		// Re-measure when timer chrome / selected task label changes size.
+		`${selectedTask?.name ?? ''}:${mode}:${running ? 1 : 0}`,
+	);
 
-	React.useLayoutEffect(() => {
-		if (typeof window === 'undefined') return;
-		// Match timer height only in the 2-column tablet band — on phones a fixed
-		// height traps scroll inside the tasks widget and fights page scrolling.
-		const mq = window.matchMedia(
-			`(min-width: ${KRONA_TABLET_MIN_PX}px) and (max-width: ${KRONA_TABLET_MAX_PX}px)`,
-		);
-		const measure = () => {
-			if (!mq.matches) {
-				setMobileTasksHeight(null);
-				return;
-			}
-			const height = timerShellRef.current?.offsetHeight;
-			if (height && height > 0) {
-				setMobileTasksHeight(height);
-			}
-		};
-
-		measure();
-		const observer = new ResizeObserver(() => measure());
-		const node = timerShellRef.current;
-		if (node) observer.observe(node);
-		mq.addEventListener('change', measure);
-		window.addEventListener('orientationchange', measure);
-
-		return () => {
-			observer.disconnect();
-			mq.removeEventListener('change', measure);
-			window.removeEventListener('orientationchange', measure);
-		};
-	}, [selectedTask?.name, mode, running]);
+	// Plain px below desktop avoids Joy breakpoint merge issues; lg fills the grid cell.
+	const pairHeightSx =
+		pairHeight != null
+			? {
+					height: `${pairHeight}px`,
+					minHeight: `${pairHeight}px`,
+					maxHeight: `${pairHeight}px`,
+					[`@media (min-width: ${KRONA_DESKTOP_MIN_PX}px)`]: {
+						height: '100%',
+						minHeight: 0,
+						maxHeight: 'none',
+					},
+				}
+			: {
+					height: { xs: 'auto', lg: '100%' },
+					minHeight: 0,
+					maxHeight: 'none',
+				};
 
 	return (
 		<>
 			<DashboardWidgetShell
+				ref={tasksShellRef}
 				id="tasks"
 				sx={{
-					minHeight: 0,
-					height: {
-						xs: 'auto',
-						tablet: mobileTasksHeight ?? 'auto',
-						lg: '100%',
-					},
-					maxHeight: {
-						xs: 'none',
-						tablet: mobileTasksHeight ?? 'none',
-						lg: 'none',
-					},
+					...pairHeightSx,
+					overflow: 'hidden',
 					display: 'flex',
 					flexDirection: 'column',
+					flex: { xs: '0 0 auto', lg: 1 },
+					alignSelf: 'stretch',
 				}}
 			>
 				<DashboardWidgetHeader
@@ -989,7 +977,13 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					sx={{ mb: 3, gap: 2, flexShrink: 0 }}
 				/>
 				<DashboardWidgetScrollArea
-					sx={{ ...kronaWidgetListScrollSx, gap: 1 }}
+					sx={{
+						...kronaWidgetListScrollSx,
+						gap: 1,
+						// Let wheel/touch chain to the page on short tablet views so lower
+						// widgets stay reachable when the pair is height-locked.
+						overscrollBehavior: 'auto',
+					}}
 				>
 					{tasksLoading ? (
 						<TaskListSkeleton />
@@ -1330,11 +1324,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				ref={timerShellRef}
 				id="timer"
 				sx={{
-					minHeight: 0,
-					height: { lg: '100%' },
+					...pairHeightSx,
+					overflow: 'hidden',
+					flex: { xs: '0 0 auto', lg: 1 },
+					alignSelf: 'stretch',
 					display: 'flex',
 					flexDirection: 'column',
-					flex: 1,
 				}}
 			>
 				<DashboardWidgetHeader
@@ -1456,8 +1451,9 @@ function DashboardHomeContent() {
 						flex: { xs: '0 0 auto', lg: '1 1 0' },
 						minHeight: { xs: 'auto', lg: 0 },
 						maxHeight: { xs: 'none', lg: '100%' },
-						overflowY: { xs: 'visible', lg: 'hidden' },
-						overflowX: 'hidden',
+						// Do not set overflowX:hidden here — with overflowY:visible it
+						// computes to auto and can trap scroll on short tablet viewports.
+						overflow: { xs: 'visible', lg: 'hidden' },
 						gridTemplateColumns: {
 							xs: '1fr',
 							tablet: 'repeat(2, minmax(0, 1fr))',
