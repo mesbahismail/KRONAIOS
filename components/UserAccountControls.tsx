@@ -11,7 +11,14 @@ import {
 	MenuItem,
 	Typography,
 } from '@mui/joy';
-import { CircleHelp, LogOut, MessageSquare, Settings, Share2 } from 'lucide-react';
+import {
+	Briefcase,
+	CircleHelp,
+	LogOut,
+	MessageSquare,
+	Settings,
+	Share2,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import FeedbackModal from '@/components/FeedbackModal';
 import ShareKronaModal from '@/components/ShareKronaModal';
@@ -20,6 +27,7 @@ import KronaSwitch from '@/components/krona/KronaSwitch';
 import { useVacationMode } from '@/components/VacationModeContext';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
+import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const LOGOUT_RED = '#f87171';
@@ -79,6 +87,7 @@ export default function UserAccountControls({
 	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
+	const [showOffice, setShowOffice] = React.useState(false);
 	const close = React.useCallback(() => setAnchorEl(null), []);
 
 	React.useEffect(() => {
@@ -115,6 +124,7 @@ export default function UserAccountControls({
 				setLabel(
 					full || fromParts || email.split('@')[0] || 'Account',
 				);
+				setShowOffice(isKronaOfficeOwner(email));
 				const av =
 					(typeof meta?.avatar_url === 'string' && meta.avatar_url) ||
 					(typeof meta?.picture === 'string' && meta.picture) ||
@@ -238,6 +248,19 @@ export default function UserAccountControls({
 						<Settings size={14} style={{ marginRight: 8 }} />
 						Account Settings
 					</MenuItem>
+					{showOffice ? (
+						<MenuItem
+							onClick={() => goTo('/office')}
+							sx={{
+								...kronaMenuItemSx,
+								color: 'var(--krona-text)',
+								fontSize: '14px',
+							}}
+						>
+							<Briefcase size={14} style={{ marginRight: 8 }} />
+							Krona Office
+						</MenuItem>
+					) : null}
 					<MenuItem
 						onClick={() => goTo('/help')}
 						sx={{

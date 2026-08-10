@@ -29,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
 					'/performance',
 					'/settings',
 					'/help',
+					'/office',
 					'/invoices',
 					'/finances',
 					'/login',

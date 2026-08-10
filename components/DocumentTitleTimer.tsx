@@ -25,6 +25,7 @@ const EXTRA_PAGE_TITLES: Record<string, string> = {
 	'/profile': 'Profile',
 	'/password': 'Password',
 	'/timer': 'Timer',
+	'/office': 'Krona Office',
 };
 
 /** Public marketing/legal routes keep Next.js metadata titles (better for SEO). */

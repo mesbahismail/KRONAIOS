@@ -14,6 +14,7 @@ const HIDE_FOOTER_PATHS = new Set([
 	'/account',
 	'/profile',
 	'/help',
+	'/office',
 	'/login',
 	'/subscribe',
 	'/complete-profile',
@@ -27,6 +28,7 @@ const HIDE_FOOTER_PREFIXES = [
 	'/routine',
 	'/reminders',
 	'/settings',
+	'/office',
 	'/signin',
 ];
 
