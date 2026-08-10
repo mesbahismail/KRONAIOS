@@ -15,11 +15,11 @@ export function LandingCTA() {
 			>
 				<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.2),transparent_50%)]" />
 				<h2 className="relative text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
-					Try Krona free
+					Ready to Take Control of Your Time?
 				</h2>
 				<p className="relative mx-auto mt-4 max-w-xl text-[1.0625rem] font-normal leading-[1.625] text-white/[0.72]">
-					Sign up, open your workspace, and use the free plan as long as you like.
-					Upgrade to Pro only if you need it.
+					Start for free and bring your work into one place. Upgrade to Pro whenever
+					you&apos;re ready for more.
 				</p>
 				<Link
 					href="/signin/signup"

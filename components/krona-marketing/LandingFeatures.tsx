@@ -39,7 +39,7 @@ export default function LandingFeatures() {
 			<div className={landingContainerClass}>
 				<div className="mx-auto max-w-2xl text-center">
 					<h2 className="text-3xl font-bold leading-[1.5] tracking-tight text-[var(--km-text)] sm:text-4xl">
-						For freelancers, remote workers, and indie creators
+						Krona helps you work smarter and make every minute count.
 					</h2>
 				</div>
 

@@ -11,9 +11,9 @@ import LandingDemoModal from './LandingDemoModal';
 const motionEase = [0.22, 1, 0.36, 1] as const;
 
 const TRUST_ITEMS = [
-	'Free to sign up',
-	'Use the free plan',
-	'Upgrade when you want',
+	'Free to use',
+	'Loved by remote workers',
+	'Modern and clean design',
 ] as const;
 
 export default function LandingHero() {
@@ -51,7 +51,8 @@ export default function LandingHero() {
 								))}
 							</div>
 							<p className="text-sm text-[var(--krona-accent)]">
-								&ldquo;One tab instead of four. Finally.&rdquo;
+								&ldquo;It&apos;s really magical to see all my work in one
+								place.&rdquo;
 							</p>
 						</div>
 
@@ -62,13 +63,14 @@ export default function LandingHero() {
 						</h1>
 
 						<p className="krona-landing-hero-lead relative order-5 mt-8 max-w-xl text-[1.0625rem] font-semibold leading-[1.5] text-[var(--km-text)] lg:order-3 lg:mt-3">
-							Krona puts your tasks, focus timer, projects, and reminders in one
-							place—made for freelancers and creators.
+							Krona helps you manage your daily workload by bringing your
+							projects, tasks, focus time, and more into one organized workspace.
 						</p>
 
 						<p className="krona-landing-hero-support relative order-6 mt-6 max-w-xl text-[calc(1.0625rem-2px)] leading-[1.625] font-normal text-[var(--km-text-muted)] lg:order-4">
-							Set up projects, run focus sessions, and keep deadlines in view. Sign
-							up free and use it as long as you like.
+							Set up projects, run focus sessions, and keep deadlines in view. And
+							more with Krona. Sign up for free and take control of your work
+							today!
 						</p>
 
 						<div className="krona-landing-hero-actions relative order-3 mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 lg:order-5">

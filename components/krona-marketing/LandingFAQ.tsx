@@ -15,8 +15,12 @@ export default function LandingFAQ() {
 		<section id="faq" className="scroll-mt-24 py-20">
 			<div className={landingContainerClass}>
 				<div className="mx-auto max-w-2xl">
-				<h2 className="text-center text-3xl font-bold text-[var(--km-text)] sm:text-4xl">FAQs</h2>
-				<p className="mt-3 text-center krona-landing-body">A few common questions</p>
+				<h2 className="text-center text-3xl font-bold text-[var(--km-text)] sm:text-4xl">
+					Ask, and you shall know.
+				</h2>
+				<p className="mt-3 text-center krona-landing-body">
+					A few common questions and answers.
+				</p>
 				<Accordion type="single" collapsible className="mt-10 w-full space-y-2">
 					{LANDING_FAQS.map((item, i) => (
 						<AccordionItem
