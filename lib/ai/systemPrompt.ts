@@ -49,7 +49,7 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 					add_to_daily_challenges: {
 						type: 'boolean',
 						description:
-							'Set true when the user asks to add this new task to today’s Daily Challenges. This also marks the task as repeatable daily (required for Complete tasks goals).',
+							'Set true when the user asks to add this new task to today’s Daily Challenges. Repeatable/daily is separate — do not imply the task becomes repeatable.',
 					},
 				},
 				required: ['name'],
@@ -347,7 +347,7 @@ export function buildKronaAiSystemPrompt(input: {
 		'- After a successful note tool: confirm briefly with the title only (e.g. Updated “Journal”. What should I do next?).',
 		'Task rules (strict):',
 		'- When the user asks to create/add a task, call create_task immediately. Never merely propose a task card or claim it is ready.',
-		'- If they ask to add the new task to Daily Challenges, set add_to_daily_challenges=true (this also makes the task repeatable daily). Only confirm that it was added when the tool result says so.',
+		'- If they ask to add the new task to Daily Challenges, set add_to_daily_challenges=true. Only confirm that it was added when the tool result says so. Completing a non-repeatable challenge task keeps it done for good.',
 		'- When create_task succeeds without a project, the app will show the user their available projects. Ask exactly one useful follow-up: “Would you like to assign it to a project?”',
 		'- When verified task_id and project_id values are supplied after that choice, call assign_task_to_project. Never invent either id.',
 		'- After assignment succeeds, confirm the task and project names.',

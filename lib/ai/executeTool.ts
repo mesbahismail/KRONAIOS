@@ -35,19 +35,12 @@ async function addTaskToDailyChallenges(input: {
 	const { db, userId, taskId, dateKey } = input;
 	const { data: taskRow, error: taskError } = await db
 		.from('tasks')
-		.select('id, repeatable')
+		.select('id')
 		.eq('user_id', userId)
 		.eq('id', taskId)
 		.maybeSingle();
 	if (taskError) return { ok: false, error: taskError.message };
 	if (!taskRow) return { ok: false, error: 'Task not found.' };
-	if (!taskRow.repeatable) {
-		return {
-			ok: false,
-			error:
-				'Only daily (repeatable) tasks can be added to Complete tasks goals.',
-		};
-	}
 
 	const { data: active, error: lookupError } = await db
 		.from('daily_challenges')
@@ -516,8 +509,7 @@ export async function executeKronaAiTool(input: {
 						status: 'pending',
 						deadline: deadline ? new Date(deadline).toISOString() : null,
 						time_assigned_minutes: Math.max(0, Math.round(minutes)),
-						// Daily Challenges only accepts repeatable tasks.
-						repeatable: addToChallenges,
+						repeatable: false,
 					},
 				])
 				.select('id, name, project_id')

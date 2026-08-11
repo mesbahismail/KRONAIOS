@@ -635,7 +635,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									<Trophy size={16} style={{ marginRight: 8 }} />
 									Remove from daily challenges
 								</MenuItem>
-							) : task.repeatable ? (
+							) : (
 								<MenuItem
 									onClick={(e) => {
 										e.stopPropagation();
@@ -645,7 +645,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									<Trophy size={16} style={{ marginRight: 8 }} />
 									Add to daily challenges
 								</MenuItem>
-							) : null}
+							)}
 							<MenuItem
 								onClick={(e) => {
 									e.stopPropagation();

@@ -70,7 +70,6 @@ import {
 	FOCUS_CHALLENGE_LIMIT_ERROR,
 	REST_CHALLENGE_LIMIT_ERROR,
 	TASKS_CHALLENGE_LIMIT_ERROR,
-	TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR,
 	getTodayChallenges,
 	hasFocusChallengeToday,
 	hasRestChallengeToday,
@@ -481,25 +480,8 @@ export default function ChallengesApp() {
 	const handleSave = async () => {
 		if (saving) return;
 		if (form.challenge_type === 'tasks' && form.task_ids.length === 0) {
-			setFormError('Pick at least one daily task, or switch to focus or rest time.');
+			setFormError('Pick at least one task, or switch to focus or rest time.');
 			return;
-		}
-		if (form.challenge_type === 'tasks') {
-			const previousIds = new Set(
-				isEditing && editingChallenge?.challenge_type === 'tasks'
-					? editingChallenge.task_ids
-					: [],
-			);
-			const newlyAdded = form.task_ids.filter((id) => !previousIds.has(id));
-			const byId = new Map(tasks.map((task) => [task.id, task]));
-			const hasNonDaily = newlyAdded.some((id) => {
-				const task = byId.get(id);
-				return !task || !task.repeatable;
-			});
-			if (hasNonDaily) {
-				setFormError(TASKS_CHALLENGE_REPEATABLE_ONLY_ERROR);
-				return;
-			}
 		}
 		if (form.challenge_type === 'focus_minutes' && focusGoalBlocked) {
 			setFormError(FOCUS_CHALLENGE_LIMIT_ERROR);
@@ -1060,7 +1042,7 @@ export default function ChallengesApp() {
 		const selectedIds = new Set(form.task_ids);
 		return tasks.filter((task) => {
 			if (selectedIds.has(task.id)) return true;
-			if (task.isDone || !task.repeatable) return false;
+			if (task.isDone) return false;
 			return true;
 		});
 	}, [tasks, form.task_ids]);
@@ -1069,13 +1051,12 @@ export default function ChallengesApp() {
 		const query = taskPickerSearch.trim();
 		if (!query) return [];
 		return tasks.filter(
-			(task) =>
-				!task.isDone && task.repeatable && taskMatchesQuery(task, query),
+			(task) => !task.isDone && taskMatchesQuery(task, query),
 		);
 	}, [tasks, taskPickerSearch]);
 
-	const hasDailyTasksForPicker = React.useMemo(
-		() => tasks.some((task) => task.repeatable && !task.isDone),
+	const hasPendingTasksForPicker = React.useMemo(
+		() => tasks.some((task) => !task.isDone),
 		[tasks],
 	);
 
@@ -1618,8 +1599,7 @@ export default function ChallengesApp() {
 						) : null}
 						{tasksGoalBlocked ? (
 							<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
-								Only one tasks goal is allowed per day — and only daily
-								(repeatable) tasks can be added.
+								Only one tasks goal is allowed per day.
 							</FormHelperText>
 						) : null}
 					</FormControl>
@@ -1674,9 +1654,9 @@ export default function ChallengesApp() {
 								sx={{ mb: '12px', position: 'relative' }}
 								ref={taskSearchRef}
 							>
-								<FormLabel>Search daily tasks</FormLabel>
+								<FormLabel>Search tasks</FormLabel>
 								<Input
-									placeholder="Search for a daily task"
+									placeholder="Search for a task"
 									value={taskPickerSearch}
 									onChange={(e) => {
 										setTaskPickerSearch(e.target.value);
@@ -1711,9 +1691,9 @@ export default function ChallengesApp() {
 													py: 1.25,
 												}}
 											>
-												{hasDailyTasksForPicker
-													? 'No daily tasks match your search.'
-													: 'No daily tasks yet. Mark a task as repeatable daily first.'}
+												{hasPendingTasksForPicker
+													? 'No tasks match your search.'
+													: 'No open tasks yet. Create a task first.'}
 											</Typography>
 										) : (
 											<List>
@@ -1742,7 +1722,7 @@ export default function ChallengesApp() {
 								) : null}
 							</FormControl>
 							<FormControl sx={{ mb: '12px' }}>
-								<FormLabel>Daily tasks to complete</FormLabel>
+								<FormLabel>Tasks to complete</FormLabel>
 								<Select
 									multiple
 									value={form.task_ids}
@@ -1761,7 +1741,7 @@ export default function ChallengesApp() {
 										})
 									}
 									sx={kronaDropdownControlSx}
-									placeholder="Select daily tasks"
+									placeholder="Select tasks"
 									renderValue={() => {
 										if (form.task_ids.length === 0) {
 											return (
@@ -1769,7 +1749,7 @@ export default function ChallengesApp() {
 													level="body-sm"
 													sx={{ color: 'var(--krona-text-muted)' }}
 												>
-													Select daily tasks
+													Select tasks
 												</Typography>
 											);
 										}
@@ -1807,7 +1787,8 @@ export default function ChallengesApp() {
 									})}
 								</Select>
 								<FormHelperText sx={{ color: 'var(--krona-text-muted)' }}>
-									Only tasks marked repeatable daily appear here.
+									Any open task can be added. Non-repeatable tasks stay done
+									once completed.
 								</FormHelperText>
 							</FormControl>
 							<Box
