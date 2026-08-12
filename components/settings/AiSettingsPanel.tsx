@@ -7,8 +7,6 @@ import KronaSwitch from '@/components/krona/KronaSwitch';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
-	getSpeechRecognitionCtor,
-	primeVoiceFromGesture,
 	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
@@ -23,7 +21,11 @@ import {
 	type AiAssistantSettings,
 } from '@/lib/userAppSettings';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
-import { kronaPrimaryButtonSx, kronaSettingsButtonSx, kronaSettingsInputSx } from '@/lib/kronaStyles';
+import {
+	kronaPrimaryButtonSx,
+	kronaSettingsButtonSx,
+	kronaSettingsInputSx,
+} from '@/lib/kronaStyles';
 
 type AiSettingsPanelProps = {
 	SettingsField: React.ComponentType<{
@@ -44,8 +46,6 @@ export default function AiSettingsPanel({
 	);
 	const [preferences, setPreferences] = React.useState('');
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
-	const [voiceEnabled, setVoiceEnabled] = React.useState(true);
-	const [wakeWordEnabled, setWakeWordEnabled] = React.useState(false);
 	const [hintsEnabled, setHintsEnabled] = React.useState(true);
 	const [voiceId, setVoiceId] = React.useState(DEFAULT_OPENAI_TTS_VOICE);
 	const [hasProAccess, setHasProAccess] = React.useState<boolean | null>(null);
@@ -67,8 +67,6 @@ export default function AiSettingsPanel({
 				setAssistantName(resolveAssistantName(ai.assistantName));
 				setPreferences(ai.preferences ?? '');
 				setTone(ai.tone === 'detailed' ? 'detailed' : 'concise');
-				setVoiceEnabled(ai.voiceEnabled !== false);
-				setWakeWordEnabled(Boolean(ai.wakeWordEnabled));
 				setHintsEnabled(ai.hintsEnabled !== false);
 				setVoiceId(resolveOpenAiTtsVoice(ai.voiceId));
 			} catch {
@@ -99,28 +97,20 @@ export default function AiSettingsPanel({
 	}, []);
 
 	const canUseVoiceCommands = canUseAiVoiceCommands(userEmail);
-	const wakeExample = `Hey ${resolveAssistantName(assistantName)}`;
 
 	const buildAiPatch = React.useCallback(
 		(overrides?: Partial<AiAssistantSettings>): AiAssistantSettings => ({
 			assistantName: resolveAssistantName(assistantName),
 			preferences: preferences.trim(),
 			tone,
-			voiceEnabled,
-			wakeWordEnabled,
+			// Wake word retired — Talk mode is entered from Krona AI only.
+			voiceEnabled: false,
+			wakeWordEnabled: false,
 			hintsEnabled,
 			voiceId: resolveOpenAiTtsVoice(voiceId),
 			...overrides,
 		}),
-		[
-			assistantName,
-			preferences,
-			tone,
-			voiceEnabled,
-			wakeWordEnabled,
-			hintsEnabled,
-			voiceId,
-		],
+		[assistantName, preferences, tone, hintsEnabled, voiceId],
 	);
 
 	const persistAiPatch = React.useCallback(
@@ -140,53 +130,6 @@ export default function AiSettingsPanel({
 		[userId, userEmail],
 	);
 
-	/** Voice commands = mic in chat + background “Hey Krona” while this tab is open. */
-	const handleVoiceToggle = React.useCallback(
-		async (next: boolean) => {
-			if (!next) {
-				setVoiceEnabled(false);
-				setWakeWordEnabled(false);
-				const saved = await persistAiPatch(
-					buildAiPatch({ voiceEnabled: false, wakeWordEnabled: false }),
-				);
-				if (saved) showKronaSuccess('Voice commands off.');
-				return;
-			}
-
-			if (!getSpeechRecognitionCtor()) {
-				showKronaError(
-					'Voice commands need Chrome, Edge, or Safari with speech recognition.',
-				);
-				return;
-			}
-
-			const primed = await primeVoiceFromGesture();
-			if (!primed) {
-				showKronaError(
-					'Allow the microphone when your browser asks, then turn Voice commands on again.',
-				);
-				return;
-			}
-
-			const name = resolveAssistantName(assistantName);
-			setVoiceEnabled(true);
-			setWakeWordEnabled(true);
-			const saved = await persistAiPatch(
-				buildAiPatch({
-					voiceEnabled: true,
-					wakeWordEnabled: true,
-					assistantName: name,
-				}),
-			);
-			if (saved) {
-				showKronaSuccess(
-					`Voice on. Look for the green “Listening for Hey ${name}” pill — then say it from any page.`,
-				);
-			}
-		},
-		[assistantName, buildAiPatch, persistAiPatch],
-	);
-
 	const handleSave = async () => {
 		if (!userId) {
 			showKronaError('Sign in to save AI settings.');
@@ -194,23 +137,11 @@ export default function AiSettingsPanel({
 		}
 		setSaving(true);
 		try {
-			const handsFree =
-				canUseVoiceCommands && voiceEnabled && wakeWordEnabled;
-			if (handsFree) {
-				await primeVoiceFromGesture();
-			}
 			const patch = buildAiPatch({
 				assistantName: resolveAssistantName(assistantName),
-				wakeWordEnabled: handsFree,
 			});
 			const saved = await persistAiPatch(patch);
 			if (!saved) return;
-			if (handsFree) {
-				showKronaSuccess(
-					`Saved. Keep this tab open and say “Hey ${resolveAssistantName(assistantName)}” from any page.`,
-				);
-				return;
-			}
 			showKronaSuccess('AI settings saved.');
 		} finally {
 			setSaving(false);
@@ -234,70 +165,76 @@ export default function AiSettingsPanel({
 				level="body-sm"
 				sx={{ color: 'var(--krona-text-muted)', mb: 2, width: '100%' }}
 			>
-				Set voice controls and choose how Krona AI helps you.
+				Choose how Krona AI helps you.
 				{hasProAccess === false
-					? ' Upgrade to Pro to use chat and wake-word commands.'
-					: ''}
+					? ' Upgrade to Pro to use chat.'
+					: canUseVoiceCommands
+						? ' Talk mode is the waveform button in Krona AI; the mic is voice typing.'
+						: ' Use the microphone in Krona AI for voice typing.'}
 			</Typography>
 
 			<Box
 				sx={{
 					display: 'flex',
 					flexDirection: 'column',
-					gap: 1.5,
+					gap: 2,
 					width: '100%',
+					alignItems: 'stretch',
 				}}
 			>
-				<SettingsField label="Things Krona AI should remember">
-					<Textarea
-						minRows={4}
-						value={preferences}
-						onChange={(e) => setPreferences(e.target.value)}
-						placeholder="e.g. Prefer morning deep work, keep routines short, protect gym time…"
+				<SettingsField label="Assistant name">
+					<Box
+						component="input"
+						value={assistantName}
+						onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+							setAssistantName(e.target.value)
+						}
+						placeholder={DEFAULT_AI_ASSISTANT_NAME}
 						sx={{
 							...kronaSettingsInputSx,
-							color: 'var(--krona-text)',
-							'--Textarea-focusedHighlight': 'var(--krona-surface-border)',
-							'& textarea': { color: 'var(--krona-text)' },
+							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
+						}}
+					/>
+				</SettingsField>
+
+				<SettingsField label="Preferences">
+					<Textarea
+						minRows={3}
+						value={preferences}
+						onChange={(e) => setPreferences(e.target.value)}
+						placeholder="e.g. Prefer morning deep work, keep routines short…"
+						sx={{
+							...kronaSettingsInputSx,
+							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
 						}}
 					/>
 				</SettingsField>
 
 				<SettingsField label="Reply style">
-					<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+					<Box
+						sx={{
+							display: 'flex',
+							gap: 1,
+							flexWrap: 'wrap',
+							width: '100%',
+							maxWidth: { xs: '100%', md: 480 },
+						}}
+					>
 						<Button
 							size="sm"
-							variant={tone === 'concise' ? 'solid' : 'outlined'}
+							variant={tone === 'concise' ? 'solid' : 'plain'}
 							onClick={() => setTone('concise')}
-							sx={{
-								borderRadius: '999px',
-								color: 'var(--krona-text)',
-								border: '1px solid var(--krona-surface-border)',
-								...(tone === 'concise'
-									? kronaPrimaryButtonSx
-									: {
-											bgcolor: 'transparent',
-											'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-										}),
-							}}
+							sx={kronaSettingsButtonSx}
 						>
 							Concise
 						</Button>
 						<Button
 							size="sm"
-							variant={tone === 'detailed' ? 'solid' : 'outlined'}
+							variant={tone === 'detailed' ? 'solid' : 'plain'}
 							onClick={() => setTone('detailed')}
-							sx={{
-								borderRadius: '999px',
-								color: 'var(--krona-text)',
-								border: '1px solid var(--krona-surface-border)',
-								...(tone === 'detailed'
-									? kronaPrimaryButtonSx
-									: {
-											bgcolor: 'transparent',
-											'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
-										}),
-							}}
+							sx={kronaSettingsButtonSx}
 						>
 							Detailed
 						</Button>
@@ -346,51 +283,17 @@ export default function AiSettingsPanel({
 							bgcolor: 'var(--krona-widget-bg)',
 							borderRadius: '20px',
 							border: '1px solid var(--krona-surface-border)',
-							display: 'flex',
-							justifyContent: 'space-between',
-							alignItems: 'center',
-							gap: 2,
 							width: '100%',
 							maxWidth: { xs: '100%', md: 480 },
 						}}
 					>
-						<Box sx={{ flex: 1, minWidth: 0 }}>
-							<Typography
-								level="title-sm"
-								sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
-							>
-								Voice commands
-							</Typography>
-							<Typography
-								level="body-sm"
-								sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
-							>
-								Use the waveform button in AI chat (when the composer is empty)
-								to enter Talk mode. The microphone button is always voice typing.
-								With this on, you can also say “{wakeExample}” from any page.
-							</Typography>
-						</Box>
-						<KronaSwitch
-							checked={voiceEnabled && wakeWordEnabled}
-							onChange={(next) => {
-								void handleVoiceToggle(next);
-							}}
-							aria-label="Voice commands"
-						/>
-					</Box>
-				) : null}
-
-				{canUseVoiceCommands ? (
-					<Box
-						sx={{
-							p: 2,
-							bgcolor: 'var(--krona-widget-bg)',
-							borderRadius: '20px',
-							border: '1px solid var(--krona-surface-border)',
-							width: '100%',
-							maxWidth: { xs: '100%', md: 480 },
-						}}
-					>
+						<Typography
+							level="body-sm"
+							sx={{ color: 'var(--krona-text-muted)', mb: 1.5 }}
+						>
+							Talk mode: open Krona AI and tap the waveform when the composer is
+							empty. Mic always does voice typing.
+						</Typography>
 						<AiVoicePicker
 							value={voiceId}
 							onChange={(next) => {
@@ -440,21 +343,19 @@ export default function AiSettingsPanel({
 								sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
 							>
 								Use the microphone button inside the AI chat to dictate your
-								messages instead of typing. Hands-free wake word commands are
-								rolling out gradually to more accounts.
+								messages instead of typing.
 							</Typography>
 						</Box>
 					</Box>
 				) : null}
 
 				<Button
-					variant="solid"
-					loading={saving}
 					onClick={() => void handleSave()}
+					loading={saving}
 					sx={{
 						...kronaPrimaryButtonSx,
-						...kronaSettingsButtonSx,
-						mt: 0.5,
+						alignSelf: 'flex-start',
+						mt: 1,
 					}}
 				>
 					Save AI settings

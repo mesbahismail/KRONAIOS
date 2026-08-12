@@ -57,7 +57,7 @@ import {
 	notifyTasksUpdated,
 } from '@/lib/kronaDataEvents';
 import { showKronaToast } from '@/lib/kronaToast';
-import { kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { kronaPrimaryIconButtonSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 import {
 	ASSISTANT_TTS_FAILED_EVENT,
 	DEFAULT_AI_ASSISTANT_NAME,
@@ -129,8 +129,6 @@ type SpeechRecognitionLike = {
 	onend: (() => void) | null;
 };
 
-type WakePending = { command: string };
-
 type AiChatContextValue = {
 	open: boolean;
 	setOpen: (open: boolean) => void;
@@ -141,9 +139,6 @@ type AiChatContextValue = {
 	setAssistantName: (name: string) => void;
 	commandListening: boolean;
 	setCommandListening: (listening: boolean) => void;
-	queueWakeActivation: (command: string) => void;
-	takeWakePending: () => WakePending | null;
-	wakeTick: number;
 };
 
 const AiChatContext = React.createContext<AiChatContextValue | null>(null);
@@ -220,8 +215,6 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		DEFAULT_AI_ASSISTANT_NAME,
 	);
 	const [commandListening, setCommandListening] = React.useState(false);
-	const [wakeTick, setWakeTick] = React.useState(0);
-	const wakePendingRef = React.useRef<WakePending | null>(null);
 
 	const refreshAccess = React.useCallback(async () => {
 		try {
@@ -276,27 +269,6 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			window.removeEventListener('krona:ai-settings-updated', onUpdate);
 	}, []);
 
-	const queueWakeActivation = React.useCallback((command: string) => {
-		// Wake / hands-free voice commands are allowlisted only — everyone
-		// else stays text-only even if the wake listener somehow fires.
-		void (async () => {
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
-			if (!canUseAiVoiceCommands(user?.email)) return;
-			unlockAssistantAudio();
-			wakePendingRef.current = { command };
-			setOpen(true);
-			setWakeTick((n) => n + 1);
-		})();
-	}, []);
-
-	const takeWakePending = React.useCallback((): WakePending | null => {
-		const pending = wakePendingRef.current;
-		wakePendingRef.current = null;
-		return pending;
-	}, []);
-
 	React.useEffect(() => {
 		const root = document.documentElement;
 		const syncWidth = () => {
@@ -333,9 +305,6 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			setAssistantName,
 			commandListening,
 			setCommandListening,
-			queueWakeActivation,
-			takeWakePending,
-			wakeTick,
 		}),
 		[
 			open,
@@ -343,9 +312,6 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			refreshAccess,
 			assistantName,
 			commandListening,
-			queueWakeActivation,
-			takeWakePending,
-			wakeTick,
 		],
 	);
 
@@ -379,8 +345,6 @@ function AiChatSidebar() {
 		assistantName,
 		setAssistantName,
 		setCommandListening,
-		takeWakePending,
-		wakeTick,
 	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [input, setInput] = React.useState('');
@@ -430,7 +394,7 @@ function AiChatSidebar() {
 	const listenModeRef = React.useRef<'dictation' | 'talk'>('dictation');
 	/** When true, the next assistant reply is spoken aloud (talk mode / wake turn). */
 	const speakNextReplyRef = React.useRef(false);
-	/** Keep a hands-free conversation open after “Hey Krona”. */
+	/** Keep a hands-free Talk-mode conversation open after waveform entry. */
 	const voiceSessionUntilRef = React.useRef(0);
 	const voiceSessionTimerRef = React.useRef<number | null>(null);
 	const silenceTimerRef = React.useRef<number | null>(null);
@@ -580,16 +544,22 @@ function AiChatSidebar() {
 			setPreferences(ai.preferences ?? '');
 			setTone(ai.tone === 'detailed' ? 'detailed' : 'concise');
 			setAssistantName(resolveAssistantName(ai.assistantName));
-			// Voice commands (spoken replies / wake) default on for allowlisted admin only.
-			const enabled = canUseAiVoiceCommands(user.email)
-				? ai.voiceEnabled !== false
-				: false;
-			setVoiceEnabled(enabled);
+			setVoiceEnabled(canUseAiVoiceCommands(user.email));
 			setVoiceId(resolveOpenAiTtsVoice(ai.voiceId));
-			if (canUseAiVoiceCommands(user.email) && ai.voiceEnabled === undefined) {
+			// Clear legacy wake-word flags — Talk mode is ChatGPT-style in AI only.
+			if (
+				canUseAiVoiceCommands(user.email) &&
+				(ai.wakeWordEnabled || ai.voiceEnabled)
+			) {
 				void saveUserAppSettings(
 					user.id,
-					{ ai: { ...ai, voiceEnabled: true } },
+					{
+						ai: {
+							...ai,
+							voiceEnabled: false,
+							wakeWordEnabled: false,
+						},
+					},
 					user.email,
 				);
 			}
@@ -1036,10 +1006,6 @@ function AiChatSidebar() {
 		const mode = opts?.mode ?? 'dictation';
 		listenModeRef.current = mode;
 		const dictationOnly = mode === 'dictation';
-		if (!dictationOnly && !voiceEnabled) {
-			setError('Turn on voice commands in Settings → AI Configuration.');
-			return;
-		}
 		const SpeechRecognitionCtor = getSpeechRecognitionCtor();
 		if (!SpeechRecognitionCtor) {
 			setVoiceSupported(false);
@@ -1196,7 +1162,6 @@ function AiChatSidebar() {
 		isVoiceSessionActive,
 		requestMicrophoneAccess,
 		setCommandListening,
-		voiceEnabled,
 	]);
 
 	startListeningRef.current = startListening;
@@ -1273,11 +1238,10 @@ function AiChatSidebar() {
 				);
 				return;
 			}
-			// Speak Lauren only for allowlisted voice-command turns.
+			// Speak aloud for Talk mode / wake turns (allowlisted).
 			const shouldSpeakReply =
 				voiceCommandsAllowed &&
-				voiceEnabled &&
-				(speakNextReplyRef.current || isVoiceSessionActive());
+				(speakNextReplyRef.current || isVoiceSessionActive() || talkMode);
 			speakNextReplyRef.current = false;
 			void stopAssistantSpeech({ settle: false });
 			speakingRef.current = false;
@@ -1478,6 +1442,7 @@ function AiChatSidebar() {
 			attachedLocalFolders,
 			attachedMedia,
 			voiceCommandsAllowed,
+			talkMode,
 			refreshAccess,
 			setCommandListening,
 			isVoiceSessionActive,
@@ -1488,32 +1453,6 @@ function AiChatSidebar() {
 	);
 
 	sendMessageRef.current = sendMessage;
-
-	React.useEffect(() => {
-		if (!open || wakeTick < 1) return;
-		if (!voiceCommandsAllowed) return;
-		const pending = takeWakePending();
-		if (!pending) return;
-		setVoiceEnabled(true);
-		beginVoiceSession();
-		const timer = window.setTimeout(() => {
-			const command = pending.command.trim();
-			if (command) {
-				speakNextReplyRef.current = true;
-				listenModeRef.current = 'talk';
-				void sendMessageRef.current(command);
-			} else {
-				void startListeningRef.current({ mode: 'talk' });
-			}
-		}, 450);
-		return () => window.clearTimeout(timer);
-	}, [
-		open,
-		takeWakePending,
-		wakeTick,
-		beginVoiceSession,
-		voiceCommandsAllowed,
-	]);
 
 	/* Keep the panel inside the visible viewport on mobile Safari (URL bar / keyboard). */
 	React.useEffect(() => {
@@ -1560,9 +1499,13 @@ function AiChatSidebar() {
 		attachedLocalFolders.length > 0 ||
 		attachedMedia.length > 0;
 	const canEnterTalkMode =
-		voiceCommandsAllowed && voiceEnabled && voiceSupported && !locked;
+		voiceCommandsAllowed && voiceSupported && !locked;
+	/** Empty composer → Talk (waveform). Typing/attachments/sending → Send. */
 	const showTalkPrimary =
-		canEnterTalkMode && !input.trim() && !hasComposerAttachments && !sending;
+		canEnterTalkMode &&
+		!input.trim() &&
+		!hasComposerAttachments &&
+		!sending;
 	const micDisabled = sending;
 	const micLabel = listening ? 'Stop voice typing' : 'Voice typing';
 
@@ -1577,12 +1520,7 @@ function AiChatSidebar() {
 	};
 
 	const enterTalkMode = () => {
-		if (!canEnterTalkMode) {
-			if (voiceCommandsAllowed && !voiceEnabled) {
-				setError('Turn on voice commands in Settings → AI Configuration.');
-			}
-			return;
-		}
+		if (!canEnterTalkMode) return;
 		beginVoiceSession();
 		void startListening({ mode: 'talk' });
 	};
@@ -2733,10 +2671,7 @@ function AiChatSidebar() {
 										aria-label="Talk with AI"
 										disabled={sending}
 										onClick={() => enterTalkMode()}
-										sx={{
-											...kronaSecondaryIconButtonSx,
-											color: 'var(--krona-accent, #638cff)',
-										}}
+										sx={kronaPrimaryIconButtonSx}
 									>
 										<AudioLines size={16} />
 									</IconButton>
@@ -2746,14 +2681,11 @@ function AiChatSidebar() {
 										aria-label="Send"
 										disabled={
 											sending ||
-											(!input.trim() &&
-												attachedFolders.length === 0 &&
-												attachedLocalFolders.length === 0 &&
-												attachedMedia.length === 0) ||
+											(!input.trim() && !hasComposerAttachments) ||
 											usageExhausted
 										}
 										onClick={() => void sendMessage()}
-										sx={kronaSecondaryIconButtonSx}
+										sx={kronaPrimaryIconButtonSx}
 									>
 										<Send size={16} />
 									</IconButton>
