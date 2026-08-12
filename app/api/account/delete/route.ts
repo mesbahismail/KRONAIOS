@@ -13,10 +13,9 @@ const CONFIRM_WORD = 'delete';
 export async function POST(request: Request) {
 	const limited = checkRateLimit(
 		`account-delete:${clientIpFromRequest(request)}`,
-		5,
-		60_000,
+		{ limit: 5, windowMs: 60_000 },
 	);
-	if (!limited.ok) {
+	if (!limited.allowed) {
 		return NextResponse.json(
 			{ error: 'Too many requests. Try again shortly.' },
 			{ status: 429 },
