@@ -1275,7 +1275,7 @@ function AiChatSidebar() {
 									: m.content,
 						})),
 						preferences,
-						...(shouldSpeakReply ? { voiceMode: true } : {}),
+						...(shouldSpeakReply && talkMode ? { voiceMode: true } : {}),
 						context: {
 							localDate: new Date().toLocaleDateString('en-CA'),
 							...(attachedFolders.length > 0
@@ -1381,7 +1381,7 @@ function AiChatSidebar() {
 						actions: json.actions,
 						views: json.views,
 						effects: json.effects,
-						voiceMode: true,
+						voiceMode: talkMode,
 					});
 					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
 					const speakWatch = window.setTimeout(() => {
@@ -1392,7 +1392,7 @@ function AiChatSidebar() {
 					}, watchMs);
 					void speakAssistantReply(spoken, {
 						voice: voiceId,
-						voiceMode: true,
+						voiceMode: talkMode,
 					}).finally(() => {
 						window.clearTimeout(speakWatch);
 						setAssistantSpeaking(false);
@@ -1418,7 +1418,7 @@ function AiChatSidebar() {
 					}, 20000);
 					void speakAssistantReply(failReply, {
 						voice: voiceId,
-						voiceMode: true,
+						voiceMode: talkMode,
 					}).finally(
 						() => {
 							window.clearTimeout(speakWatch);
