@@ -105,6 +105,7 @@ import {
 	kronaMenuSx,
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
+	kronaPopoverPositionModifiers,
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 	kronaTabBarSx,
@@ -157,7 +158,7 @@ const challengeTaskListboxSx = {
 const challengeSelectSlotProps = {
 	listbox: {
 		sx: challengeTaskListboxSx,
-		modifiers: [{ name: 'offset', options: { offset: [0, 8] } }],
+		modifiers: kronaPopoverPositionModifiers,
 	},
 	button: {
 		sx: { zIndex: 1 },

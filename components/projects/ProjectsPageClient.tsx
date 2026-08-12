@@ -38,6 +38,7 @@ import {
 	Timer,
 	Trophy,
 	Repeat2,
+	Search,
 	X,
 } from 'lucide-react';
 
@@ -2255,6 +2256,23 @@ export default function App() {
 		() => sortDoneTasksForDisplay(filteredDoneTasks, sortBy),
 		[filteredDoneTasks, sortBy],
 	);
+	const taskFiltersActive =
+		Boolean(searchQuery) ||
+		taskListFilters.repeatableOnly ||
+		taskListFilters.favoritesOnly;
+	const selectedProjectHasTasks = Boolean(
+		selectedProject &&
+			(selectedProject.tasks.pending.length > 0 ||
+				selectedProject.tasks.done.length > 0),
+	);
+	const noFilteredTasks =
+		displaySortedPendingTasks.length === 0 &&
+		displaySortedDoneTasks.length === 0;
+	const filterEmptyMessage = searchQuery
+		? taskListFilters.repeatableOnly || taskListFilters.favoritesOnly
+			? 'No tasks match your search or filter.'
+			: 'No tasks match your search.'
+		: 'No tasks match this filter.';
 
 	const findPendingTaskIndex = React.useCallback(
 		(task: Task) => {
@@ -3612,6 +3630,38 @@ export default function App() {
 										</Typography>
 									</Box>
 								)}
+
+							{selectedProjectHasTasks && taskFiltersActive && noFilteredTasks ? (
+								<Box
+									sx={{
+										flex: 1,
+										display: 'flex',
+										flexDirection: 'column',
+										alignItems: 'center',
+										justifyContent: 'center',
+										minHeight: 240,
+										color: 'var(--krona-text)',
+										gap: 1,
+									}}
+								>
+									<Search size={32} aria-hidden style={{ opacity: 0.64 }} />
+									<Typography
+										level="body-sm"
+										sx={{
+											fontWeight: 500,
+											fontSize: 14,
+											textAlign: 'center',
+											mt: 0.5,
+											color: 'var(--krona-text-64)',
+											maxWidth: 280,
+										}}
+									>
+										No tasks found
+										<br />
+										{filterEmptyMessage}
+									</Typography>
+								</Box>
+							) : null}
 
 							{/* Tasks List */}
 							<Box sx={{ px: 1.5 }}>

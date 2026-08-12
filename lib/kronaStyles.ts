@@ -459,6 +459,37 @@ export const kronaWidgetPaddingSx: SxProps = {
 /** Unified dropdown / action menu surface — matches calendar popover (`--krona-dropdown-bg`). */
 export const KRONA_DROPDOWN_POPOVER_Z_INDEX = 1700;
 
+/**
+ * Popper modifiers so menus/listboxes/calendars flip above or below the
+ * anchor when the viewport (or modal) would otherwise clip them.
+ */
+export const kronaPopoverPositionModifiers = [
+	{ name: 'offset', options: { offset: [0, 8] as [number, number] } },
+	{
+		name: 'flip',
+		options: {
+			padding: 12,
+			fallbackPlacements: [
+				'top-end',
+				'top-start',
+				'top',
+				'bottom-end',
+				'bottom-start',
+				'bottom',
+			],
+		},
+	},
+	{
+		name: 'preventOverflow',
+		options: {
+			padding: 12,
+			altAxis: true,
+			boundary: 'viewport' as const,
+			tether: false,
+		},
+	},
+];
+
 export const kronaDropdownSurfaceSx: SxProps = {
 	borderRadius: '16px',
 	background: 'var(--krona-dropdown-bg)',
@@ -489,7 +520,7 @@ export const kronaSelectListboxSx: SxProps = {
 export const kronaSelectSlotProps = {
 	listbox: {
 		sx: kronaSelectListboxSx,
-		modifiers: [{ name: 'offset', options: { offset: [0, 8] } }],
+		modifiers: kronaPopoverPositionModifiers,
 	},
 };
 

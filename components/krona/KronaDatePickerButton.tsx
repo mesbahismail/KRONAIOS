@@ -1,14 +1,23 @@
 'use client';
 
 import * as React from 'react';
-import { Box, IconButton, Input, Menu } from '@mui/joy';
+import { Box, IconButton, Input } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
 import dayjs from 'dayjs';
 import { Calendar as CalendarIcon, X } from 'lucide-react';
 import KronaCalendar from '@/components/krona/KronaCalendar';
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from '@/components/ui/popover';
 import { kronaAccentColorMix } from '@/lib/kronaAccent';
-import { kronaCalendarPopoverSx } from '@/lib/kronaCalendarStyles';
-import { kronaSearchInputSx } from '@/lib/kronaStyles';
+import { kronaCalendarPopoverClassName } from '@/lib/kronaCalendarStyles';
+import {
+	KRONA_DROPDOWN_POPOVER_Z_INDEX,
+	kronaSearchInputSx,
+} from '@/lib/kronaStyles';
+import { cn } from '@/lib/utils';
 
 export type KronaDatePickerButtonProps = {
 	value: string;
@@ -46,28 +55,6 @@ export default function KronaDatePickerButton({
 	const selected = parseKronaDateValue(value);
 	const hasDate = Boolean(selected);
 	const [open, setOpen] = React.useState(false);
-	const anchorRef = React.useRef<HTMLDivElement>(null);
-	const [anchorEl, setAnchorEl] = React.useState<HTMLDivElement | null>(null);
-
-	const setAnchorNode = React.useCallback((node: HTMLDivElement | null) => {
-		anchorRef.current = node;
-		setAnchorEl(node);
-	}, []);
-
-	React.useEffect(() => {
-		if (!open) return;
-
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target as Element | null;
-			if (!target) return;
-			if (anchorRef.current?.contains(target)) return;
-			if (target.closest('[role="menu"]')) return;
-			setOpen(false);
-		};
-
-		window.addEventListener('pointerdown', onPointerDown);
-		return () => window.removeEventListener('pointerdown', onPointerDown);
-	}, [open]);
 
 	const handleSelect = (date: Date | undefined) => {
 		if (!date) {
@@ -76,12 +63,6 @@ export default function KronaDatePickerButton({
 		}
 		onChange(formatKronaDateValue(date));
 		setOpen(false);
-	};
-
-	const openCalendar = (event: React.MouseEvent) => {
-		event.preventDefault();
-		event.stopPropagation();
-		setOpen((prev) => !prev);
 	};
 
 	const clearDate = (event: React.MouseEvent) => {
@@ -116,67 +97,80 @@ export default function KronaDatePickerButton({
 	};
 
 	return (
-		<>
-			<Input
-				ref={setAnchorNode}
-				readOnly
-				placeholder={placeholder}
-				value={fieldLabel}
-				aria-label={hasDate ? `Change date: ${fieldLabel}` : ariaLabel}
-				aria-expanded={open}
-				aria-haspopup="menu"
-				onClick={openCalendar}
-				onKeyDown={(event) => {
-					if (event.key === 'Enter' || event.key === ' ') {
-						event.preventDefault();
-						setOpen((prev) => !prev);
-					}
-				}}
-				startDecorator={
-					<CalendarIcon size={16} color={iconColor} aria-hidden />
-				}
-				endDecorator={
-					clearable && hasDate ? (
-						<IconButton
-							size="sm"
-							variant="plain"
-							type="button"
-							aria-label="Clear date"
-							onClick={clearDate}
-							sx={{
-								minWidth: 24,
-								minHeight: 24,
-								width: 24,
-								height: 24,
-								flexShrink: 0,
-								color: 'var(--krona-text-muted)',
-								'&:hover': {
-									bgcolor: 'var(--krona-overlay-hover)',
-									color: 'var(--krona-text)',
-								},
-							}}
-						>
-							<X size={12} />
-						</IconButton>
-					) : undefined
-				}
-				sx={fieldSx}
-			/>
-			<Menu
-				anchorEl={anchorEl}
-				open={open}
-				onClose={() => setOpen(false)}
-				placement="bottom-end"
-				className="krona-calendar-menu"
-				sx={kronaCalendarPopoverSx}
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger asChild>
+				<Box
+					sx={{
+						width,
+						display: 'inline-flex',
+						flexShrink: 0,
+						cursor: 'pointer',
+					}}
+				>
+					<Input
+						readOnly
+						placeholder={placeholder}
+						value={fieldLabel}
+						aria-label={hasDate ? `Change date: ${fieldLabel}` : ariaLabel}
+						aria-expanded={open}
+						aria-haspopup="dialog"
+						startDecorator={
+							<CalendarIcon size={16} color={iconColor} aria-hidden />
+						}
+						endDecorator={
+							clearable && hasDate ? (
+								<IconButton
+									size="sm"
+									variant="plain"
+									type="button"
+									aria-label="Clear date"
+									onClick={clearDate}
+									sx={{
+										minWidth: 24,
+										minHeight: 24,
+										width: 24,
+										height: 24,
+										flexShrink: 0,
+										color: 'var(--krona-text-muted)',
+										'&:hover': {
+											bgcolor: 'var(--krona-overlay-hover)',
+											color: 'var(--krona-text)',
+										},
+									}}
+								>
+									<X size={12} />
+								</IconButton>
+							) : undefined
+						}
+						sx={{ ...fieldSx, width: '100%' }}
+					/>
+				</Box>
+			</PopoverTrigger>
+			<PopoverContent
+				align="end"
+				side="bottom"
+				sideOffset={8}
+				collisionPadding={16}
+				avoidCollisions
+				className={cn(
+					kronaCalendarPopoverClassName,
+					'w-auto border p-0 shadow-none',
+				)}
+				style={{ zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX }}
+				onOpenAutoFocus={(event) => event.preventDefault()}
 			>
 				<Box
 					onMouseDown={(event) => event.stopPropagation()}
 					onClick={(event) => event.stopPropagation()}
+					sx={{ p: 3 }}
 				>
-					<KronaCalendar mode="single" selected={selected} onSelect={handleSelect} />
+					<KronaCalendar
+						mode="single"
+						selected={selected}
+						onSelect={handleSelect}
+					/>
 				</Box>
-			</Menu>
-		</>
+			</PopoverContent>
+		</Popover>
 	);
 }

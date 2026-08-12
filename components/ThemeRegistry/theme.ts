@@ -1,6 +1,10 @@
 import { extendTheme } from '@mui/joy/styles';
 import { TbChevronDown } from 'react-icons/tb';
-import { kronaSelectListboxSx, KRONA_DROPDOWN_POPOVER_Z_INDEX } from '@/lib/kronaStyles';
+import {
+	kronaSelectListboxSx,
+	kronaPopoverPositionModifiers,
+	KRONA_DROPDOWN_POPOVER_Z_INDEX,
+} from '@/lib/kronaStyles';
 
 // Type declarations
 declare module '@mui/joy/styles' {
@@ -180,7 +184,7 @@ const theme = extendTheme({
 					},
 					listbox: {
 						sx: kronaSelectListboxSx,
-						modifiers: [{ name: 'offset', options: { offset: [0, 8] } }],
+						modifiers: kronaPopoverPositionModifiers,
 					},
 				},
 			},
@@ -219,6 +223,9 @@ const theme = extendTheme({
 		},
 
 		JoyMenu: {
+			defaultProps: {
+				modifiers: kronaPopoverPositionModifiers,
+			},
 			styleOverrides: {
 				root: {
 					borderRadius: '16px',
