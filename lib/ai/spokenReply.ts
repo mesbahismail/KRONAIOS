@@ -2,6 +2,7 @@ import type { AiClientEffect } from '@/lib/ai/types';
 import type { AiChatViewLink } from '@/lib/ai/viewLinks';
 
 const CONVO_SPEAK_MAX_CHARS = 360;
+const VOICE_CONVO_SPEAK_MAX_CHARS = 220;
 const QUESTION_MAX_CHARS = 220;
 
 function cleanSpoken(text: string): string {
@@ -56,10 +57,15 @@ export function buildSpokenAssistantLine(input: {
 	actions?: string[];
 	views?: AiChatViewLink[];
 	effects?: AiClientEffect[];
+	/** Talk mode — keep spoken lines shorter and punchier. */
+	voiceMode?: boolean;
 }): string {
 	const views = input.views ?? [];
 	const actions = input.actions ?? [];
 	const effects = input.effects ?? [];
+	const maxChars = input.voiceMode
+		? VOICE_CONVO_SPEAK_MAX_CHARS
+		: CONVO_SPEAK_MAX_CHARS;
 
 	const hasNavigate = effects.some((effect) => effect.type === 'navigate');
 	const hasTheme = effects.some((effect) => effect.type === 'theme');
@@ -70,7 +76,7 @@ export function buildSpokenAssistantLine(input: {
 		const cleaned = cleanSpoken(input.reply);
 		if (!cleaned) return 'Okay.';
 		const question = extractClosingQuestion(cleaned);
-		if (cleaned.length <= CONVO_SPEAK_MAX_CHARS) return cleaned;
+		if (cleaned.length <= maxChars) return cleaned;
 
 		if (question) {
 			const before = cleaned
@@ -86,7 +92,7 @@ export function buildSpokenAssistantLine(input: {
 			return withClosingQuestion(spokenOpener, question);
 		}
 
-		const cut = cleaned.slice(0, CONVO_SPEAK_MAX_CHARS);
+		const cut = cleaned.slice(0, maxChars);
 		const lastStop = Math.max(
 			cut.lastIndexOf('. '),
 			cut.lastIndexOf('? '),

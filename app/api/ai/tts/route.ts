@@ -7,6 +7,7 @@ import {
 	isOpenAiTtsConfigured,
 	synthesizeOpenAiSpeech,
 	resolveOpenAiTtsVoice,
+	VOICE_MODE_OPENAI_TTS_INSTRUCTIONS,
 } from '@/lib/ai/openaiTts';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import {
@@ -25,6 +26,7 @@ type TtsRequestBody = {
 	text?: unknown;
 	voice?: unknown;
 	voiceId?: unknown;
+	voiceMode?: unknown;
 };
 
 export async function POST(request: Request) {
@@ -101,9 +103,15 @@ export async function POST(request: Request) {
 		(typeof body.voiceId === 'string' && body.voiceId.trim()) ||
 		undefined;
 	const voice = resolveOpenAiTtsVoice(rawVoice);
+	const voiceMode = body.voiceMode === true;
 
 	try {
-		const audio = await synthesizeOpenAiSpeech(text, { voice });
+		const audio = await synthesizeOpenAiSpeech(text, {
+			voice,
+			...(voiceMode
+				? { instructions: VOICE_MODE_OPENAI_TTS_INSTRUCTIONS }
+				: {}),
+		});
 		const costUsd = estimateOpenAiTtsCostUsd(text.length);
 		if (costUsd > 0) {
 			void recordAiSpendForUser(user.id, costUsd).catch(() => undefined);

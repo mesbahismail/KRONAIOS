@@ -7,7 +7,6 @@ import KronaSwitch from '@/components/krona/KronaSwitch';
 import { supabase } from '@/lib/supabaseClient';
 import {
 	DEFAULT_AI_ASSISTANT_NAME,
-	resolveAssistantName,
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import {
@@ -23,8 +22,9 @@ import {
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
 	kronaPrimaryButtonSx,
-	kronaSettingsButtonSx,
 	kronaSettingsInputSx,
+	kronaTabBarSx,
+	kronaTabButtonSx,
 } from '@/lib/kronaStyles';
 
 type AiSettingsPanelProps = {
@@ -41,9 +41,6 @@ export default function AiSettingsPanel({
 	const [saving, setSaving] = React.useState(false);
 	const [userId, setUserId] = React.useState<string | null>(null);
 	const [userEmail, setUserEmail] = React.useState<string | null>(null);
-	const [assistantName, setAssistantName] = React.useState(
-		DEFAULT_AI_ASSISTANT_NAME,
-	);
 	const [preferences, setPreferences] = React.useState('');
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
 	const [hintsEnabled, setHintsEnabled] = React.useState(true);
@@ -64,7 +61,6 @@ export default function AiSettingsPanel({
 				setUserEmail(user.email ?? null);
 				const settings = await loadUserAppSettings(user.id);
 				const ai = settings.ai ?? {};
-				setAssistantName(resolveAssistantName(ai.assistantName));
 				setPreferences(ai.preferences ?? '');
 				setTone(ai.tone === 'detailed' ? 'detailed' : 'concise');
 				setHintsEnabled(ai.hintsEnabled !== false);
@@ -100,7 +96,7 @@ export default function AiSettingsPanel({
 
 	const buildAiPatch = React.useCallback(
 		(overrides?: Partial<AiAssistantSettings>): AiAssistantSettings => ({
-			assistantName: resolveAssistantName(assistantName),
+			assistantName: DEFAULT_AI_ASSISTANT_NAME,
 			preferences: preferences.trim(),
 			tone,
 			// Wake word retired — Talk mode is entered from Krona AI only.
@@ -110,7 +106,7 @@ export default function AiSettingsPanel({
 			voiceId: resolveOpenAiTtsVoice(voiceId),
 			...overrides,
 		}),
-		[assistantName, preferences, tone, hintsEnabled, voiceId],
+		[preferences, tone, hintsEnabled, voiceId],
 	);
 
 	const persistAiPatch = React.useCallback(
@@ -137,9 +133,7 @@ export default function AiSettingsPanel({
 		}
 		setSaving(true);
 		try {
-			const patch = buildAiPatch({
-				assistantName: resolveAssistantName(assistantName),
-			});
+			const patch = buildAiPatch();
 			const saved = await persistAiPatch(patch);
 			if (!saved) return;
 			showKronaSuccess('AI settings saved.');
@@ -182,25 +176,9 @@ export default function AiSettingsPanel({
 					alignItems: 'stretch',
 				}}
 			>
-				<SettingsField label="Assistant name">
-					<Box
-						component="input"
-						value={assistantName}
-						onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-							setAssistantName(e.target.value)
-						}
-						placeholder={DEFAULT_AI_ASSISTANT_NAME}
-						sx={{
-							...kronaSettingsInputSx,
-							width: '100%',
-							maxWidth: { xs: '100%', md: 480 },
-						}}
-					/>
-				</SettingsField>
-
 				<SettingsField label="Preferences">
 					<Textarea
-						minRows={3}
+						minRows={9}
 						value={preferences}
 						onChange={(e) => setPreferences(e.target.value)}
 						placeholder="e.g. Prefer morning deep work, keep routines short…"
@@ -215,29 +193,33 @@ export default function AiSettingsPanel({
 				<SettingsField label="Reply style">
 					<Box
 						sx={{
-							display: 'flex',
-							gap: 1,
-							flexWrap: 'wrap',
+							...kronaTabBarSx,
 							width: '100%',
 							maxWidth: { xs: '100%', md: 480 },
 						}}
 					>
-						<Button
-							size="sm"
-							variant={tone === 'concise' ? 'solid' : 'plain'}
+						<Box
+							component="button"
+							type="button"
 							onClick={() => setTone('concise')}
-							sx={kronaSettingsButtonSx}
+							sx={{
+								...kronaTabButtonSx(tone === 'concise'),
+								flex: '1 1 50%',
+							}}
 						>
 							Concise
-						</Button>
-						<Button
-							size="sm"
-							variant={tone === 'detailed' ? 'solid' : 'plain'}
+						</Box>
+						<Box
+							component="button"
+							type="button"
 							onClick={() => setTone('detailed')}
-							sx={kronaSettingsButtonSx}
+							sx={{
+								...kronaTabButtonSx(tone === 'detailed'),
+								flex: '1 1 50%',
+							}}
 						>
 							Detailed
-						</Button>
+						</Box>
 					</Box>
 				</SettingsField>
 

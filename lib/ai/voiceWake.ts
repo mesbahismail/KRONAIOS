@@ -411,6 +411,8 @@ export type SpeakAssistantReplyOptions = {
 	voice?: string;
 	/** @deprecated Prefer `voice`. */
 	voiceId?: string;
+	/** Talk mode — use agile, ChatGPT Advanced Voice–style TTS instructions. */
+	voiceMode?: boolean;
 	/** Called if OpenAI TTS fails and we fall back to (or skip) browser TTS. */
 	onFallback?: (reason: string) => void;
 };
@@ -455,6 +457,7 @@ export async function speakAssistantReply(
 			body: JSON.stringify({
 				text: trimmed,
 				voice,
+				...(options.voiceMode ? { voiceMode: true } : {}),
 			}),
 		});
 	} catch {

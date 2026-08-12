@@ -1275,6 +1275,7 @@ function AiChatSidebar() {
 									: m.content,
 						})),
 						preferences,
+						...(shouldSpeakReply ? { voiceMode: true } : {}),
 						context: {
 							localDate: new Date().toLocaleDateString('en-CA'),
 							...(attachedFolders.length > 0
@@ -1380,6 +1381,7 @@ function AiChatSidebar() {
 						actions: json.actions,
 						views: json.views,
 						effects: json.effects,
+						voiceMode: true,
 					});
 					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
 					const speakWatch = window.setTimeout(() => {
@@ -1388,7 +1390,10 @@ function AiChatSidebar() {
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, watchMs);
-					void speakAssistantReply(spoken, { voice: voiceId }).finally(() => {
+					void speakAssistantReply(spoken, {
+						voice: voiceId,
+						voiceMode: true,
+					}).finally(() => {
 						window.clearTimeout(speakWatch);
 						setAssistantSpeaking(false);
 						resumeAfterSpeech();
@@ -1411,7 +1416,10 @@ function AiChatSidebar() {
 						void stopAssistantSpeech({ settle: false });
 						resumeAfterSpeech();
 					}, 20000);
-					void speakAssistantReply(failReply, { voice: voiceId }).finally(
+					void speakAssistantReply(failReply, {
+						voice: voiceId,
+						voiceMode: true,
+					}).finally(
 						() => {
 							window.clearTimeout(speakWatch);
 							setAssistantSpeaking(false);
@@ -1526,12 +1534,12 @@ function AiChatSidebar() {
 	};
 
 	const talkStatusLabel = sending
-		? 'Thinking…'
+		? 'Thinking'
 		: assistantSpeaking
-			? 'Speaking…'
+			? 'Talking'
 			: listening
-				? 'Listening…'
-				: 'Tap to talk';
+				? 'Hearing'
+				: 'Speak';
 
 	return (
 		<Box
@@ -1805,127 +1813,147 @@ function AiChatSidebar() {
 						Upgrade to Pro
 					</Button>
 				</Box>
-			) : talkMode ? (
-				<Box
-					sx={{
-						flex: 1,
-						minHeight: 0,
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						justifyContent: 'center',
-						px: 3,
-						py: 4,
-						position: 'relative',
-						gap: 2,
-					}}
-				>
-					<IconButton
-						size="sm"
-						aria-label="Exit voice conversation"
-						onClick={() => exitTalkMode()}
-						sx={{
-							...kronaSecondaryIconButtonSx,
-							position: 'absolute',
-							top: 12,
-							right: 12,
-						}}
-					>
-						<X size={16} />
-					</IconButton>
-					<Typography
-						level="title-md"
-						sx={{ color: 'var(--krona-text)', fontWeight: 650 }}
-					>
-						Talk with {displayName}
-					</Typography>
-					<Box
-						component="button"
-						type="button"
-						aria-label={
-							assistantSpeaking
-								? 'Interrupt assistant'
-								: listening
-									? 'Listening'
-									: 'Start listening'
-						}
-						onClick={() => {
-							if (assistantSpeaking || speakingRef.current) {
-								void stopAssistantSpeech({ settle: false });
-								speakingRef.current = false;
-								setAssistantSpeaking(false);
-								interruptArmAtRef.current = 0;
-								resumeAfterSpeech();
-								return;
-							}
-							if (listening) {
-								sendAfterVoiceRef.current = false;
-								stopListening({ abort: true, releaseWake: false });
-								return;
-							}
-							void startListening({ mode: 'talk' });
-						}}
-						sx={{
-							width: 128,
-							height: 128,
-							borderRadius: '50%',
-							border: 'none',
-							cursor: 'pointer',
-							display: 'grid',
-							placeItems: 'center',
-							color: 'var(--krona-text)',
-							background:
-								'color-mix(in srgb, var(--krona-accent, #638cff) 22%, var(--krona-secondary-bg))',
-							boxShadow: listening
-								? '0 0 0 10px color-mix(in srgb, var(--krona-accent, #638cff) 18%, transparent)'
-								: assistantSpeaking
-									? '0 0 0 10px color-mix(in srgb, var(--krona-accent, #638cff) 28%, transparent)'
-									: 'none',
-							animation:
-								listening || assistantSpeaking
-									? 'kronaTalkPulse 1.6s ease-in-out infinite'
-									: 'none',
-							'@keyframes kronaTalkPulse': {
-								'0%, 100%': { transform: 'scale(1)' },
-								'50%': { transform: 'scale(1.05)' },
-							},
-						}}
-					>
-						{sending ? (
-							<CircularProgress size="md" />
-						) : (
-							<AudioLines size={40} />
-						)}
-					</Box>
-					<Typography
-						level="body-md"
-						sx={{ color: 'var(--krona-text-muted)', textAlign: 'center' }}
-					>
-						{talkStatusLabel}
-					</Typography>
-					{error ? (
-						<Typography
-							level="body-sm"
-							sx={{ color: '#f87171', textAlign: 'center', maxWidth: 280 }}
-						>
-							{error}
-						</Typography>
-					) : (
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								textAlign: 'center',
-								maxWidth: 260,
-							}}
-						>
-							Speak naturally. Tap the orb to interrupt. Close to return to
-							chat.
-						</Typography>
-					)}
-				</Box>
 			) : (
 				<>
+					{talkMode ? (
+						<Box
+							sx={{
+								flex: 1,
+								minHeight: 0,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'center',
+								justifyContent: 'center',
+								px: 3,
+								py: 2,
+								gap: 2.5,
+							}}
+						>
+							<Box
+								component="button"
+								type="button"
+								aria-label={talkStatusLabel}
+								onClick={() => {
+									if (assistantSpeaking || speakingRef.current) {
+										void stopAssistantSpeech({ settle: false });
+										speakingRef.current = false;
+										setAssistantSpeaking(false);
+										interruptArmAtRef.current = 0;
+										resumeAfterSpeech();
+										return;
+									}
+									if (listening) {
+										sendAfterVoiceRef.current = false;
+										stopListening({ abort: true, releaseWake: false });
+										return;
+									}
+									void startListening({ mode: 'talk' });
+								}}
+								sx={{
+									position: 'relative',
+									width: 168,
+									height: 168,
+									borderRadius: '50%',
+									border: 'none',
+									cursor: 'pointer',
+									display: 'grid',
+									placeItems: 'center',
+									p: 0,
+									background: 'transparent',
+									isolation: 'isolate',
+									animation: sending
+										? 'kronaTalkPulseThink 0.9s ease-in-out infinite'
+										: assistantSpeaking
+											? 'kronaTalkPulseTalk 0.55s ease-in-out infinite'
+											: listening
+												? 'kronaTalkPulseHear 0.7s ease-in-out infinite'
+												: 'kronaTalkPulseIdle 2.2s ease-in-out infinite',
+									'@keyframes kronaTalkPulseIdle': {
+										'0%, 100%': { transform: 'scale(1)' },
+										'50%': { transform: 'scale(1.04)' },
+									},
+									'@keyframes kronaTalkPulseHear': {
+										'0%, 100%': { transform: 'scale(0.94)' },
+										'50%': { transform: 'scale(1.12)' },
+									},
+									'@keyframes kronaTalkPulseTalk': {
+										'0%, 100%': { transform: 'scale(0.9)' },
+										'50%': { transform: 'scale(1.16)' },
+									},
+									'@keyframes kronaTalkPulseThink': {
+										'0%, 100%': { transform: 'scale(0.96)' },
+										'50%': { transform: 'scale(1.06)' },
+									},
+									'&::before': {
+										content: '""',
+										position: 'absolute',
+										inset: -14,
+										borderRadius: '50%',
+										background:
+											'color-mix(in srgb, var(--krona-accent, #638cff) 22%, transparent)',
+										opacity: listening || assistantSpeaking || sending ? 0.9 : 0.45,
+										filter: 'blur(10px)',
+										zIndex: 0,
+										animation:
+											listening || assistantSpeaking
+												? 'kronaTalkGlow 0.85s ease-in-out infinite'
+												: 'none',
+									},
+									'@keyframes kronaTalkGlow': {
+										'0%, 100%': { opacity: 0.35, transform: 'scale(0.92)' },
+										'50%': { opacity: 0.85, transform: 'scale(1.08)' },
+									},
+								}}
+							>
+								<Box
+									sx={{
+										position: 'relative',
+										zIndex: 1,
+										width: '100%',
+										height: '100%',
+										borderRadius: '50%',
+										display: 'grid',
+										placeItems: 'center',
+										background: 'var(--krona-accent-gradient)',
+										boxShadow: '0 12px 40px color-mix(in srgb, var(--krona-accent, #638cff) 35%, transparent)',
+									}}
+								>
+									<Box
+										sx={{
+											width: 56,
+											height: 56,
+											display: 'grid',
+											placeItems: 'center',
+											'& img, & svg': {
+												filter: 'brightness(0) invert(1)',
+											},
+										}}
+									>
+										<Logo width={52} height={52} variant="app" />
+									</Box>
+								</Box>
+							</Box>
+							<Typography
+								level="title-md"
+								sx={{
+									color: 'var(--krona-text)',
+									fontWeight: 650,
+									letterSpacing: '0.02em',
+									minHeight: '1.5em',
+								}}
+							>
+								{talkStatusLabel}
+							</Typography>
+							{error ? (
+								<Typography
+									level="body-sm"
+									sx={{ color: '#f87171', textAlign: 'center', maxWidth: 280 }}
+								>
+									{error}
+								</Typography>
+							) : null}
+						</Box>
+					) : (
 					<Box
 						ref={listRef}
 						sx={{
@@ -2200,8 +2228,9 @@ function AiChatSidebar() {
 							</Box>
 						) : null}
 					</Box>
+					)}
 
-					{error ? (
+					{!talkMode && error ? (
 						<Typography level="body-xs" sx={{ color: '#f87171', px: 2, pb: 1 }}>
 							{error}
 						</Typography>
@@ -2393,6 +2422,7 @@ function AiChatSidebar() {
 								))}
 							</Box>
 						) : null}
+						{!talkMode ? (
 						<Textarea
 							minRows={1}
 							maxRows={8}
@@ -2446,6 +2476,7 @@ function AiChatSidebar() {
 								},
 							}}
 						/>
+						) : null}
 						<Box
 							sx={{
 								order: 3,
@@ -2636,7 +2667,7 @@ function AiChatSidebar() {
 										</Menu>
 									</Dropdown>
 								) : null}
-								{voiceSupported ? (
+								{voiceSupported && !talkMode ? (
 									<IconButton
 										size="sm"
 										aria-label={micLabel}
@@ -2665,7 +2696,16 @@ function AiChatSidebar() {
 										)}
 									</IconButton>
 								) : null}
-								{showTalkPrimary ? (
+								{talkMode ? (
+									<IconButton
+										size="sm"
+										aria-label="Exit voice conversation"
+										onClick={() => exitTalkMode()}
+										sx={kronaPrimaryIconButtonSx}
+									>
+										<X size={16} />
+									</IconButton>
+								) : showTalkPrimary ? (
 									<IconButton
 										size="sm"
 										aria-label="Talk with AI"

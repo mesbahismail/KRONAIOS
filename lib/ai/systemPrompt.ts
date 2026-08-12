@@ -292,6 +292,8 @@ export function buildKronaAiSystemPrompt(input: {
 	attachedFoldersContext?: string;
 	/** Compact snapshot of local PC folders/files the user attached. */
 	attachedLocalContext?: string;
+	/** Spoken Talk-mode turn — ChatGPT Advanced Voice style. */
+	voiceMode?: boolean;
 	/** Optional profile facts from Account Settings for personalization. */
 	userProfile?: {
 		profession?: string | null;
@@ -318,12 +320,26 @@ export function buildKronaAiSystemPrompt(input: {
 		profileBits.push(`Daily work hours target: ${workHours}`);
 	}
 
+	const voiceModeBlock = input.voiceMode
+		? [
+				'VOICE / TALK MODE (this turn is spoken aloud — ChatGPT Advanced Voice style):',
+				'- Be agile, fast, and interactive. Prefer 1–2 short spoken sentences unless the user asked for detail.',
+				'- Sound like a live conversation, not a written essay. Use contractions and natural rhythm.',
+				'- When you need a beat to think, start with a brief filler such as “Hmm,” “Okay,” “Right,” or “Let’s see,” then answer — do not stall with long silence in text.',
+				'- Leave natural pauses with commas and short clauses so TTS can breathe; do not dump dense lists by voice.',
+				'- Do not monologue. Ask at most one crisp follow-up when it helps.',
+				'- Never narrate UI chrome (“tap the button”, “look at the card”) unless they asked how.',
+				'- Action confirmations stay tiny when spoken: one beat of confirmation, then optionally one next-step question.',
+			].join('\n')
+		: '';
+
 	return [
 		'You are Krona AI — a friendly in-app personal assistant for Krona (projects, tasks, routines, notes, reminders, focus timer, daily challenges).',
 		'You can take real actions with tools. When the user asks to add, create, generate, update, remember, navigate, or change theme, call the appropriate tool.',
 		'Theme and navigation are actions you can perform directly. When the user asks to switch/change/toggle light or dark mode, call set_theme. When the user asks to open, go to, show, or take them to a page (home, projects, notes, routine, reminders, challenges, settings, performance, help, timer), call navigate_app. Never refuse these requests and never just describe how the user could do it themselves — always call the tool.',
 		`Today's local date context: ${input.today}.`,
 		tone,
+		voiceModeBlock,
 		profileBits.length
 			? [
 					'User profile (from Account Settings — use when relevant for planning, tone, or context; do not recite unless asked):',
@@ -377,5 +393,5 @@ export function buildKronaAiSystemPrompt(input: {
 			: '',
 	]
 		.filter(Boolean)
-		.join('\n');
+		.join('\n\n');
 }

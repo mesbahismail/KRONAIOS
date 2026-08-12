@@ -43,6 +43,11 @@ export type AiChatApiMessage = {
 export type AiChatRequestBody = {
 	messages: AiChatApiMessage[];
 	preferences?: string;
+	/**
+	 * Talk mode / spoken reply turn — replies should be agile, conversational,
+	 * and easy to speak aloud (ChatGPT Advanced Voice style).
+	 */
+	voiceMode?: boolean;
 	/** Pinned folders and media for this turn (reference context). */
 	context?: {
 		/** Browser-local date, used for date-bound actions such as challenges. */

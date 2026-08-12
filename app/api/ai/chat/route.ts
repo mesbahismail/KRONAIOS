@@ -236,6 +236,7 @@ export async function POST(request: Request) {
 		(typeof body.preferences === 'string' && body.preferences.trim()) ||
 		settings.ai?.preferences ||
 		'';
+	const voiceMode = body.voiceMode === true;
 	const workHoursRaw = personal?.work_hours_target_daily;
 	const workHoursTargetDaily =
 		typeof workHoursRaw === 'number'
@@ -290,6 +291,7 @@ export async function POST(request: Request) {
 				today: localDate,
 				attachedFoldersContext,
 				attachedLocalContext,
+				voiceMode,
 				userProfile: {
 					profession: personal?.profession,
 					country: personal?.country,
