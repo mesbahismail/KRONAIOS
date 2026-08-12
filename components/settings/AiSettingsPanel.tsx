@@ -365,9 +365,9 @@ export default function AiSettingsPanel({
 								level="body-sm"
 								sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
 							>
-								While this Krona browser tab is open, the mic listens in the
-								background. Say “{wakeExample}” on any page (Projects, Notes,
-								…) to open AI and record your command.
+								Use the waveform button in AI chat (when the composer is empty)
+								to enter Talk mode. The microphone button is always voice typing.
+								With this on, you can also say “{wakeExample}” from any page.
 							</Typography>
 						</Box>
 						<KronaSwitch

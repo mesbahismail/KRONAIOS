@@ -16,6 +16,7 @@ import {
 } from '@mui/joy';
 import {
 	ArrowUpRight,
+	AudioLines,
 	BotMessageSquare,
 	FileText,
 	Folder,
@@ -385,6 +386,9 @@ function AiChatSidebar() {
 	const [input, setInput] = React.useState('');
 	const [sending, setSending] = React.useState(false);
 	const [listening, setListening] = React.useState(false);
+	/** ChatGPT-style full-screen voice conversation (allowlisted only). */
+	const [talkMode, setTalkMode] = React.useState(false);
+	const [assistantSpeaking, setAssistantSpeaking] = React.useState(false);
 	const [prefsOpen, setPrefsOpen] = React.useState(false);
 	const [preferences, setPreferences] = React.useState('');
 	const [tone, setTone] = React.useState<'concise' | 'detailed'>('concise');
@@ -420,9 +424,11 @@ function AiChatSidebar() {
 	const voiceFinalRef = React.useRef('');
 	const voiceInterimRef = React.useRef('');
 	const sendAfterVoiceRef = React.useRef(false);
-	/** Dictation-only (Pro) vs full voice commands (allowlisted admin). */
-	const dictationOnlyRef = React.useRef(false);
-	/** When true, the next assistant reply is spoken aloud (mic / wake turn). */
+	/**
+	 * Per-capture mode: mic toolbar is always dictation; talk-mode / wake uses `talk`.
+	 */
+	const listenModeRef = React.useRef<'dictation' | 'talk'>('dictation');
+	/** When true, the next assistant reply is spoken aloud (talk mode / wake turn). */
 	const speakNextReplyRef = React.useRef(false);
 	/** Keep a hands-free conversation open after “Hey Krona”. */
 	const voiceSessionUntilRef = React.useRef(0);
@@ -432,9 +438,9 @@ function AiChatSidebar() {
 	const sendMessageRef = React.useRef<
 		(raw?: string, displayText?: string) => Promise<void>
 	>(async () => undefined);
-	const startListeningRef = React.useRef<() => Promise<void>>(
-		async () => undefined,
-	);
+	const startListeningRef = React.useRef<
+		(opts?: { mode?: 'dictation' | 'talk' }) => Promise<void>
+	>(async () => undefined);
 	/** True while the assistant spoken reply is playing. */
 	const speakingRef = React.useRef(false);
 	/** Grace window (ms timestamp) before a mic activation is allowed to interrupt speech. */
@@ -443,7 +449,6 @@ function AiChatSidebar() {
 	const VOICE_SILENCE_MS = 2000;
 	const VOICE_SESSION_MS = 3 * 60 * 1000;
 	const voiceCommandsAllowed = canUseAiVoiceCommands(userEmail);
-	dictationOnlyRef.current = !voiceCommandsAllowed;
 
 	const clearSilenceTimer = React.useCallback(() => {
 		if (silenceTimerRef.current) {
@@ -468,6 +473,8 @@ function AiChatSidebar() {
 		clearVoiceSessionTimer();
 		clearSilenceTimer();
 		capturingRef.current = false;
+		setTalkMode(false);
+		setAssistantSpeaking(false);
 	}, [clearSilenceTimer, clearVoiceSessionTimer]);
 
 	const beginVoiceSession = React.useCallback(() => {
@@ -487,9 +494,12 @@ function AiChatSidebar() {
 			}
 			setListening(false);
 			setCommandListening(false);
+			setTalkMode(false);
+			setAssistantSpeaking(false);
 			showKronaToast('Voice conversation ended.', { duration: 2500 });
 		}, VOICE_SESSION_MS);
 		setCommandListening(true);
+		setTalkMode(true);
 	}, [
 		VOICE_SESSION_MS,
 		clearSilenceTimer,
@@ -957,7 +967,7 @@ function AiChatSidebar() {
 			.filter(Boolean)
 			.join(' ')
 			.trim();
-		const dictationOnly = dictationOnlyRef.current;
+		const dictationOnly = listenModeRef.current === 'dictation';
 
 		if (!spoken) {
 			// Still in conversation — keep listening for the next thing they say.
@@ -972,7 +982,7 @@ function AiChatSidebar() {
 			return;
 		}
 
-		// Pro dictation: fill the composer only — user sends manually.
+		// Dictation: fill the composer only — user sends manually.
 		if (dictationOnly) {
 			sendAfterVoiceRef.current = false;
 			capturingRef.current = false;
@@ -1015,13 +1025,17 @@ function AiChatSidebar() {
 		}, VOICE_SILENCE_MS);
 	}, [VOICE_SILENCE_MS, clearSilenceTimer, commitVoiceUtterance]);
 
-	const startListening = React.useCallback(async () => {
+	const startListening = React.useCallback(async (opts?: {
+		mode?: 'dictation' | 'talk';
+	}) => {
 		// Give Lauren a short grace window before a mic activation can cut her off.
 		if (speakingRef.current && Date.now() < interruptArmAtRef.current) {
 			return;
 		}
 
-		const dictationOnly = dictationOnlyRef.current;
+		const mode = opts?.mode ?? 'dictation';
+		listenModeRef.current = mode;
+		const dictationOnly = mode === 'dictation';
 		if (!dictationOnly && !voiceEnabled) {
 			setError('Turn on voice commands in Settings → AI Configuration.');
 			return;
@@ -1032,7 +1046,7 @@ function AiChatSidebar() {
 			setError(
 				dictationOnly
 					? 'Voice typing needs Chrome, Edge, or Safari.'
-					: 'Voice commands need Chrome, Edge, or Safari.',
+					: 'Voice conversation needs Chrome, Edge, or Safari.',
 			);
 			return;
 		}
@@ -1193,9 +1207,11 @@ function AiChatSidebar() {
 			setCommandListening(false);
 			return;
 		}
-		// Dictation-only users never enter hands-free voice chat.
-		if (dictationOnlyRef.current) {
+		// Dictation never enters hands-free voice chat.
+		if (listenModeRef.current === 'dictation') {
 			setCommandListening(false);
+			setAssistantSpeaking(false);
+			speakingRef.current = false;
 			return;
 		}
 		// User already interrupted / mic is live.
@@ -1207,11 +1223,13 @@ function AiChatSidebar() {
 				if (capturingRef.current) return;
 				// A newer Lauren reply started — don't steal the mic yet.
 				if (speakingRef.current) return;
-				void startListeningRef.current();
+				void startListeningRef.current({ mode: 'talk' });
 			}, 350);
 			return;
 		}
 		setCommandListening(false);
+		setTalkMode(false);
+		setAssistantSpeaking(false);
 	}, [beginVoiceSession, isVoiceSessionActive, open, setCommandListening]);
 
 	const applyClientEffects = React.useCallback(
@@ -1391,6 +1409,7 @@ function AiChatSidebar() {
 				if (shouldSpeakReply) {
 					if (isVoiceSessionActive()) setCommandListening(true);
 					speakingRef.current = true;
+					setAssistantSpeaking(true);
 					interruptArmAtRef.current = Date.now() + 600;
 					const spoken = buildSpokenAssistantLine({
 						reply,
@@ -1407,6 +1426,7 @@ function AiChatSidebar() {
 					}, watchMs);
 					void speakAssistantReply(spoken, { voice: voiceId }).finally(() => {
 						window.clearTimeout(speakWatch);
+						setAssistantSpeaking(false);
 						resumeAfterSpeech();
 					});
 				} else {
@@ -1420,6 +1440,7 @@ function AiChatSidebar() {
 				if (shouldSpeakReply) {
 					if (isVoiceSessionActive()) setCommandListening(true);
 					speakingRef.current = true;
+					setAssistantSpeaking(true);
 					interruptArmAtRef.current = Date.now() + 600;
 					const speakWatch = window.setTimeout(() => {
 						if (!speakingRef.current) return;
@@ -1429,6 +1450,7 @@ function AiChatSidebar() {
 					void speakAssistantReply(failReply, { voice: voiceId }).finally(
 						() => {
 							window.clearTimeout(speakWatch);
+							setAssistantSpeaking(false);
 							resumeAfterSpeech();
 						},
 					);
@@ -1478,9 +1500,10 @@ function AiChatSidebar() {
 			const command = pending.command.trim();
 			if (command) {
 				speakNextReplyRef.current = true;
+				listenModeRef.current = 'talk';
 				void sendMessageRef.current(command);
 			} else {
-				void startListeningRef.current();
+				void startListeningRef.current({ mode: 'talk' });
 			}
 		}, 450);
 		return () => window.clearTimeout(timer);
@@ -1532,14 +1555,45 @@ function AiChatSidebar() {
 	const locked = hasAccess === false;
 	const usageExhausted = Boolean(usage?.limitReached);
 	const displayName = resolveAssistantName(assistantName);
-	const micDisabled = sending || (voiceCommandsAllowed && !voiceEnabled);
-	const micLabel = voiceCommandsAllowed
-		? listening
-			? 'Stop voice command'
-			: 'Voice command'
-		: listening
-			? 'Stop voice typing'
-			: 'Voice typing';
+	const hasComposerAttachments =
+		attachedFolders.length > 0 ||
+		attachedLocalFolders.length > 0 ||
+		attachedMedia.length > 0;
+	const canEnterTalkMode =
+		voiceCommandsAllowed && voiceEnabled && voiceSupported && !locked;
+	const showTalkPrimary =
+		canEnterTalkMode && !input.trim() && !hasComposerAttachments && !sending;
+	const micDisabled = sending;
+	const micLabel = listening ? 'Stop voice typing' : 'Voice typing';
+
+	const exitTalkMode = () => {
+		void stopAssistantSpeech({ settle: false });
+		speakingRef.current = false;
+		setAssistantSpeaking(false);
+		speakNextReplyRef.current = false;
+		sendAfterVoiceRef.current = false;
+		stopListening({ abort: true, releaseWake: true });
+		endVoiceSession();
+	};
+
+	const enterTalkMode = () => {
+		if (!canEnterTalkMode) {
+			if (voiceCommandsAllowed && !voiceEnabled) {
+				setError('Turn on voice commands in Settings → AI Configuration.');
+			}
+			return;
+		}
+		beginVoiceSession();
+		void startListening({ mode: 'talk' });
+	};
+
+	const talkStatusLabel = sending
+		? 'Thinking…'
+		: assistantSpeaking
+			? 'Speaking…'
+			: listening
+				? 'Listening…'
+				: 'Tap to talk';
 
 	return (
 		<Box
@@ -1812,6 +1866,125 @@ function AiChatSidebar() {
 					>
 						Upgrade to Pro
 					</Button>
+				</Box>
+			) : talkMode ? (
+				<Box
+					sx={{
+						flex: 1,
+						minHeight: 0,
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						justifyContent: 'center',
+						px: 3,
+						py: 4,
+						position: 'relative',
+						gap: 2,
+					}}
+				>
+					<IconButton
+						size="sm"
+						aria-label="Exit voice conversation"
+						onClick={() => exitTalkMode()}
+						sx={{
+							...kronaSecondaryIconButtonSx,
+							position: 'absolute',
+							top: 12,
+							right: 12,
+						}}
+					>
+						<X size={16} />
+					</IconButton>
+					<Typography
+						level="title-md"
+						sx={{ color: 'var(--krona-text)', fontWeight: 650 }}
+					>
+						Talk with {displayName}
+					</Typography>
+					<Box
+						component="button"
+						type="button"
+						aria-label={
+							assistantSpeaking
+								? 'Interrupt assistant'
+								: listening
+									? 'Listening'
+									: 'Start listening'
+						}
+						onClick={() => {
+							if (assistantSpeaking || speakingRef.current) {
+								void stopAssistantSpeech({ settle: false });
+								speakingRef.current = false;
+								setAssistantSpeaking(false);
+								interruptArmAtRef.current = 0;
+								resumeAfterSpeech();
+								return;
+							}
+							if (listening) {
+								sendAfterVoiceRef.current = false;
+								stopListening({ abort: true, releaseWake: false });
+								return;
+							}
+							void startListening({ mode: 'talk' });
+						}}
+						sx={{
+							width: 128,
+							height: 128,
+							borderRadius: '50%',
+							border: 'none',
+							cursor: 'pointer',
+							display: 'grid',
+							placeItems: 'center',
+							color: 'var(--krona-text)',
+							background:
+								'color-mix(in srgb, var(--krona-accent, #638cff) 22%, var(--krona-secondary-bg))',
+							boxShadow: listening
+								? '0 0 0 10px color-mix(in srgb, var(--krona-accent, #638cff) 18%, transparent)'
+								: assistantSpeaking
+									? '0 0 0 10px color-mix(in srgb, var(--krona-accent, #638cff) 28%, transparent)'
+									: 'none',
+							animation:
+								listening || assistantSpeaking
+									? 'kronaTalkPulse 1.6s ease-in-out infinite'
+									: 'none',
+							'@keyframes kronaTalkPulse': {
+								'0%, 100%': { transform: 'scale(1)' },
+								'50%': { transform: 'scale(1.05)' },
+							},
+						}}
+					>
+						{sending ? (
+							<CircularProgress size="md" />
+						) : (
+							<AudioLines size={40} />
+						)}
+					</Box>
+					<Typography
+						level="body-md"
+						sx={{ color: 'var(--krona-text-muted)', textAlign: 'center' }}
+					>
+						{talkStatusLabel}
+					</Typography>
+					{error ? (
+						<Typography
+							level="body-sm"
+							sx={{ color: '#f87171', textAlign: 'center', maxWidth: 280 }}
+						>
+							{error}
+						</Typography>
+					) : (
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								textAlign: 'center',
+								maxWidth: 260,
+							}}
+						>
+							Speak naturally. Tap the orb to interrupt. Close to return to
+							chat.
+						</Typography>
+					)}
 				</Box>
 			) : (
 				<>
@@ -2531,38 +2704,60 @@ function AiChatSidebar() {
 										aria-label={micLabel}
 										disabled={micDisabled}
 										onClick={() => {
-											if (listening) {
+											if (listening && listenModeRef.current === 'dictation') {
 												sendAfterVoiceRef.current = false;
 												stopListening({ abort: true });
 												return;
 											}
-											void startListening();
+											void startListening({ mode: 'dictation' });
 										}}
 										sx={{
 											...kronaSecondaryIconButtonSx,
-											color: listening ? '#f87171' : undefined,
+											color:
+												listening && listenModeRef.current === 'dictation'
+													? '#f87171'
+													: undefined,
 											opacity: micDisabled ? 0.45 : 1,
 										}}
 									>
-										{listening ? <MicOff size={16} /> : <Mic size={16} />}
+										{listening && listenModeRef.current === 'dictation' ? (
+											<MicOff size={16} />
+										) : (
+											<Mic size={16} />
+										)}
 									</IconButton>
 								) : null}
-								<IconButton
-									size="sm"
-									aria-label="Send"
-									disabled={
-										sending ||
-										(!input.trim() &&
-											attachedFolders.length === 0 &&
-											attachedLocalFolders.length === 0 &&
-											attachedMedia.length === 0) ||
-										usageExhausted
-									}
-									onClick={() => void sendMessage()}
-									sx={kronaSecondaryIconButtonSx}
-								>
-									<Send size={16} />
-								</IconButton>
+								{showTalkPrimary ? (
+									<IconButton
+										size="sm"
+										aria-label="Talk with AI"
+										disabled={sending}
+										onClick={() => enterTalkMode()}
+										sx={{
+											...kronaSecondaryIconButtonSx,
+											color: 'var(--krona-accent, #638cff)',
+										}}
+									>
+										<AudioLines size={16} />
+									</IconButton>
+								) : (
+									<IconButton
+										size="sm"
+										aria-label="Send"
+										disabled={
+											sending ||
+											(!input.trim() &&
+												attachedFolders.length === 0 &&
+												attachedLocalFolders.length === 0 &&
+												attachedMedia.length === 0) ||
+											usageExhausted
+										}
+										onClick={() => void sendMessage()}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<Send size={16} />
+									</IconButton>
+								)}
 							</Box>
 						</Box>
 					</Box>
