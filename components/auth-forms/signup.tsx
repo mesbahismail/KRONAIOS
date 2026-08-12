@@ -16,6 +16,7 @@ import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 import { isStrongPassword } from '@/lib/passwordPolicy';
 import { signUpStep1 } from '@/utils/auth-helpers/server';
 import { GA_SIGNUP_CONVERSION_PARAM, trackSignupConversion } from '@/lib/analytics/ga';
+import { trackXLeadConversion } from '@/lib/analytics/x';
 import PasswordGuidelines from '@/components/auth-forms/PasswordGuidelines';
 
 interface SignUpProps {
@@ -60,7 +61,8 @@ export default function SignUp(props: SignUpProps) {
 				router.refresh();
 			};
 
-			// Fire GA4 `sign_up` as soon as the account exists (before email confirm).
+			// Fire GA4 `sign_up` + X Lead as soon as the account exists (before email confirm).
+			trackXLeadConversion({ userId: userId || undefined });
 			trackSignupConversion(
 				result.needsEmailVerification ? 'email_pending' : 'email',
 				{

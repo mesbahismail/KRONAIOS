@@ -4,8 +4,14 @@ import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
 
-/** X (Twitter) Pixel ID for Krona ads / conversion tracking. */
-export const X_PIXEL_ID = 'qaf02';
+import {
+	GA_SIGNUP_CONVERSION_PARAM,
+	hasPendingGaSignupCookie,
+} from '@/lib/analytics/ga';
+import {
+	X_PIXEL_ID,
+	trackXLeadConversion,
+} from '@/lib/analytics/x';
 
 declare global {
 	interface Window {
@@ -46,6 +52,25 @@ function XPixelPageViews() {
 }
 
 /**
+ * Fire X Lead on signup conversion (?ga_signup=1 or pending cookie),
+ * matching GA4 sign_up / OAuth + email-confirm redirects.
+ */
+function XLeadConversion() {
+	const searchParams = useSearchParams();
+	const pathname = usePathname();
+
+	useEffect(() => {
+		const fromQuery = searchParams.get(GA_SIGNUP_CONVERSION_PARAM) === '1';
+		const fromCookie = hasPendingGaSignupCookie();
+		if (!fromQuery && !fromCookie) return;
+
+		trackXLeadConversion();
+	}, [searchParams, pathname]);
+
+	return null;
+}
+
+/**
  * Site-wide X conversion tracking base code.
  * Loaded once from the root layout — do not duplicate on child pages.
  */
@@ -61,6 +86,7 @@ export default function XPixel() {
 				`}
 			</Script>
 			<XPixelPageViews />
+			<XLeadConversion />
 		</>
 	);
 }
