@@ -6,6 +6,7 @@ import { Suspense, type CSSProperties, type ReactNode } from 'react';
 import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import MetaPixel from '@/components/MetaPixel';
+import XPixel from '@/components/XPixel';
 import MicrosoftClarity from '@/components/MicrosoftClarity';
 import CrispChat from '@/components/CrispChat';
 import ApolloTracker from '@/components/ApolloTracker';
@@ -96,6 +97,9 @@ export default function RootLayout({
 				</Suspense>
 				<Suspense fallback={null}>
 					<MetaPixel />
+				</Suspense>
+				<Suspense fallback={null}>
+					<XPixel />
 				</Suspense>
 				<MicrosoftClarity />
 				<CrispChat />
