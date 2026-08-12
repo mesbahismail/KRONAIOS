@@ -2,6 +2,12 @@ export type KronaThemeMode = 'light' | 'dark';
 
 export const KRONA_THEME_STORAGE_KEY = 'krona-theme';
 
+/**
+ * Blocking bootstrap for `<html class="dark">` — runs before paint via
+ * `useServerInsertedHTML` (avoids React 19 `next/script` client warnings).
+ */
+export const KRONA_THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${KRONA_THEME_STORAGE_KEY}');var r=document.documentElement;if(t==='light')r.classList.remove('dark');else if(t==='dark')r.classList.add('dark');}catch(e){}})();`;
+
 /** Fired on `window` whenever the app theme changes via `applyKronaTheme`. */
 export const KRONA_THEME_CHANGE_EVENT = 'krona:theme-changed';
 

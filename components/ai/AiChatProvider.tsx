@@ -57,7 +57,7 @@ import {
 	notifyTasksUpdated,
 } from '@/lib/kronaDataEvents';
 import { showKronaToast } from '@/lib/kronaToast';
-import { kronaPrimaryIconButtonSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import { kronaPrimaryButtonSx, kronaPrimaryIconButtonSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 import {
 	ASSISTANT_TTS_FAILED_EVENT,
 	DEFAULT_AI_ASSISTANT_NAME,
@@ -235,6 +235,24 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 
 	React.useEffect(() => {
 		void refreshAccess();
+	}, [refreshAccess]);
+
+	React.useEffect(() => {
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange((event) => {
+			if (event === 'SIGNED_OUT') {
+				setOpen(false);
+				setHasAccess(false);
+				setCommandListening(false);
+				setAssistantName(DEFAULT_AI_ASSISTANT_NAME);
+				return;
+			}
+			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+				void refreshAccess();
+			}
+		});
+		return () => subscription.unsubscribe();
 	}, [refreshAccess]);
 
 	React.useEffect(() => {
@@ -1731,14 +1749,16 @@ function AiChatSidebar() {
 					) : null}
 				</Box>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-					<IconButton
-						size="sm"
-						aria-label="AI preferences"
-						onClick={() => setPrefsOpen((v) => !v)}
-						sx={kronaSecondaryIconButtonSx}
-					>
-						<Settings2 size={16} />
-					</IconButton>
+					{!locked ? (
+						<IconButton
+							size="sm"
+							aria-label="AI preferences"
+							onClick={() => setPrefsOpen((v) => !v)}
+							sx={kronaSecondaryIconButtonSx}
+						>
+							<Settings2 size={16} />
+						</IconButton>
+					) : null}
 					<IconButton
 						size="sm"
 						aria-label="Close AI chat"
@@ -1750,7 +1770,7 @@ function AiChatSidebar() {
 				</Box>
 			</Box>
 
-			{prefsOpen ? (
+			{prefsOpen && !locked ? (
 				<Box
 					sx={{
 						px: 2,
@@ -1808,7 +1828,7 @@ function AiChatSidebar() {
 					</Typography>
 					<Button
 						onClick={() => router.push('/subscribe?feature=ai')}
-						sx={{ mt: 1 }}
+						sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
 					>
 						Upgrade to Pro
 					</Button>

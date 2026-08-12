@@ -176,19 +176,21 @@ export default function AiSettingsPanel({
 					alignItems: 'stretch',
 				}}
 			>
-				<SettingsField label="Preferences">
-					<Textarea
-						minRows={9}
-						value={preferences}
-						onChange={(e) => setPreferences(e.target.value)}
-						placeholder="e.g. Prefer morning deep work, keep routines short…"
-						sx={{
-							...kronaSettingsInputSx,
-							width: '100%',
-							maxWidth: { xs: '100%', md: 480 },
-						}}
-					/>
-				</SettingsField>
+				{hasProAccess !== false ? (
+					<SettingsField label="Preferences">
+						<Textarea
+							minRows={9}
+							value={preferences}
+							onChange={(e) => setPreferences(e.target.value)}
+							placeholder="e.g. Prefer morning deep work, keep routines short…"
+							sx={{
+								...kronaSettingsInputSx,
+								width: '100%',
+								maxWidth: { xs: '100%', md: 480 },
+							}}
+						/>
+					</SettingsField>
+				) : null}
 
 				<SettingsField label="Reply style">
 					<Box

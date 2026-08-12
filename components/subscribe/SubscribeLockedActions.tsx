@@ -56,19 +56,19 @@ function ProFeaturesAmbientLights() {
 	return (
 		<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
 			<div
-				className="absolute -left-10 top-0 h-[180px] w-[180px] rounded-full opacity-25 blur-2xl sm:h-[220px] sm:w-[220px]"
+				className="absolute -left-10 top-0 h-[180px] w-[180px] rounded-full opacity-12 blur-2xl sm:h-[220px] sm:w-[220px]"
 				style={{
 					background: 'radial-gradient(circle, #6320de 0%, transparent 70%)',
 				}}
 			/>
 			<div
-				className="absolute -right-8 top-8 h-[160px] w-[160px] rounded-full opacity-20 blur-2xl sm:h-[200px] sm:w-[200px]"
+				className="absolute -right-8 top-8 h-[160px] w-[160px] rounded-full opacity-10 blur-2xl sm:h-[200px] sm:w-[200px]"
 				style={{
 					background: 'radial-gradient(circle, #15a1f1 0%, transparent 70%)',
 				}}
 			/>
 			<div
-				className="absolute bottom-0 left-1/3 h-[140px] w-[140px] rounded-full opacity-15 blur-2xl"
+				className="absolute bottom-0 left-1/3 h-[140px] w-[140px] rounded-full opacity-8 blur-2xl"
 				style={{
 					background: 'radial-gradient(circle, #534fff 0%, transparent 70%)',
 				}}
@@ -218,14 +218,14 @@ export default function SubscribeLockedActions({
 						backgroundOrigin: 'border-box',
 						backgroundClip: 'padding-box, border-box',
 						boxShadow:
-							'0 0 0 1px color-mix(in srgb, #15a1f1 35%, transparent), 0 0 28px rgba(21, 161, 241, 0.45), 0 0 56px rgba(99, 32, 222, 0.28)',
+							'0 0 0 1px color-mix(in srgb, #15a1f1 18%, transparent), 0 0 16px rgba(21, 161, 241, 0.16), 0 0 28px rgba(99, 32, 222, 0.1)',
 					}}
 				>
 					<div
-						className="pointer-events-none absolute inset-0 opacity-40"
+						className="pointer-events-none absolute inset-0 opacity-22"
 						style={{
 							background:
-								'radial-gradient(420px 180px at 80% 0%, color-mix(in srgb, var(--krona-accent) 28%, transparent), transparent)',
+								'radial-gradient(420px 180px at 80% 0%, color-mix(in srgb, var(--krona-accent) 16%, transparent), transparent)',
 						}}
 					/>
 					<div className="relative flex items-center justify-between gap-2">
@@ -257,20 +257,11 @@ export default function SubscribeLockedActions({
 					<div className="relative mt-5 flex flex-1 flex-col overflow-hidden rounded-2xl">
 						<ProFeaturesAmbientLights />
 						<ul className="relative flex flex-1 flex-col gap-2.5 py-1">
-							{ALL_PLAN_FEATURES.map((feature) => {
-								const isProFeature = !FREE_FEATURE_SET.has(feature);
-								return (
-									<li key={`pro-${feature}`} className="relative">
-										{isProFeature ? (
-											<span
-												className="pointer-events-none absolute -inset-x-1 -inset-y-0.5 rounded-lg bg-[color-mix(in_srgb,var(--krona-accent)_8%,transparent)]"
-												aria-hidden
-											/>
-										) : null}
-										<PlanFeatureRow feature={feature} included />
-									</li>
-								);
-							})}
+							{ALL_PLAN_FEATURES.map((feature) => (
+								<li key={`pro-${feature}`}>
+									<PlanFeatureRow feature={feature} included />
+								</li>
+							))}
 						</ul>
 					</div>
 
