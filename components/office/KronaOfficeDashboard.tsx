@@ -1,0 +1,379 @@
+'use client';
+
+import * as React from 'react';
+import { Box, Button, LinearProgress, Typography } from '@mui/joy';
+import {
+	Briefcase,
+	Globe2,
+	Percent,
+	RefreshCw,
+	UserCheck,
+	Users,
+	Crown,
+	Cake,
+} from 'lucide-react';
+
+import type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
+import {
+	kronaPrimaryButtonSx,
+	kronaWidgetCardSx,
+	kronaWidgetPaddingSx,
+} from '@/lib/kronaStyles';
+
+function formatCount(n: number): string {
+	return new Intl.NumberFormat('en-US').format(n);
+}
+
+function formatPercent(n: number): string {
+	return `${n.toFixed(n % 1 === 0 ? 0 : 1)}%`;
+}
+
+function MetricCard({
+	label,
+	value,
+	hint,
+	icon: Icon,
+}: {
+	label: string;
+	value: string;
+	hint?: string;
+	icon: React.ComponentType<{ size?: number; color?: string; 'aria-hidden'?: boolean }>;
+}) {
+	return (
+		<Box
+			sx={{
+				...kronaWidgetCardSx,
+				...kronaWidgetPaddingSx,
+				minHeight: 128,
+				display: 'flex',
+				flexDirection: 'column',
+				gap: 1,
+			}}
+		>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+				<Box
+					sx={{
+						width: 32,
+						height: 32,
+						borderRadius: '10px',
+						display: 'grid',
+						placeItems: 'center',
+						bgcolor: 'color-mix(in srgb, var(--krona-accent) 16%, transparent)',
+						color: 'var(--krona-accent)',
+						flexShrink: 0,
+					}}
+				>
+					<Icon size={16} aria-hidden />
+				</Box>
+				<Typography
+					level="body-xs"
+					sx={{
+						color: 'var(--krona-text-muted)',
+						fontWeight: 600,
+						textTransform: 'uppercase',
+						letterSpacing: '0.06em',
+					}}
+				>
+					{label}
+				</Typography>
+			</Box>
+			<Typography
+				level="h2"
+				sx={{
+					color: 'var(--krona-text)',
+					fontWeight: 700,
+					fontSize: { xs: '1.75rem', md: '2rem' },
+					lineHeight: 1.15,
+					mt: 0.5,
+				}}
+			>
+				{value}
+			</Typography>
+			{hint ? (
+				<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+					{hint}
+				</Typography>
+			) : null}
+		</Box>
+	);
+}
+
+function RankWidget({
+	title,
+	subtitle,
+	items,
+	emptyLabel,
+	icon: Icon,
+}: {
+	title: string;
+	subtitle?: string;
+	items: OfficeRankItem[];
+	emptyLabel: string;
+	icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+}) {
+	const max = Math.max(1, ...items.map((item) => item.count));
+
+	return (
+		<Box
+			sx={{
+				...kronaWidgetCardSx,
+				...kronaWidgetPaddingSx,
+				minHeight: 280,
+				display: 'flex',
+				flexDirection: 'column',
+			}}
+		>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+				<Icon size={16} aria-hidden />
+				<Typography
+					level="title-md"
+					sx={{ color: 'var(--krona-text)', fontWeight: 650 }}
+				>
+					{title}
+				</Typography>
+			</Box>
+			{subtitle ? (
+				<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
+					{subtitle}
+				</Typography>
+			) : (
+				<Box sx={{ mb: 2 }} />
+			)}
+
+			{items.length === 0 ? (
+				<Box
+					sx={{
+						flex: 1,
+						display: 'grid',
+						placeItems: 'center',
+						color: 'var(--krona-text-muted)',
+						textAlign: 'center',
+						px: 2,
+					}}
+				>
+					<Typography level="body-sm">{emptyLabel}</Typography>
+				</Box>
+			) : (
+				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+					{items.map((item) => (
+						<Box key={item.label}>
+							<Box
+								sx={{
+									display: 'flex',
+									alignItems: 'baseline',
+									justifyContent: 'space-between',
+									gap: 1,
+									mb: 0.5,
+								}}
+							>
+								<Typography
+									level="body-sm"
+									sx={{
+										color: 'var(--krona-text)',
+										fontWeight: 550,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{item.label}
+								</Typography>
+								<Typography
+									level="body-xs"
+									sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}
+								>
+									{formatCount(item.count)} · {formatPercent(item.percent)}
+								</Typography>
+							</Box>
+							<LinearProgress
+								determinate
+								value={Math.max(4, (item.count / max) * 100)}
+								sx={{
+									'--LinearProgress-radius': '999px',
+									'--LinearProgress-thickness': '8px',
+									bgcolor: 'var(--krona-progress-track)',
+									'&::before': {
+										background: 'var(--krona-accent-gradient)',
+										backgroundColor: 'transparent',
+									},
+								}}
+							/>
+						</Box>
+					))}
+				</Box>
+			)}
+		</Box>
+	);
+}
+
+export default function KronaOfficeDashboard({
+	initialMetrics,
+}: {
+	initialMetrics: OfficeMetrics;
+}) {
+	const [metrics, setMetrics] = React.useState(initialMetrics);
+	const [refreshing, setRefreshing] = React.useState(false);
+	const [error, setError] = React.useState<string | null>(null);
+
+	const refresh = React.useCallback(async () => {
+		setRefreshing(true);
+		setError(null);
+		try {
+			const res = await fetch('/api/office/metrics');
+			const data = (await res.json()) as OfficeMetrics & { error?: string };
+			if (!res.ok) {
+				setError(data.error || 'Could not refresh metrics.');
+				return;
+			}
+			setMetrics(data);
+		} catch {
+			setError('Could not refresh metrics.');
+		} finally {
+			setRefreshing(false);
+		}
+	}, []);
+
+	const updatedLabel = React.useMemo(() => {
+		try {
+			return new Intl.DateTimeFormat(undefined, {
+				dateStyle: 'medium',
+				timeStyle: 'short',
+			}).format(new Date(metrics.generatedAt));
+		} catch {
+			return metrics.generatedAt;
+		}
+	}, [metrics.generatedAt]);
+
+	return (
+		<Box sx={{ width: '100%', minWidth: 0 }}>
+			<Box
+				sx={{
+					display: 'flex',
+					flexWrap: 'wrap',
+					alignItems: 'flex-start',
+					justifyContent: 'space-between',
+					gap: 2,
+					mb: 3,
+				}}
+			>
+				<Box sx={{ minWidth: 0 }}>
+					<Typography
+						level="h2"
+						sx={{
+							color: 'var(--krona-text)',
+							fontWeight: 700,
+							fontSize: { xs: '1.75rem', sm: '2.125rem' },
+							lineHeight: 1.2,
+						}}
+					>
+						Krona Office
+					</Typography>
+					<Typography
+						level="body-sm"
+						sx={{ color: 'var(--krona-text-muted)', mt: 0.75, maxWidth: 520 }}
+					>
+						Live product metrics from the Krona database. Updated {updatedLabel}.
+					</Typography>
+					{error ? (
+						<Typography level="body-sm" sx={{ color: '#f87171', mt: 1 }}>
+							{error}
+						</Typography>
+					) : null}
+				</Box>
+				<Button
+					type="button"
+					onClick={() => void refresh()}
+					disabled={refreshing}
+					startDecorator={<RefreshCw size={16} />}
+					sx={kronaPrimaryButtonSx}
+				>
+					{refreshing ? 'Refreshing…' : 'Refresh'}
+				</Button>
+			</Box>
+
+			<Box
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: {
+						xs: '1fr',
+						sm: '1fr 1fr',
+						lg: 'repeat(4, minmax(0, 1fr))',
+					},
+					gap: 2,
+					mb: 2,
+				}}
+			>
+				<MetricCard
+					label="Total users"
+					value={formatCount(metrics.totalUsers)}
+					hint="All Krona accounts"
+					icon={Users}
+				/>
+				<MetricCard
+					label="Active users"
+					value={formatCount(metrics.activeUsers)}
+					hint={`Focus sessions in last ${metrics.activeWindowDays} days`}
+					icon={UserCheck}
+				/>
+				<MetricCard
+					label="Pro users"
+					value={formatCount(metrics.proUsers)}
+					hint="Active trial or paid Pro"
+					icon={Crown}
+				/>
+				<MetricCard
+					label="Pro conversion"
+					value={formatPercent(metrics.proConversionPercent)}
+					hint="Pro users ÷ total users"
+					icon={Percent}
+				/>
+			</Box>
+
+			<Box
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: {
+						xs: '1fr',
+						md: '1fr 1fr',
+						xl: 'repeat(3, minmax(0, 1fr))',
+					},
+					gap: 2,
+				}}
+			>
+				<RankWidget
+					title="Top countries"
+					subtitle={
+						metrics.profileCoverage.withCountry > 0
+							? `From ${formatCount(metrics.profileCoverage.withCountry)} profiles with country`
+							: undefined
+					}
+					items={metrics.topCountries}
+					emptyLabel="No country data yet. Users add this on complete profile."
+					icon={Globe2}
+				/>
+				<RankWidget
+					title="Top jobs"
+					subtitle={
+						metrics.profileCoverage.withJob > 0
+							? `From ${formatCount(metrics.profileCoverage.withJob)} profiles with job`
+							: undefined
+					}
+					items={metrics.topJobs}
+					emptyLabel="No job / role data yet."
+					icon={Briefcase}
+				/>
+				<RankWidget
+					title="Top age"
+					subtitle={
+						metrics.profileCoverage.withBirthday > 0
+							? `From ${formatCount(metrics.profileCoverage.withBirthday)} profiles with birthday`
+							: undefined
+					}
+					items={metrics.topAges}
+					emptyLabel="No birthday data yet."
+					icon={Cake}
+				/>
+			</Box>
+		</Box>
+	);
+}
