@@ -5,7 +5,6 @@ import { isAdminRole, type UserRole } from '@/lib/userRole';
 
 /** Built-in admin emails (also grantable via ADMIN_EMAILS env). */
 const DEFAULT_ADMIN_EMAILS = [
-	'methenshe@gmail.com',
 	'mesbahismailone@gmail.com',
 	'chaabane.o@gmail.com',
 	'aymanoulad1@gmail.com',
