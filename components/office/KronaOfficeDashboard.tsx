@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Button, LinearProgress, Typography } from '@mui/joy';
+import { Box, Button, LinearProgress, Sheet, Typography } from '@mui/joy';
 import {
 	Briefcase,
 	Globe2,
@@ -19,6 +19,7 @@ import {
 	kronaWidgetCardSx,
 	kronaWidgetPaddingSx,
 } from '@/lib/kronaStyles';
+import type { SxProps } from '@mui/joy/styles/types';
 
 function formatCount(n: number): string {
 	return new Intl.NumberFormat('en-US').format(n);
@@ -27,6 +28,23 @@ function formatCount(n: number): string {
 function formatPercent(n: number): string {
 	return `${n.toFixed(n % 1 === 0 ? 0 : 1)}%`;
 }
+
+const officeMetricCardSx = {
+	...kronaWidgetCardSx,
+	...kronaWidgetPaddingSx,
+	minHeight: 128,
+	display: 'flex',
+	flexDirection: 'column',
+	gap: 1,
+} as SxProps;
+
+const officeRankCardSx = {
+	...kronaWidgetCardSx,
+	...kronaWidgetPaddingSx,
+	minHeight: 280,
+	display: 'flex',
+	flexDirection: 'column',
+} as SxProps;
 
 function MetricCard({
 	label,
@@ -40,16 +58,7 @@ function MetricCard({
 	icon: React.ComponentType<{ size?: number; color?: string; 'aria-hidden'?: boolean }>;
 }) {
 	return (
-		<Box
-			sx={{
-				...kronaWidgetCardSx,
-				...kronaWidgetPaddingSx,
-				minHeight: 128,
-				display: 'flex',
-				flexDirection: 'column',
-				gap: 1,
-			}}
-		>
+		<Sheet variant="plain" sx={officeMetricCardSx}>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 				<Box
 					sx={{
@@ -94,7 +103,7 @@ function MetricCard({
 					{hint}
 				</Typography>
 			) : null}
-		</Box>
+		</Sheet>
 	);
 }
 
@@ -114,15 +123,7 @@ function RankWidget({
 	const max = Math.max(1, ...items.map((item) => item.count));
 
 	return (
-		<Box
-			sx={{
-				...kronaWidgetCardSx,
-				...kronaWidgetPaddingSx,
-				minHeight: 280,
-				display: 'flex',
-				flexDirection: 'column',
-			}}
-		>
+		<Sheet variant="plain" sx={officeRankCardSx}>
 			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
 				<Icon size={16} aria-hidden />
 				<Typography
@@ -202,7 +203,7 @@ function RankWidget({
 					))}
 				</Box>
 			)}
-		</Box>
+		</Sheet>
 	);
 }
 
