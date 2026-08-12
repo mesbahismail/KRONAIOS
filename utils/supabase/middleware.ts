@@ -24,6 +24,7 @@ import {
 	isPremiumAppPath,
 	premiumFeatureKeyFromPath,
 } from '@/lib/premiumFeatures';
+import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 
 function setAccessHeaders(
 	requestHeaders: Headers,
@@ -231,6 +232,29 @@ export async function updateSession(request: NextRequest) {
 			pathname.startsWith('/settings') &&
 			(request.nextUrl.searchParams.get('tab') === 'subscription' ||
 				request.nextUrl.searchParams.get('tab') === 'plans');
+
+		// Krona Office is owner-only — block page + API before any other access rules.
+		const isOfficePath =
+			pathname === '/office' ||
+			pathname.startsWith('/office/') ||
+			pathname.startsWith('/api/office');
+		if (isOfficePath) {
+			if (!user || !isKronaOfficeOwner(user.email)) {
+				if (pathname.startsWith('/api/office')) {
+					const notFound = NextResponse.json(
+						{ error: 'Not found' },
+						{ status: 404 },
+					);
+					copyCookies(supabaseResponse, notFound);
+					return notFound;
+				}
+				const redirect = NextResponse.redirect(
+					new URL(user ? '/' : '/signin', request.nextUrl.origin),
+				);
+				copyCookies(supabaseResponse, redirect);
+				return redirect;
+			}
+		}
 
 		// Admins skip subscribe, profile, and post-checkout flows entirely.
 		if (user && isAdmin) {

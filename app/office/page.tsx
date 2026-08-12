@@ -1,22 +1,11 @@
-import { redirect } from 'next/navigation';
-
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import KronaOfficeDashboard from '@/components/office/KronaOfficeDashboard';
-import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 import { loadOfficeMetrics } from '@/lib/officeMetrics';
-import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export default async function KronaOfficePage() {
-	const supabase = await createClient();
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
-	if (!user) redirect('/signin');
-	if (!isKronaOfficeOwner(user.email)) redirect('/');
-
 	const metrics = await loadOfficeMetrics();
 
 	return (

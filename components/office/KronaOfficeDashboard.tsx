@@ -11,6 +11,7 @@ import {
 	Users,
 	Crown,
 	Cake,
+	Megaphone,
 } from 'lucide-react';
 
 import type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
@@ -336,7 +337,7 @@ export default function KronaOfficeDashboard({
 					gridTemplateColumns: {
 						xs: '1fr',
 						md: '1fr 1fr',
-						xl: 'repeat(3, minmax(0, 1fr))',
+						xl: 'repeat(4, minmax(0, 1fr))',
 					},
 					gap: 2,
 				}}
@@ -373,6 +374,17 @@ export default function KronaOfficeDashboard({
 					items={metrics.topAges}
 					emptyLabel="No birthday data yet."
 					icon={Cake}
+				/>
+				<RankWidget
+					title="Top acquisition sources"
+					subtitle={
+						metrics.profileCoverage.withAcquisition > 0
+							? `From ${formatCount(metrics.profileCoverage.withAcquisition)} attributed signups`
+							: undefined
+					}
+					items={metrics.topAcquisitionSources}
+					emptyLabel="No acquisition data yet. Tag campaign links with utm_source (Instagram, X, Reddit, ads…) — new signups will appear here."
+					icon={Megaphone}
 				/>
 			</Box>
 		</Box>

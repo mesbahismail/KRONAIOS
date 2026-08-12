@@ -9,6 +9,7 @@ import MetaPixel from '@/components/MetaPixel';
 import MicrosoftClarity from '@/components/MicrosoftClarity';
 import CrispChat from '@/components/CrispChat';
 import ApolloTracker from '@/components/ApolloTracker';
+import AcquisitionCapture from '@/components/AcquisitionCapture';
 import PurchaseEventDrain from '@/components/analytics/PurchaseEventDrain';
 import '@/app/globals.css';
 import FooterVisibility from '@/components/footer-visibility';
@@ -99,6 +100,9 @@ export default function RootLayout({
 				<MicrosoftClarity />
 				<CrispChat />
 				<ApolloTracker />
+				<Suspense fallback={null}>
+					<AcquisitionCapture />
+				</Suspense>
 				<PurchaseEventDrain />
 				<Providers>
 					<div className="flex min-h-screen flex-col">

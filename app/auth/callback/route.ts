@@ -17,6 +17,10 @@ import {
 	GA_SIGNUP_PENDING_COOKIE,
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
+import {
+	ACQUISITION_COOKIE,
+	persistAcquisitionFromCookieStore,
+} from '@/lib/persistAcquisition';
 
 function isEmailOtpType(value: string): value is EmailOtpType {
 	return ['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email'].includes(
@@ -181,7 +185,13 @@ export async function GET(request: NextRequest) {
 			const {
 				data: { user },
 			} = await supabase.auth.getUser();
-			if (user?.id) await notifyUserConfirmed(user.id);
+			if (user?.id) {
+				await notifyUserConfirmed(user.id);
+				await persistAcquisitionFromCookieStore(
+					user.id,
+					request.cookies.get(ACQUISITION_COOKIE)?.value,
+				);
+			}
 			return withOnboardingRedirect(requestUrl, response, next);
 		} catch (err) {
 			console.warn('[auth/callback] lifecycle enroll skipped:', err);
@@ -197,6 +207,10 @@ export async function GET(request: NextRequest) {
 			} = await supabase.auth.getUser();
 			if (user?.id && isLikelyNewAuthUser(user.created_at)) {
 				await notifyUserConfirmed(user.id);
+				await persistAcquisitionFromCookieStore(
+					user.id,
+					request.cookies.get(ACQUISITION_COOKIE)?.value,
+				);
 				return withOnboardingRedirect(requestUrl, response, next);
 			}
 		} catch (err) {

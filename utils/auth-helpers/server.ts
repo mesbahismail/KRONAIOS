@@ -17,6 +17,10 @@ import {
 	GA_SIGNUP_PENDING_COOKIE,
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
+import {
+	ACQUISITION_COOKIE,
+	persistAcquisitionFromCookieStore,
+} from '@/lib/persistAcquisition';
 import { revalidatePath } from 'next/cache';
 function isValidEmail(email: string) {
 	const regex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
@@ -275,6 +279,14 @@ export async function signUpStep1(formData: FormData): Promise<{
 				await setSignupMarketingConsent(newUserId, marketingEmails);
 			} catch (prefsErr) {
 				console.warn('[signup] marketing consent persist failed:', prefsErr);
+			}
+			try {
+				await persistAcquisitionFromCookieStore(
+					newUserId,
+					cookieStore.get(ACQUISITION_COOKIE)?.value,
+				);
+			} catch (acqErr) {
+				console.warn('[signup] acquisition persist failed:', acqErr);
 			}
 		}
 

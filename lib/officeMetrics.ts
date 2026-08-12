@@ -5,6 +5,7 @@ import {
 	getAccessBlockReason,
 	type SubscriptionAccessFields,
 } from '@/lib/subscription';
+import { acquisitionFromAppSettings } from '@/lib/acquisition';
 import type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
 
 export type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
@@ -139,6 +140,7 @@ type PersonalDemoRow = {
 	country: string | null;
 	profession: string | null;
 	birthday: string | null;
+	app_settings?: unknown;
 };
 
 async function loadPersonalDemoRows(
@@ -151,7 +153,7 @@ async function loadPersonalDemoRows(
 	for (;;) {
 		const { data, error } = await admin
 			.from('personal')
-			.select('country,profession,birthday')
+			.select('country,profession,birthday,app_settings')
 			.range(from, from + pageSize - 1);
 
 		if (error) {
@@ -184,9 +186,11 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 	const countryCounts = new Map<string, number>();
 	const jobCounts = new Map<string, number>();
 	const ageCounts = new Map<string, number>();
+	const acquisitionCounts = new Map<string, number>();
 	let withCountry = 0;
 	let withJob = 0;
 	let withBirthday = 0;
+	let withAcquisition = 0;
 
 	for (const row of personalRows) {
 		const country = normalizeLabel(row.country);
@@ -206,6 +210,13 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 			withBirthday += 1;
 			const label = ageBucketLabel(age);
 			ageCounts.set(label, (ageCounts.get(label) ?? 0) + 1);
+		}
+
+		const acquisition = acquisitionFromAppSettings(row.app_settings);
+		const source = normalizeLabel(acquisition?.source);
+		if (source) {
+			withAcquisition += 1;
+			acquisitionCounts.set(source, (acquisitionCounts.get(source) ?? 0) + 1);
 		}
 	}
 
@@ -232,10 +243,16 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 		topCountries: toRankItems(countryCounts, withCountry || totalUsers, TOP_N),
 		topJobs: toRankItems(jobCounts, withJob || totalUsers, TOP_N),
 		topAges: orderedAges,
+		topAcquisitionSources: toRankItems(
+			acquisitionCounts,
+			withAcquisition || totalUsers,
+			TOP_N,
+		),
 		profileCoverage: {
 			withCountry,
 			withJob,
 			withBirthday,
+			withAcquisition,
 		},
 	};
 }

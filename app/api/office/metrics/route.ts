@@ -13,10 +13,10 @@ async function requireOfficeOwner() {
 		data: { user },
 	} = await supabase.auth.getUser();
 	if (!user) {
-		return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+		return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
 	}
 	if (!isKronaOfficeOwner(user.email)) {
-		return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+		return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
 	}
 	return { user };
 }

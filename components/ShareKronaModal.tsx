@@ -25,10 +25,16 @@ import {
 	kronaSecondaryButtonSx,
 } from '@/lib/kronaStyles';
 import { SITE_NAME, SITE_URL } from '@/lib/seo';
+import { withAcquisitionParams } from '@/lib/acquisition';
 
 const SHARE_TITLE = `${SITE_NAME} — focus timer, projects & performance`;
 const SHARE_TEXT =
 	'I’ve been using Krona to stay focused and track my work. Try it:';
+const SHARE_URL = withAcquisitionParams(SITE_URL, {
+	source: 'share',
+	medium: 'referral',
+	campaign: 'in_app_share',
+});
 
 type ShareKronaModalProps = {
 	open: boolean;
@@ -74,7 +80,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 
 	const copyLink = React.useCallback(async () => {
 		try {
-			await navigator.clipboard.writeText(SITE_URL);
+			await navigator.clipboard.writeText(SHARE_URL);
 			setCopied(true);
 			toast.success('Link copied');
 			window.setTimeout(() => setCopied(false), 2000);
@@ -88,7 +94,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 			await navigator.share({
 				title: SHARE_TITLE,
 				text: SHARE_TEXT,
-				url: SITE_URL,
+				url: SHARE_URL,
 			});
 		} catch (error) {
 			if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -107,7 +113,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 			onClick: () =>
 				openShareUrl(
 					`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-						`${SHARE_TEXT} ${SITE_URL}`,
+						`${SHARE_TEXT} ${SHARE_URL}`,
 					)}`,
 				),
 		},
@@ -117,7 +123,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 			onClick: () =>
 				openShareUrl(
 					`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
-						SITE_URL,
+						SHARE_URL,
 					)}`,
 				),
 		},
@@ -127,7 +133,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 			onClick: () =>
 				openShareUrl(
 					`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-						SITE_URL,
+						SHARE_URL,
 					)}`,
 				),
 		},
@@ -137,7 +143,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 			onClick: () =>
 				openShareUrl(
 					`https://wa.me/?text=${encodeURIComponent(
-						`${SHARE_TEXT} ${SITE_URL}`,
+						`${SHARE_TEXT} ${SHARE_URL}`,
 					)}`,
 				),
 		},

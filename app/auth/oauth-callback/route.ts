@@ -13,10 +13,13 @@ import {
 import { sanitizeAuthReturnPath } from '@/lib/authRedirectMessage';
 import { sanitizeRedirectPath } from '@/lib/sanitizeRedirectPath';
 import {
+	ACQUISITION_COOKIE,
+	persistAcquisitionFromCookieStore,
+} from '@/lib/persistAcquisition';
+import {
 	getErrorRedirect,
 	getOAuthCookieOrigin,
 } from '@/utils/helpers';
-
 function buildRedirectUrl(requestUrl: URL, next: string): string {
 	const origin = getOAuthCookieOrigin(requestUrl.origin);
 	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
@@ -144,6 +147,10 @@ export async function GET(request: NextRequest) {
 				method: 'oauth',
 			});
 			await notifyUserConfirmed(user.id);
+			await persistAcquisitionFromCookieStore(
+				user.id,
+				request.cookies.get(ACQUISITION_COOKIE)?.value,
+			);
 
 			// Match email signup: onboarding + single GA `sign_up` via ?ga_signup=1.
 			redirectNext = redirectPathForOnboarding(next, {

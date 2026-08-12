@@ -68,6 +68,7 @@ import {
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import AiSettingsPanel from '@/components/settings/AiSettingsPanel';
 import SettingsAccountMoreMenu from '@/components/settings/SettingsAccountMoreMenu';
+import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
 import {
 	BotMessageSquare,
 	CreditCard,
@@ -1107,6 +1108,7 @@ export default function App() {
 												>
 													Save Changes
 												</Button>
+												<DeleteAccountSection />
 											</Box>
 										</>
 									)}

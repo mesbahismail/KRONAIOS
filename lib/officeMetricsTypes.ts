@@ -14,9 +14,11 @@ export type OfficeMetrics = {
 	topCountries: OfficeRankItem[];
 	topJobs: OfficeRankItem[];
 	topAges: OfficeRankItem[];
+	topAcquisitionSources: OfficeRankItem[];
 	profileCoverage: {
 		withCountry: number;
 		withJob: number;
 		withBirthday: number;
+		withAcquisition: number;
 	};
 };
