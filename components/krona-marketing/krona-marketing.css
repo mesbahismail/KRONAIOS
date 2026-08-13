@@ -18,8 +18,8 @@
 	--km-shadow: 0 24px 80px rgba(15, 18, 35, 0.45);
 	--km-radius-lg: 20px;
 	--km-radius-xl: 28px;
-	--km-glass-fill: rgba(255, 255, 255, 0.08);
-	--km-glass-stroke: rgba(255, 255, 255, 0.12);
+	--km-glass-fill: rgba(255, 255, 255, 0.05);
+	--km-glass-stroke: rgba(255, 255, 255, 0.08);
 	font-family: var(--font-geist-sans), 'Poppins', system-ui, sans-serif;
 	overflow-x: hidden;
 	transition:
@@ -33,10 +33,10 @@
 	--km-surface: #171638;
 	--km-surface-hover: #1c1b42;
 	--km-text: #f4f6fc;
-	--km-text-muted: rgba(255, 255, 255, 0.72);
-	--km-border: rgba(255, 255, 255, 0.08);
+	--km-text-muted: rgba(255, 255, 255, 0.64);
+	--km-border: rgba(255, 255, 255, 0.05);
 	--km-glass: rgba(6, 3, 16, 0.72);
-	--km-nav-border: rgba(255, 255, 255, 0.06);
+	--km-nav-border: rgba(255, 255, 255, 0.04);
 	--km-mockup-bg: #060310;
 	--km-star: #fbbf24;
 }
@@ -49,7 +49,7 @@
 	--km-text: #12151f;
 	--km-text-muted: rgba(18, 21, 31, 0.72);
 	--km-border: rgba(18, 21, 31, 0.08);
-	--km-glass: rgba(255, 255, 255, 0.82);
+	--km-glass: rgba(255, 255, 255, 0.70);
 	--km-nav-border: rgba(18, 21, 31, 0.06);
 	--km-mockup-bg: #eef1f8;
 	--km-star: #d97706;
@@ -67,7 +67,7 @@
 	}
 }
 
-/* Unified landing body copy — one size, muted white (72% opacity in dark theme) */
+/* Unified landing body copy — one size, muted white (64% opacity in dark theme) */
 .krona-landing-body {
 	margin: 0;
 	font-size: 1.0625rem;
@@ -211,6 +211,7 @@
 	justify-content: center;
 	gap: 0.5rem;
 	border-radius: 9999px;
+	box-sizing: border-box;
 	background: var(--km-gradient);
 	color: #fff !important;
 	font-weight: 600;
@@ -225,13 +226,20 @@
 
 .krona-btn-gradient:hover {
 	background: var(--km-gradient-hover);
+	border: none;
 	transform: translateY(-1px);
-	box-shadow: 0 12px 40px rgba(21, 161, 241, 0.35);
+	box-shadow:
+		var(--krona-control-inset-stroke),
+		0 12px 40px rgba(21, 161, 241, 0.35);
 	filter: brightness(1.03);
 }
 
 .krona-btn-gradient:active {
+	border: none;
 	transform: translateY(0);
+	box-shadow:
+		var(--krona-control-inset-stroke),
+		0 8px 32px rgba(99, 32, 222, 0.35);
 }
 
 /* Auth / static marketing bars — always visible */
@@ -269,7 +277,7 @@
 .krona-landing-nav--scrolled {
 	/* Solid fill — backdrop-filter on sticky headers causes scroll jank on desktop */
 	background: rgba(6, 3, 16, 0.94);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
@@ -413,8 +421,8 @@
 }
 
 .krona-landing-btn:hover {
-	background: rgba(255, 255, 255, 0.12);
-	border-color: rgba(255, 255, 255, 0.16);
+	background: rgba(255, 255, 255, 0.08);
+	border-color: rgba(255, 255, 255, 0.12);
 	transform: translateY(-1px);
 }
 
@@ -666,8 +674,8 @@
 	min-width: 0;
 	padding: 0.85rem 1rem;
 	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.1);
-	border: 1px solid rgba(255, 255, 255, 0.14);
+	background: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.10);
 	text-align: left;
 	box-sizing: border-box;
 }
@@ -680,7 +688,7 @@
 	height: 2.25rem;
 	flex-shrink: 0;
 	border-radius: 10px;
-	background: rgba(255, 255, 255, 0.14);
+	background: rgba(255, 255, 255, 0.10);
 	color: #fff;
 }
 
@@ -728,11 +736,11 @@
 	right: -1rem;
 	width: 1px;
 	height: 100%;
-	background: rgba(255, 255, 255, 0.2);
+	background: rgba(255, 255, 255, 0.14);
 }
 
 .krona-landing-trust-panel .krona-landing-metric-divider {
-	background: rgba(255, 255, 255, 0.2);
+	background: rgba(255, 255, 255, 0.14);
 }
 
 .krona-landing-review-card {
@@ -824,7 +832,7 @@
 }
 
 .krona-landing-mobile-menu-btn:hover {
-	background: rgba(255, 255, 255, 0.12);
+	background: rgba(255, 255, 255, 0.08);
 }
 
 .krona-landing-mobile-menu {
@@ -861,7 +869,7 @@
 }
 
 .krona-marketing[data-krona-theme='light'] .krona-landing-mobile-menu {
-	background: rgba(255, 255, 255, 0.92);
+	background: rgba(255, 255, 255, 0.80);
 }
 
 /* Sticky bottom CTA on scroll (mobile) */

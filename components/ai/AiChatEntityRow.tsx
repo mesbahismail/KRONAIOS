@@ -108,7 +108,7 @@ export default function AiChatEntityRow({
 					width: 32,
 					height: 32,
 					borderRadius: '10px',
-					bgcolor: 'rgba(255, 255, 255, 0.08)',
+					bgcolor: 'var(--krona-overlay-hover)',
 					color: 'var(--krona-text)',
 					zIndex: 1,
 				}}

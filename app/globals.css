@@ -59,6 +59,10 @@
 	--krona-control-font-size: 14px;
 	--krona-page-nav-title-font-size: 20px;
 	--krona-note-editor-font-size: 14px;
+	--krona-widget-blur: 20px;
+	--krona-shell-blur: 24px;
+	--krona-widget-saturate: 160%;
+	--krona-shell-saturate: 180%;
 	--krona-bg-gradient: linear-gradient(
 		135deg,
 		#faf8ff 0%,
@@ -96,10 +100,10 @@
 	--krona-vacation-border: rgba(180, 83, 9, 0.38);
 	--krona-vacation-text: #78350f;
 	--krona-note-title-placeholder-color: rgba(26, 16, 46, 0.24);
-	--krona-surface-bg: rgba(255, 255, 255, 0.78);
+	--krona-surface-bg: rgba(255, 255, 255, 0.66);
 	--krona-surface-border: rgba(26, 16, 46, 0.12);
 	--krona-widget-border-hover: rgba(26, 16, 46, 0.24);
-	--krona-widget-bg: rgba(255, 255, 255, 0.04);
+	--krona-widget-bg: rgba(255, 255, 255, 0.02);
 	--krona-widget-list-item-hover: rgba(26, 16, 46, 0.06);
 	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
 	--krona-input-bg: transparent;
@@ -120,12 +124,16 @@
 	--krona-accent-45: color-mix(in srgb, var(--krona-accent) 45%, transparent);
 	--krona-accent-55: color-mix(in srgb, var(--krona-accent) 55%, transparent);
 	--krona-accent-70: color-mix(in srgb, var(--krona-accent) 70%, transparent);
+	--krona-accent-stop-0: #6320de;
+	--krona-accent-stop-34: #534fff;
+	--krona-accent-stop-68: #15a1f1;
+	--krona-accent-stop-100: #00bdd3;
 	--krona-accent-gradient: linear-gradient(
 		45deg,
-		#6320de 0%,
-		#534fff 34%,
-		#15a1f1 68%,
-		#00bdd3 100%
+		var(--krona-accent-stop-0) 0%,
+		var(--krona-accent-stop-34) 34%,
+		var(--krona-accent-stop-68) 68%,
+		var(--krona-accent-stop-100) 100%
 	);
 	--krona-accent-gradient-hover: linear-gradient(
 		45deg,
@@ -135,7 +143,12 @@
 		#38d9ec 100%
 	);
 	--krona-accent-shadow: 0 8px 24px rgba(21, 161, 241, 0.28);
-	--krona-modal-bg: rgba(255, 255, 255, 0.08);
+	/* Primary hover/press ring — inside the control, light blue at 64%. */
+	--krona-control-inset-stroke: inset 0 0 0 1px
+		color-mix(in srgb, #15a1f1 64%, transparent);
+	--krona-primary-hover-shadow: var(--krona-control-inset-stroke),
+		var(--krona-accent-shadow);
+	--krona-modal-bg: rgba(255, 255, 255, 0.05);
 	--krona-dropdown-bg: #f4f5fa;
 	--krona-dropdown-shadow: 0 24px 48px rgba(26, 16, 46, 0.16);
 	--radius: 0.625rem;
@@ -172,31 +185,156 @@
 	--sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
+/* Summer — light frosted glass, orange → yellow primary. */
+html[data-krona-season='summer'] {
+	--krona-widget-blur: 36px;
+	--krona-shell-blur: 40px;
+	--krona-widget-saturate: 180%;
+	--krona-shell-saturate: 200%;
+	--krona-bg-gradient: linear-gradient(
+		135deg,
+		#fffdf6 0%,
+		#faf4e4 28%,
+		#f4e8c8 58%,
+		#ecd9a8 100%
+	);
+	--krona-text: #2a1810;
+	--krona-text-muted: rgba(42, 24, 16, 0.68);
+	--krona-placeholder-color: rgba(42, 24, 16, 0.48);
+	--krona-note-title-placeholder-color: rgba(42, 24, 16, 0.24);
+	--krona-surface-bg: rgba(255, 255, 255, 0.64);
+	--krona-surface-border: rgba(160, 120, 40, 0.14);
+	--krona-widget-border-hover: rgba(160, 120, 40, 0.24);
+	--krona-widget-bg: rgba(255, 255, 255, 0.64);
+	--krona-widget-list-item-hover: rgba(160, 120, 40, 0.06);
+	--krona-input-border: rgba(160, 120, 40, 0.38);
+	--krona-secondary-bg: rgba(160, 120, 40, 0.08);
+	--krona-secondary-border: rgba(160, 120, 40, 0.14);
+	--krona-progress-track: rgba(160, 120, 40, 0.16);
+	--krona-dropdown-bg: rgba(255, 255, 255, 0.64);
+	--krona-dropdown-shadow: 0 24px 48px rgba(80, 50, 10, 0.12);
+	--krona-modal-bg: rgba(255, 255, 255, 0.64);
+	--background: #faf4e4;
+	--foreground: #2a1810;
+	--card: rgba(255, 255, 255, 0.64);
+	--card-foreground: #2a1810;
+	--popover: rgba(255, 255, 255, 0.64);
+	--popover-foreground: #2a1810;
+	--krona-accent: #c9a227;
+	--krona-accent-stop-0: #8f5f10;
+	--krona-accent-stop-34: #c4921a;
+	--krona-accent-stop-68: #d4af37;
+	--krona-accent-stop-100: #e8c547;
+	--krona-accent-gradient-hover: linear-gradient(
+		45deg,
+		#a16207 0%,
+		#ca8a04 34%,
+		#e0b429 68%,
+		#edc85a 100%
+	);
+	--krona-accent-shadow: 0 8px 24px rgba(196, 146, 26, 0.28);
+	--krona-control-inset-stroke: inset 0 0 0 1px
+		color-mix(in srgb, #d4af37 64%, transparent);
+}
+
+/* Spring — light green surfaces, nature-green primary. */
+html[data-krona-season='spring'] {
+	--krona-widget-blur: 36px;
+	--krona-shell-blur: 40px;
+	--krona-widget-saturate: 180%;
+	--krona-shell-saturate: 200%;
+	--krona-bg-gradient: linear-gradient(
+		135deg,
+		#f4fbf6 0%,
+		#e8f5ec 28%,
+		#dcefe3 58%,
+		#d0e8d8 100%
+	);
+	--krona-text: #12261a;
+	--krona-text-muted: rgba(18, 38, 26, 0.68);
+	--krona-placeholder-color: rgba(18, 38, 26, 0.48);
+	--krona-note-title-placeholder-color: rgba(18, 38, 26, 0.24);
+	--krona-surface-bg: rgba(255, 255, 255, 0.64);
+	--krona-surface-border: rgba(18, 70, 40, 0.12);
+	--krona-widget-border-hover: rgba(18, 70, 40, 0.24);
+	--krona-widget-bg: rgba(255, 255, 255, 0.64);
+	--krona-widget-list-item-hover: rgba(18, 70, 40, 0.06);
+	--krona-input-border: rgba(18, 70, 40, 0.4);
+	--krona-secondary-bg: rgba(18, 70, 40, 0.08);
+	--krona-secondary-border: rgba(18, 70, 40, 0.14);
+	--krona-progress-track: rgba(18, 70, 40, 0.16);
+	--krona-dropdown-bg: rgba(255, 255, 255, 0.64);
+	--krona-dropdown-shadow: 0 24px 48px rgba(18, 38, 26, 0.12);
+	--krona-modal-bg: rgba(255, 255, 255, 0.64);
+	--background: #eef6f0;
+	--foreground: #12261a;
+	--card: rgba(255, 255, 255, 0.64);
+	--card-foreground: #12261a;
+	--popover: rgba(255, 255, 255, 0.64);
+	--popover-foreground: #12261a;
+	--krona-accent: #2f9e57;
+	--krona-accent-stop-0: #1b5e3b;
+	--krona-accent-stop-34: #2d8a4e;
+	--krona-accent-stop-68: #4caf70;
+	--krona-accent-stop-100: #8bc34a;
+	--krona-accent-gradient-hover: linear-gradient(
+		45deg,
+		#227a4c 0%,
+		#3aa05c 34%,
+		#66bb7a 68%,
+		#9ccc65 100%
+	);
+	--krona-accent-shadow: 0 8px 24px rgba(47, 158, 87, 0.28);
+	--krona-control-inset-stroke: inset 0 0 0 1px
+		color-mix(in srgb, #4caf70 64%, transparent);
+}
+
 .dark {
-	--krona-bg-gradient: linear-gradient(135deg, #0c0f19 0%, #171638 100%);
+	--krona-bg-gradient: linear-gradient(
+		135deg,
+		#100c24 0%,
+		#1a1748 55%,
+		#12183c 100%
+	);
 	--krona-text: #ffffff;
-	--krona-text-muted: rgba(255, 255, 255, 0.55);
-	--krona-placeholder-color: rgba(255, 255, 255, 0.48);
-	--krona-note-title-placeholder-color: rgba(255, 255, 255, 0.24);
+	--krona-text-72: color-mix(in srgb, var(--krona-text) 66%, transparent);
+	--krona-text-64: color-mix(in srgb, var(--krona-text) 58%, transparent);
+	--krona-text-48: color-mix(in srgb, var(--krona-text) 42%, transparent);
+	--krona-text-36: color-mix(in srgb, var(--krona-text) 30%, transparent);
+	--krona-text-24: color-mix(in srgb, var(--krona-text) 20%, transparent);
+	--krona-overlay-hover: color-mix(in srgb, var(--krona-text) 5%, transparent);
+	--krona-overlay-active: color-mix(
+		in srgb,
+		var(--krona-text) 8%,
+		transparent
+	);
+	--krona-overlay-strong: color-mix(
+		in srgb,
+		var(--krona-text) 11%,
+		transparent
+	);
+	--krona-text-muted: rgba(255, 255, 255, 0.48);
+	--krona-placeholder-color: rgba(255, 255, 255, 0.42);
+	--krona-note-title-placeholder-color: rgba(255, 255, 255, 0.20);
 	--krona-surface-bg: rgba(24, 24, 28, 0.55);
-	--krona-surface-border: rgba(255, 255, 255, 0.2);
-	--krona-widget-border-hover: rgba(255, 255, 255, 0.34);
-	--krona-widget-bg: rgba(255, 255, 255, 0.04);
-	--krona-widget-list-item-hover: rgba(255, 255, 255, 0.08);
+	--krona-surface-border: rgba(255, 255, 255, 0.14);
+	--krona-widget-border-hover: rgba(255, 255, 255, 0.24);
+	--krona-widget-bg: rgba(255, 255, 255, 0.02);
+	--krona-widget-list-item-hover: rgba(255, 255, 255, 0.05);
 	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
 	--krona-input-bg: transparent;
-	--krona-input-border: rgba(255, 255, 255, 0.48);
-	--krona-secondary-bg: rgba(255, 255, 255, 0.16);
-	--krona-secondary-border: rgba(255, 255, 255, 0.2);
-	--krona-progress-track: rgba(255, 255, 255, 0.12);
+	--krona-input-border: rgba(255, 255, 255, 0.38);
+	--krona-secondary-bg: rgba(255, 255, 255, 0.11);
+	--krona-secondary-border: rgba(255, 255, 255, 0.14);
+	--krona-progress-track: rgba(255, 255, 255, 0.08);
 	--krona-vacation-day-bg: rgba(251, 191, 36, 0.12);
 	--krona-vacation-label-bg: rgba(251, 191, 36, 0.2);
 	--krona-vacation-border: rgba(251, 191, 36, 0.4);
 	--krona-vacation-text: #fde68a;
 	--krona-modal-bg: rgba(0, 0, 0, 0.08);
-	--krona-dropdown-bg: #0f1129;
+	--krona-dropdown-bg: #12102e;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
-	--background: #0c0f19;
+	--background: #100c24;
 	--foreground: #ffffff;
 	--card: #181818;
 	--card-foreground: #ffffff;
@@ -227,6 +365,45 @@
 	--sidebar-accent-foreground: hsl(240 4.8% 95.9%);
 	--sidebar-border: hsl(240 3.7% 15.9%);
 	--sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+
+/* Winter — charcoal dark, grey primary. */
+html.dark[data-krona-season='winter'] {
+	--krona-bg-gradient: linear-gradient(135deg, #181818 0%, #080808 100%);
+	--krona-surface-bg: rgba(18, 18, 18, 0.78);
+	--krona-surface-border: rgba(255, 255, 255, 0.1);
+	--krona-widget-border-hover: rgba(255, 255, 255, 0.2);
+	--krona-widget-bg: rgba(255, 255, 255, 0.035);
+	--krona-widget-list-item-hover: rgba(255, 255, 255, 0.05);
+	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+	--krona-secondary-bg: rgba(255, 255, 255, 0.08);
+	--krona-secondary-border: rgba(255, 255, 255, 0.12);
+	--krona-input-border: rgba(255, 255, 255, 0.32);
+	--krona-progress-track: rgba(255, 255, 255, 0.08);
+	--krona-modal-bg: rgba(0, 0, 0, 0.32);
+	--krona-dropdown-bg: #101010;
+	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+	--background: #080808;
+	--foreground: #ffffff;
+	--card: #141414;
+	--card-foreground: #ffffff;
+	--popover: #141414;
+	--popover-foreground: #ffffff;
+	--krona-accent: #8b939e;
+	--krona-accent-stop-0: #3b4452;
+	--krona-accent-stop-34: #4e5968;
+	--krona-accent-stop-68: #636e7d;
+	--krona-accent-stop-100: #7a8492;
+	--krona-accent-gradient-hover: linear-gradient(
+		45deg,
+		#45505e 0%,
+		#5a6574 34%,
+		#707b8a 68%,
+		#8b949f 100%
+	);
+	--krona-accent-shadow: 0 8px 24px rgba(90, 100, 115, 0.28);
+	--krona-control-inset-stroke: inset 0 0 0 1px
+		color-mix(in srgb, #8b939e 64%, transparent);
 }
 
 .krona-main-content {
@@ -296,6 +473,15 @@ body {
 	background: var(--krona-bg-gradient);
 	background-attachment: fixed;
 	color: var(--krona-text);
+	transition: color 0.4s ease;
+}
+
+html.krona-theme-settle,
+html.krona-theme-settle body {
+	transition:
+		color 0.4s ease,
+		background-color 0.4s ease,
+		border-color 0.4s ease;
 }
 
 [data-joy-color-scheme='light'],

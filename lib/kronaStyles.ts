@@ -20,8 +20,8 @@ export const kronaWidgetCardSx: SxProps = {
 	borderRadius: '20px',
 	border: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-widget-bg)',
-	backdropFilter: 'blur(20px) saturate(160%)',
-	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+	backdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
+	WebkitBackdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
 	boxShadow: 'none',
 	display: 'flex',
 	flexDirection: 'column',
@@ -40,8 +40,8 @@ export const kronaGlassShellSx: SxProps = {
 	borderRadius: { xs: '16px', md: '20px' },
 	border: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-surface-bg)',
-	backdropFilter: 'blur(24px) saturate(180%)',
-	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+	backdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
+	WebkitBackdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
 	boxShadow: 'none',
 	display: 'flex',
 	flexDirection: 'column',
@@ -147,6 +147,19 @@ export const kronaTaskRowActionActiveNoBgSx: SxProps = {
 
 export const kronaTaskRowMoreMenuButtonSx: SxProps = {
 	...kronaTaskRowActionButtonBaseSx,
+	color: 'var(--krona-text)',
+	'& svg': {
+		opacity: 0.64,
+		transition: 'opacity 0.15s ease',
+	},
+	'&:hover': {
+		color: 'var(--krona-text)',
+		bgcolor: 'var(--krona-overlay-hover)',
+		'& svg': { opacity: 1 },
+	},
+	'&:active svg, &:focus-visible svg, &[aria-expanded="true"] svg': {
+		opacity: 1,
+	},
 };
 
 export const kronaTaskPriorityStarButtonSx = (
@@ -329,6 +342,9 @@ export const kronaWidgetListItemSx: SxProps = {
 		bgcolor: 'transparent',
 		zIndex: 0,
 	},
+	'&:hover': {
+		borderColor: 'var(--krona-widget-border-hover)',
+	},
 	'&:hover::before': {
 		bgcolor: 'var(--krona-widget-list-item-hover)',
 	},
@@ -495,8 +511,8 @@ export const kronaDropdownSurfaceSx: SxProps = {
 	background: 'var(--krona-dropdown-bg)',
 	border: '1px solid var(--krona-surface-border)',
 	color: 'var(--krona-text)',
-	backdropFilter: 'blur(24px) saturate(180%)',
-	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+	backdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
+	WebkitBackdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
 	boxShadow: 'var(--krona-dropdown-shadow)',
 	overflow: 'hidden',
 	'--List-padding': '6px',
@@ -536,8 +552,8 @@ export const kronaMenuItemSx: SxProps = {
 /** Mobile nav / action drawer — same glass tokens as dropdowns. */
 export const kronaActionDrawerSx: SxProps = {
 	background: 'var(--krona-dropdown-bg)',
-	backdropFilter: 'blur(24px) saturate(180%)',
-	WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+	backdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
+	WebkitBackdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
 	borderRight: '1px solid var(--krona-surface-border)',
 	boxShadow: 'none',
 	color: 'var(--krona-text)',
@@ -739,12 +755,21 @@ export const kronaMoreIconButtonSx: SxProps = {
 	width: 'var(--krona-control-height)',
 	minHeight: 'var(--krona-control-height)',
 	height: 'var(--krona-control-height)',
-	color: 'var(--krona-text-72)',
+	color: 'var(--krona-text)',
 	transition: 'color 0.15s ease, background-color 0.15s ease',
+	'& svg': {
+		opacity: 0.64,
+		transition: 'opacity 0.15s ease',
+	},
 	'&:hover': {
 		color: 'var(--krona-text)',
 		bgcolor: 'var(--krona-overlay-hover)',
+		'& svg': { opacity: 1 },
 	},
+	'&:active svg, &:focus-visible svg, &[aria-expanded="true"] svg, &[aria-pressed="true"] svg':
+		{
+			opacity: 1,
+		},
 };
 
 /** Class paired with global menu rules — overrides default menu text color for delete rows. */
@@ -935,10 +960,16 @@ export const kronaPrimaryButtonSx: SxProps = {
 	background: 'var(--krona-accent-gradient)',
 	color: '#fff',
 	border: 'none',
+	boxSizing: 'border-box',
 	textTransform: 'none',
 	'&:hover': {
 		background: 'var(--krona-accent-gradient-hover)',
-		boxShadow: 'var(--krona-accent-shadow)',
+		border: 'none',
+		boxShadow: 'var(--krona-primary-hover-shadow)',
+	},
+	'&:active, &:focus-visible': {
+		border: 'none',
+		boxShadow: 'var(--krona-control-inset-stroke), var(--krona-accent-shadow)',
 	},
 	'&:disabled, &.Mui-disabled': {
 		opacity: 1,
@@ -951,6 +982,7 @@ export const kronaPrimaryButtonSx: SxProps = {
 	'&:disabled:hover, &.Mui-disabled:hover': {
 		background:
 			'linear-gradient(45deg, color-mix(in srgb, #6320de 24%, transparent) 0%, color-mix(in srgb, #534fff 24%, transparent) 34%, color-mix(in srgb, #15a1f1 24%, transparent) 68%, color-mix(in srgb, #00bdd3 24%, transparent) 100%)',
+		border: 'none',
 		boxShadow: 'none',
 	},
 };
@@ -1034,7 +1066,18 @@ export const kronaSecondaryIconButtonSx: SxProps = {
 	height: 'var(--krona-control-height)',
 	width: 'var(--krona-control-height)',
 	minWidth: 'var(--krona-control-height)',
-	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
+	'& svg': {
+		opacity: 0.64,
+		transition: 'opacity 0.15s ease',
+	},
+	'&:hover': {
+		bgcolor: 'var(--krona-secondary-bg)',
+		'& svg': { opacity: 1 },
+	},
+	'&:active svg, &:focus-visible svg, &[aria-pressed="true"] svg, &[aria-expanded="true"] svg':
+		{
+			opacity: 1,
+		},
 };
 
 /** Active / selected state for secondary toggle icon buttons (folder filter, repeatable, etc.). */
@@ -1042,8 +1085,10 @@ export const kronaToggleIconButtonActiveSx: SxProps = {
 	color: 'var(--krona-text)',
 	borderColor: kronaAccentColorMix(55),
 	bgcolor: kronaAccentColorMix(28),
+	'& svg': { opacity: 1 },
 	'&:hover': {
 		bgcolor: kronaAccentColorMix(36),
+		'& svg': { opacity: 1 },
 	},
 };
 
@@ -1062,8 +1107,8 @@ export const kronaNavTimerControlSx: SxProps = {
 export const kronaNavBarSx: SxProps = {
 	borderBottom: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-widget-bg)',
-	backdropFilter: 'blur(20px) saturate(160%)',
-	WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+	backdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
+	WebkitBackdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
 };
 
 export const kronaHeaderBarSx: SxProps = {

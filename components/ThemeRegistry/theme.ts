@@ -82,15 +82,21 @@ const theme = extendTheme({
 					...(ownerState.color === 'primary' &&
 						ownerState.variant === 'solid' && {
 							backgroundColor: '#34B3F1',
-							border: '1px solid #34B3F1',
+							border: '1px solid transparent',
+							boxSizing: 'border-box',
 							color: '#050B0F',
 							minWidth: 'unset',
 							transition:
 								'background-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease',
 							'&:hover': {
 								backgroundColor: '#51C6FF',
-								border: '1px solid #81D6FF',
-								boxShadow: 'var(--krona-accent-shadow)',
+								border: '1px solid transparent',
+								boxShadow: 'var(--krona-primary-hover-shadow)',
+							},
+							'&:active, &:focus-visible': {
+								border: '1px solid transparent',
+								boxShadow:
+									'var(--krona-control-inset-stroke), var(--krona-accent-shadow)',
 							},
 							'&&': { fontWeight: 600 },
 						}),

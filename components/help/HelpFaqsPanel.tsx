@@ -75,7 +75,7 @@ function FaqTrigger({
 
 export default function HelpFaqsPanel() {
 	return (
-		<section className="rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.015] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+		<section className="rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 			<h2 className="text-xl font-semibold text-[var(--krona-text)]">FAQs</h2>
 			<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 				Quick answers to common questions.
@@ -89,7 +89,7 @@ export default function HelpFaqsPanel() {
 					<AccordionPrimitive.Item
 						key={item.question}
 						value={`faq-${index}`}
-						className="rounded-lg border border-white/10 bg-white/[0.04] px-3 transition-colors hover:bg-white/[0.08]"
+						className="rounded-lg border border-white/6 bg-white/[0.02] px-3 transition-colors hover:bg-white/[0.05]"
 					>
 						<FaqTrigger>{item.question}</FaqTrigger>
 						<AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">

@@ -129,7 +129,7 @@ export default function DashboardRemindersWidget() {
 																'1px solid rgba(99, 140, 255, 0.35)',
 														}
 													: {
-															bgcolor: 'rgba(255, 255, 255, 0.08)',
+															bgcolor: 'var(--krona-overlay-hover)',
 															color: 'var(--krona-text-muted)',
 															border: '1px solid var(--krona-surface-border)',
 														}),

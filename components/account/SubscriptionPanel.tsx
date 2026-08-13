@@ -7,14 +7,14 @@ import Button from '@mui/joy/Button';
 import Chip from '@mui/joy/Chip';
 import Divider from '@mui/joy/Divider';
 import Typography from '@mui/joy/Typography';
-import { CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import { CreditCard, ExternalLink, RefreshCw, Zap } from 'lucide-react';
 import BillingIntervalToggle from '@/components/subscribe/BillingIntervalToggle';
+import BillingPlanPrice from '@/components/subscribe/BillingPlanPrice';
 import {
 	kronaPrimaryButtonSx,
 	kronaSecondaryButtonSx,
 } from '@/lib/kronaStyles';
 import {
-	BILLING_PLANS,
 	DEFAULT_BILLING_INTERVAL,
 	type BillingInterval,
 } from '@/lib/billingPlans';
@@ -91,8 +91,6 @@ export default function SubscriptionPanel() {
 		loading: checkoutLoading,
 		error: checkoutError,
 	} = useStartCheckout({ signInNext: '/settings?tab=subscription' });
-	const selectedPlan = BILLING_PLANS[billingInterval];
-
 	const loadDetails = React.useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
 			cache: 'no-store',
@@ -334,15 +332,15 @@ export default function SubscriptionPanel() {
 								onChange={setBillingInterval}
 							/>
 						</Box>
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text)', fontWeight: 700, mt: 1.5 }}
-						>
-							{selectedPlan.priceLine}
-						</Typography>
+						<Box sx={{ mt: 1.5 }}>
+							<BillingPlanPrice interval={billingInterval} size="sm" />
+						</Box>
 						<Button
 							onClick={() => void startCheckout(billingInterval)}
 							disabled={checkoutLoading}
+							startDecorator={
+								checkoutLoading ? undefined : <Zap size={16} aria-hidden />
+							}
 							sx={{ ...kronaPrimaryButtonSx, mt: 1.5 }}
 						>
 							{checkoutLoading ? 'Opening checkout…' : 'Start 7-day free trial'}
@@ -387,15 +385,15 @@ export default function SubscriptionPanel() {
 						value={billingInterval}
 						onChange={setBillingInterval}
 					/>
-					<Typography
-						level="body-sm"
-						sx={{ color: 'var(--krona-text)', fontWeight: 700, mt: 1.25, mb: 1.25 }}
-					>
-						{selectedPlan.priceLine}
-					</Typography>
+					<Box sx={{ mt: 1.25, mb: 1.25 }}>
+						<BillingPlanPrice interval={billingInterval} size="sm" />
+					</Box>
 					<Button
 						onClick={() => void startCheckout(billingInterval)}
 						disabled={checkoutLoading}
+						startDecorator={
+							checkoutLoading ? undefined : <Zap size={16} aria-hidden />
+						}
 						sx={kronaPrimaryButtonSx}
 					>
 						{checkoutLoading

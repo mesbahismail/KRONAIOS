@@ -51,7 +51,7 @@ export function ProFeaturesEmail({
 				{emailTokens.pricing.yearlyPerMonth}. Most people who use Krona daily pick yearly.
 			</EmailCard>
 
-			<EmailButton href={href}>Get Krona Pro — pick Yearly</EmailButton>
+			<EmailButton href={href}>⚡ Get Krona Pro — pick Yearly</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

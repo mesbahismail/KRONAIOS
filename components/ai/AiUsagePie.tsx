@@ -46,10 +46,10 @@ export default function AiUsagePie({
 					y2="0"
 					gradientUnits="userSpaceOnUse"
 				>
-					<stop offset="0%" stopColor="#6320de" />
-					<stop offset="34%" stopColor="#534fff" />
-					<stop offset="68%" stopColor="#15a1f1" />
-					<stop offset="100%" stopColor="#00bdd3" />
+					<stop offset="0%" stopColor="var(--krona-accent-stop-0, #6320de)" />
+					<stop offset="34%" stopColor="var(--krona-accent-stop-34, #534fff)" />
+					<stop offset="68%" stopColor="var(--krona-accent-stop-68, #15a1f1)" />
+					<stop offset="100%" stopColor="var(--krona-accent-stop-100, #00bdd3)" />
 				</linearGradient>
 			</defs>
 			<circle

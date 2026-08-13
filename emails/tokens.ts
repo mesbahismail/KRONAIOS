@@ -47,7 +47,7 @@ export const emailTokens = {
 		buttonText: '#ffffff',
 		footer: 'rgba(26, 16, 46, 0.55)',
 		cardBg: '#f7f8fd',
-		socialBg: 'rgba(255, 255, 255, 0.72)',
+		socialBg: 'rgba(255, 255, 255, 0.64)',
 		socialIcon: '#5c5670',
 	},
 	/** Matches `--krona-accent-gradient` (Outlook falls back to `colors.accent`). */
@@ -61,7 +61,7 @@ export const emailTokens = {
 		yearly: '$134/year',
 		yearlyBadge: 'Save 30%',
 		yearlyPitch: 'Yearly Pro is $134 — save 30% vs paying monthly.',
-		yearlyPerMonth: 'About $11.17/month when billed yearly',
+		yearlyPerMonth: 'About $11.17/month when billed yearly — $4.83 less than monthly',
 	},
 	fonts: {
 		sans: "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",

@@ -807,14 +807,20 @@ export async function executeKronaAiTool(input: {
 		}
 		case 'set_theme': {
 			const requested = asString(args.mode).toLowerCase();
-			if (
-				requested !== 'light' &&
-				requested !== 'dark' &&
-				requested !== 'toggle'
-			) {
+			const allowed = new Set([
+				'light',
+				'dark',
+				'toggle',
+				'winter',
+				'autumn',
+				'spring',
+				'summer',
+			]);
+			if (!allowed.has(requested)) {
 				return {
 					ok: false,
-					summary: 'Theme mode must be light, dark, or toggle.',
+					summary:
+						'Theme must be winter, autumn, spring, summer, light, dark, or toggle.',
 				};
 			}
 			return {
@@ -822,9 +828,17 @@ export async function executeKronaAiTool(input: {
 				summary:
 					requested === 'toggle'
 						? 'Toggled the theme.'
-						: `Switched to ${requested} mode.`,
+						: `Switched to ${requested} theme.`,
 				data: { mode: requested },
-				effects: [{ type: 'theme', mode: requested }],
+				effects: [
+					{
+						type: 'theme',
+						mode: requested as Extract<
+							AiClientEffect,
+							{ type: 'theme' }
+						>['mode'],
+					},
+				],
 			};
 		}
 		case 'navigate_app': {

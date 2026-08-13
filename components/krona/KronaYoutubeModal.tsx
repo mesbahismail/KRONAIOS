@@ -49,7 +49,7 @@ export default function KronaYoutubeModal({
 				type="button"
 				onClick={onClose}
 				aria-label="Close"
-				className="fixed right-4 top-4 z-[2001] rounded-full p-3 text-white/70 transition hover:bg-white/10 hover:text-white sm:right-6 sm:top-6 sm:p-3.5"
+				className="fixed right-4 top-4 z-[2001] rounded-full p-3 text-white/60 transition hover:bg-white/6 hover:text-white sm:right-6 sm:top-6 sm:p-3.5"
 			>
 				<X size={24} strokeWidth={2.25} />
 			</button>

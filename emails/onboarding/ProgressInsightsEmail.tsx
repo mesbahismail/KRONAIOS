@@ -47,7 +47,7 @@ export function ProgressInsightsEmail({
 				{emailTokens.pricing.yearlyPitch} Monthly is {emailTokens.pricing.monthly} if you prefer. Full stack either way.
 			</EmailCard>
 
-			<EmailButton href={href}>Unlock Performance with Pro</EmailButton>
+			<EmailButton href={href}>⚡ Unlock Performance with Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

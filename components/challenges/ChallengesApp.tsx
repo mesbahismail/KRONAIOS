@@ -1250,7 +1250,7 @@ export default function ChallengesApp() {
 								<Lock
 									size={120}
 									strokeWidth={1.75}
-									color="rgba(255, 255, 255, 0.92)"
+									color="rgba(255, 255, 255, 0.84)"
 									aria-hidden
 								/>
 							</Box>

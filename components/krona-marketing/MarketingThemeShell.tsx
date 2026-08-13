@@ -5,7 +5,7 @@ import './krona-marketing.css';
 
 /**
  * Marketing / auth surfaces are dark-only for now.
- * App light/dark switching stays inside the logged-in Krona shell via ThemeToggle.
+ * App theme switching stays inside the logged-in Krona shell via KronaThemePicker.
  */
 type Ctx = {
 	theme: 'dark';

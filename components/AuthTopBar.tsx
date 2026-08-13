@@ -40,11 +40,11 @@ export default function AuthTopBar() {
 					justifySelf: 'start',
 					borderRadius: '999px',
 					color: 'var(--km-text)',
-					border: '1px solid var(--km-glass-stroke, rgba(255,255,255,0.12))',
-					background: 'var(--km-glass-fill, rgba(255,255,255,0.08))',
+					border: '1px solid var(--km-glass-stroke, rgba(255,255,255,0.08))',
+					background: 'var(--km-glass-fill, rgba(255,255,255,0.05))',
 					'&:hover': {
-						background: 'rgba(255,255,255,0.12)',
-						borderColor: 'rgba(255,255,255,0.16)',
+						background: 'rgba(255,255,255,0.08)',
+						borderColor: 'rgba(255,255,255,0.12)',
 					},
 				}}
 			>

@@ -1,9 +1,11 @@
 'use client';
 
+import { Box } from '@mui/joy';
 import {
 	BILLING_PLANS,
 	type BillingInterval,
 } from '@/lib/billingPlans';
+import { kronaTabBarSx, kronaTabButtonSx } from '@/lib/kronaStyles';
 
 type BillingIntervalToggleProps = {
 	value: BillingInterval;
@@ -18,41 +20,62 @@ export default function BillingIntervalToggle({
 	className = '',
 }: BillingIntervalToggleProps) {
 	return (
-		<div
-			className={`relative grid grid-cols-2 gap-1 rounded-full border border-[var(--km-border,var(--krona-surface-border))] bg-[var(--km-glass-fill,var(--krona-widget-bg))] p-1 ${className}`}
+		<Box
+			className={className}
 			role="group"
 			aria-label="Billing interval"
+			sx={{ ...kronaTabBarSx, width: '100%' }}
 		>
 			{(['monthly', 'yearly'] as const).map((interval) => {
 				const selected = value === interval;
 				const plan = BILLING_PLANS[interval];
 				return (
-					<button
+					<Box
 						key={interval}
+						component="button"
 						type="button"
+						className="krona-timer-tab"
+						data-active={selected ? 'true' : 'false'}
 						aria-pressed={selected}
 						onClick={() => onChange(interval)}
-						className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition ${
-							selected
-								? 'bg-[var(--krona-accent)] text-white shadow-sm'
-								: 'text-[var(--km-text-muted,var(--krona-text-muted))] hover:text-[var(--km-text,var(--krona-text))]'
-						}`}
+						sx={{
+							...kronaTabButtonSx(selected),
+							display: 'inline-flex',
+							alignItems: 'center',
+							justifyContent: 'center',
+							gap: 1,
+						}}
 					>
 						{plan.label}
 						{interval === 'yearly' ? (
-							<span
-								className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-									selected
-										? 'bg-white/20 text-white'
-										: 'bg-[color-mix(in_srgb,#15a1f1_22%,transparent)] text-[#15a1f1]'
-								}`}
+							<Box
+								component="span"
+								sx={{
+									borderRadius: '999px',
+									px: 0.75,
+									py: 0.25,
+									fontSize: '10px',
+									fontWeight: 700,
+									letterSpacing: '0.04em',
+									textTransform: 'uppercase',
+									lineHeight: 1.2,
+									...(selected
+										? {
+												bgcolor: 'rgba(255, 255, 255, 0.14)',
+												color: '#fff',
+											}
+										: {
+												bgcolor: 'color-mix(in srgb, var(--krona-accent) 22%, transparent)',
+												color: 'var(--krona-accent)',
+											}),
+								}}
 							>
 								30% off
-							</span>
+							</Box>
 						) : null}
-					</button>
+					</Box>
 				);
 			})}
-		</div>
+		</Box>
 	);
 }

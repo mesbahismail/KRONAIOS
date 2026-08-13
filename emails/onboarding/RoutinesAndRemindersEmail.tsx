@@ -47,7 +47,7 @@ export function RoutinesAndRemindersEmail({
 				{emailTokens.pricing.yearlyPitch} Also includes Notes, Performance, and Krona AI.
 			</EmailCard>
 
-			<EmailButton href={href}>Unlock Routines with Pro</EmailButton>
+			<EmailButton href={href}>⚡ Unlock Routines with Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

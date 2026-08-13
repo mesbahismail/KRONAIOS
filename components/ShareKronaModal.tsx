@@ -232,7 +232,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 						sx={{
 							borderRadius: '10px',
 							color: 'var(--krona-text)',
-							'&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+							'&:hover': { bgcolor: 'var(--krona-overlay-hover)' },
 						}}
 					>
 						{copied ? <Check size={16} /> : <Copy size={16} />}

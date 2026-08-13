@@ -62,7 +62,7 @@ export default function ThemeRegistry({
 
 	return (
 		<CacheProvider value={cache}>
-			<CssVarsProvider theme={theme}>
+			<CssVarsProvider theme={theme} defaultMode="dark">
 				<CssBaseline />
 				{children}
 			</CssVarsProvider>

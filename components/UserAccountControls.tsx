@@ -14,21 +14,21 @@ import {
 import {
 	Briefcase,
 	CircleHelp,
+	Handshake,
 	LogOut,
 	MessageSquare,
 	Settings,
-	Share2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import FeedbackModal from '@/components/FeedbackModal';
-import ShareKronaModal from '@/components/ShareKronaModal';
-import ThemeToggle from '@/components/ThemeToggle';
+import KronaThemePicker from '@/components/KronaThemePicker';
 import KronaSwitch from '@/components/krona/KronaSwitch';
 import { useVacationMode } from '@/components/VacationModeContext';
 import { supabase } from '@/lib/supabaseClient';
 import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
+import { LEMON_AFFILIATE_URL } from '@/lib/lemonsqueezyConfig';
 
 const LOGOUT_RED = '#f87171';
 const MOBILE_NAV_MQ = '(max-width: 899px)';
@@ -83,7 +83,6 @@ export default function UserAccountControls({
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
 	const open = Boolean(anchorEl);
-	const [shareOpen, setShareOpen] = React.useState(false);
 	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
@@ -213,7 +212,7 @@ export default function UserAccountControls({
 					]}
 					sx={{
 						...kronaMenuSx,
-						minWidth: isMobileNav ? 'calc(100vw - 32px)' : 220,
+						minWidth: isMobileNav ? 'calc(100vw - 32px)' : 264,
 						...(isMobileNav
 							? {
 									width: 'calc(100vw - 32px)',
@@ -287,39 +286,22 @@ export default function UserAccountControls({
 						Feedback
 					</MenuItem>
 					<MenuItem
-						onClick={() => {
-							close();
-							setShareOpen(true);
-						}}
+						component="a"
+						href={LEMON_AFFILIATE_URL}
+						target="_blank"
+						rel="noopener noreferrer"
+						onClick={() => close()}
 						sx={{
 							...kronaMenuItemSx,
 							color: 'var(--krona-text)',
 							fontSize: '14px',
 						}}
 					>
-						<Share2 size={14} style={{ marginRight: 8 }} />
-						Share Krona
+						<Handshake size={14} style={{ marginRight: 8 }} />
+						Affiliate program
 					</MenuItem>
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
-					<Box
-						sx={{
-							px: 2,
-							py: 1.25,
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'space-between',
-							gap: 2,
-						}}
-						onClick={(e) => e.stopPropagation()}
-					>
-						<Typography
-							level="body-sm"
-							sx={{ color: 'var(--krona-text)', fontSize: '14px' }}
-						>
-							Dark mode
-						</Typography>
-						<ThemeToggle />
-					</Box>
+					<KronaThemePicker />
 					<Divider sx={{ borderColor: 'var(--krona-surface-border)' }} />
 					<Box
 						sx={{
@@ -358,10 +340,6 @@ export default function UserAccountControls({
 						Log out
 					</MenuItem>
 				</Menu>
-				<ShareKronaModal
-					open={shareOpen}
-					onClose={() => setShareOpen(false)}
-				/>
 				<FeedbackModal
 					open={feedbackOpen}
 					onClose={() => setFeedbackOpen(false)}

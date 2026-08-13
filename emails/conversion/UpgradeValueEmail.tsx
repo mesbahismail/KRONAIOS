@@ -50,7 +50,7 @@ export function UpgradeValueEmail({
 				{emailTokens.pricing.monthly}.
 			</EmailCard>
 
-			<EmailButton href={href}>Upgrade to Krona Pro</EmailButton>
+			<EmailButton href={href}>⚡ Upgrade to Krona Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

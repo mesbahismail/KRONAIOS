@@ -31,6 +31,9 @@ export function getLemonSqueezyWebhookSecret(): string | null {
 
 export const LEMON_CHECKOUT_BUY_SLUG = '8048262e-0da2-41ed-9650-20cc11ee1200';
 
+/** Public affiliate signup hub. */
+export const LEMON_AFFILIATE_URL = 'https://krona.lemonsqueezy.com/affiliates';
+
 function numericVariantId(raw: string | undefined | null): string | null {
 	const value = raw?.trim();
 	if (!value) return null;

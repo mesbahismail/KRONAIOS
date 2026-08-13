@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X, Zap } from 'lucide-react';
 import BillingIntervalToggle from '@/components/subscribe/BillingIntervalToggle';
+import BillingPlanPrice from '@/components/subscribe/BillingPlanPrice';
 import { useStartCheckout } from '@/hooks/useStartCheckout';
 import {
-	BILLING_PLANS,
 	DEFAULT_BILLING_INTERVAL,
 	type BillingInterval,
 } from '@/lib/billingPlans';
@@ -92,8 +92,6 @@ export default function SubscribeLockedActions({
 		loading: checkoutLoading,
 		error: checkoutError,
 	} = useStartCheckout({ signInNext: '/subscribe' });
-	const selectedPlan = BILLING_PLANS[billingInterval];
-
 	const loadDetails = useCallback(async () => {
 		const res = await fetch('/api/subscription/details', {
 			cache: 'no-store',
@@ -247,9 +245,9 @@ export default function SubscribeLockedActions({
 							/>
 						</div>
 					) : null}
-					<p className="relative mt-3 text-2xl font-semibold tracking-tight text-[var(--km-text)]">
-						{selectedPlan.priceLine}
-					</p>
+					<div className="relative mt-3">
+						<BillingPlanPrice interval={billingInterval} />
+					</div>
 					<p className="relative mt-2 text-left text-sm text-[var(--km-text-muted)]">
 						Unlock the full Krona workspace with a 7-day free trial. Cancel
 						anytime.
@@ -281,8 +279,11 @@ export default function SubscribeLockedActions({
 							type="button"
 							disabled={checkoutLoading}
 							onClick={handleProCta}
-							className="krona-btn-gradient relative mt-6 inline-flex w-full items-center justify-center px-5 py-3.5 text-sm disabled:opacity-60"
+							className="krona-btn-gradient relative mt-6 inline-flex w-full items-center justify-center gap-2 px-5 py-3.5 text-sm disabled:opacity-60"
 						>
+							{!checkoutLoading && proCtaLabel !== 'Update payment method' ? (
+								<Zap size={16} aria-hidden />
+							) : null}
 							{proCtaLabel}
 						</button>
 					)}

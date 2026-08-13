@@ -10,6 +10,7 @@ import {
 	landingLogoSrc,
 	landingWordmarkSize,
 } from './landingLayout';
+import { LEMON_AFFILIATE_URL } from '@/lib/lemonsqueezyConfig';
 
 /** Same wordmark as the nav, scaled +20%. */
 const FOOTER_LOGO_SIZE = landingWordmarkSize(
@@ -32,9 +33,17 @@ export default function LandingFooter() {
 				<KronaSocialLinks variant="landing" />
 
 				<nav
-					aria-label="Legal"
+					aria-label="Footer"
 					className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
 				>
+					<a
+						href={LEMON_AFFILIATE_URL}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"
+					>
+						Affiliate program
+					</a>
 					<Link
 						href="/terms"
 						className="text-[var(--km-text-muted)] no-underline hover:text-[var(--km-text)]"

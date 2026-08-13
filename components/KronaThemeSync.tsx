@@ -2,32 +2,52 @@
 
 import * as React from 'react';
 import { useColorScheme } from '@mui/joy/styles';
+import {
+	applyKronaTheme,
+	getKronaTheme,
+	isKronaThemeDark,
+	KRONA_THEME_CHANGE_EVENT,
+	KRONA_THEME_STORAGE_KEY,
+	resolveKronaTheme,
+	type KronaThemeChangeDetail,
+	type KronaThemeSeason,
+} from '@/lib/kronaTheme';
 
-/** Keeps Joy UI color scheme in sync with `html.dark` / localStorage. */
+/** Keeps Joy UI color scheme in sync with Krona season — never writes html attrs. */
 export default function KronaThemeSync() {
-	const { setMode } = useColorScheme();
+	const { mode, setMode } = useColorScheme();
+	const modeRef = React.useRef(mode);
+	modeRef.current = mode;
 
 	React.useEffect(() => {
-		const apply = () => {
-			const root = document.documentElement;
-			let dark = root.classList.contains('dark');
-			try {
-				const saved = localStorage.getItem('krona-theme');
-				if (saved === 'light') dark = false;
-				if (saved === 'dark') dark = true;
-				root.classList.toggle('dark', dark);
-			} catch {
-				/* ignore */
-			}
-			setMode(dark ? 'dark' : 'light');
+		const syncJoy = (season?: KronaThemeSeason) => {
+			const next = isKronaThemeDark(season ?? getKronaTheme())
+				? 'dark'
+				: 'light';
+			if (modeRef.current === next) return;
+			setMode(next);
 		};
-		apply();
-		const observer = new MutationObserver(apply);
-		observer.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['class'],
-		});
-		return () => observer.disconnect();
+
+		syncJoy();
+
+		const onThemeChange = (event: Event) => {
+			const detail = (event as CustomEvent<KronaThemeChangeDetail>).detail;
+			syncJoy(detail?.theme);
+		};
+		window.addEventListener(KRONA_THEME_CHANGE_EVENT, onThemeChange);
+
+		const onStorage = (event: StorageEvent) => {
+			if (event.key !== KRONA_THEME_STORAGE_KEY || event.newValue == null) {
+				return;
+			}
+			applyKronaTheme(resolveKronaTheme(event.newValue));
+		};
+		window.addEventListener('storage', onStorage);
+
+		return () => {
+			window.removeEventListener(KRONA_THEME_CHANGE_EVENT, onThemeChange);
+			window.removeEventListener('storage', onStorage);
+		};
 	}, [setMode]);
 
 	return null;

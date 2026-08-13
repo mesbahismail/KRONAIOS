@@ -36,7 +36,7 @@ export default function LandingTrustMetrics() {
 					transition={{ duration: 0.5 }}
 					style={{ background: 'var(--km-banner-gradient)' }}
 				>
-					<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(255,255,255,0.18),transparent_55%)]" />
+					<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(255,255,255,0.12),transparent_55%)]" />
 					<motion.div
 						className="relative"
 						initial={{ opacity: 0, y: 12 }}

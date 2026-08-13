@@ -50,7 +50,7 @@ export function UpgradeFinalEmail({
 				{emailTokens.pricing.monthly} if you want flexibility. Either way: one upgrade, full Krona.
 			</EmailCard>
 
-			<EmailButton href={href}>Unlock Krona Pro</EmailButton>
+			<EmailButton href={href}>⚡ Unlock Krona Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

@@ -11,6 +11,7 @@ import MicrosoftClarity from '@/components/MicrosoftClarity';
 import { X_PIXEL_ID } from '@/lib/analytics/x-constants';
 import CrispChat from '@/components/CrispChat';
 import ApolloTracker from '@/components/ApolloTracker';
+import LemonSqueezyAffiliate from '@/components/LemonSqueezyAffiliate';
 import AcquisitionCapture from '@/components/AcquisitionCapture';
 import PurchaseEventDrain from '@/components/analytics/PurchaseEventDrain';
 import KronaThemeInit from '@/components/KronaThemeInit';
@@ -85,7 +86,13 @@ export default function RootLayout({
 	children: ReactNode;
 }>) {
 	return (
-		<html className="dark" lang="en" suppressHydrationWarning style={fontVariables}>
+		<html
+			className="dark"
+			data-krona-season="autumn"
+			lang="en"
+			suppressHydrationWarning
+			style={fontVariables}
+		>
 			<body className="antialiased" suppressHydrationWarning>
 				<KronaThemeInit />
 				<Script id="x-pixel" strategy="beforeInteractive">
@@ -108,6 +115,7 @@ export default function RootLayout({
 				<MicrosoftClarity />
 				<CrispChat />
 				<ApolloTracker />
+				<LemonSqueezyAffiliate />
 				<Suspense fallback={null}>
 					<AcquisitionCapture />
 				</Suspense>

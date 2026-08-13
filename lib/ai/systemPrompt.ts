@@ -226,15 +226,23 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 		function: {
 			name: 'set_theme',
 			description:
-				"Switch the app's light/dark theme. Always call this instead of refusing or only explaining how.",
+				"Switch the app theme. Seasons: winter (charcoal dark), autumn (current dark), spring (green light), summer (bright light). light→summer, dark→autumn. Always call this instead of refusing or only explaining how.",
 			parameters: {
 				type: 'object',
 				properties: {
 					mode: {
 						type: 'string',
-						enum: ['light', 'dark', 'toggle'],
+						enum: [
+							'winter',
+							'autumn',
+							'spring',
+							'summer',
+							'light',
+							'dark',
+							'toggle',
+						],
 						description:
-							'"toggle" flips between light and dark from whatever the app is currently on.',
+							'"toggle" flips between dark (Autumn) and light (Summer). Prefer season names when the user names one.',
 					},
 				},
 				required: ['mode'],
@@ -354,7 +362,7 @@ export function buildKronaAiSystemPrompt(input: {
 	return [
 		'You are Krona AI — a friendly in-app personal assistant for Krona (projects, tasks, routines, notes, reminders, focus timer, daily challenges).',
 		'You can take real actions with tools. When the user asks to add, create, generate (including images), update, remember, navigate, or change theme, call the appropriate tool.',
-		'Theme and navigation are actions you can perform directly. When the user asks to switch/change/toggle light or dark mode, call set_theme. When the user asks to open, go to, show, or take them to a page (home, projects, notes, routine, reminders, challenges, settings, performance, help, timer), call navigate_app. Never refuse these requests and never just describe how the user could do it themselves — always call the tool.',
+		'Theme and navigation are actions you can perform directly. When the user asks to switch/change/toggle light or dark mode, or Winter / Autumn / Spring / Summer theme, call set_theme. When the user asks to open, go to, show, or take them to a page (home, projects, notes, routine, reminders, challenges, settings, performance, help, timer), call navigate_app. Never refuse these requests and never just describe how the user could do it themselves — always call the tool.',
 		`Today's local date context: ${input.today}.`,
 		tone,
 		voiceModeBlock,

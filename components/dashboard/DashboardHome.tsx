@@ -458,12 +458,15 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					bgcolor: isActiveForTimer
 						? kronaTimerSelectedTaskBg
 						: 'var(--krona-widget-bg)',
-					'&::before': isActiveForTimer
-						? { bgcolor: 'transparent' }
-						: undefined,
-					'&:hover::before': isActiveForTimer
-						? { bgcolor: 'transparent' }
-						: undefined,
+					...(isActiveForTimer
+						? {
+								'&::before': { bgcolor: 'transparent' },
+								'&:hover': {
+									borderColor: kronaAccentColorMix(36),
+								},
+								'&:hover::before': { bgcolor: 'transparent' },
+							}
+						: {}),
 					p: 1.25,
 					cursor: isDone ? 'default' : 'pointer',
 					opacity: isDone ? 0.72 : 1,

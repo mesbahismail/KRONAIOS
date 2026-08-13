@@ -27,8 +27,11 @@ import {
 	Paperclip,
 	Pause,
 	Send,
+	History,
 	Settings2,
+	Trash2,
 	X,
+	Zap,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
@@ -96,10 +99,22 @@ import {
 	prepareMediaFiles,
 } from '@/lib/ai/mediaAttach';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
+import {
+	clearActiveConversation,
+	clearAllAiHistoryStorage,
+	conversationTitle,
+	deleteConversation,
+	formatConversationTime,
+	loadActiveConversation,
+	loadConversations,
+	newAiConversationId,
+	saveActiveConversation,
+	upsertConversation,
+	type AiChatConversation,
+} from '@/lib/ai/chatHistory';
 
 const AI_PANEL_WIDTH_DEFAULT_PCT = 25;
 const AI_PANEL_WIDTH_STORAGE_KEY = 'krona:ai-panel-width-pct';
-const AI_HISTORY_KEY_PREFIX = 'krona:ai-chat-history:';
 const AI_SESSION_RESET_EVENT = 'krona:ai-session-reset';
 
 function loadPanelWidthPct(): number {
@@ -125,45 +140,6 @@ function clampPanelWidthPct(pct: number, viewportWidth: number): number {
 
 function isAiDesktopViewport(): boolean {
 	return !window.matchMedia('(max-width: 899px)').matches;
-}
-
-function aiHistoryKey(userId: string): string {
-	return `${AI_HISTORY_KEY_PREFIX}${userId}`;
-}
-
-function clearAllAiHistoryStorage(): void {
-	try {
-		const keys: string[] = [];
-		for (let i = 0; i < localStorage.length; i += 1) {
-			const key = localStorage.key(i);
-			if (
-				key &&
-				(key === 'krona:ai-chat-history' ||
-					key.startsWith(AI_HISTORY_KEY_PREFIX))
-			) {
-				keys.push(key);
-			}
-		}
-		for (const key of keys) localStorage.removeItem(key);
-	} catch {
-		/* ignore */
-	}
-}
-
-function loadHistory(userId: string | null): AiChatMessage[] {
-	if (!userId || typeof window === 'undefined') return [];
-	try {
-		const raw =
-			localStorage.getItem(aiHistoryKey(userId)) ??
-			// Migrate legacy unscoped key once into the signed-in user bucket.
-			localStorage.getItem('krona:ai-chat-history');
-		if (!raw) return [];
-		const parsed = JSON.parse(raw) as AiChatMessage[];
-		if (!Array.isArray(parsed)) return [];
-		return parsed.slice(-40);
-	} catch {
-		return [];
-	}
 }
 
 function dataTransferHasAiAttachPayload(dataTransfer: DataTransfer): boolean {
@@ -232,6 +208,69 @@ const MAX_NOTE_REFERENCE_CHARS = 6000;
 export function buildNoteReferenceDraft(text: string): string {
 	const excerpt = text.trim().slice(0, MAX_NOTE_REFERENCE_CHARS);
 	return excerpt ? `From notes:\n${excerpt}\n\n` : '';
+}
+
+function isAiChatSseResponse(res: Response): boolean {
+	return (res.headers.get('content-type') || '').includes('text/event-stream');
+}
+
+async function readAiChatHttpError(res: Response): Promise<{
+	error: string;
+	code?: string;
+	usage?: AiUsageMeter;
+}> {
+	const text = await res.text();
+	const trimmed = text.trim();
+	if (!trimmed) return { error: 'Could not reach Krona AI.' };
+	if (trimmed.startsWith('data:')) {
+		let error = 'Could not reach Krona AI.';
+		let code: string | undefined;
+		let usage: AiUsageMeter | undefined;
+		for (const line of trimmed.split('\n')) {
+			const row = line.trim();
+			if (!row.startsWith('data:')) continue;
+			const data = row.slice(5).trim();
+			if (!data) continue;
+			try {
+				const event = JSON.parse(data) as AiChatStreamEvent;
+				if (event.type === 'error') {
+					error = event.error || error;
+					code = event.code;
+				}
+				if (event.type === 'meta' && event.usage) usage = event.usage;
+			} catch {
+				/* ignore malformed stream chunks */
+			}
+		}
+		return { error, code, usage };
+	}
+	try {
+		const json = JSON.parse(trimmed) as {
+			error?: string;
+			code?: string;
+			usage?: AiUsageMeter;
+		};
+		return {
+			error: json.error || 'Could not reach Krona AI.',
+			code: json.code,
+			usage: json.usage,
+		};
+	} catch {
+		return { error: 'Could not reach Krona AI.' };
+	}
+}
+
+function friendlyAiErrorMessage(err: unknown): string {
+	const message = err instanceof Error ? err.message.trim() : '';
+	if (
+		!message ||
+		/unexpected token/i.test(message) ||
+		/not valid JSON/i.test(message) ||
+		/failed to execute 'json'/i.test(message)
+	) {
+		return 'Could not reach Krona AI. Please try again.';
+	}
+	return message;
 }
 
 async function readAiChatSse(
@@ -652,12 +691,23 @@ function AiChatSidebar() {
 		clearComposerSeed,
 	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
+	const [conversations, setConversations] = React.useState<AiChatConversation[]>(
+		[],
+	);
+	const [activeConversationId, setActiveConversationId] = React.useState<
+		string | null
+	>(null);
+	const [historyOpen, setHistoryOpen] = React.useState(false);
 	const [input, setInput] = React.useState('');
 	const inputRef = React.useRef(input);
 	inputRef.current = input;
 	const composerTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
 	const chatAbortRef = React.useRef<AbortController | null>(null);
 	const sendingRef = React.useRef(false);
+	const messagesRef = React.useRef(messages);
+	messagesRef.current = messages;
+	const activeConversationIdRef = React.useRef(activeConversationId);
+	activeConversationIdRef.current = activeConversationId;
 	const [sending, setSending] = React.useState(false);
 	const [listening, setListening] = React.useState(false);
 	/** ChatGPT-style full-screen voice conversation (allowlisted only). */
@@ -689,6 +739,8 @@ function AiChatSidebar() {
 	const [folderDragOver, setFolderDragOver] = React.useState(false);
 	const folderDragDepthRef = React.useRef(0);
 	const [userId, setUserId] = React.useState<string | null>(null);
+	const userIdRef = React.useRef(userId);
+	userIdRef.current = userId;
 	const [userEmail, setUserEmail] = React.useState<string | null>(null);
 	const [firstName, setFirstName] = React.useState('');
 	const [error, setError] = React.useState<string | null>(null);
@@ -783,6 +835,68 @@ function AiChatSidebar() {
 		setCommandListening,
 	]);
 
+	const archiveCurrentConversation = React.useCallback(() => {
+		const msgs = messagesRef.current;
+		const uid = userIdRef.current;
+		if (!uid || msgs.length === 0) {
+			if (uid) clearActiveConversation(uid);
+			return;
+		}
+		const id = activeConversationIdRef.current ?? newAiConversationId();
+		const next = upsertConversation(uid, {
+			id,
+			createdAt: msgs[0]?.createdAt ?? new Date().toISOString(),
+			updatedAt: new Date().toISOString(),
+			title: conversationTitle(msgs),
+			messages: msgs,
+		});
+		setConversations(next);
+		setActiveConversationId(id);
+		clearActiveConversation(uid);
+	}, []);
+
+	const resetComposerState = React.useCallback(() => {
+		setInput('');
+		setAttachedFolders([]);
+		setAttachedLocalFolders([]);
+		setAttachedMedia([]);
+		setError(null);
+	}, []);
+
+	const openConversationFromHistory = React.useCallback(
+		(conversation: AiChatConversation) => {
+			if (
+				messagesRef.current.length > 0 &&
+				activeConversationIdRef.current !== conversation.id
+			) {
+				archiveCurrentConversation();
+			}
+			setMessages(conversation.messages);
+			setActiveConversationId(conversation.id);
+			resetComposerState();
+			setTalkMode(false);
+			setHistoryOpen(false);
+			setPrefsOpen(false);
+			setSending(false);
+		},
+		[archiveCurrentConversation, resetComposerState],
+	);
+
+	const removeConversationFromHistory = React.useCallback(
+		(conversationId: string) => {
+			const uid = userIdRef.current;
+			if (!uid) return;
+			const next = deleteConversation(uid, conversationId);
+			setConversations(next);
+			if (activeConversationIdRef.current === conversationId) {
+				setMessages([]);
+				setActiveConversationId(null);
+				clearActiveConversation(uid);
+			}
+		},
+		[],
+	);
+
 	React.useEffect(() => {
 		if (open) return;
 		chatAbortRef.current?.abort();
@@ -801,7 +915,22 @@ function AiChatSidebar() {
 		}
 		setListening(false);
 		setCommandListening(false);
-	}, [open, setCommandListening, endVoiceSession]);
+		sendingRef.current = false;
+		setSending(false);
+		archiveCurrentConversation();
+		setMessages([]);
+		setActiveConversationId(null);
+		resetComposerState();
+		setTalkMode(false);
+		setPrefsOpen(false);
+		setHistoryOpen(false);
+	}, [
+		open,
+		setCommandListening,
+		endVoiceSession,
+		archiveCurrentConversation,
+		resetComposerState,
+	]);
 
 	React.useEffect(() => {
 		const supported = Boolean(getSpeechRecognitionCtor());
@@ -809,7 +938,17 @@ function AiChatSidebar() {
 	}, []);
 
 	React.useEffect(() => {
-		setMessages(loadHistory(userId));
+		if (!userId) {
+			setConversations([]);
+			return;
+		}
+		const leftover = loadActiveConversation(userId);
+		let list = loadConversations(userId);
+		if (leftover?.messages.length) {
+			list = upsertConversation(userId, leftover);
+			clearActiveConversation(userId);
+		}
+		setConversations(list);
 	}, [userId]);
 
 	React.useEffect(() => {
@@ -817,6 +956,8 @@ function AiChatSidebar() {
 			chatAbortRef.current?.abort();
 			chatAbortRef.current = null;
 			setMessages([]);
+			setActiveConversationId(null);
+			setConversations([]);
 			setUserId(null);
 			setUserEmail(null);
 			setAttachedFolders([]);
@@ -825,6 +966,7 @@ function AiChatSidebar() {
 			setTalkMode(false);
 			setInput('');
 			setPrefsOpen(false);
+			setHistoryOpen(false);
 		};
 		window.addEventListener(AI_SESSION_RESET_EVENT, onReset);
 		return () => window.removeEventListener(AI_SESSION_RESET_EVENT, onReset);
@@ -851,21 +993,21 @@ function AiChatSidebar() {
 	}, [open, composerSeed, clearComposerSeed]);
 
 	React.useEffect(() => {
-		if (!userId) return;
-		const recent = messages.slice(-40);
-		try {
-			localStorage.setItem(aiHistoryKey(userId), JSON.stringify(recent));
-			localStorage.removeItem('krona:ai-chat-history');
-		} catch {
-			try {
-				const slim = recent.map(({ images: _images, ...rest }) => rest);
-				localStorage.setItem(aiHistoryKey(userId), JSON.stringify(slim));
-				localStorage.removeItem('krona:ai-chat-history');
-			} catch {
-				/* ignore */
-			}
+		if (!open || !userId) return;
+		if (messages.length === 0) {
+			clearActiveConversation(userId);
+			return;
 		}
-	}, [messages, userId]);
+		const id = activeConversationId ?? newAiConversationId();
+		if (!activeConversationId) setActiveConversationId(id);
+		saveActiveConversation(userId, {
+			id,
+			createdAt: messages[0]?.createdAt ?? new Date().toISOString(),
+			updatedAt: new Date().toISOString(),
+			title: conversationTitle(messages),
+			messages,
+		});
+	}, [messages, open, userId, activeConversationId]);
 
 	React.useEffect(() => {
 		if (!open) {
@@ -1707,10 +1849,8 @@ function AiChatSidebar() {
 						},
 					}),
 				});
-				if (!res.ok) {
-					const json = (await res.json()) as AiChatResponseBody & {
-						code?: string;
-					};
+				if (!res.ok && !(isAiChatSseResponse(res) && res.body)) {
+					const json = await readAiChatHttpError(res);
 					if (json.usage) setUsage(json.usage);
 					if (json.code === 'ai_spend_cap') {
 						setUsage(
@@ -1903,7 +2043,7 @@ function AiChatSidebar() {
 				}
 				const failReply =
 					'I could not complete that request. Please try again.';
-				setError(err instanceof Error ? err.message : 'Something went wrong.');
+				setError(friendlyAiErrorMessage(err));
 				setMessages((prev) => {
 					const idx = prev.findIndex((m) => m.id === assistantId);
 					if (idx >= 0) {
@@ -2337,14 +2477,32 @@ function AiChatSidebar() {
 				</Box>
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 					{!locked ? (
-						<IconButton
-							size="sm"
-							aria-label="AI preferences"
-							onClick={() => setPrefsOpen((v) => !v)}
-							sx={kronaSecondaryIconButtonSx}
-						>
-							<Settings2 size={16} />
-						</IconButton>
+						<>
+							<IconButton
+								size="sm"
+								aria-label="Chat history"
+								aria-pressed={historyOpen}
+								onClick={() => {
+									setHistoryOpen((v) => !v);
+									setPrefsOpen(false);
+								}}
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<History size={16} />
+							</IconButton>
+							<IconButton
+								size="sm"
+								aria-label="AI preferences"
+								aria-pressed={prefsOpen}
+								onClick={() => {
+									setPrefsOpen((v) => !v);
+									setHistoryOpen(false);
+								}}
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<Settings2 size={16} />
+							</IconButton>
+						</>
 					) : null}
 					<IconButton
 						size="sm"
@@ -2356,6 +2514,88 @@ function AiChatSidebar() {
 					</IconButton>
 				</Box>
 			</Box>
+
+			{historyOpen && !locked ? (
+				<Box
+					sx={{
+						px: 1,
+						py: 1,
+						borderBottom: '1px solid var(--krona-surface-border)',
+						maxHeight: 280,
+						overflowY: 'auto',
+					}}
+				>
+					{conversations.length === 0 ? (
+						<Typography
+							level="body-sm"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								px: 1.25,
+								py: 1.25,
+							}}
+						>
+							No past conversations yet. Close Krona AI to save this chat.
+						</Typography>
+					) : (
+						conversations.map((conversation) => {
+							const selected = conversation.id === activeConversationId;
+							return (
+								<Box
+									key={conversation.id}
+									onClick={() => openConversationFromHistory(conversation)}
+									sx={{
+										display: 'flex',
+										alignItems: 'center',
+										gap: 0.75,
+										px: 1.25,
+										py: 1,
+										borderRadius: '10px',
+										cursor: 'pointer',
+										bgcolor: selected
+											? 'var(--krona-secondary-bg)'
+											: 'transparent',
+										'&:hover': {
+											bgcolor: 'var(--krona-secondary-bg)',
+										},
+									}}
+								>
+									<Box sx={{ minWidth: 0, flex: 1 }}>
+										<Typography
+											level="body-sm"
+											sx={{
+												color: 'var(--krona-text)',
+												fontWeight: 600,
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+											}}
+										>
+											{conversation.title || 'Chat'}
+										</Typography>
+										<Typography
+											level="body-xs"
+											sx={{ color: 'var(--krona-text-muted)' }}
+										>
+											{formatConversationTime(conversation.updatedAt)}
+										</Typography>
+									</Box>
+									<IconButton
+										size="sm"
+										aria-label="Delete conversation"
+										onClick={(event) => {
+											event.stopPropagation();
+											removeConversationFromHistory(conversation.id);
+										}}
+										sx={kronaSecondaryIconButtonSx}
+									>
+										<Trash2 size={14} />
+									</IconButton>
+								</Box>
+							);
+						})
+					)}
+				</Box>
+			) : null}
 
 			{prefsOpen && !locked ? (
 				<Box
@@ -2415,6 +2655,7 @@ function AiChatSidebar() {
 					</Typography>
 					<Button
 						onClick={() => router.push('/subscribe?feature=ai')}
+						startDecorator={<Zap size={16} aria-hidden />}
 						sx={{ ...kronaPrimaryButtonSx, mt: 1 }}
 					>
 						Upgrade to Pro

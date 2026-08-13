@@ -5,6 +5,7 @@ import NextLink from 'next/link';
 import {
 	Sheet,
 	Box,
+	Button,
 	IconButton,
 	Chip,
 	Tooltip,
@@ -13,6 +14,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import {
 	ChevronLeft,
 	CalendarDays,
+	Zap,
 } from 'lucide-react';
 import KronaAiNavIcon from '@/components/krona/KronaAiNavIcon';
 import KronaChallengeNavProgress from '@/components/krona/KronaChallengeNavProgress';
@@ -29,6 +31,7 @@ import {
 	kronaHeaderActionsSx,
 	kronaNavBarSx,
 	kronaNavTimerControlSx,
+	kronaPrimaryButtonSx,
 } from '@/lib/kronaStyles';
 
 type TopProps = {
@@ -73,7 +76,7 @@ export default function Top({
 	const router = useRouter();
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
-	const { open: aiOpen, toggle: toggleAiChat } = useAiChat();
+	const { open: aiOpen, toggle: toggleAiChat, hasAccess } = useAiChat();
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
@@ -94,6 +97,31 @@ export default function Top({
 		const id = window.setInterval(update, 60_000);
 		return () => window.clearInterval(id);
 	}, []);
+
+	const upgradeButton =
+		hasAccess === false ? (
+			<Button
+				size="sm"
+				component={NextLink}
+				href="/subscribe"
+				aria-label="Upgrade to Pro"
+				startDecorator={<Zap size={14} aria-hidden />}
+				sx={{
+					...kronaPrimaryButtonSx,
+					flexShrink: 0,
+					px: { xs: 1.25, md: 1.75 },
+					minWidth: 0,
+					whiteSpace: 'nowrap',
+				}}
+			>
+				<Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
+					Upgrade to Pro
+				</Box>
+				<Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>
+					Upgrade
+				</Box>
+			</Button>
+		) : null;
 
 	const backButton = showBack ? (
 		<IconButton
@@ -164,6 +192,7 @@ export default function Top({
 							<KronaAiNavIcon size={18} />
 						</IconButton>
 					</Tooltip>
+					{upgradeButton}
 					<UserAccountControls />
 				</Box>
 
@@ -263,6 +292,7 @@ export default function Top({
 										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
+								{upgradeButton}
 								<UserAccountControls />
 							</Box>
 						) : (
@@ -280,6 +310,7 @@ export default function Top({
 										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
+								{upgradeButton}
 								<UserAccountControls />
 							</>
 						)}

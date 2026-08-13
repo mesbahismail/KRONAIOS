@@ -8,5 +8,5 @@ export function kronaAccentRgba(alpha: number): string {
 }
 
 export function kronaAccentColorMix(percent: number, base = 'transparent'): string {
-	return `color-mix(in srgb, ${KRONA_ACCENT} ${percent}%, ${base})`;
+	return `color-mix(in srgb, var(--krona-accent) ${percent}%, ${base})`;
 }

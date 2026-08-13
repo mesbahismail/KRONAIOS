@@ -47,7 +47,7 @@ export function TrialOrFreeReminderEmail({
 				{emailTokens.pricing.yearlyPitch} Keep your data. Cancel anytime. Upgrade once and use the whole app.
 			</EmailCard>
 
-			<EmailButton href={href}>Upgrade now — choose Yearly</EmailButton>
+			<EmailButton href={href}>⚡ Upgrade now — choose Yearly</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>
