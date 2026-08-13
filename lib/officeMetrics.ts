@@ -207,6 +207,7 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 	let organic = 0;
 	let referral = 0;
 	let direct = 0;
+	let other = 0;
 	let last7Days = 0;
 	let last30Days = 0;
 	let paidLast7Days = 0;
@@ -239,6 +240,17 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 
 		const acquisition = acquisitionFromAppSettings(row.app_settings);
 		const source = normalizeLabel(acquisition?.source);
+		const campaign = normalizeLabel(acquisition?.campaign);
+		const stampRaw = acquisition?.capturedAt || row.created_at || '';
+
+		recentCandidates.push({
+			email: (row.email_address || '').trim() || '—',
+			source: source || '—',
+			medium: acquisition?.medium ?? null,
+			campaign,
+			capturedAt: stampRaw,
+		});
+
 		if (!source) continue;
 
 		withAcquisition += 1;
@@ -249,16 +261,15 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 		else if (channel === 'organic') organic += 1;
 		else if (channel === 'referral') referral += 1;
 		else if (channel === 'direct') direct += 1;
+		else other += 1;
 
 		const isAttributed = channel !== 'direct';
 		if (isAttributed) attributed += 1;
 
-		const campaign = normalizeLabel(acquisition?.campaign);
 		if (campaign && isAttributed) {
 			campaignCounts.set(campaign, (campaignCounts.get(campaign) ?? 0) + 1);
 		}
 
-		const stampRaw = acquisition?.capturedAt || row.created_at || '';
 		const stampMs = Date.parse(stampRaw);
 		if (Number.isFinite(stampMs)) {
 			const ageMs = nowMs - stampMs;
@@ -267,14 +278,6 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 			if (channel === 'paid' && ageMs >= 0 && ageMs <= ms7) paidLast7Days += 1;
 			if (channel === 'paid' && ageMs >= 0 && ageMs <= ms30) paidLast30Days += 1;
 		}
-
-		recentCandidates.push({
-			email: (row.email_address || '').trim() || '—',
-			source,
-			medium: acquisition?.medium ?? null,
-			campaign: campaign,
-			capturedAt: stampRaw,
-		});
 	}
 
 	const orderedAges: OfficeRankItem[] = AGE_BUCKETS.map((bucket) => {
@@ -313,6 +316,7 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 			organic,
 			referral,
 			direct,
+			other,
 			last7Days,
 			last30Days,
 			paidLast7Days,

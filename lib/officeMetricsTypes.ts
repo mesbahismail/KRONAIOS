@@ -22,6 +22,7 @@ export type OfficeLeadTracker = {
 	organic: number;
 	referral: number;
 	direct: number;
+	other: number;
 	last7Days: number;
 	last30Days: number;
 	paidLast7Days: number;

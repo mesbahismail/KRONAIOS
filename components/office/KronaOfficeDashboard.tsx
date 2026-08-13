@@ -12,9 +12,6 @@ import {
 	Crown,
 	Cake,
 	Megaphone,
-	MousePointerClick,
-	Target,
-	CalendarDays,
 } from 'lucide-react';
 
 import type {
@@ -239,11 +236,11 @@ function RecentLeadsTable({ rows }: { rows: OfficeLeadRow[] }) {
 					level="title-md"
 					sx={{ color: 'var(--krona-text)', fontWeight: 650 }}
 				>
-					Recent attributed signups
+					Recent signups
 				</Typography>
 			</Box>
 			<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
-				First-touch source from the krona_acq cookie (UTMs, twclid, gclid, fbclid, referrer).
+				Newest accounts with first-touch source when available.
 			</Typography>
 			{rows.length === 0 ? (
 				<Box
@@ -257,7 +254,7 @@ function RecentLeadsTable({ rows }: { rows: OfficeLeadRow[] }) {
 					}}
 				>
 					<Typography level="body-sm">
-						No attributed signups yet. After deploy, new ad signups will list here.
+						No signups yet.
 					</Typography>
 				</Box>
 			) : (
@@ -462,54 +459,9 @@ export default function KronaOfficeDashboard({
 					level="body-sm"
 					sx={{ color: 'var(--krona-text-muted)', mb: 2, maxWidth: 640 }}
 				>
-					First-touch signups stored on the profile. Paid ads = Google / Meta / X click
-					ids or utm_medium cpc / paid_social. Returning sign-ins are not leads.
+					First-touch signup sources stored on the profile.
 				</Typography>
-				<Box
-					sx={{
-						display: 'grid',
-						gridTemplateColumns: {
-							xs: '1fr',
-							sm: '1fr 1fr',
-							lg: 'repeat(4, minmax(0, 1fr))',
-						},
-						gap: 2,
-						mb: 2,
-					}}
-				>
-					<MetricCard
-						label="Attributed leads"
-						value={formatCount(metrics.leads.attributed)}
-						hint={`${formatCount(metrics.leads.unattributed)} untracked · ${formatCount(metrics.leads.direct)} direct`}
-						icon={Target}
-					/>
-					<MetricCard
-						label="Paid ads"
-						value={formatCount(metrics.leads.paid)}
-						hint={`${formatCount(metrics.leads.paidLast7Days)} in last 7 days`}
-						icon={MousePointerClick}
-					/>
-					<MetricCard
-						label="Last 7 days"
-						value={formatCount(metrics.leads.last7Days)}
-						hint="Non-direct attributed signups"
-						icon={CalendarDays}
-					/>
-					<MetricCard
-						label="Last 30 days"
-						value={formatCount(metrics.leads.last30Days)}
-						hint={`${formatCount(metrics.leads.paidLast30Days)} paid ads`}
-						icon={CalendarDays}
-					/>
-				</Box>
-				<Box
-					sx={{
-						display: 'grid',
-						gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-						gap: 2,
-						mb: 2,
-					}}
-				>
+				<Box sx={{ mb: 2 }}>
 					<RankWidget
 						title="Lead sources"
 						subtitle={
@@ -519,17 +471,6 @@ export default function KronaOfficeDashboard({
 						}
 						items={metrics.topAcquisitionSources}
 						emptyLabel="No acquisition data yet. New ad signups will appear here after deploy."
-						icon={Megaphone}
-					/>
-					<RankWidget
-						title="Campaigns"
-						subtitle={
-							metrics.leads.topCampaigns.length > 0
-								? 'utm_campaign on attributed signups'
-								: undefined
-						}
-						items={metrics.leads.topCampaigns}
-						emptyLabel="No campaign tags yet. Add utm_campaign to ad URLs."
 						icon={Megaphone}
 					/>
 				</Box>
