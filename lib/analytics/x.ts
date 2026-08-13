@@ -6,18 +6,15 @@
 
 import { X_LEAD_PENDING_COOKIE } from '@/lib/onboarding';
 import { hasPendingGaSignupCookie } from '@/lib/analytics/ga';
+import { X_LEAD_EVENT_ID, X_PIXEL_ID } from '@/lib/analytics/x-constants';
 
-export { X_LEAD_PENDING_COOKIE };
-
-export const X_PIXEL_ID = 'qaf02';
-
-/** Lead event — fire on account signup / confirmed registration. */
-export const X_LEAD_EVENT_ID = 'tw-qaf02-qaf07';
+export { X_LEAD_PENDING_COOKIE, X_LEAD_EVENT_ID, X_PIXEL_ID };
 
 const LEAD_SESSION_KEY = 'krona_x_lead';
 
 declare global {
 	interface Window {
+		__kronaUwtReady?: boolean;
 		twq?: ((...args: unknown[]) => void) & {
 			exe?: (...args: unknown[]) => void;
 			queue?: unknown[];
@@ -28,6 +25,14 @@ declare global {
 
 function leadUserStorageKey(userId: string): string {
 	return `krona_x_lead_${userId}`;
+}
+
+/** True only after uwt.js loaded — the twq stub alone does not send events. */
+export function isXPixelReady(): boolean {
+	if (typeof window === 'undefined') return false;
+	if (typeof window.twq !== 'function') return false;
+	if (typeof window.twq.exe === 'function') return true;
+	return window.__kronaUwtReady === true;
 }
 
 export function hasPendingXLeadCookie(): boolean {
@@ -56,6 +61,7 @@ export function wantsXLeadConversion(): boolean {
 }
 
 function alreadyTrackedLead(userId?: string): boolean {
+	// Pending cookie means a prior attempt never confirmed uwt.js — retry.
 	if (hasPendingXLeadCookie()) return false;
 	try {
 		if (sessionStorage.getItem(LEAD_SESSION_KEY) === '1') return true;
@@ -80,7 +86,7 @@ function markLeadTracked(userId?: string) {
 }
 
 /**
- * Fire X Lead conversion (`tw-qaf02-qaf07`) once per signup session / user.
+ * Fire X Lead conversion (`tw-qaf02-qaf07`) once uwt.js is actually loaded.
  * Safe to call from email signup and OAuth/email-confirm redirect.
  */
 export function trackXLeadConversion(options: {
@@ -112,18 +118,30 @@ export function trackXLeadConversion(options: {
 		options.onFailed?.();
 	};
 
+	const fire = (): boolean => {
+		if (!isXPixelReady() || typeof window.twq !== 'function') return false;
+		try {
+			const payload: Record<string, string> = {};
+			if (options.userId) payload.conversion_id = options.userId;
+			window.twq('event', X_LEAD_EVENT_ID, payload);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
+	if (fire()) {
+		window.setTimeout(finishOk, 400);
+		return true;
+	}
+
 	let attempts = 0;
 	const id = window.setInterval(() => {
 		attempts += 1;
-		if (typeof window.twq === 'function') {
+		if (fire()) {
 			window.clearInterval(id);
-			try {
-				window.twq('event', X_LEAD_EVENT_ID, {});
-				finishOk();
-			} catch {
-				finishFail();
-			}
-		} else if (attempts >= 40) {
+			window.setTimeout(finishOk, 400);
+		} else if (attempts >= 80) {
 			window.clearInterval(id);
 			finishFail();
 		}

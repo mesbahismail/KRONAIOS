@@ -61,14 +61,23 @@ export default function SignUp(props: SignUpProps) {
 				router.refresh();
 			};
 
-			// Fire GA4 `sign_up` + X Lead as soon as the account exists (before email confirm).
-			trackXLeadConversion({ userId: userId || undefined });
+			// Wait for both pixels before navigating — leaving early drops the X Lead queue.
+			let remaining = 2;
+			const proceed = () => {
+				remaining -= 1;
+				if (remaining <= 0) goNext();
+			};
+			trackXLeadConversion({
+				userId: userId || undefined,
+				onDone: proceed,
+				onFailed: proceed,
+			});
 			trackSignupConversion(
 				result.needsEmailVerification ? 'email_pending' : 'email',
 				{
 					userId: userId || undefined,
-					onDone: goNext,
-					onFailed: goNext,
+					onDone: proceed,
+					onFailed: proceed,
 				},
 			);
 		},
