@@ -89,6 +89,9 @@ export default function NotesApp() {
 	const bodyRef = React.useRef(body);
 	const activeIdRef = React.useRef(activeId);
 	const persistGenByIdRef = React.useRef<Map<string, number>>(new Map());
+	/** Note id we just navigated to — ignore stale searchParams until replace lands. */
+	const pendingUrlIdRef = React.useRef<string | null>(null);
+	const prevSearchRef = React.useRef(searchParams.toString());
 	titleRef.current = title;
 	bodyRef.current = body;
 	activeIdRef.current = activeId;
@@ -149,7 +152,7 @@ export default function NotesApp() {
 		[],
 	);
 
-	const selectNote = React.useCallback(
+	const applyNoteLocal = React.useCallback(
 		(note: NoteRow) => {
 			const prevId = activeIdRef.current;
 			if (prevId && prevId !== note.id) {
@@ -162,9 +165,17 @@ export default function NotesApp() {
 			setActiveId(note.id);
 			setTitle(note.title);
 			setBody(normalizeNoteBody(note.body));
+		},
+		[persist],
+	);
+
+	const selectNote = React.useCallback(
+		(note: NoteRow) => {
+			pendingUrlIdRef.current = note.id;
+			applyNoteLocal(note);
 			router.replace(`/notes?id=${note.id}`, { scroll: false });
 		},
-		[persist, router],
+		[applyNoteLocal, router],
 	);
 
 	const createNote = React.useCallback(async () => {
@@ -185,6 +196,10 @@ export default function NotesApp() {
 	}, [selectNote]);
 
 	React.useEffect(() => {
+		const currentSearch = searchParams.toString();
+		const searchChanged = currentSearch !== prevSearchRef.current;
+		prevSearchRef.current = currentSearch;
+
 		const wantsNew = searchParams.get('new') === '1';
 
 		if (!wantsNew) {
@@ -201,25 +216,36 @@ export default function NotesApp() {
 
 		const id = searchParams.get('id');
 
-		if (!id) {
-			if (activeId) {
-				setActiveId(null);
-				setTitle('');
-				setBody('');
+		if (pendingUrlIdRef.current) {
+			if (id === pendingUrlIdRef.current) {
+				pendingUrlIdRef.current = null;
+			} else if (!searchChanged) {
+				// Click/create already applied locally; wait for router.replace.
+				return;
+			} else {
+				pendingUrlIdRef.current = null;
 			}
-			if (!isMobileNotesLayout() && notes[0]) {
+		}
+
+		if (!id) {
+			if (isMobileNotesLayout()) {
+				if (activeIdRef.current) {
+					setActiveId(null);
+					setTitle('');
+					setBody('');
+				}
+				return;
+			}
+			if (!activeIdRef.current && notes[0]) {
 				selectNote(notes[0]);
 			}
 			return;
 		}
 
-		if (notes.length > 0) {
-			const found = notes.find((n) => n.id === id);
-			if (found && found.id !== activeId) {
-				selectNote(found);
-			}
-		}
-	}, [loading, searchParams, notes, activeId, createNote, selectNote]);
+		if (id === activeIdRef.current) return;
+		const found = notes.find((n) => n.id === id);
+		if (found) applyNoteLocal(found);
+	}, [loading, searchParams, notes, createNote, selectNote, applyNoteLocal]);
 
 	const scheduleSave = React.useCallback(
 		(nextTitle: string, nextBody: string) => {
@@ -323,6 +349,7 @@ export default function NotesApp() {
 		notifyNotesUpdated();
 		if (rest[0]) {
 			if (isMobileNotesLayout()) {
+				pendingUrlIdRef.current = null;
 				setActiveId(null);
 				setTitle('');
 				setBody('');
@@ -331,6 +358,7 @@ export default function NotesApp() {
 				selectNote(rest[0]);
 			}
 		} else {
+			pendingUrlIdRef.current = null;
 			setActiveId(null);
 			setTitle('');
 			setBody('');

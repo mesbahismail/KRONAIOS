@@ -76,6 +76,7 @@ export function hasPendingGaSignupCookie(): boolean {
 export function clearPendingGaSignupCookie() {
 	if (typeof document === 'undefined') return;
 	document.cookie = `${GA_SIGNUP_PENDING_COOKIE}=; path=/; max-age=0`;
+	document.cookie = `${GA_SIGNUP_PENDING_COOKIE}=; path=/; max-age=0; Domain=.getkrona.app`;
 }
 
 function wantsGaDebug(): boolean {

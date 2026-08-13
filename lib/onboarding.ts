@@ -1,3 +1,5 @@
+import { kronaServerCookieDomain } from '@/lib/acquisition';
+
 export const ONBOARDING_DONE_KEY = 'krona-onboarding-done';
 export const ONBOARDING_PENDING_COOKIE = 'krona_pending_onboarding';
 export const ONBOARDING_QUERY_PARAM = 'onboarding';
@@ -14,6 +16,7 @@ export const GA_SIGNUP_PENDING_COOKIE_OPTIONS = {
 	maxAge: 60 * 60,
 	sameSite: 'lax' as const,
 	httpOnly: false,
+	...(kronaServerCookieDomain() ? { domain: kronaServerCookieDomain() } : {}),
 };
 
 export type OnboardingStepIcon =
@@ -71,6 +74,7 @@ export function markOnboardingDone() {
 	if (typeof window === 'undefined') return;
 	localStorage.setItem(ONBOARDING_DONE_KEY, '1');
 	document.cookie = `${ONBOARDING_PENDING_COOKIE}=; path=/; max-age=0`;
+	document.cookie = `${ONBOARDING_PENDING_COOKIE}=; path=/; max-age=0; Domain=.getkrona.app`;
 }
 
 export function hasPendingOnboardingCookie(): boolean {
@@ -125,4 +129,5 @@ export const ONBOARDING_PENDING_COOKIE_OPTIONS = {
 	maxAge: ONBOARDING_PENDING_MAX_AGE_SEC,
 	sameSite: 'lax' as const,
 	httpOnly: false,
+	...(kronaServerCookieDomain() ? { domain: kronaServerCookieDomain() } : {}),
 };

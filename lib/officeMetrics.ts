@@ -5,13 +5,21 @@ import {
 	getAccessBlockReason,
 	type SubscriptionAccessFields,
 } from '@/lib/subscription';
-import { acquisitionFromAppSettings } from '@/lib/acquisition';
-import type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
+import {
+	acquisitionChannel,
+	acquisitionFromAppSettings,
+} from '@/lib/acquisition';
+import type {
+	OfficeLeadRow,
+	OfficeMetrics,
+	OfficeRankItem,
+} from '@/lib/officeMetricsTypes';
 
 export type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
 
 const ACTIVE_WINDOW_DAYS = 28;
 const TOP_N = 8;
+const RECENT_LEADS_LIMIT = 25;
 
 const AGE_BUCKETS = [
 	{ label: 'Under 18', min: 0, max: 17 },
@@ -137,6 +145,8 @@ async function countProUsers(
 }
 
 type PersonalDemoRow = {
+	email_address: string | null;
+	created_at: string | null;
 	country: string | null;
 	profession: string | null;
 	birthday: string | null;
@@ -153,7 +163,7 @@ async function loadPersonalDemoRows(
 	for (;;) {
 		const { data, error } = await admin
 			.from('personal')
-			.select('country,profession,birthday,app_settings')
+			.select('email_address,created_at,country,profession,birthday,app_settings')
 			.range(from, from + pageSize - 1);
 
 		if (error) {
@@ -187,10 +197,25 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 	const jobCounts = new Map<string, number>();
 	const ageCounts = new Map<string, number>();
 	const acquisitionCounts = new Map<string, number>();
+	const campaignCounts = new Map<string, number>();
 	let withCountry = 0;
 	let withJob = 0;
 	let withBirthday = 0;
 	let withAcquisition = 0;
+	let attributed = 0;
+	let paid = 0;
+	let organic = 0;
+	let referral = 0;
+	let direct = 0;
+	let last7Days = 0;
+	let last30Days = 0;
+	let paidLast7Days = 0;
+	let paidLast30Days = 0;
+	const recentCandidates: OfficeLeadRow[] = [];
+
+	const ms7 = 7 * 24 * 60 * 60 * 1000;
+	const ms30 = 30 * 24 * 60 * 60 * 1000;
+	const nowMs = now.getTime();
 
 	for (const row of personalRows) {
 		const country = normalizeLabel(row.country);
@@ -214,10 +239,42 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 
 		const acquisition = acquisitionFromAppSettings(row.app_settings);
 		const source = normalizeLabel(acquisition?.source);
-		if (source) {
-			withAcquisition += 1;
-			acquisitionCounts.set(source, (acquisitionCounts.get(source) ?? 0) + 1);
+		if (!source) continue;
+
+		withAcquisition += 1;
+		acquisitionCounts.set(source, (acquisitionCounts.get(source) ?? 0) + 1);
+
+		const channel = acquisitionChannel(source, acquisition?.medium ?? null);
+		if (channel === 'paid') paid += 1;
+		else if (channel === 'organic') organic += 1;
+		else if (channel === 'referral') referral += 1;
+		else if (channel === 'direct') direct += 1;
+
+		const isAttributed = channel !== 'direct';
+		if (isAttributed) attributed += 1;
+
+		const campaign = normalizeLabel(acquisition?.campaign);
+		if (campaign && isAttributed) {
+			campaignCounts.set(campaign, (campaignCounts.get(campaign) ?? 0) + 1);
 		}
+
+		const stampRaw = acquisition?.capturedAt || row.created_at || '';
+		const stampMs = Date.parse(stampRaw);
+		if (Number.isFinite(stampMs)) {
+			const ageMs = nowMs - stampMs;
+			if (isAttributed && ageMs >= 0 && ageMs <= ms7) last7Days += 1;
+			if (isAttributed && ageMs >= 0 && ageMs <= ms30) last30Days += 1;
+			if (channel === 'paid' && ageMs >= 0 && ageMs <= ms7) paidLast7Days += 1;
+			if (channel === 'paid' && ageMs >= 0 && ageMs <= ms30) paidLast30Days += 1;
+		}
+
+		recentCandidates.push({
+			email: (row.email_address || '').trim() || '—',
+			source,
+			medium: acquisition?.medium ?? null,
+			campaign: campaign,
+			capturedAt: stampRaw,
+		});
 	}
 
 	const orderedAges: OfficeRankItem[] = AGE_BUCKETS.map((bucket) => {
@@ -248,6 +305,27 @@ export async function loadOfficeMetrics(): Promise<OfficeMetrics> {
 			withAcquisition || totalUsers,
 			TOP_N,
 		),
+		leads: {
+			tracked: withAcquisition,
+			attributed,
+			unattributed: Math.max(0, personalRows.length - withAcquisition),
+			paid,
+			organic,
+			referral,
+			direct,
+			last7Days,
+			last30Days,
+			paidLast7Days,
+			paidLast30Days,
+			topCampaigns: toRankItems(campaignCounts, attributed, TOP_N),
+			recent: recentCandidates
+				.sort((a, b) => {
+					const aMs = Date.parse(a.capturedAt) || 0;
+					const bMs = Date.parse(b.capturedAt) || 0;
+					return bMs - aMs;
+				})
+				.slice(0, RECENT_LEADS_LIMIT),
+		},
 		profileCoverage: {
 			withCountry,
 			withJob,

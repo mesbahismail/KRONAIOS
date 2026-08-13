@@ -4,8 +4,10 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
+	GA_SIGNUP_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	SIGNUP_CONVERSION_QUERY_PARAM,
 } from '@/lib/onboarding';
 import { parseBirthDateInput } from '@/lib/profileBirthday';
 import { createClient } from '@/utils/supabase/server';
@@ -99,5 +101,11 @@ export async function completeProfileAction(
 		ONBOARDING_PENDING_COOKIE_OPTIONS,
 	);
 
-	redirect('/?onboarding=1');
+	const pendingSignup =
+		cookieStore.get(GA_SIGNUP_PENDING_COOKIE)?.value === '1';
+	redirect(
+		pendingSignup
+			? `/?onboarding=1&${SIGNUP_CONVERSION_QUERY_PARAM}=1`
+			: '/?onboarding=1',
+	);
 }

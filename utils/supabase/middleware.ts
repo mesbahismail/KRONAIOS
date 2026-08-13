@@ -92,7 +92,29 @@ function pathStartsWith(pathname: string, prefixes: readonly string[]) {
 	return prefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
+/** Ads + pixels must stay on www so twclid / _fbc / gclid cookies survive Google sign-in. */
+function redirectApexToWww(request: NextRequest): NextResponse | null {
+	const host = (
+		request.headers.get('x-forwarded-host') ||
+		request.headers.get('host') ||
+		''
+	)
+		.split(',')[0]
+		.trim()
+		.toLowerCase()
+		.replace(/:\d+$/, '');
+	if (host !== 'getkrona.app') return null;
+	const dest = new URL(
+		`${request.nextUrl.pathname}${request.nextUrl.search}`,
+		'https://www.getkrona.app',
+	);
+	return NextResponse.redirect(dest, 308);
+}
+
 export async function updateSession(request: NextRequest) {
+	const apexRedirect = redirectApexToWww(request);
+	if (apexRedirect) return apexRedirect;
+
 	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 	const supabaseKey = (
 		process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -326,6 +348,12 @@ export async function updateSession(request: NextRequest) {
 					for (const key of ['ga_signup', 'onboarding']) {
 						const value = request.nextUrl.searchParams.get(key);
 						if (value) redirectUrl.searchParams.set(key, value);
+					}
+					if (
+						!redirectUrl.searchParams.has('ga_signup') &&
+						request.cookies.get('krona_pending_ga_signup')?.value === '1'
+					) {
+						redirectUrl.searchParams.set('ga_signup', '1');
 					}
 					const redirect = NextResponse.redirect(redirectUrl);
 					copyCookies(supabaseResponse, redirect);

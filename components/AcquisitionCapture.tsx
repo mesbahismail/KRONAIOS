@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import {
 	ACQUISITION_COOKIE,
 	ACQUISITION_COOKIE_MAX_AGE_SEC,
+	kronaClientCookieSuffix,
 	parseAcquisitionCookie,
 	resolveAcquisitionSource,
 	serializeAcquisitionCookie,
@@ -21,11 +22,7 @@ function readCookie(name: string): string | null {
 }
 
 function writeCookie(name: string, value: string, maxAgeSec: number) {
-	const secure =
-		typeof window !== 'undefined' && window.location.protocol === 'https:'
-			? '; Secure'
-			: '';
-	document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSec}; SameSite=Lax${secure}`;
+	document.cookie = `${name}=${encodeURIComponent(value)}${kronaClientCookieSuffix(maxAgeSec)}`;
 }
 
 /**
@@ -39,7 +36,7 @@ export default function AcquisitionCapture() {
 	React.useEffect(() => {
 		try {
 			const existing = parseAcquisitionCookie(readCookie(ACQUISITION_COOKIE));
-			if (existing?.source) return;
+			if (existing?.source && existing.source !== 'Direct') return;
 
 			const attribution = resolveAcquisitionSource({
 				utmSource: searchParams.get('utm_source'),
@@ -49,9 +46,13 @@ export default function AcquisitionCapture() {
 				utmTerm: searchParams.get('utm_term'),
 				gclid: searchParams.get('gclid'),
 				fbclid: searchParams.get('fbclid'),
+				twclid: searchParams.get('twclid'),
 				referrer: typeof document !== 'undefined' ? document.referrer || null : null,
 				landingPath: pathname || '/',
 			});
+
+			// Don't overwrite a real ad/referral source with a later Direct hit.
+			if (existing?.source && attribution.source === 'Direct') return;
 
 			writeCookie(
 				ACQUISITION_COOKIE,

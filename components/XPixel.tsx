@@ -53,7 +53,7 @@ function XPixelPageViews() {
 
 /**
  * Fire X Lead on signup conversion (?ga_signup=1 or pending cookie),
- * matching GA4 sign_up / OAuth + email-confirm redirects.
+ * including /complete-profile after Google sign-up from ads.
  */
 function XLeadConversion() {
 	const searchParams = useSearchParams();

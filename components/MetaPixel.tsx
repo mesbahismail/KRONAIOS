@@ -4,6 +4,11 @@ import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
 
+import {
+	GA_SIGNUP_CONVERSION_PARAM,
+	hasPendingGaSignupCookie,
+} from '@/lib/analytics/ga';
+
 /** Meta (Facebook) Pixel ID for Krona ads / conversion tracking. */
 export const META_PIXEL_ID = '1002358925960337';
 
@@ -19,12 +24,37 @@ function trackPageView() {
 	window.fbq('track', 'PageView');
 }
 
+const META_REG_SESSION_KEY = 'krona_meta_complete_reg';
+
+function alreadyTrackedCompleteRegistration(): boolean {
+	try {
+		return sessionStorage.getItem(META_REG_SESSION_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function markCompleteRegistrationTracked() {
+	try {
+		sessionStorage.setItem(META_REG_SESSION_KEY, '1');
+	} catch {
+		// ignore
+	}
+}
+
+function trackCompleteRegistration(): boolean {
+	if (typeof window.fbq !== 'function') return false;
+	if (alreadyTrackedCompleteRegistration()) return true;
+	window.fbq('track', 'CompleteRegistration');
+	markCompleteRegistrationTracked();
+	return true;
+}
+
 function MetaPixelPageViews() {
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
 	useEffect(() => {
-		// Re-fire PageView on client navigations once fbq is ready.
 		let attempts = 0;
 		const id = window.setInterval(() => {
 			attempts += 1;
@@ -38,6 +68,31 @@ function MetaPixelPageViews() {
 
 		return () => window.clearInterval(id);
 	}, [pathname, searchParams]);
+
+	return null;
+}
+
+function MetaSignupConversion() {
+	const searchParams = useSearchParams();
+	const pathname = usePathname();
+
+	useEffect(() => {
+		const fromQuery = searchParams.get(GA_SIGNUP_CONVERSION_PARAM) === '1';
+		const fromCookie = hasPendingGaSignupCookie();
+		if (!fromQuery && !fromCookie) return;
+
+		let attempts = 0;
+		const id = window.setInterval(() => {
+			attempts += 1;
+			if (trackCompleteRegistration()) {
+				window.clearInterval(id);
+			} else if (attempts >= 40) {
+				window.clearInterval(id);
+			}
+		}, 100);
+
+		return () => window.clearInterval(id);
+	}, [searchParams, pathname]);
 
 	return null;
 }
@@ -73,6 +128,7 @@ export default function MetaPixel() {
 				/>
 			</noscript>
 			<MetaPixelPageViews />
+			<MetaSignupConversion />
 		</>
 	);
 }

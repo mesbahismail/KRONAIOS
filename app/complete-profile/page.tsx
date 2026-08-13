@@ -7,13 +7,23 @@ import { userIsAdmin } from '@/lib/admin';
 import {
 	fetchUserAccessContextForUser,
 } from '@/lib/access';
+import { createClient } from '@/utils/supabase/server';
 import {
+	GA_SIGNUP_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
+	SIGNUP_CONVERSION_QUERY_PARAM,
 } from '@/lib/onboarding';
-import { createClient } from '@/utils/supabase/server';
+import {
+	ACQUISITION_COOKIE,
+	persistAcquisitionFromCookieStore,
+} from '@/lib/persistAcquisition';
 
-export default async function CompleteProfilePage() {
+export default async function CompleteProfilePage({
+	searchParams,
+}: {
+	searchParams: Promise<{ ga_signup?: string }>;
+}) {
 	const supabase = await createClient();
 	const {
 		data: { user },
@@ -28,6 +38,12 @@ export default async function CompleteProfilePage() {
 		redirect('/');
 	}
 
+	const cookieStore = await cookies();
+	await persistAcquisitionFromCookieStore(
+		user.id,
+		cookieStore.get(ACQUISITION_COOKIE)?.value,
+	);
+
 	const { data: personal } = await supabase
 		.from('personal')
 		.select('first_name,last_name,birthday,profession,country')
@@ -35,13 +51,20 @@ export default async function CompleteProfilePage() {
 		.maybeSingle();
 
 	if (hasBirthday(personal?.birthday, user.user_metadata as Record<string, unknown>)) {
-		const cookieStore = await cookies();
 		cookieStore.set(
 			ONBOARDING_PENDING_COOKIE,
 			'1',
 			ONBOARDING_PENDING_COOKIE_OPTIONS,
 		);
-		redirect('/?onboarding=1');
+		const params = await searchParams;
+		const pendingSignup =
+			params?.ga_signup === '1' ||
+			cookieStore.get(GA_SIGNUP_PENDING_COOKIE)?.value === '1';
+		redirect(
+			pendingSignup
+				? `/?onboarding=1&${SIGNUP_CONVERSION_QUERY_PARAM}=1`
+				: '/?onboarding=1',
+		);
 	}
 
 	const meta = user.user_metadata as Record<string, unknown> | undefined;

@@ -3,6 +3,53 @@
 export const ACQUISITION_COOKIE = 'krona_acq';
 export const ACQUISITION_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 90; // 90 days
 
+/** Shared across apex + www so ads landing on getkrona.app still attribute on www. */
+export function kronaSharedCookieDomain(hostname?: string | null): string | undefined {
+	const host = (
+		hostname ??
+		(typeof window !== 'undefined' ? window.location.hostname : '')
+	)
+		.toLowerCase()
+		.replace(/:\d+$/, '')
+		.trim();
+	if (!host) return undefined;
+	if (
+		host === 'localhost' ||
+		host === '127.0.0.1' ||
+		host === '[::1]' ||
+		host.endsWith('.localhost')
+	) {
+		return undefined;
+	}
+	if (host === 'getkrona.app' || host.endsWith('.getkrona.app')) {
+		return '.getkrona.app';
+	}
+	return undefined;
+}
+
+export function getKronaCookieDomain(): string | null {
+	return kronaSharedCookieDomain() ?? null;
+}
+
+/** Server Set-Cookie Domain: production apex+www only. Never on localhost / Vercel preview. */
+export function kronaServerCookieDomain(): string | undefined {
+	if (typeof window !== 'undefined') {
+		return kronaSharedCookieDomain(window.location.hostname);
+	}
+	if (process.env.VERCEL_ENV === 'production') return '.getkrona.app';
+	return undefined;
+}
+
+export function kronaClientCookieSuffix(maxAgeSec: number): string {
+	const domain = getKronaCookieDomain();
+	const domainPart = domain ? `; Domain=${domain}` : '';
+	const secure =
+		typeof window !== 'undefined' && window.location.protocol === 'https:'
+			? '; Secure'
+			: '';
+	return `; path=/; max-age=${maxAgeSec}; SameSite=Lax${domainPart}${secure}`;
+}
+
 export type AcquisitionAttribution = {
 	/** Canonical display source: Direct, Instagram, X, Reddit, … */
 	source: string;
@@ -23,6 +70,7 @@ type RawCaptureInput = {
 	utmTerm?: string | null;
 	gclid?: string | null;
 	fbclid?: string | null;
+	twclid?: string | null;
 	referrer?: string | null;
 	landingPath?: string | null;
 };
@@ -136,6 +184,7 @@ export function resolveAcquisitionSource(input: RawCaptureInput): AcquisitionAtt
 	const utmTerm = cleanParam(input.utmTerm);
 	const gclid = cleanParam(input.gclid);
 	const fbclid = cleanParam(input.fbclid);
+	const twclid = cleanParam(input.twclid);
 	const referrer = cleanParam(input.referrer);
 	const landingPath = cleanParam(input.landingPath);
 	const refHost = hostFromReferrer(referrer);
@@ -148,6 +197,9 @@ export function resolveAcquisitionSource(input: RawCaptureInput): AcquisitionAtt
 		medium = medium ?? 'cpc';
 	} else if (fbclid) {
 		source = 'Facebook Ads';
+		medium = medium ?? 'paid_social';
+	} else if (twclid) {
+		source = 'X Ads';
 		medium = medium ?? 'paid_social';
 	} else if (utmSource) {
 		source = normalizeSourceToken(utmSource);
@@ -231,6 +283,35 @@ export function withAcquisitionParams(
 	} catch {
 		return baseUrl;
 	}
+}
+
+export function isPaidAcquisition(
+	source: string,
+	medium?: string | null,
+): boolean {
+	const m = (medium ?? '').toLowerCase();
+	if (
+		m === 'cpc' ||
+		m === 'ppc' ||
+		m === 'paid' ||
+		m === 'paid_social' ||
+		m === 'paidsocial'
+	) {
+		return true;
+	}
+	return /ads$/i.test(source.trim());
+}
+
+export function acquisitionChannel(
+	source: string,
+	medium?: string | null,
+): 'paid' | 'organic' | 'referral' | 'direct' | 'other' {
+	if (source.trim().toLowerCase() === 'direct') return 'direct';
+	if (isPaidAcquisition(source, medium)) return 'paid';
+	const m = (medium ?? '').toLowerCase();
+	if (m === 'organic') return 'organic';
+	if (m === 'referral' || m === 'social') return 'referral';
+	return 'other';
 }
 
 export function acquisitionFromAppSettings(

@@ -12,9 +12,16 @@ import {
 	Crown,
 	Cake,
 	Megaphone,
+	MousePointerClick,
+	Target,
+	CalendarDays,
 } from 'lucide-react';
 
-import type { OfficeMetrics, OfficeRankItem } from '@/lib/officeMetricsTypes';
+import type {
+	OfficeLeadRow,
+	OfficeMetrics,
+	OfficeRankItem,
+} from '@/lib/officeMetricsTypes';
 import {
 	kronaPrimaryButtonSx,
 	kronaWidgetCardSx,
@@ -28,6 +35,21 @@ function formatCount(n: number): string {
 
 function formatPercent(n: number): string {
 	return `${n.toFixed(n % 1 === 0 ? 0 : 1)}%`;
+}
+
+function formatLeadWhen(iso: string): string {
+	const ms = Date.parse(iso);
+	if (!Number.isFinite(ms)) return '—';
+	try {
+		return new Intl.DateTimeFormat(undefined, {
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit',
+		}).format(new Date(ms));
+	} catch {
+		return iso;
+	}
 }
 
 const officeMetricCardSx = {
@@ -208,6 +230,104 @@ function RankWidget({
 	);
 }
 
+function RecentLeadsTable({ rows }: { rows: OfficeLeadRow[] }) {
+	return (
+		<Sheet variant="plain" sx={{ ...officeRankCardSx, minHeight: 320 }}>
+			<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+				<Megaphone size={16} aria-hidden />
+				<Typography
+					level="title-md"
+					sx={{ color: 'var(--krona-text)', fontWeight: 650 }}
+				>
+					Recent attributed signups
+				</Typography>
+			</Box>
+			<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', mb: 2 }}>
+				First-touch source from the krona_acq cookie (UTMs, twclid, gclid, fbclid, referrer).
+			</Typography>
+			{rows.length === 0 ? (
+				<Box
+					sx={{
+						flex: 1,
+						display: 'grid',
+						placeItems: 'center',
+						color: 'var(--krona-text-muted)',
+						textAlign: 'center',
+						px: 2,
+					}}
+				>
+					<Typography level="body-sm">
+						No attributed signups yet. After deploy, new ad signups will list here.
+					</Typography>
+				</Box>
+			) : (
+				<Box sx={{ overflowX: 'auto', mx: -0.5 }}>
+					<Box
+						component="table"
+						sx={{
+							width: '100%',
+							borderCollapse: 'collapse',
+							'& th': {
+								color: 'var(--krona-text-muted)',
+								fontSize: '0.7rem',
+								fontWeight: 650,
+								textTransform: 'uppercase',
+								letterSpacing: '0.06em',
+								textAlign: 'left',
+								pb: 1,
+								px: 0.75,
+								borderBottom: '1px solid var(--krona-surface-border)',
+							},
+							'& td': {
+								color: 'var(--krona-text)',
+								fontSize: '0.8125rem',
+								py: 1,
+								px: 0.75,
+								borderBottom: '1px solid var(--krona-surface-border)',
+								verticalAlign: 'top',
+							},
+							'& tr:last-child td': { borderBottom: 'none' },
+						}}
+					>
+						<thead>
+							<tr>
+								<th>When</th>
+								<th>Email</th>
+								<th>Source</th>
+								<th>Campaign</th>
+								<th>Medium</th>
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map((row, index) => (
+								<tr key={`${row.email}-${row.capturedAt}-${index}`}>
+									<td style={{ whiteSpace: 'nowrap', color: 'inherit' }}>
+										{formatLeadWhen(row.capturedAt)}
+									</td>
+									<td
+										style={{
+											maxWidth: 220,
+											overflow: 'hidden',
+											textOverflow: 'ellipsis',
+											whiteSpace: 'nowrap',
+										}}
+										title={row.email}
+									>
+										{row.email}
+									</td>
+									<td>{row.source}</td>
+									<td>{row.campaign || '—'}</td>
+									<td>{row.medium || '—'}</td>
+								</tr>
+							))}
+						</tbody>
+					</Box>
+				</Box>
+			)}
+		</Sheet>
+	);
+}
+
 export default function KronaOfficeDashboard({
 	initialMetrics,
 }: {
@@ -331,13 +451,98 @@ export default function KronaOfficeDashboard({
 				/>
 			</Box>
 
+			<Box sx={{ mb: 3 }}>
+				<Typography
+					level="title-lg"
+					sx={{ color: 'var(--krona-text)', fontWeight: 700, mb: 0.5 }}
+				>
+					Lead Generation Tracker
+				</Typography>
+				<Typography
+					level="body-sm"
+					sx={{ color: 'var(--krona-text-muted)', mb: 2, maxWidth: 640 }}
+				>
+					First-touch signups stored on the profile. Paid ads = Google / Meta / X click
+					ids or utm_medium cpc / paid_social. Returning sign-ins are not leads.
+				</Typography>
+				<Box
+					sx={{
+						display: 'grid',
+						gridTemplateColumns: {
+							xs: '1fr',
+							sm: '1fr 1fr',
+							lg: 'repeat(4, minmax(0, 1fr))',
+						},
+						gap: 2,
+						mb: 2,
+					}}
+				>
+					<MetricCard
+						label="Attributed leads"
+						value={formatCount(metrics.leads.attributed)}
+						hint={`${formatCount(metrics.leads.unattributed)} untracked · ${formatCount(metrics.leads.direct)} direct`}
+						icon={Target}
+					/>
+					<MetricCard
+						label="Paid ads"
+						value={formatCount(metrics.leads.paid)}
+						hint={`${formatCount(metrics.leads.paidLast7Days)} in last 7 days`}
+						icon={MousePointerClick}
+					/>
+					<MetricCard
+						label="Last 7 days"
+						value={formatCount(metrics.leads.last7Days)}
+						hint="Non-direct attributed signups"
+						icon={CalendarDays}
+					/>
+					<MetricCard
+						label="Last 30 days"
+						value={formatCount(metrics.leads.last30Days)}
+						hint={`${formatCount(metrics.leads.paidLast30Days)} paid ads`}
+						icon={CalendarDays}
+					/>
+				</Box>
+				<Box
+					sx={{
+						display: 'grid',
+						gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+						gap: 2,
+						mb: 2,
+					}}
+				>
+					<RankWidget
+						title="Lead sources"
+						subtitle={
+							metrics.leads.tracked > 0
+								? `${formatCount(metrics.leads.tracked)} tracked signups (incl. Direct)`
+								: undefined
+						}
+						items={metrics.topAcquisitionSources}
+						emptyLabel="No acquisition data yet. New ad signups will appear here after deploy."
+						icon={Megaphone}
+					/>
+					<RankWidget
+						title="Campaigns"
+						subtitle={
+							metrics.leads.topCampaigns.length > 0
+								? 'utm_campaign on attributed signups'
+								: undefined
+						}
+						items={metrics.leads.topCampaigns}
+						emptyLabel="No campaign tags yet. Add utm_campaign to ad URLs."
+						icon={Megaphone}
+					/>
+				</Box>
+				<RecentLeadsTable rows={metrics.leads.recent} />
+			</Box>
+
 			<Box
 				sx={{
 					display: 'grid',
 					gridTemplateColumns: {
 						xs: '1fr',
 						md: '1fr 1fr',
-						xl: 'repeat(4, minmax(0, 1fr))',
+						xl: 'repeat(3, minmax(0, 1fr))',
 					},
 					gap: 2,
 				}}
@@ -374,17 +579,6 @@ export default function KronaOfficeDashboard({
 					items={metrics.topAges}
 					emptyLabel="No birthday data yet."
 					icon={Cake}
-				/>
-				<RankWidget
-					title="Top acquisition sources"
-					subtitle={
-						metrics.profileCoverage.withAcquisition > 0
-							? `From ${formatCount(metrics.profileCoverage.withAcquisition)} attributed signups`
-							: undefined
-					}
-					items={metrics.topAcquisitionSources}
-					emptyLabel="No acquisition data yet. Tag campaign links with utm_source (Instagram, X, Reddit, ads…) — new signups will appear here."
-					icon={Megaphone}
 				/>
 			</Box>
 		</Box>
