@@ -243,24 +243,28 @@ function newMessage(
 }
 
 function formatAssistantText(text: string): string {
-	return text.replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+	return text.replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function renderAssistantInline(text: string): React.ReactNode {
+function renderAssistantInline(text: string, keyPrefix = 'ai-md'): React.ReactNode {
 	const parts: React.ReactNode[] = [];
 	const re =
-		/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)<]+)/gi;
+		/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|(https?:\/\/[^\s)<]+)/g;
 	let last = 0;
 	let match: RegExpExecArray | null;
 	let key = 0;
 	while ((match = re.exec(text))) {
 		if (match.index > last) parts.push(text.slice(last, match.index));
 		const label = match[1];
-		const href = match[2] || match[3];
+		const mdHref = match[2];
+		const bold = match[3] ?? match[4];
+		const code = match[5];
+		const bareHref = match[6];
+		const href = mdHref || bareHref;
 		if (href && /^https?:\/\//i.test(href)) {
 			parts.push(
 				<Box
-					key={`ai-link-${key}`}
+					key={`${keyPrefix}-link-${key}`}
 					component="a"
 					href={href}
 					target="_blank"
@@ -274,14 +278,79 @@ function renderAssistantInline(text: string): React.ReactNode {
 					{label || href.replace(/^https?:\/\//, '')}
 				</Box>,
 			);
-			key += 1;
+		} else if (bold) {
+			parts.push(
+				<Box
+					key={`${keyPrefix}-b-${key}`}
+					component="strong"
+					sx={{ fontWeight: 700 }}
+				>
+					{bold}
+				</Box>,
+			);
+		} else if (code) {
+			parts.push(
+				<Box
+					key={`${keyPrefix}-c-${key}`}
+					component="code"
+					sx={{
+						fontFamily: 'var(--font-geist-mono)',
+						fontSize: '0.92em',
+						px: '0.25em',
+					}}
+				>
+					{code}
+				</Box>,
+			);
 		} else {
 			parts.push(match[0]);
 		}
+		key += 1;
 		last = match.index + match[0].length;
 	}
 	if (last < text.length) parts.push(text.slice(last));
 	return parts.length === 1 ? parts[0] : parts;
+}
+
+function renderAssistantLine(line: string, lineKey: number): React.ReactNode {
+	const heading = line.match(/^(#{1,6})\s+(.*)$/);
+	if (heading) {
+		return (
+			<Box component="strong" sx={{ fontWeight: 700 }}>
+				{renderAssistantInline(heading[2], `h-${lineKey}`)}
+			</Box>
+		);
+	}
+	const bullet = line.match(/^(\s*)[-*+]\s+(.*)$/);
+	if (bullet) {
+		return (
+			<>
+				{bullet[1]}• {renderAssistantInline(bullet[2], `li-${lineKey}`)}
+			</>
+		);
+	}
+	const numbered = line.match(/^(\s*)(\d+)\.\s+(.*)$/);
+	if (numbered) {
+		return (
+			<>
+				{numbered[1]}
+				{numbered[2]}. {renderAssistantInline(numbered[3], `ol-${lineKey}`)}
+			</>
+		);
+	}
+	return renderAssistantInline(line, `p-${lineKey}`);
+}
+
+function renderAssistantContent(text: string): React.ReactNode {
+	const cleaned = formatAssistantText(text);
+	if (!cleaned) return cleaned;
+	const lines = cleaned.split('\n');
+	return lines.map((line, index) => (
+		<React.Fragment key={`ai-line-${index}`}>
+			{index > 0 ? '\n' : null}
+			{renderAssistantLine(line, index)}
+		</React.Fragment>
+	));
 }
 
 function formatTokenCount(value: number | undefined): string {
@@ -2485,9 +2554,7 @@ function AiChatSidebar() {
 										}}
 									>
 										{message.role === 'assistant'
-											? renderAssistantInline(
-													formatAssistantText(message.content),
-												)
+											? renderAssistantContent(message.content)
 											: message.content}
 									</Typography>
 								) : null}
