@@ -73,6 +73,11 @@ export function estimateOpenAiTtsCostUsd(characterCount: number): number {
 	return Math.round(cost * 1_000_000) / 1_000_000;
 }
 
+/** dall-e-3 standard 1024×1024. */
+export function estimateOpenAiImageCostUsd(): number {
+	return 0.04;
+}
+
 /** UTC month key (e.g. "2026-08") used to bucket AI spend per user. */
 export function aiUsageMonthKey(date: Date = new Date()): string {
 	const year = date.getUTCFullYear();

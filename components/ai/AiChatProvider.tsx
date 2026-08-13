@@ -243,15 +243,45 @@ function newMessage(
 }
 
 function formatAssistantText(text: string): string {
-	return text
-		.replace(/^#{1,6}\s+/gm, '')
-		.replace(/\*\*([^*]+)\*\*/g, '$1')
-		.replace(/__([^_]+)__/g, '$1')
-		.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1$2')
-		.replace(/^[ \t]*[-*+]\s+/gm, '')
-		.replace(/`([^`]+)`/g, '$1')
-		.replace(/\n{3,}/g, '\n\n')
-		.trim();
+	return text.replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function renderAssistantInline(text: string): React.ReactNode {
+	const parts: React.ReactNode[] = [];
+	const re =
+		/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s)<]+)/gi;
+	let last = 0;
+	let match: RegExpExecArray | null;
+	let key = 0;
+	while ((match = re.exec(text))) {
+		if (match.index > last) parts.push(text.slice(last, match.index));
+		const label = match[1];
+		const href = match[2] || match[3];
+		if (href && /^https?:\/\//i.test(href)) {
+			parts.push(
+				<Box
+					key={`ai-link-${key}`}
+					component="a"
+					href={href}
+					target="_blank"
+					rel="noopener noreferrer"
+					sx={{
+						color: 'var(--krona-accent, #638cff)',
+						textDecoration: 'underline',
+						wordBreak: 'break-word',
+					}}
+				>
+					{label || href.replace(/^https?:\/\//, '')}
+				</Box>,
+			);
+			key += 1;
+		} else {
+			parts.push(match[0]);
+		}
+		last = match.index + match[0].length;
+	}
+	if (last < text.length) parts.push(text.slice(last));
+	return parts.length === 1 ? parts[0] : parts;
 }
 
 function formatTokenCount(value: number | undefined): string {
@@ -1544,6 +1574,7 @@ function AiChatSidebar() {
 						json.actions,
 						json.views,
 						json.projectAssignment,
+						json.images,
 					),
 				]);
 				if (json.actions?.length || json.views?.length) {
@@ -1693,6 +1724,46 @@ function AiChatSidebar() {
 		};
 	}, [open]);
 
+	const onPanelResizePointerDown = React.useCallback(
+		(event: React.PointerEvent<HTMLDivElement>) => {
+			if (event.button !== 0 || !isAiDesktopViewport()) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const pointerId = event.pointerId;
+			event.currentTarget.setPointerCapture(pointerId);
+			const root = document.documentElement;
+			root.style.setProperty('--krona-ai-resize-transition', 'none');
+			root.dataset.aiResizing = 'true';
+			const previousCursor = document.body.style.cursor;
+			const previousUserSelect = document.body.style.userSelect;
+			document.body.style.cursor = 'col-resize';
+			document.body.style.userSelect = 'none';
+
+			const onMove = (moveEvent: PointerEvent) => {
+				if (moveEvent.pointerId !== pointerId) return;
+				const pct =
+					((window.innerWidth - moveEvent.clientX) / window.innerWidth) * 100;
+				applyDesktopPanelWidth(pct);
+			};
+			const onUp = (upEvent: PointerEvent) => {
+				if (upEvent.pointerId !== pointerId) return;
+				window.removeEventListener('pointermove', onMove);
+				window.removeEventListener('pointerup', onUp);
+				window.removeEventListener('pointercancel', onUp);
+				persistPanelWidth();
+				root.style.removeProperty('--krona-ai-resize-transition');
+				delete root.dataset.aiResizing;
+				document.body.style.cursor = previousCursor;
+				document.body.style.userSelect = previousUserSelect;
+			};
+
+			window.addEventListener('pointermove', onMove);
+			window.addEventListener('pointerup', onUp);
+			window.addEventListener('pointercancel', onUp);
+		},
+		[applyDesktopPanelWidth, persistPanelWidth],
+	);
+
 	if (!open) return null;
 
 	const locked = hasAccess !== true;
@@ -1739,46 +1810,6 @@ function AiChatSidebar() {
 			: listening
 				? 'Hearing'
 				: 'Speak';
-
-	const onPanelResizePointerDown = React.useCallback(
-		(event: React.PointerEvent<HTMLDivElement>) => {
-			if (event.button !== 0 || !isAiDesktopViewport()) return;
-			event.preventDefault();
-			event.stopPropagation();
-			const pointerId = event.pointerId;
-			event.currentTarget.setPointerCapture(pointerId);
-			const root = document.documentElement;
-			root.style.setProperty('--krona-ai-resize-transition', 'none');
-			root.dataset.aiResizing = 'true';
-			const previousCursor = document.body.style.cursor;
-			const previousUserSelect = document.body.style.userSelect;
-			document.body.style.cursor = 'col-resize';
-			document.body.style.userSelect = 'none';
-
-			const onMove = (moveEvent: PointerEvent) => {
-				if (moveEvent.pointerId !== pointerId) return;
-				const pct =
-					((window.innerWidth - moveEvent.clientX) / window.innerWidth) * 100;
-				applyDesktopPanelWidth(pct);
-			};
-			const onUp = (upEvent: PointerEvent) => {
-				if (upEvent.pointerId !== pointerId) return;
-				window.removeEventListener('pointermove', onMove);
-				window.removeEventListener('pointerup', onUp);
-				window.removeEventListener('pointercancel', onUp);
-				persistPanelWidth();
-				root.style.removeProperty('--krona-ai-resize-transition');
-				delete root.dataset.aiResizing;
-				document.body.style.cursor = previousCursor;
-				document.body.style.userSelect = previousUserSelect;
-			};
-
-			window.addEventListener('pointermove', onMove);
-			window.addEventListener('pointerup', onUp);
-			window.addEventListener('pointercancel', onUp);
-		},
-		[applyDesktopPanelWidth, persistPanelWidth],
-	);
 
 	return (
 		<Box
@@ -2400,12 +2431,13 @@ function AiChatSidebar() {
 											}),
 								}}
 							>
-								{message.role === 'user' && message.images?.length ? (
+								{message.images?.length ? (
 									<Box
 										sx={{
 											display: 'flex',
 											flexWrap: 'wrap',
-											justifyContent: 'flex-end',
+											justifyContent:
+												message.role === 'user' ? 'flex-end' : 'flex-start',
 											gap: 0.6,
 											mb: message.content &&
 												message.content !== DEFAULT_ATTACH_PROMPT
@@ -2453,7 +2485,9 @@ function AiChatSidebar() {
 										}}
 									>
 										{message.role === 'assistant'
-											? formatAssistantText(message.content)
+											? renderAssistantInline(
+													formatAssistantText(message.content),
+												)
 											: message.content}
 									</Typography>
 								) : null}

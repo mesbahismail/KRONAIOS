@@ -5,12 +5,16 @@ import {
 	isOpenAiConfigured,
 	type OpenAiChatMessage,
 } from '@/lib/ai/openai';
-import { estimateOpenAiCostUsd } from '@/lib/ai/pricing';
+import {
+	estimateOpenAiCostUsd,
+	estimateOpenAiImageCostUsd,
+} from '@/lib/ai/pricing';
 import {
 	buildKronaAiSystemPrompt,
 	KRONA_AI_TOOLS,
 } from '@/lib/ai/systemPrompt';
 import type {
+	AiChatMessageImage,
 	AiChatRequestBody,
 	AiChatResponseBody,
 	AiClientEffect,
@@ -42,22 +46,20 @@ export const dynamic = 'force-dynamic';
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 24;
 
-/** Strip invented markdown/URL links — the app uses entity rows instead. */
+/** Strip invented Krona deep links only — keep real public URLs and lists. */
 function sanitizeAiReply(text: string): string {
 	let out = text
-		.replace(/\[([^\]]*)\]\((https?:\/\/[^)]+|\/[^)]*)\)/gi, (_, label) => {
-			const l = String(label ?? '').trim();
-			if (!l || /^(here|link|this|click here|open|view)$/i.test(l)) return '';
-			return l;
-		})
-		.replace(/https?:\/\/[^\s)<]+/gi, '')
-		.replace(/\b(?:app\.)?krona\.com\/[^\s)<]*/gi, '')
+		.replace(
+			/\[([^\]]*)\]\((\/[^)]*|https?:\/\/(?:www\.)?(?:app\.)?krona\.com[^)]*)\)/gi,
+			(_, label) => String(label ?? '').trim(),
+		)
+		.replace(/\b(?:https?:\/\/)?(?:www\.)?(?:app\.)?krona\.com\/[^\s)<]*/gi, '')
 		.replace(/[ \t]+\n/g, '\n')
 		.replace(/\n{3,}/g, '\n\n')
-		.replace(/[ \t]{2,}/g, ' ')
-		.replace(/\s+([.,!?])/g, '$1')
 		.trim();
-	out = out.replace(/You can view[^.?!]*[.?!]/gi, '').trim();
+	out = out
+		.replace(/You can view (?:it |this )?(?:in Krona|in the app)[^.?!]*[.?!]/gi, '')
+		.trim();
 	return out || 'Done.';
 }
 
@@ -104,7 +106,9 @@ function toAssistantPostActionReply(input: {
 	} else if (actions.length) {
 		const summary = actions[0] ?? '';
 		const named = summary.match(/"([^"]+)"/)?.[1];
-		if (/append/i.test(summary) && named) {
+		if (/generat/i.test(summary) && /image/i.test(summary)) {
+			lead = "Here's the image.";
+		} else if (/append/i.test(summary) && named) {
 			lead = `Added that to “${named}”.`;
 		} else if (/creat/i.test(summary) && named) {
 			lead = `Created “${named}”.`;
@@ -308,6 +312,7 @@ export async function POST(request: Request) {
 	const actions: string[] = [];
 	const views: AiChatViewLink[] = [];
 	const effects: AiClientEffect[] = [];
+	const generatedImages: AiChatMessageImage[] = [];
 	let projectAssignment: AiProjectAssignmentPrompt | undefined;
 	let latestPreferences = preferences;
 	let pendingCostUsd = 0;
@@ -380,6 +385,7 @@ export async function POST(request: Request) {
 					preferences: latestPreferences || undefined,
 					usage: toAiUsageApiPayload(usage),
 					projectAssignment,
+					images: generatedImages.length ? generatedImages : undefined,
 				} satisfies AiChatResponseBody);
 			}
 
@@ -405,6 +411,10 @@ export async function POST(request: Request) {
 				}
 				if (result.ok && result.effects?.length) {
 					effects.push(...result.effects);
+				}
+				if (result.ok && result.image?.src) {
+					generatedImages.push(result.image);
+					pendingCostUsd += estimateOpenAiImageCostUsd();
 				}
 				if (
 					call.function.name === 'create_task' &&
@@ -452,7 +462,18 @@ export async function POST(request: Request) {
 				openaiMessages.push({
 					role: 'tool',
 					tool_call_id: call.id,
-					content: JSON.stringify(result),
+					content: JSON.stringify(
+						result.image
+							? {
+									ok: result.ok,
+									summary: result.summary,
+									image: {
+										name: result.image.name,
+										shown_in_ui: true,
+									},
+								}
+							: result,
+					),
 				});
 			}
 		}
@@ -467,6 +488,7 @@ export async function POST(request: Request) {
 			preferences: latestPreferences || undefined,
 			usage: toAiUsageApiPayload(usage),
 			projectAssignment,
+			images: generatedImages.length ? generatedImages : undefined,
 		} satisfies AiChatResponseBody);
 	} catch (err) {
 		await finalizeUsage().catch(() => undefined);

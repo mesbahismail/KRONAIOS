@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { routineItemsToInsertRows, type RoutineDbRow } from '@/lib/routineDb';
 import type { RoutineItem } from '@/lib/routine';
-import type { AiClientEffect } from '@/lib/ai/types';
+import type { AiChatMessageImage, AiClientEffect } from '@/lib/ai/types';
+import { createOpenAiImage } from '@/lib/ai/openaiImages';
 import {
 	resolveAiNavPage,
 	viewNote,
@@ -24,6 +25,8 @@ type ToolResult = {
 	views?: AiChatViewLink[];
 	/** Client-side side effects (theme change, navigation) to apply. */
 	effects?: AiClientEffect[];
+	/** Generated image to show on the assistant bubble. */
+	image?: AiChatMessageImage;
 };
 
 async function addTaskToDailyChallenges(input: {
@@ -838,6 +841,29 @@ export async function executeKronaAiTool(input: {
 				views: [page],
 				effects: [{ type: 'navigate', href: page.href }],
 			};
+		}
+		case 'generate_image': {
+			const prompt = asString(args.prompt);
+			if (!prompt) {
+				return { ok: false, summary: 'Image prompt is required.' };
+			}
+			try {
+				const image = await createOpenAiImage({ prompt });
+				const name = prompt.slice(0, 80) || 'Generated image';
+				return {
+					ok: true,
+					summary: `Generated image for "${name}"`,
+					image: { name, src: image.dataUrl },
+				};
+			} catch (err) {
+				return {
+					ok: false,
+					summary:
+						err instanceof Error
+							? `Could not generate image: ${err.message}`
+							: 'Could not generate image.',
+				};
+			}
 		}
 		case 'remember_preference': {
 			const preference = asString(args.preference);

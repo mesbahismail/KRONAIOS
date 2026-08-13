@@ -84,6 +84,8 @@ export type AiChatResponseBody = {
 	usage?: AiUsageMeter;
 	/** Lets the user assign a newly created task without typing project names. */
 	projectAssignment?: AiProjectAssignmentPrompt;
+	/** Images generated this turn (shown on the assistant bubble). */
+	images?: AiChatMessageImage[];
 	error?: string;
 	code?: string;
 };
