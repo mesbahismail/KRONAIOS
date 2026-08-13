@@ -16,6 +16,8 @@ import { notifyUserConfirmed } from '@/lib/email/hooks';
 import {
 	GA_SIGNUP_PENDING_COOKIE,
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+	X_LEAD_PENDING_COOKIE,
+	X_LEAD_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
 import {
 	ACQUISITION_COOKIE,
@@ -68,6 +70,11 @@ function withOnboardingRedirect(
 		GA_SIGNUP_PENDING_COOKIE,
 		'1',
 		GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+	);
+	withOnboarding.cookies.set(
+		X_LEAD_PENDING_COOKIE,
+		'1',
+		X_LEAD_PENDING_COOKIE_OPTIONS,
 	);
 	return withOnboarding;
 }

@@ -4,6 +4,11 @@
  * X (Twitter) Pixel conversion helpers for Krona.
  */
 
+import { X_LEAD_PENDING_COOKIE } from '@/lib/onboarding';
+import { hasPendingGaSignupCookie } from '@/lib/analytics/ga';
+
+export { X_LEAD_PENDING_COOKIE };
+
 export const X_PIXEL_ID = 'qaf02';
 
 /** Lead event — fire on account signup / confirmed registration. */
@@ -25,7 +30,33 @@ function leadUserStorageKey(userId: string): string {
 	return `krona_x_lead_${userId}`;
 }
 
+export function hasPendingXLeadCookie(): boolean {
+	if (typeof document === 'undefined') return false;
+	return document.cookie.split(';').some((part) => {
+		const [name, value] = part.trim().split('=');
+		return name === X_LEAD_PENDING_COOKIE && value === '1';
+	});
+}
+
+export function clearPendingXLeadCookie() {
+	if (typeof document === 'undefined') return;
+	document.cookie = `${X_LEAD_PENDING_COOKIE}=; path=/; max-age=0`;
+	document.cookie = `${X_LEAD_PENDING_COOKIE}=; path=/; max-age=0; Domain=.getkrona.app`;
+}
+
+export function wantsXLeadConversion(): boolean {
+	try {
+		if (new URLSearchParams(window.location.search).get('ga_signup') === '1') {
+			return true;
+		}
+	} catch {
+		// ignore
+	}
+	return hasPendingXLeadCookie() || hasPendingGaSignupCookie();
+}
+
 function alreadyTrackedLead(userId?: string): boolean {
+	if (hasPendingXLeadCookie()) return false;
 	try {
 		if (sessionStorage.getItem(LEAD_SESSION_KEY) === '1') return true;
 		if (userId && localStorage.getItem(leadUserStorageKey(userId)) === '1') {
@@ -72,6 +103,7 @@ export function trackXLeadConversion(options: {
 		if (finished) return;
 		finished = true;
 		markLeadTracked(options.userId);
+		clearPendingXLeadCookie();
 		options.onDone?.();
 	};
 	const finishFail = () => {

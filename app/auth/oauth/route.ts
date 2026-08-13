@@ -9,6 +9,7 @@ import {
 	getOAuthCallbackURL,
 	getOAuthCookieOrigin,
 } from '@/utils/helpers';
+import { GOOGLE_PEOPLE_SCOPES } from '@/lib/googlePeopleProfile';
 
 const ALLOWED_PROVIDERS = new Set<Provider>(['google', 'twitter']);
 
@@ -90,6 +91,12 @@ export async function GET(request: NextRequest) {
 		options: {
 			redirectTo,
 			skipBrowserRedirect: true,
+			...(providerParam === 'google'
+				? {
+						scopes: GOOGLE_PEOPLE_SCOPES,
+						queryParams: { access_type: 'offline' },
+					}
+				: {}),
 		},
 	});
 

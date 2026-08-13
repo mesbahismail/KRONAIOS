@@ -7,6 +7,8 @@ export const ONBOARDING_QUERY_PARAM = 'onboarding';
 export const SIGNUP_CONVERSION_QUERY_PARAM = 'ga_signup';
 /** Survives redirects that drop query params (e.g. /complete-profile). */
 export const GA_SIGNUP_PENDING_COOKIE = 'krona_pending_ga_signup';
+/** Survives GA clearing `krona_pending_ga_signup` so X Lead can still fire. */
+export const X_LEAD_PENDING_COOKIE = 'krona_pending_x_lead';
 
 /** Cookie lifetime for pending get-started guide (7 days). */
 export const ONBOARDING_PENDING_MAX_AGE_SEC = 60 * 60 * 24 * 7;
@@ -18,6 +20,8 @@ export const GA_SIGNUP_PENDING_COOKIE_OPTIONS = {
 	httpOnly: false,
 	...(kronaServerCookieDomain() ? { domain: kronaServerCookieDomain() } : {}),
 };
+
+export const X_LEAD_PENDING_COOKIE_OPTIONS = GA_SIGNUP_PENDING_COOKIE_OPTIONS;
 
 export type OnboardingStepIcon =
 	| 'sparkles'

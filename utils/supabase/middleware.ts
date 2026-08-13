@@ -351,7 +351,8 @@ export async function updateSession(request: NextRequest) {
 					}
 					if (
 						!redirectUrl.searchParams.has('ga_signup') &&
-						request.cookies.get('krona_pending_ga_signup')?.value === '1'
+						(request.cookies.get('krona_pending_ga_signup')?.value === '1' ||
+							request.cookies.get('krona_pending_x_lead')?.value === '1')
 					) {
 						redirectUrl.searchParams.set('ga_signup', '1');
 					}

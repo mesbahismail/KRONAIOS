@@ -49,16 +49,24 @@ export function resolveBirthday(
 		const raw = String(personalBirthday);
 		if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
 	}
-	const meta = userMetadata?.birth_date;
-	if (typeof meta === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta)) {
-		return meta;
+	const metaKeys = ['birth_date', 'birthday', 'birthdate', 'date_of_birth'] as const;
+	for (const key of metaKeys) {
+		const meta = userMetadata?.[key];
+		if (typeof meta === 'string') {
+			const parsed = parseBirthDateInput(meta) ?? (/^\d{4}-\d{2}-\d{2}/.test(meta) ? meta.slice(0, 10) : '');
+			if (parsed) return parsed;
+		}
 	}
 	return '';
 }
 
 export function hasBirthday(
 	personalBirthday: string | null | undefined,
-	userMetadata?: Record<string, unknown> | null,
+	_userMetadata?: Record<string, unknown> | null,
 ): boolean {
-	return resolveBirthday(personalBirthday, userMetadata).length > 0;
+	// Gate on the saved profile row only. Auth metadata (e.g. Google People)
+	// is used to prefill the form, not to skip it.
+	if (!personalBirthday) return false;
+	const raw = String(personalBirthday);
+	return /^\d{4}-\d{2}-\d{2}/.test(raw);
 }

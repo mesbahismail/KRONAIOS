@@ -5,12 +5,11 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
 
 import {
-	GA_SIGNUP_CONVERSION_PARAM,
-	hasPendingGaSignupCookie,
-} from '@/lib/analytics/ga';
-import {
+	X_LEAD_EVENT_ID,
+	X_LEAD_PENDING_COOKIE,
 	X_PIXEL_ID,
 	trackXLeadConversion,
+	wantsXLeadConversion,
 } from '@/lib/analytics/x';
 
 declare global {
@@ -33,7 +32,6 @@ function XPixelPageViews() {
 	const searchParams = useSearchParams();
 
 	useEffect(() => {
-		// Re-fire PageView on client navigations once twq is ready.
 		let attempts = 0;
 		const id = window.setInterval(() => {
 			attempts += 1;
@@ -52,7 +50,7 @@ function XPixelPageViews() {
 }
 
 /**
- * Fire X Lead on signup conversion (?ga_signup=1 or pending cookie),
+ * Fire X Lead on signup conversion (query, pending X cookie, or GA pending cookie),
  * including /complete-profile after Google sign-up from ads.
  */
 function XLeadConversion() {
@@ -60,10 +58,7 @@ function XLeadConversion() {
 	const pathname = usePathname();
 
 	useEffect(() => {
-		const fromQuery = searchParams.get(GA_SIGNUP_CONVERSION_PARAM) === '1';
-		const fromCookie = hasPendingGaSignupCookie();
-		if (!fromQuery && !fromCookie) return;
-
+		if (!wantsXLeadConversion()) return;
 		trackXLeadConversion();
 	}, [searchParams, pathname]);
 
@@ -83,6 +78,21 @@ export default function XPixel() {
 					},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
 					a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
 					twq('config','${X_PIXEL_ID}');
+					(function(){
+						try {
+							var pending = document.cookie.split(';').some(function(part){
+								var bits = part.trim().split('=');
+								return bits[0] === '${X_LEAD_PENDING_COOKIE}' && bits[1] === '1';
+							});
+							var fromQuery = /(?:^|[?&])ga_signup=1(?:&|$)/.test(location.search);
+							if (!pending && !fromQuery) return;
+							if (sessionStorage.getItem('krona_x_lead') === '1') return;
+							twq('event','${X_LEAD_EVENT_ID}',{});
+							sessionStorage.setItem('krona_x_lead','1');
+							document.cookie = '${X_LEAD_PENDING_COOKIE}=; path=/; max-age=0';
+							document.cookie = '${X_LEAD_PENDING_COOKIE}=; path=/; max-age=0; Domain=.getkrona.app';
+						} catch (e) {}
+					})();
 				`}
 			</Script>
 			<XPixelPageViews />

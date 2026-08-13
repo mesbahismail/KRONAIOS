@@ -16,6 +16,8 @@ import {
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
 	GA_SIGNUP_PENDING_COOKIE,
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+	X_LEAD_PENDING_COOKIE,
+	X_LEAD_PENDING_COOKIE_OPTIONS,
 } from '@/lib/onboarding';
 import {
 	ACQUISITION_COOKIE,
@@ -301,6 +303,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 				'1',
 				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
 			);
+			cookieStore.set(
+				X_LEAD_PENDING_COOKIE,
+				'1',
+				X_LEAD_PENDING_COOKIE_OPTIONS,
+			);
 			await notifyNewUserSignup({
 				userId: data.user?.id || '',
 				email,
@@ -341,6 +348,11 @@ export async function signUpStep1(formData: FormData): Promise<{
 				GA_SIGNUP_PENDING_COOKIE,
 				'1',
 				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+			);
+			cookieStore.set(
+				X_LEAD_PENDING_COOKIE,
+				'1',
+				X_LEAD_PENDING_COOKIE_OPTIONS,
 			);
 			await notifyNewUserSignup({
 				userId: data.user.id,

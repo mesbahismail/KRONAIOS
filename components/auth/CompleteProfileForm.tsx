@@ -14,6 +14,7 @@ import { kronaPlaceholders } from '@/lib/kronaPlaceholders';
 type CompleteProfileFormProps = {
 	firstName: string;
 	lastName: string;
+	emailDefault?: string;
 	birthDefault: string;
 	jobDefault?: string;
 	countryDefault?: string;
@@ -22,6 +23,7 @@ type CompleteProfileFormProps = {
 export default function CompleteProfileForm({
 	firstName,
 	lastName,
+	emailDefault = '',
 	birthDefault,
 	jobDefault = '',
 	countryDefault = '',
@@ -60,6 +62,19 @@ export default function CompleteProfileForm({
 					defaultValue={lastName}
 					placeholder={kronaPlaceholders.auth.lastName}
 					type="text"
+					disabled={pending}
+				/>
+			</div>
+
+			<div className="space-y-2">
+				<Label htmlFor="email">Email</Label>
+				<Input
+					id="email"
+					name="email"
+					defaultValue={emailDefault}
+					placeholder={kronaPlaceholders.auth.email}
+					type="email"
+					autoComplete="email"
 					disabled={pending}
 				/>
 			</div>

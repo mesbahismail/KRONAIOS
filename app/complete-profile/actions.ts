@@ -8,6 +8,7 @@ import {
 	ONBOARDING_PENDING_COOKIE,
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
 	SIGNUP_CONVERSION_QUERY_PARAM,
+	X_LEAD_PENDING_COOKIE,
 } from '@/lib/onboarding';
 import { parseBirthDateInput } from '@/lib/profileBirthday';
 import { createClient } from '@/utils/supabase/server';
@@ -31,6 +32,7 @@ export async function completeProfileAction(
 
 	const firstName = String(formData.get('first_name') ?? '').trim();
 	const lastName = String(formData.get('last_name') ?? '').trim();
+	const email = String(formData.get('email') ?? '').trim() || user.email?.trim() || '';
 	const birthDate = parseBirthDateInput(String(formData.get('birth_date') ?? ''));
 	const job = String(formData.get('job') ?? '').trim();
 	const country = String(formData.get('country') ?? '').trim();
@@ -42,7 +44,7 @@ export async function completeProfileAction(
 	const { error: personalError } = await supabase.from('personal').upsert(
 		{
 			user_id: user.id,
-			email_address: user.email ?? '',
+			email_address: email,
 			first_name: firstName,
 			last_name: lastName,
 			birthday: birthDate,
@@ -102,7 +104,8 @@ export async function completeProfileAction(
 	);
 
 	const pendingSignup =
-		cookieStore.get(GA_SIGNUP_PENDING_COOKIE)?.value === '1';
+		cookieStore.get(GA_SIGNUP_PENDING_COOKIE)?.value === '1' ||
+		cookieStore.get(X_LEAD_PENDING_COOKIE)?.value === '1';
 	redirect(
 		pendingSignup
 			? `/?onboarding=1&${SIGNUP_CONVERSION_QUERY_PARAM}=1`

@@ -8,6 +8,8 @@ import {
 	ONBOARDING_PENDING_COOKIE_OPTIONS,
 	GA_SIGNUP_PENDING_COOKIE,
 	GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+	X_LEAD_PENDING_COOKIE,
+	X_LEAD_PENDING_COOKIE_OPTIONS,
 	redirectPathForOnboarding,
 } from '@/lib/onboarding';
 import { sanitizeAuthReturnPath } from '@/lib/authRedirectMessage';
@@ -20,6 +22,7 @@ import {
 	getErrorRedirect,
 	getOAuthCookieOrigin,
 } from '@/utils/helpers';
+import { fetchGooglePeoplePrefill } from '@/lib/googlePeopleProfile';
 function buildRedirectUrl(requestUrl: URL, next: string): string {
 	const origin = getOAuthCookieOrigin(requestUrl.origin);
 	return `${origin}${next.startsWith('/') ? next : `/${next}`}`;
@@ -128,8 +131,41 @@ export async function GET(request: NextRequest) {
 
 	try {
 		const {
-			data: { user },
+			data: { user: authUser },
 		} = await supabase.auth.getUser();
+		const {
+			data: { session },
+		} = await supabase.auth.getSession();
+		let user = authUser;
+
+		const googleToken = session?.provider_token;
+		const isGoogle =
+			user?.app_metadata?.provider === 'google' ||
+			user?.identities?.some((identity) => identity.provider === 'google');
+		if (user && isGoogle && googleToken) {
+			const prefill = await fetchGooglePeoplePrefill(googleToken);
+			if (prefill) {
+				const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+				const patch: Record<string, string> = {};
+				if (prefill.firstName && !String(meta.first_name ?? meta.given_name ?? '').trim()) {
+					patch.first_name = prefill.firstName;
+				}
+				if (prefill.lastName && !String(meta.last_name ?? meta.family_name ?? '').trim()) {
+					patch.last_name = prefill.lastName;
+				}
+				if (prefill.birthDate && !String(meta.birth_date ?? meta.birthday ?? '').trim()) {
+					patch.birth_date = prefill.birthDate;
+				}
+				if (prefill.job && !String(meta.job ?? meta.profession ?? '').trim()) {
+					patch.job = prefill.job;
+				}
+				if (Object.keys(patch).length > 0) {
+					const { data: updated } = await supabase.auth.updateUser({ data: patch });
+					if (updated.user) user = updated.user;
+				}
+			}
+		}
+
 		if (user && isLikelyNewAuthUser(user.created_at)) {
 			const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
 			const fullName =
@@ -170,6 +206,11 @@ export async function GET(request: NextRequest) {
 				GA_SIGNUP_PENDING_COOKIE,
 				'1',
 				GA_SIGNUP_PENDING_COOKIE_OPTIONS,
+			);
+			withOnboarding.cookies.set(
+				X_LEAD_PENDING_COOKIE,
+				'1',
+				X_LEAD_PENDING_COOKIE_OPTIONS,
 			);
 			return withOnboarding;
 		}
