@@ -14,11 +14,18 @@ export type AiClientEffect =
 	| { type: 'theme'; mode: KronaThemeMode | 'toggle' }
 	| { type: 'navigate'; href: string };
 
+export type AiChatMessageImage = {
+	name: string;
+	src: string;
+};
+
 export type AiChatMessage = {
 	id: string;
 	role: 'user' | 'assistant';
 	content: string;
 	createdAt: string;
+	/** Reference images shown on the sent user bubble. */
+	images?: AiChatMessageImage[];
 	/** Short labels for tools the assistant ran. */
 	actions?: string[];
 	/** Deep links to view created/updated entities. */

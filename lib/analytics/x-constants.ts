@@ -5,4 +5,4 @@ export const X_PIXEL_ID =
 
 /** Lead event in Events Manager. Update if the tracker is recreated. */
 export const X_LEAD_EVENT_ID =
-	process.env.NEXT_PUBLIC_X_LEAD_EVENT_ID?.trim() || 'tw-qaf02-qaf07';
+	process.env.NEXT_PUBLIC_X_LEAD_EVENT_ID?.trim() || 'tw-qaf02-qaf06';

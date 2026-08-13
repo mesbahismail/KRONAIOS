@@ -86,7 +86,7 @@ function markLeadTracked(userId?: string) {
 }
 
 /**
- * Fire X Lead conversion (`tw-qaf02-qaf07`) once uwt.js is actually loaded.
+ * Fire X Lead conversion (`tw-qaf02-qaf06`) once uwt.js is actually loaded.
  * Safe to call from email signup and OAuth/email-confirm redirect.
  */
 export function trackXLeadConversion(options: {

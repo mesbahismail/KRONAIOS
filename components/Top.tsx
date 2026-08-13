@@ -58,7 +58,7 @@ const topBarShellSx = {
 	minHeight: 'var(--krona-top-height, 60px)',
 	maxHeight: 'var(--krona-top-height, 60px)',
 	transition:
-		'left 0.36s cubic-bezier(0.22, 1, 0.36, 1), right 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+		'var(--krona-ai-resize-transition, left 0.36s cubic-bezier(0.22, 1, 0.36, 1), right 0.36s cubic-bezier(0.22, 1, 0.36, 1))',
 	zIndex: 1300,
 	...kronaNavBarSx,
 } as const;

@@ -95,9 +95,35 @@ import {
 } from '@/lib/ai/mediaAttach';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
-const AI_PANEL_WIDTH = '25%';
+const AI_PANEL_WIDTH_DEFAULT_PCT = 25;
+const AI_PANEL_WIDTH_STORAGE_KEY = 'krona:ai-panel-width-pct';
 const AI_HISTORY_KEY_PREFIX = 'krona:ai-chat-history:';
 const AI_SESSION_RESET_EVENT = 'krona:ai-session-reset';
+
+function loadPanelWidthPct(): number {
+	try {
+		const stored = Number(localStorage.getItem(AI_PANEL_WIDTH_STORAGE_KEY));
+		if (Number.isFinite(stored) && stored >= 15 && stored <= 80) {
+			return stored;
+		}
+	} catch {
+		/* ignore */
+	}
+	return AI_PANEL_WIDTH_DEFAULT_PCT;
+}
+
+function clampPanelWidthPct(pct: number, viewportWidth: number): number {
+	const minPct = Math.min(40, Math.max(18, (260 / viewportWidth) * 100));
+	const maxPct = Math.min(
+		75,
+		Math.max(minPct, ((viewportWidth - 320) / viewportWidth) * 100),
+	);
+	return Math.min(maxPct, Math.max(minPct, pct));
+}
+
+function isAiDesktopViewport(): boolean {
+	return !window.matchMedia('(max-width: 899px)').matches;
+}
 
 function aiHistoryKey(userId: string): string {
 	return `${AI_HISTORY_KEY_PREFIX}${userId}`;
@@ -179,6 +205,9 @@ type AiChatContextValue = {
 	setAssistantName: (name: string) => void;
 	commandListening: boolean;
 	setCommandListening: (listening: boolean) => void;
+	applyDesktopPanelWidth: (pct: number) => void;
+	persistPanelWidth: () => void;
+	resetPanelWidth: () => void;
 };
 
 const AiChatContext = React.createContext<AiChatContextValue | null>(null);
@@ -191,18 +220,22 @@ export function useAiChat() {
 	return ctx;
 }
 
+const DEFAULT_ATTACH_PROMPT = 'Describe and analyze the attached files.';
+
 function newMessage(
 	role: 'user' | 'assistant',
 	content: string,
 	actions?: string[],
 	views?: AiChatViewLink[],
 	projectAssignment?: AiProjectAssignmentPrompt,
+	images?: AiChatMessage['images'],
 ): AiChatMessage {
 	return {
 		id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
 		role,
 		content,
 		createdAt: new Date().toISOString(),
+		...(images?.length ? { images } : {}),
 		actions,
 		views,
 		projectAssignment,
@@ -243,6 +276,37 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		DEFAULT_AI_ASSISTANT_NAME,
 	);
 	const [commandListening, setCommandListening] = React.useState(false);
+	const panelWidthPctRef = React.useRef(AI_PANEL_WIDTH_DEFAULT_PCT);
+
+	const applyDesktopPanelWidth = React.useCallback((pct: number) => {
+		const clamped = clampPanelWidthPct(pct, window.innerWidth);
+		panelWidthPctRef.current = clamped;
+		if (
+			document.documentElement.dataset.aiChatOpen === 'true' &&
+			isAiDesktopViewport()
+		) {
+			document.documentElement.style.setProperty(
+				'--krona-ai-panel-width',
+				`${clamped}%`,
+			);
+		}
+	}, []);
+
+	const persistPanelWidth = React.useCallback(() => {
+		try {
+			localStorage.setItem(
+				AI_PANEL_WIDTH_STORAGE_KEY,
+				String(panelWidthPctRef.current),
+			);
+		} catch {
+			/* ignore */
+		}
+	}, []);
+
+	const resetPanelWidth = React.useCallback(() => {
+		applyDesktopPanelWidth(AI_PANEL_WIDTH_DEFAULT_PCT);
+		persistPanelWidth();
+	}, [applyDesktopPanelWidth, persistPanelWidth]);
 
 	const refreshAccess = React.useCallback(async () => {
 		try {
@@ -323,17 +387,17 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 
 	React.useEffect(() => {
 		const root = document.documentElement;
+		panelWidthPctRef.current = loadPanelWidthPct();
 		const syncWidth = () => {
 			if (!open) {
 				root.style.setProperty('--krona-ai-panel-width', '0px');
 				delete root.dataset.aiChatOpen;
 				return;
 			}
-			const mobile = window.matchMedia('(max-width: 899px)').matches;
 			// Mobile uses a full-screen overlay; keep the main chrome full width.
 			root.style.setProperty(
 				'--krona-ai-panel-width',
-				mobile ? '0px' : AI_PANEL_WIDTH,
+				isAiDesktopViewport() ? `${panelWidthPctRef.current}%` : '0px',
 			);
 			root.dataset.aiChatOpen = 'true';
 		};
@@ -342,7 +406,9 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		return () => {
 			window.removeEventListener('resize', syncWidth);
 			root.style.setProperty('--krona-ai-panel-width', '0px');
+			root.style.removeProperty('--krona-ai-resize-transition');
 			delete root.dataset.aiChatOpen;
+			delete root.dataset.aiResizing;
 		};
 	}, [open]);
 
@@ -357,6 +423,9 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			setAssistantName,
 			commandListening,
 			setCommandListening,
+			applyDesktopPanelWidth,
+			persistPanelWidth,
+			resetPanelWidth,
 		}),
 		[
 			open,
@@ -364,6 +433,9 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			refreshAccess,
 			assistantName,
 			commandListening,
+			applyDesktopPanelWidth,
+			persistPanelWidth,
+			resetPanelWidth,
 		],
 	);
 
@@ -375,7 +447,8 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 					maxWidth: '100%',
 					boxSizing: 'border-box',
 					paddingRight: 'var(--krona-ai-panel-width, 0px)',
-					transition: 'padding-right 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+					transition:
+						'var(--krona-ai-resize-transition, padding-right 0.36s cubic-bezier(0.22, 1, 0.36, 1))',
 					minHeight: '100%',
 					overflowX: 'clip',
 				}}
@@ -397,6 +470,9 @@ function AiChatSidebar() {
 		assistantName,
 		setAssistantName,
 		setCommandListening,
+		applyDesktopPanelWidth,
+		persistPanelWidth,
+		resetPanelWidth,
 	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [input, setInput] = React.useState('');
@@ -572,14 +648,18 @@ function AiChatSidebar() {
 
 	React.useEffect(() => {
 		if (!userId) return;
+		const recent = messages.slice(-40);
 		try {
-			localStorage.setItem(
-				aiHistoryKey(userId),
-				JSON.stringify(messages.slice(-40)),
-			);
+			localStorage.setItem(aiHistoryKey(userId), JSON.stringify(recent));
 			localStorage.removeItem('krona:ai-chat-history');
 		} catch {
-			/* ignore */
+			try {
+				const slim = recent.map(({ images: _images, ...rest }) => rest);
+				localStorage.setItem(aiHistoryKey(userId), JSON.stringify(slim));
+				localStorage.removeItem('krona:ai-chat-history');
+			} catch {
+				/* ignore */
+			}
 		}
 	}, [messages, userId]);
 
@@ -1309,7 +1389,7 @@ function AiChatSidebar() {
 				attachedMedia.length > 0;
 			const text =
 				typedText ||
-				(hasAttachments ? 'Describe and analyze the attached files.' : '');
+				(hasAttachments ? DEFAULT_ATTACH_PROMPT : '');
 			if (!text || sending) {
 				sendAfterVoiceRef.current = false;
 				return;
@@ -1346,9 +1426,24 @@ function AiChatSidebar() {
 				abort: true,
 				releaseWake: !isVoiceSessionActive(),
 			});
-			const userMessage = newMessage('user', displayText?.trim() || text);
+			const sentImages =
+				attachedMedia.length > 0
+					? attachedMedia.map((media) => ({
+							name: media.name,
+							src: media.previewUrl,
+						}))
+					: undefined;
+			const userMessage = newMessage(
+				'user',
+				displayText?.trim() || text,
+				undefined,
+				undefined,
+				undefined,
+				sentImages,
+			);
 			const history = [...messages, userMessage];
 			setMessages(history);
+			if (sentImages?.length) setAttachedMedia([]);
 			setSending(true);
 			try {
 				const res = await fetch('/api/ai/chat', {
@@ -1645,6 +1740,46 @@ function AiChatSidebar() {
 				? 'Hearing'
 				: 'Speak';
 
+	const onPanelResizePointerDown = React.useCallback(
+		(event: React.PointerEvent<HTMLDivElement>) => {
+			if (event.button !== 0 || !isAiDesktopViewport()) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const pointerId = event.pointerId;
+			event.currentTarget.setPointerCapture(pointerId);
+			const root = document.documentElement;
+			root.style.setProperty('--krona-ai-resize-transition', 'none');
+			root.dataset.aiResizing = 'true';
+			const previousCursor = document.body.style.cursor;
+			const previousUserSelect = document.body.style.userSelect;
+			document.body.style.cursor = 'col-resize';
+			document.body.style.userSelect = 'none';
+
+			const onMove = (moveEvent: PointerEvent) => {
+				if (moveEvent.pointerId !== pointerId) return;
+				const pct =
+					((window.innerWidth - moveEvent.clientX) / window.innerWidth) * 100;
+				applyDesktopPanelWidth(pct);
+			};
+			const onUp = (upEvent: PointerEvent) => {
+				if (upEvent.pointerId !== pointerId) return;
+				window.removeEventListener('pointermove', onMove);
+				window.removeEventListener('pointerup', onUp);
+				window.removeEventListener('pointercancel', onUp);
+				persistPanelWidth();
+				root.style.removeProperty('--krona-ai-resize-transition');
+				delete root.dataset.aiResizing;
+				document.body.style.cursor = previousCursor;
+				document.body.style.userSelect = previousUserSelect;
+			};
+
+			window.addEventListener('pointermove', onMove);
+			window.addEventListener('pointerup', onUp);
+			window.addEventListener('pointercancel', onUp);
+		},
+		[applyDesktopPanelWidth, persistPanelWidth],
+	);
+
 	return (
 		<Box
 			component="aside"
@@ -1658,7 +1793,7 @@ function AiChatSidebar() {
 				/* visualViewport vars keep the panel inside mobile browser chrome */
 				top: 'var(--krona-ai-vv-top, 0px)',
 				right: 0,
-				width: { xs: '100%', md: AI_PANEL_WIDTH },
+				width: { xs: '100%', md: 'var(--krona-ai-panel-width, 25%)' },
 				height: 'var(--krona-ai-vvh, 100dvh)',
 				maxHeight: 'var(--krona-ai-vvh, 100dvh)',
 				zIndex: 1400,
@@ -1680,6 +1815,48 @@ function AiChatSidebar() {
 				},
 			}}
 		>
+			<Box
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="Resize AI panel"
+				onPointerDown={onPanelResizePointerDown}
+				onDoubleClick={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					resetPanelWidth();
+				}}
+				sx={{
+					display: { xs: 'none', md: 'block' },
+					position: 'absolute',
+					top: 0,
+					bottom: 0,
+					left: 0,
+					width: 10,
+					ml: '-5px',
+					zIndex: 30,
+					cursor: 'col-resize',
+					touchAction: 'none',
+					userSelect: 'none',
+					'&::after': {
+						content: '""',
+						position: 'absolute',
+						top: 0,
+						bottom: 0,
+						left: '50%',
+						width: 2,
+						transform: 'translateX(-50%)',
+						borderRadius: 1,
+						bgcolor: 'transparent',
+						transition: 'background-color 0.15s ease',
+					},
+					'&:hover::after, &:focus-visible::after': {
+						bgcolor: 'var(--krona-accent, #638cff)',
+					},
+					'html[data-ai-resizing="true"] &::after': {
+						bgcolor: 'var(--krona-accent, #638cff)',
+					},
+				}}
+			/>
 			{folderDragOver && !locked ? (
 				<Box
 					aria-hidden
@@ -2223,21 +2400,63 @@ function AiChatSidebar() {
 											}),
 								}}
 							>
-								<Typography
-									level="body-sm"
-									sx={{
-										color: 'var(--krona-text)',
-										whiteSpace: 'pre-wrap',
-										wordBreak: 'break-word',
-										...(message.role === 'assistant'
-											? { opacity: 0.95, lineHeight: 1.5 }
-											: null),
-									}}
-								>
-									{message.role === 'assistant'
-										? formatAssistantText(message.content)
-										: message.content}
-								</Typography>
+								{message.role === 'user' && message.images?.length ? (
+									<Box
+										sx={{
+											display: 'flex',
+											flexWrap: 'wrap',
+											justifyContent: 'flex-end',
+											gap: 0.6,
+											mb: message.content &&
+												message.content !== DEFAULT_ATTACH_PROMPT
+												? 0.75
+												: 0,
+										}}
+									>
+										{message.images.map((image, index) => (
+											<Box
+												key={`${message.id}-img-${index}`}
+												component="img"
+												src={image.src}
+												alt={image.name}
+												title={image.name}
+												sx={{
+													maxWidth:
+														(message.images?.length ?? 0) > 1 ? 112 : 220,
+													maxHeight: 180,
+													width: 'auto',
+													height: 'auto',
+													borderRadius: '10px',
+													objectFit: 'cover',
+													display: 'block',
+													border: '1px solid var(--krona-surface-border)',
+												}}
+											/>
+										))}
+									</Box>
+								) : null}
+								{message.role === 'assistant' ||
+								(message.content &&
+									!(
+										message.images?.length &&
+										message.content === DEFAULT_ATTACH_PROMPT
+									)) ? (
+									<Typography
+										level="body-sm"
+										sx={{
+											color: 'var(--krona-text)',
+											whiteSpace: 'pre-wrap',
+											wordBreak: 'break-word',
+											...(message.role === 'assistant'
+												? { opacity: 0.95, lineHeight: 1.5 }
+												: null),
+										}}
+									>
+										{message.role === 'assistant'
+											? formatAssistantText(message.content)
+											: message.content}
+									</Typography>
+								) : null}
 								{message.actions?.length ? (
 									<Box sx={{ mt: 0.75 }}>
 										{message.actions.map((action) => (
