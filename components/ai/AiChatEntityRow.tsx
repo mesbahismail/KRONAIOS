@@ -99,7 +99,7 @@ export default function AiChatEntityRow({
 				},
 			}}
 		>
-			<Box sx={[kronaIconTileSx, { zIndex: 1 }]}>
+			<Box sx={{ ...kronaIconTileSx, zIndex: 1 }}>
 				<Icon size={16} />
 			</Box>
 			<Box sx={{ minWidth: 0, flex: 1, zIndex: 1 }}>

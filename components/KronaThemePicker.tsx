@@ -72,13 +72,9 @@ export default function KronaThemePicker() {
 							arrow
 							disableInteractive
 							enterDelay={120}
-							slotProps={{
-								root: {
-									sx: {
-										zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX + 20,
-										pointerEvents: 'none',
-									},
-								},
+							sx={{
+								zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX + 20,
+								pointerEvents: 'none',
 							}}
 						>
 							<span style={{ display: 'inline-flex', lineHeight: 0 }}>
