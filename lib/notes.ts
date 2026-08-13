@@ -55,6 +55,8 @@ export function groupNotesByDate(
 		day.setHours(0, 0, 0, 0);
 		const daysAgo = Math.floor((today.getTime() - day.getTime()) / 86400000);
 
+		if (daysAgo === 0) return 'Today';
+		if (daysAgo === 1) return 'Yesterday';
 		if (daysAgo <= 7) return 'Previous 7 Days';
 		if (daysAgo <= 30) return 'Previous 30 Days';
 

@@ -104,10 +104,29 @@ export function subscriptionRowFromWebhook(payload: LemonWebhookPayload): {
 	if (dataType === 'subscription-invoices') {
 		const subscriptionId =
 			attrs.subscription_id != null ? String(attrs.subscription_id) : null;
-		return subscriptionRowFromAttributes(attrs, {
-			subscriptionId,
-			defaultStatus: 'active',
-		});
+		// Invoice status `paid` must never map through the subscription default
+		// branch as inactive — payment success means the sub stays/becomes active.
+		const invoiceStatus = attrs.status?.trim().toLowerCase();
+		const statusFromInvoice =
+			!invoiceStatus || invoiceStatus === 'paid'
+				? ('active' as const)
+				: mapLemonSubscriptionStatus(invoiceStatus);
+		return {
+			status: statusFromInvoice,
+			trial_ends_at: attrs.trial_ends_at ?? null,
+			current_period_end:
+				attrs.renews_at ?? attrs.trial_ends_at ?? null,
+			ends_at: attrs.ends_at ?? null,
+			lemon_subscription_id: subscriptionId,
+			lemon_customer_id:
+				attrs.customer_id != null ? String(attrs.customer_id) : null,
+			lemon_order_id: attrs.order_id != null ? String(attrs.order_id) : null,
+			variant_id: attrs.variant_id != null ? String(attrs.variant_id) : null,
+			portal_url:
+				attrs.urls?.customer_portal ??
+				attrs.urls?.update_payment_method ??
+				null,
+		};
 	}
 
 	if (!attrs.status) return null;

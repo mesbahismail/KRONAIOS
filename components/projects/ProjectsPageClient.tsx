@@ -2177,17 +2177,20 @@ export default function App() {
 	};
 
 	// Format days left
-	const [nowMs, setNowMs] = React.useState(0);
+	const [nowMs, setNowMs] = React.useState(() => Date.now());
 	React.useEffect(() => {
 		setNowMs(Date.now());
 	}, []);
 
 	const getDaysLeft = (deadline: Date | null) => {
 		if (!deadline) return null;
-		const daysLeft = Math.ceil(
-			(deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
+		const startOfToday = new Date(nowMs);
+		startOfToday.setHours(0, 0, 0, 0);
+		const startOfDue = new Date(deadline);
+		startOfDue.setHours(0, 0, 0, 0);
+		return Math.round(
+			(startOfDue.getTime() - startOfToday.getTime()) / (1000 * 60 * 60 * 24),
 		);
-		return daysLeft;
 	};
 
 	// Format task time display

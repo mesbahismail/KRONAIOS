@@ -1,6 +1,8 @@
 import 'server-only';
 
+import { cancelSubscription } from '@lemonsqueezy/lemonsqueezy.js';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { ensureLemonSqueezySdk } from '@/lib/lemonsqueezyServer';
 import { resolveUserIdByEmail } from '@/lib/subscriptionUserResolve';
 
 /** Public tables keyed by user_id (or profiles.id). */
@@ -28,11 +30,45 @@ const USER_ID_TABLES = [
 	'signup_admin_notifications',
 ] as const;
 
+async function cancelLemonSubscriptionForUser(
+	admin: ReturnType<typeof createAdminClient>,
+	userId: string,
+): Promise<void> {
+	const { data: sub } = await admin
+		.from('user_subscriptions')
+		.select('lemon_subscription_id')
+		.eq('user_id', userId)
+		.maybeSingle();
+
+	const lemonId = sub?.lemon_subscription_id?.trim();
+	if (!lemonId) return;
+
+	if (!ensureLemonSqueezySdk()) {
+		console.warn(
+			'[deleteUserAccount] Lemon API not configured — cannot cancel subscription',
+			lemonId,
+		);
+		return;
+	}
+
+	try {
+		const { error } = await cancelSubscription(lemonId);
+		if (error) {
+			console.warn(
+				'[deleteUserAccount] Lemon cancel failed:',
+				error.message ?? error,
+				lemonId,
+			);
+		}
+	} catch (err) {
+		console.warn('[deleteUserAccount] Lemon cancel error:', err);
+	}
+}
+
 async function purgeUserData(
 	admin: ReturnType<typeof createAdminClient>,
 	userId: string,
 ): Promise<void> {
-	// profiles.id = auth.users.id and historically had no ON DELETE CASCADE.
 	const { error: profileError } = await admin
 		.from('profiles')
 		.delete()
@@ -44,7 +80,6 @@ async function purgeUserData(
 	for (const table of USER_ID_TABLES) {
 		const { error } = await admin.from(table).delete().eq('user_id', userId);
 		if (error) {
-			// Table may not exist in every environment — ignore missing relations.
 			if (
 				error.message.includes('schema cache') ||
 				error.code === '42P01' ||
@@ -52,15 +87,12 @@ async function purgeUserData(
 			) {
 				continue;
 			}
-			console.warn(
-				`[deleteUserAccount] ${table} cleanup:`,
-				error.message,
-			);
+			console.warn(`[deleteUserAccount] ${table} cleanup:`, error.message);
 		}
 	}
 }
 
-/** Permanently delete a Krona auth user; clears app rows then auth.users. */
+/** Permanently delete a Krona auth user; cancels Lemon, clears app rows, then auth.users. */
 export async function deleteUserAccountById(
 	userId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -69,6 +101,7 @@ export async function deleteUserAccountById(
 
 	try {
 		const admin = createAdminClient();
+		await cancelLemonSubscriptionForUser(admin, id);
 		await purgeUserData(admin, id);
 
 		const { error } = await admin.auth.admin.deleteUser(id);

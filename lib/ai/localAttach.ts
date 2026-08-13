@@ -6,7 +6,7 @@ export const MAX_LOCAL_FILE_BYTES = 48_000;
 export const MAX_LOCAL_CONTEXT_CHARS = 48_000;
 export const MAX_LOCAL_SOURCE_FILE_BYTES = 2 * 1024 * 1024;
 export const AI_FILE_ACCEPT =
-	'.txt,.md,.markdown,.json,.csv,.tsv,.rtf,.log,.tex,.ts,.tsx,.js,.jsx,.mjs,.cjs,.css,.scss,.html,.htm,.yml,.yaml,.toml,.ini,.env,.py,.rb,.go,.rs,.java,.kt,.swift,.sql,.xml,.svg,.sh,.bash,.zsh,.gitignore,.dockerignore,.editorconfig';
+	'.txt,.md,.markdown,.json,.csv,.tsv,.rtf,.log,.tex,.ts,.tsx,.js,.jsx,.mjs,.cjs,.css,.scss,.html,.htm,.yml,.yaml,.toml,.ini,.py,.rb,.go,.rs,.java,.kt,.swift,.sql,.xml,.svg,.sh,.bash,.zsh,.gitignore,.dockerignore,.editorconfig';
 
 const TEXT_EXTENSIONS = new Set([
 	'.txt',
@@ -32,7 +32,6 @@ const TEXT_EXTENSIONS = new Set([
 	'.yaml',
 	'.toml',
 	'.ini',
-	'.env',
 	'.py',
 	'.rb',
 	'.go',
@@ -107,15 +106,24 @@ function shouldSkipPath(relativePath: string): boolean {
 
 export function isReadableTextFile(name: string): boolean {
 	const base = name.split('/').pop() ?? name;
+	const lower = base.toLowerCase();
+	if (
+		lower === '.env' ||
+		lower.startsWith('.env.') ||
+		lower.endsWith('.pem') ||
+		lower.endsWith('.key') ||
+		lower === 'credentials.json' ||
+		lower === 'service-account.json'
+	) {
+		return false;
+	}
 	if (
 		base === 'Dockerfile' ||
 		base === 'Makefile' ||
 		base === 'LICENSE' ||
-		base === 'README' ||
-		base.startsWith('.')
+		base === 'README'
 	) {
-		const ext = fileExt(base);
-		if (!ext) return true;
+		return true;
 	}
 	return TEXT_EXTENSIONS.has(fileExt(name));
 }

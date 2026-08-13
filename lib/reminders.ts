@@ -43,9 +43,17 @@ export function filterUpcomingReminders<T extends DashboardReminderRow>(
 export function daysUntilLabel(dateIso: string): string {
 	const now = new Date();
 	const due = new Date(dateIso);
-	const diff = due.getTime() - now.getTime();
-	if (diff < 0) return 'Overdue';
-	const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+	if (Number.isNaN(due.getTime())) return 'Overdue';
+
+	const startOfToday = new Date(now);
+	startOfToday.setHours(0, 0, 0, 0);
+	const startOfDue = new Date(due);
+	startOfDue.setHours(0, 0, 0, 0);
+
+	const days = Math.round(
+		(startOfDue.getTime() - startOfToday.getTime()) / (1000 * 60 * 60 * 24),
+	);
+	if (days < 0) return 'Overdue';
 	if (days === 0) return 'Today';
 	if (days === 1) return '1 day left';
 	return `${days} days left`;

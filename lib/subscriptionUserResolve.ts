@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-/** Map a checkout / webhook customer email to a Supabase auth user id. */
+const AUTH_USERS_PAGE_SIZE = 1000;
+const AUTH_USERS_MAX_PAGES = 50;
+
+/** Map a checkout / webhook customer email to a Supabase auth user id (auth only). */
 export async function resolveUserIdByEmail(
 	admin: SupabaseClient,
 	email: string,
@@ -8,33 +11,75 @@ export async function resolveUserIdByEmail(
 	const normalized = email.trim().toLowerCase();
 	if (!normalized) return null;
 
-	const { data: personalRow, error: personalError } = await admin
-		.from('personal')
-		.select('user_id')
-		.ilike('email_address', normalized)
-		.limit(1)
-		.maybeSingle();
+	// Prefer auth.users — never trust writable personal.email_address.
+	for (let page = 1; page <= AUTH_USERS_MAX_PAGES; page += 1) {
+		const { data: authData, error: authError } = await admin.auth.admin.listUsers({
+			page,
+			perPage: AUTH_USERS_PAGE_SIZE,
+		});
 
-	if (personalError) {
-		console.warn('[subscription] personal email lookup failed:', personalError.message);
+		if (authError) {
+			console.warn('[subscription] auth email lookup failed:', authError.message);
+			return null;
+		}
+
+		const match = authData.users.find(
+			(user) => user.email?.trim().toLowerCase() === normalized,
+		);
+		if (match) return match.id;
+
+		if (authData.users.length < AUTH_USERS_PAGE_SIZE) break;
 	}
 
-	if (personalRow?.user_id) {
-		return personalRow.user_id;
+	return null;
+}
+
+/**
+ * Resolve webhook entitlement target.
+ * Custom `user_id` is accepted only when it exists and matches Lemon `user_email`
+ * (when email is present). Otherwise fall back to auth email lookup.
+ */
+export async function resolveWebhookUserId(
+	admin: SupabaseClient,
+	options: {
+		customUserId: string | null;
+		customerEmail: string | null;
+	},
+): Promise<string | null> {
+	const email = options.customerEmail?.trim().toLowerCase() || null;
+	const customId = options.customUserId?.trim() || null;
+
+	if (customId) {
+		const { data, error } = await admin.auth.admin.getUserById(customId);
+		if (error || !data?.user) {
+			console.warn(
+				'[subscription] webhook custom user_id not found; falling back to email',
+				{ customId },
+			);
+		} else {
+			const authEmail = data.user.email?.trim().toLowerCase() || null;
+
+			if (!email) {
+				// No Lemon email to verify against — accept the custom id.
+				return customId;
+			}
+
+			if (authEmail && email === authEmail) {
+				return customId;
+			}
+
+			// Webhook email present but auth email missing or mismatched:
+			// never trust customId; resolve by Lemon email instead.
+			console.warn(
+				'[subscription] webhook user_id/email mismatch or missing auth email; using email',
+				{ customId, email, authEmail },
+			);
+		}
 	}
 
-	const { data: authData, error: authError } = await admin.auth.admin.listUsers({
-		page: 1,
-		perPage: 1000,
-	});
-
-	if (authError) {
-		console.warn('[subscription] auth email lookup failed:', authError.message);
-		return null;
+	if (email) {
+		return resolveUserIdByEmail(admin, email);
 	}
 
-	const match = authData.users.find(
-		(user) => user.email?.trim().toLowerCase() === normalized,
-	);
-	return match?.id ?? null;
+	return null;
 }

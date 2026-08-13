@@ -96,7 +96,47 @@ import {
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 
 const AI_PANEL_WIDTH = '25%';
-const AI_HISTORY_KEY = 'krona:ai-chat-history';
+const AI_HISTORY_KEY_PREFIX = 'krona:ai-chat-history:';
+const AI_SESSION_RESET_EVENT = 'krona:ai-session-reset';
+
+function aiHistoryKey(userId: string): string {
+	return `${AI_HISTORY_KEY_PREFIX}${userId}`;
+}
+
+function clearAllAiHistoryStorage(): void {
+	try {
+		const keys: string[] = [];
+		for (let i = 0; i < localStorage.length; i += 1) {
+			const key = localStorage.key(i);
+			if (
+				key &&
+				(key === 'krona:ai-chat-history' ||
+					key.startsWith(AI_HISTORY_KEY_PREFIX))
+			) {
+				keys.push(key);
+			}
+		}
+		for (const key of keys) localStorage.removeItem(key);
+	} catch {
+		/* ignore */
+	}
+}
+
+function loadHistory(userId: string | null): AiChatMessage[] {
+	if (!userId || typeof window === 'undefined') return [];
+	try {
+		const raw =
+			localStorage.getItem(aiHistoryKey(userId)) ??
+			// Migrate legacy unscoped key once into the signed-in user bucket.
+			localStorage.getItem('krona:ai-chat-history');
+		if (!raw) return [];
+		const parsed = JSON.parse(raw) as AiChatMessage[];
+		if (!Array.isArray(parsed)) return [];
+		return parsed.slice(-40);
+	} catch {
+		return [];
+	}
+}
 
 function dataTransferHasAiAttachPayload(dataTransfer: DataTransfer): boolean {
 	return (
@@ -196,18 +236,6 @@ function formatCompactTokens(value: number | undefined): string {
 	}).format(tokens);
 }
 
-function loadHistory(): AiChatMessage[] {
-	if (typeof window === 'undefined') return [];
-	try {
-		const raw = localStorage.getItem(AI_HISTORY_KEY);
-		if (!raw) return [];
-		const parsed = JSON.parse(raw) as AiChatMessage[];
-		return Array.isArray(parsed) ? parsed.slice(-40) : [];
-	} catch {
-		return [];
-	}
-}
-
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	const [open, setOpen] = React.useState(false);
 	const [hasAccess, setHasAccess] = React.useState<boolean | null>(null);
@@ -246,6 +274,12 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 				setHasAccess(false);
 				setCommandListening(false);
 				setAssistantName(DEFAULT_AI_ASSISTANT_NAME);
+				clearAllAiHistoryStorage();
+				try {
+					window.dispatchEvent(new Event(AI_SESSION_RESET_EVENT));
+				} catch {
+					/* ignore */
+				}
 				return;
 			}
 			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
@@ -366,6 +400,8 @@ function AiChatSidebar() {
 	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [input, setInput] = React.useState('');
+	const inputRef = React.useRef(input);
+	inputRef.current = input;
 	const [sending, setSending] = React.useState(false);
 	const [listening, setListening] = React.useState(false);
 	/** ChatGPT-style full-screen voice conversation (allowlisted only). */
@@ -428,7 +464,9 @@ function AiChatSidebar() {
 	/** Grace window (ms timestamp) before a mic activation is allowed to interrupt speech. */
 	const interruptArmAtRef = React.useRef(0);
 
-	const VOICE_SILENCE_MS = 2000;
+	/** Dictation can wait longer; Talk mode commits quickly after you pause. */
+	const DICTATION_SILENCE_MS = 1400;
+	const TALK_SILENCE_MS = 700;
 	const VOICE_SESSION_MS = 3 * 60 * 1000;
 	const voiceCommandsAllowed = canUseAiVoiceCommands(userEmail);
 
@@ -513,16 +551,37 @@ function AiChatSidebar() {
 	}, []);
 
 	React.useEffect(() => {
-		setMessages(loadHistory());
+		setMessages(loadHistory(userId));
+	}, [userId]);
+
+	React.useEffect(() => {
+		const onReset = () => {
+			setMessages([]);
+			setUserId(null);
+			setUserEmail(null);
+			setAttachedFolders([]);
+			setAttachedLocalFolders([]);
+			setAttachedMedia([]);
+			setTalkMode(false);
+			setInput('');
+			setPrefsOpen(false);
+		};
+		window.addEventListener(AI_SESSION_RESET_EVENT, onReset);
+		return () => window.removeEventListener(AI_SESSION_RESET_EVENT, onReset);
 	}, []);
 
 	React.useEffect(() => {
+		if (!userId) return;
 		try {
-			localStorage.setItem(AI_HISTORY_KEY, JSON.stringify(messages.slice(-40)));
+			localStorage.setItem(
+				aiHistoryKey(userId),
+				JSON.stringify(messages.slice(-40)),
+			);
+			localStorage.removeItem('krona:ai-chat-history');
 		} catch {
 			/* ignore */
 		}
-	}, [messages]);
+	}, [messages, userId]);
 
 	React.useEffect(() => {
 		if (!open) {
@@ -1007,11 +1066,13 @@ function AiChatSidebar() {
 
 	const armSilenceCommit = React.useCallback(() => {
 		clearSilenceTimer();
+		const silenceMs =
+			listenModeRef.current === 'talk' ? TALK_SILENCE_MS : DICTATION_SILENCE_MS;
 		silenceTimerRef.current = window.setTimeout(() => {
 			silenceTimerRef.current = null;
 			commitVoiceUtterance();
-		}, VOICE_SILENCE_MS);
-	}, [VOICE_SILENCE_MS, clearSilenceTimer, commitVoiceUtterance]);
+		}, silenceMs);
+	}, [TALK_SILENCE_MS, DICTATION_SILENCE_MS, clearSilenceTimer, commitVoiceUtterance]);
 
 	const startListening = React.useCallback(async (opts?: {
 		mode?: 'dictation' | 'talk';
@@ -1054,22 +1115,30 @@ function AiChatSidebar() {
 
 		if (!dictationOnly) setCommandListening(true);
 		await new Promise<void>((resolve) => {
-			window.setTimeout(resolve, 220);
+			window.setTimeout(resolve, dictationOnly ? 160 : 60);
 		});
 
 		const allowed = await requestMicrophoneAccess();
 		if (!allowed) {
+			if (!dictationOnly) {
+				endVoiceSession();
+			}
 			if (dictationOnly || !isVoiceSessionActive()) {
 				setCommandListening(false);
 			}
 			return;
 		}
 
-		// Fresh turn — don't prepend leftover draft text into the spoken command.
-		voiceBaseRef.current = '';
 		voiceFinalRef.current = '';
 		voiceInterimRef.current = '';
-		setInput('');
+		if (dictationOnly) {
+			// Keep typed composer text; spoken words append after it.
+			voiceBaseRef.current = inputRef.current.trim();
+			setInput(voiceBaseRef.current);
+		} else {
+			voiceBaseRef.current = '';
+			setInput('');
+		}
 		sendAfterVoiceRef.current = false;
 		capturingRef.current = true;
 		interruptArmAtRef.current = 0;
@@ -1177,6 +1246,7 @@ function AiChatSidebar() {
 	}, [
 		armSilenceCommit,
 		clearSilenceTimer,
+		endVoiceSession,
 		isVoiceSessionActive,
 		requestMicrophoneAccess,
 		setCommandListening,
@@ -1389,6 +1459,9 @@ function AiChatSidebar() {
 					notifyChallengesUpdated();
 				}
 				applyClientEffects(json.effects);
+				setAttachedFolders([]);
+				setAttachedLocalFolders([]);
+				setAttachedMedia([]);
 				if (shouldSpeakReply) {
 					if (isVoiceSessionActive()) setCommandListening(true);
 					speakingRef.current = true;
@@ -1402,19 +1475,25 @@ function AiChatSidebar() {
 						voiceMode: talkMode,
 					});
 					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
+					let speechHandled = false;
+					const finishSpeech = () => {
+						if (speechHandled) return;
+						speechHandled = true;
+						window.clearTimeout(speakWatch);
+						setAssistantSpeaking(false);
+						resumeAfterSpeech();
+					};
 					const speakWatch = window.setTimeout(() => {
 						if (!speakingRef.current) return;
 						console.warn('[krona-ai] speech watchdog — forcing mic resume');
 						void stopAssistantSpeech({ settle: false });
-						resumeAfterSpeech();
+						finishSpeech();
 					}, watchMs);
 					void speakAssistantReply(spoken, {
 						voice: voiceId,
 						voiceMode: talkMode,
 					}).finally(() => {
-						window.clearTimeout(speakWatch);
-						setAssistantSpeaking(false);
-						resumeAfterSpeech();
+						finishSpeech();
 					});
 				} else {
 					resumeAfterSpeech();
@@ -1429,21 +1508,25 @@ function AiChatSidebar() {
 					speakingRef.current = true;
 					setAssistantSpeaking(true);
 					interruptArmAtRef.current = Date.now() + 600;
+					let speechHandled = false;
+					const finishSpeech = () => {
+						if (speechHandled) return;
+						speechHandled = true;
+						window.clearTimeout(speakWatch);
+						setAssistantSpeaking(false);
+						resumeAfterSpeech();
+					};
 					const speakWatch = window.setTimeout(() => {
 						if (!speakingRef.current) return;
 						void stopAssistantSpeech({ settle: false });
-						resumeAfterSpeech();
+						finishSpeech();
 					}, 20000);
 					void speakAssistantReply(failReply, {
 						voice: voiceId,
 						voiceMode: talkMode,
-					}).finally(
-						() => {
-							window.clearTimeout(speakWatch);
-							setAssistantSpeaking(false);
-							resumeAfterSpeech();
-						},
-					);
+					}).finally(() => {
+						finishSpeech();
+					});
 				} else {
 					resumeAfterSpeech();
 				}
@@ -1517,7 +1600,7 @@ function AiChatSidebar() {
 
 	if (!open) return null;
 
-	const locked = hasAccess === false;
+	const locked = hasAccess !== true;
 	const usageExhausted = Boolean(usage?.limitReached);
 	const displayName = resolveAssistantName(assistantName);
 	const hasComposerAttachments =
@@ -1525,7 +1608,10 @@ function AiChatSidebar() {
 		attachedLocalFolders.length > 0 ||
 		attachedMedia.length > 0;
 	const canEnterTalkMode =
-		voiceCommandsAllowed && voiceSupported && !locked;
+		voiceCommandsAllowed &&
+		voiceSupported &&
+		hasAccess === true &&
+		!usageExhausted;
 	/** Empty composer → Talk (waveform). Typing/attachments/sending → Send. */
 	const showTalkPrimary =
 		canEnterTalkMode &&
@@ -1882,27 +1968,27 @@ function AiChatSidebar() {
 									background: 'transparent',
 									isolation: 'isolate',
 									animation: sending
-										? 'kronaTalkPulseThink 0.9s ease-in-out infinite'
+										? 'kronaTalkPulseThink 2.4s ease-in-out infinite'
 										: assistantSpeaking
-											? 'kronaTalkPulseTalk 0.55s ease-in-out infinite'
+											? 'kronaTalkPulseTalk 2s ease-in-out infinite'
 											: listening
-												? 'kronaTalkPulseHear 0.7s ease-in-out infinite'
-												: 'kronaTalkPulseIdle 2.2s ease-in-out infinite',
+												? 'kronaTalkPulseHear 2.2s ease-in-out infinite'
+												: 'kronaTalkPulseIdle 3.2s ease-in-out infinite',
 									'@keyframes kronaTalkPulseIdle': {
 										'0%, 100%': { transform: 'scale(1)' },
-										'50%': { transform: 'scale(1.04)' },
+										'50%': { transform: 'scale(1.02)' },
 									},
 									'@keyframes kronaTalkPulseHear': {
-										'0%, 100%': { transform: 'scale(0.94)' },
-										'50%': { transform: 'scale(1.12)' },
+										'0%, 100%': { transform: 'scale(0.985)' },
+										'50%': { transform: 'scale(1.035)' },
 									},
 									'@keyframes kronaTalkPulseTalk': {
-										'0%, 100%': { transform: 'scale(0.9)' },
-										'50%': { transform: 'scale(1.16)' },
+										'0%, 100%': { transform: 'scale(0.98)' },
+										'50%': { transform: 'scale(1.04)' },
 									},
 									'@keyframes kronaTalkPulseThink': {
-										'0%, 100%': { transform: 'scale(0.96)' },
-										'50%': { transform: 'scale(1.06)' },
+										'0%, 100%': { transform: 'scale(0.99)' },
+										'50%': { transform: 'scale(1.025)' },
 									},
 									'&::before': {
 										content: '""',
@@ -1916,12 +2002,12 @@ function AiChatSidebar() {
 										zIndex: 0,
 										animation:
 											listening || assistantSpeaking
-												? 'kronaTalkGlow 0.85s ease-in-out infinite'
+												? 'kronaTalkGlow 2.4s ease-in-out infinite'
 												: 'none',
 									},
 									'@keyframes kronaTalkGlow': {
-										'0%, 100%': { opacity: 0.35, transform: 'scale(0.92)' },
-										'50%': { opacity: 0.85, transform: 'scale(1.08)' },
+										'0%, 100%': { opacity: 0.4, transform: 'scale(0.97)' },
+										'50%': { opacity: 0.7, transform: 'scale(1.03)' },
 									},
 								}}
 							>
@@ -1940,8 +2026,8 @@ function AiChatSidebar() {
 								>
 									<Box
 										sx={{
-											width: 56,
-											height: 56,
+											width: 90,
+											height: 90,
 											display: 'grid',
 											placeItems: 'center',
 											'& img, & svg': {
@@ -1949,7 +2035,7 @@ function AiChatSidebar() {
 											},
 										}}
 									>
-										<Logo width={52} height={52} variant="app" />
+										<Logo width={83} height={83} variant="app" />
 									</Box>
 								</Box>
 							</Box>

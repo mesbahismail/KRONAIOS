@@ -315,6 +315,7 @@ export async function stopAssistantSpeech(
 		try {
 			audio.onended = null;
 			audio.onerror = null;
+			audio.oncanplay = null;
 			audio.oncanplaythrough = null;
 			audio.pause();
 			audio.removeAttribute('src');
@@ -433,7 +434,7 @@ export async function speakAssistantReply(
 	const trimmed = text.trim();
 	if (!trimmed || typeof window === 'undefined') return;
 
-	await stopAssistantSpeech({ settle: true });
+	await stopAssistantSpeech({ settle: options.voiceMode ? false : true });
 	const generation = speechGeneration;
 
 	const emitFallback = (reason: string) => {
@@ -498,11 +499,13 @@ export async function speakAssistantReply(
 
 	await new Promise<void>((resolve) => {
 		let settled = false;
+		let playStarted = false;
 		const finish = () => {
 			if (settled) return;
 			settled = true;
 			audio.onended = null;
 			audio.onerror = null;
+			audio.oncanplay = null;
 			audio.oncanplaythrough = null;
 			resolve();
 		};
@@ -512,23 +515,28 @@ export async function speakAssistantReply(
 				finish();
 				return;
 			}
-			emitFallback('canplaythrough-timeout');
-			finish();
-			void speakWithBrowserTts(trimmed, generation).then(resolve);
-		}, 8000);
+			emitFallback('canplay-timeout');
+			void speakWithBrowserTts(trimmed, generation).finally(finish);
+		}, 4000);
 
-		audio.oncanplaythrough = () => {
+		const tryPlay = () => {
+			if (playStarted || settled) return;
+			playStarted = true;
 			window.clearTimeout(timeoutId);
 			if (generation !== speechGeneration) {
 				finish();
 				return;
 			}
+			audio.oncanplay = null;
+			audio.oncanplaythrough = null;
 			audio.play().catch(() => {
 				emitFallback('play-rejected');
-				finish();
-				void speakWithBrowserTts(trimmed, generation).then(resolve);
+				void speakWithBrowserTts(trimmed, generation).finally(finish);
 			});
 		};
+
+		// Start as soon as the browser can play — don't wait for full buffer.
+		audio.oncanplay = tryPlay;
 
 		audio.onended = () => {
 			window.clearTimeout(timeoutId);
@@ -542,8 +550,7 @@ export async function speakAssistantReply(
 				return;
 			}
 			emitFallback('audio-error');
-			finish();
-			void speakWithBrowserTts(trimmed, generation).then(resolve);
+			void speakWithBrowserTts(trimmed, generation).finally(finish);
 		};
 
 		revokeCurrentObjectUrl();
@@ -551,11 +558,13 @@ export async function speakAssistantReply(
 		try {
 			audio.src = objectUrl;
 			audio.load();
+			if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+				tryPlay();
+			}
 		} catch {
 			window.clearTimeout(timeoutId);
 			emitFallback('load-failed');
-			finish();
-			void speakWithBrowserTts(trimmed, generation).then(resolve);
+			void speakWithBrowserTts(trimmed, generation).finally(finish);
 		}
 	});
 }

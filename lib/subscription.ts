@@ -23,7 +23,7 @@ function periodStillValid(
 	endIso: string | null | undefined,
 	nowMs: number,
 ): boolean {
-	if (!endIso) return true;
+	if (!endIso) return false;
 	const end = new Date(endIso).getTime();
 	return Number.isFinite(end) && end > nowMs;
 }
@@ -100,6 +100,8 @@ export function hasAppAccess(
 	sub: SubscriptionAccessFields | null | undefined,
 	role?: UserRole | string | null,
 ): boolean {
+	// Prefer email allowlist via callers of userHasAppAccess / userIsAdmin.
+	// DB role alone is no longer enough after allowlist removal.
 	if (isAdminRole(role)) return true;
 	return getAccessBlockReason(sub) === 'none';
 }
@@ -126,13 +128,18 @@ export function mapLemonSubscriptionStatus(
 		case 'on_trial':
 			return 'trialing';
 		case 'active':
+		case 'paid':
+			// Invoice payloads use `paid`; subscription payloads use `active`.
 			return 'active';
 		case 'paused':
 			return 'paused';
 		case 'past_due':
 		case 'unpaid':
+		case 'pending':
 			return 'past_due';
 		case 'cancelled':
+		case 'void':
+		case 'refunded':
 			return 'cancelled';
 		case 'expired':
 			return 'expired';
@@ -177,6 +184,11 @@ export function buildCheckoutUrl(options: {
 	userId: string;
 	email?: string | null;
 	appOrigin: string;
+	/**
+	 * Static share links put params in a client-editable URL. Never put
+	 * `user_id` there — entitlement must resolve from Lemon email instead.
+	 */
+	includeCustomUserId?: boolean;
 }): string {
 	const publicCheckout = process.env.NEXT_PUBLIC_LEMONSQUEEZY_CHECKOUT_URL?.trim();
 	const base =
@@ -184,7 +196,9 @@ export function buildCheckoutUrl(options: {
 			? publicCheckout
 			: DEFAULT_CHECKOUT_URL;
 	const url = new URL(base);
-	url.searchParams.set('checkout[custom][user_id]', options.userId);
+	if (options.includeCustomUserId) {
+		url.searchParams.set('checkout[custom][user_id]', options.userId);
+	}
 	if (options.email) {
 		url.searchParams.set('checkout[email]', options.email);
 	}

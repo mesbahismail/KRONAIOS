@@ -204,6 +204,7 @@ export async function POST(request: Request) {
 	}
 
 	const incoming = Array.isArray(body.messages) ? body.messages : [];
+	const historyLimit = body.voiceMode === true ? 10 : MAX_HISTORY;
 	const messages = incoming
 		.filter(
 			(m) =>
@@ -211,7 +212,7 @@ export async function POST(request: Request) {
 				typeof m.content === 'string' &&
 				m.content.trim(),
 		)
-		.slice(-MAX_HISTORY)
+		.slice(-historyLimit)
 		.map((m) => ({ role: m.role, content: m.content.trim() }));
 
 	if (!messages.length || messages[messages.length - 1]?.role !== 'user') {
@@ -342,6 +343,12 @@ export async function POST(request: Request) {
 			} = await createOpenAiChatCompletion({
 				messages: openaiMessages,
 				tools: KRONA_AI_TOOLS,
+				...(voiceMode
+					? {
+							maxTokens: 280,
+							temperature: 0.5,
+						}
+					: {}),
 			});
 
 			pendingCostUsd += estimateOpenAiCostUsd({

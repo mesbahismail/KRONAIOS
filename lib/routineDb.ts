@@ -189,7 +189,18 @@ export async function saveUserRoutine(
 		return { ok: false, message: legacyDeleteError.message };
 	}
 
+	const snapshots: Array<{ day: number; rows: RoutineDbRow[] }> = [];
 	for (const day of affectedDays) {
+		const { data: existing, error: fetchError } = await supabase
+			.from('routine')
+			.select('activity_name, activity_start_time, activity_end_time, day_of_week')
+			.eq('user_id', userId)
+			.eq('day_of_week', day);
+		if (fetchError) {
+			return { ok: false, message: fetchError.message };
+		}
+		snapshots.push({ day, rows: (existing ?? []) as RoutineDbRow[] });
+
 		const { error } = await supabase
 			.from('routine')
 			.delete()
@@ -207,6 +218,26 @@ export async function saveUserRoutine(
 	if (inserts.length > 0) {
 		const { error } = await supabase.from('routine').insert(inserts);
 		if (error) {
+			// Restore prior rows so a failed insert cannot leave days empty.
+			for (const snap of snapshots) {
+				if (!snap.rows.length) continue;
+				const restore = snap.rows.map((row) => ({
+					user_id: userId,
+					activity_name: row.activity_name,
+					activity_start_time: row.activity_start_time,
+					activity_end_time: row.activity_end_time,
+					day_of_week: row.day_of_week,
+				}));
+				const { error: restoreError } = await supabase
+					.from('routine')
+					.insert(restore);
+				if (restoreError) {
+					console.warn(
+						'[routineDb] restore after failed insert:',
+						restoreError.message,
+					);
+				}
+			}
 			return { ok: false, message: error.message };
 		}
 	}

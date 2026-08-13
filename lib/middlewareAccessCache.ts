@@ -1,5 +1,6 @@
-/** Short-lived access cache to avoid DB lookups on every navigation (middleware). */
+/** Short-lived signed access cache to avoid DB lookups on every navigation. */
 
+import crypto from 'node:crypto';
 import type { NextResponse } from 'next/server';
 import type { ResponseCookies } from 'next/dist/compiled/@edge-runtime/cookies';
 
@@ -23,6 +24,7 @@ export function accessCacheCookieOptions() {
 		sameSite: 'lax' as const,
 		path: '/',
 		maxAge: ACCESS_CACHE_MAX_AGE_SEC,
+		secure: process.env.NODE_ENV === 'production',
 	};
 }
 
@@ -38,11 +40,9 @@ export function applyAccessCacheCookie(
 	userId: string,
 	flags: AccessCacheFlags,
 ) {
-	cookies.set(
-		ACCESS_CACHE_COOKIE,
-		buildAccessCacheValue(userId, flags),
-		accessCacheCookieOptions(),
-	);
+	const value = buildAccessCacheValue(userId, flags);
+	if (!value) return;
+	cookies.set(ACCESS_CACHE_COOKIE, value, accessCacheCookieOptions());
 }
 
 export function applyAccessCacheToResponse(
@@ -61,19 +61,57 @@ export type AccessCachePayload = {
 	exp: number;
 };
 
-export function encodeAccessCache(payload: Omit<AccessCachePayload, 'exp'>): string {
+function getAccessCacheSecret(): string | null {
+	return (
+		process.env.KRONA_ACCESS_CACHE_SECRET?.trim() ||
+		process.env.LEMONSQUEEZY_WEBHOOK_SECRET?.trim() ||
+		process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+		null
+	);
+}
+
+function signPayload(body: string, secret: string): string {
+	return crypto.createHmac('sha256', secret).update(body).digest('base64url');
+}
+
+export function encodeAccessCache(
+	payload: Omit<AccessCachePayload, 'exp'>,
+): string {
+	const secret = getAccessCacheSecret();
+	if (!secret) {
+		// Unsigned cache is unsafe — skip caching rather than mint forgeable cookies.
+		return '';
+	}
 	const value: AccessCachePayload = {
 		...payload,
 		exp: Date.now() + ACCESS_CACHE_TTL_MS,
 	};
-	return Buffer.from(JSON.stringify(value)).toString('base64url');
+	const body = Buffer.from(JSON.stringify(value)).toString('base64url');
+	return `${body}.${signPayload(body, secret)}`;
 }
 
-export function decodeAccessCache(raw: string | undefined | null): AccessCachePayload | null {
+export function decodeAccessCache(
+	raw: string | undefined | null,
+): AccessCachePayload | null {
 	if (!raw) return null;
+	const secret = getAccessCacheSecret();
+	if (!secret) return null;
+
+	const dot = raw.lastIndexOf('.');
+	if (dot <= 0) return null;
+	const body = raw.slice(0, dot);
+	const signature = raw.slice(dot + 1);
+	if (!body || !signature) return null;
+
+	const expected = signPayload(body, secret);
+	const sigBuf = Buffer.from(signature);
+	const expBuf = Buffer.from(expected);
+	if (sigBuf.length !== expBuf.length) return null;
+	if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
 	try {
 		const parsed = JSON.parse(
-			Buffer.from(raw, 'base64url').toString('utf8'),
+			Buffer.from(body, 'base64url').toString('utf8'),
 		) as AccessCachePayload;
 		if (
 			!parsed ||

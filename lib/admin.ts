@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/utils/supabase/admin';
-import { isAdminRole, type UserRole } from '@/lib/userRole';
+import type { UserRole } from '@/lib/userRole';
 
 /** Built-in admin emails (also grantable via ADMIN_EMAILS env). */
 const DEFAULT_ADMIN_EMAILS = [
@@ -34,12 +34,13 @@ export function isAdminEmail(email: string | null | undefined): boolean {
 	return getAdminEmailAllowlist().some((allowed) => allowed === normalized);
 }
 
-/** True when DB role is admin or email is on the admin allowlist. */
+/** True when email is on the admin allowlist (source of truth). */
 export function userIsAdmin(options: {
 	email?: string | null;
 	role?: string | null;
 }): boolean {
-	return isAdminRole(options.role) || isAdminEmail(options.email);
+	// DB role alone must not grant admin after allowlist removal.
+	return isAdminEmail(options.email);
 }
 
 /** Resolve effective app role (email allowlist overrides missing DB role). */
@@ -48,23 +49,24 @@ export function resolveEffectiveRole(
 	email?: string | null,
 ): UserRole {
 	if (userIsAdmin({ email, role: dbRole })) return 'admin';
-	return dbRole;
+	return dbRole === 'admin' ? 'user' : dbRole;
 }
 
-/** Persist admin role in profiles when email is allowlisted (idempotent). */
+/** Persist admin role only when allowlist status changes (caller should gate). */
 export async function syncAdminRoleToDatabase(
 	userId: string,
 	email: string | null | undefined,
 ): Promise<void> {
-	if (!email || !isAdminEmail(email)) return;
+	if (!email) return;
 
 	try {
 		const admin = createAdminClient();
+		const role = isAdminEmail(email) ? 'admin' : 'user';
 		const { error } = await admin.from('profiles').upsert(
 			{
 				id: userId,
 				email: email.trim(),
-				role: 'admin',
+				role,
 			},
 			{ onConflict: 'id' },
 		);

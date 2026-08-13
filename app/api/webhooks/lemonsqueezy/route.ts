@@ -11,7 +11,7 @@ import {
 	parsePurchaseFromLemonWebhook,
 	upsertPurchaseEvent,
 } from '@/lib/purchaseTracking';
-import { resolveUserIdByEmail } from '@/lib/subscriptionUserResolve';
+import { resolveWebhookUserId } from '@/lib/subscriptionUserResolve';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { notifyUserUpgradedToPro } from '@/lib/email/hooks';
 import { hasAppAccess } from '@/lib/subscription';
@@ -78,19 +78,10 @@ export async function POST(request: NextRequest) {
 	try {
 		const admin = createAdminClient();
 
-		let userId = parseUserIdFromWebhook(typedPayload);
-		if (!userId) {
-			const email = parseCustomerEmailFromWebhook(typedPayload);
-			if (email) {
-				userId = await resolveUserIdByEmail(admin, email);
-				if (userId) {
-					console.info('[lemonsqueezy webhook] resolved user via email fallback', {
-						eventName,
-						email,
-					});
-				}
-			}
-		}
+		const userId = await resolveWebhookUserId(admin, {
+			customUserId: parseUserIdFromWebhook(typedPayload),
+			customerEmail: parseCustomerEmailFromWebhook(typedPayload),
+		});
 
 		// Record paid purchases for GA4 (deduped by lemon_order_id).
 		if (userId && LEMON_PURCHASE_EVENTS.has(eventName)) {

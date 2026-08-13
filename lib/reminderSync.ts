@@ -1,8 +1,9 @@
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import { localDateKey } from '@/lib/localDate';
 
 function todayDateKey(): string {
-	return new Date().toISOString().slice(0, 10);
+	return localDateKey();
 }
 
 function deadlineIso(deadline: Date | string): string {

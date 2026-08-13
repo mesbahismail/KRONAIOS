@@ -45,6 +45,9 @@ export async function createOpenAiChatCompletion(input: {
 	messages: OpenAiChatMessage[];
 	tools?: OpenAiToolDefinition[];
 	model?: string;
+	/** Cap completion length (Talk mode uses a lower cap for snappier replies). */
+	maxTokens?: number;
+	temperature?: number;
 }): Promise<{
 	message: {
 		role: 'assistant';
@@ -73,7 +76,10 @@ export async function createOpenAiChatCompletion(input: {
 			messages: input.messages,
 			tools: input.tools,
 			tool_choice: input.tools?.length ? 'auto' : undefined,
-			temperature: 0.4,
+			temperature: input.temperature ?? 0.4,
+			...(typeof input.maxTokens === 'number' && input.maxTokens > 0
+				? { max_tokens: input.maxTokens }
+				: {}),
 		}),
 	});
 

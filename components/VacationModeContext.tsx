@@ -181,8 +181,9 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 			if (savingRef.current) return;
 			applyVacation(vacation);
 		} catch {
+			// Keep last known vacation state on transient fetch failures.
 			if (!savingRef.current) {
-				applyVacation(normalizeVacationSettings(null));
+				/* no-op */
 			}
 		} finally {
 			setLoading(false);

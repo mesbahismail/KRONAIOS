@@ -1,17 +1,52 @@
+const PRODUCTION_SITE_ORIGIN = 'https://www.getkrona.app';
+
 /** Production site origin from NEXT_PUBLIC_SITE_URL (avoids www / apex cookie mismatches). */
 export function getCanonicalSiteOrigin(): string {
 	const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 	if (site) {
 		const normalized = site.replace(/\/+$/, '');
-		return normalized.includes('http') ? normalized : `https://${normalized}`;
+		const withProto = normalized.includes('http')
+			? normalized
+			: `https://${normalized}`;
+		// Never treat a Vercel preview host as the canonical site.
+		if (!isVercelDeploymentHost(withProto)) {
+			return withProto;
+		}
 	}
-	return getURL('');
+	// Do not fall back to VERCEL_URL — that mints auth sessions on preview URLs
+	// and makes getkrona.app look "logged out".
+	return PRODUCTION_SITE_ORIGIN;
 }
 
-/** Auth redirect base — prefer the live request origin so PKCE cookies match the callback. */
+function isVercelDeploymentHost(originOrUrl: string): boolean {
+	try {
+		const host = new URL(
+			originOrUrl.includes('http') ? originOrUrl : `https://${originOrUrl}`,
+		).hostname.toLowerCase();
+		return host.endsWith('.vercel.app');
+	} catch {
+		return false;
+	}
+}
+
+/** Auth redirect base — never keep users on ephemeral Vercel preview hosts. */
 export function getAuthRedirectOrigin(requestOrigin?: string): string {
-	if (requestOrigin) {
-		return requestOrigin.replace(/\/+$/, '');
+	const live = requestOrigin?.replace(/\/+$/, '');
+	if (live && isLocalAuthOrigin(live)) {
+		return live;
+	}
+	if (live && !isVercelDeploymentHost(live)) {
+		// Apex/www of the real product are fine; still prefer canonical when set.
+		const canonical = getCanonicalSiteOrigin();
+		try {
+			const liveHost = new URL(live).hostname.replace(/^www\./, '');
+			const canonicalHost = new URL(canonical).hostname.replace(/^www\./, '');
+			if (liveHost === canonicalHost) {
+				return canonical;
+			}
+		} catch {
+			/* fall through */
+		}
 	}
 	return getCanonicalSiteOrigin();
 }
@@ -32,8 +67,8 @@ function isLocalAuthOrigin(origin: string): boolean {
 
 /**
  * Host that must own PKCE cookies for OAuth.
- * Localhost keeps the request origin; production always uses NEXT_PUBLIC_SITE_URL
- * so apex ↔ www never drops the code verifier (common Incognito failure).
+ * Localhost keeps the request origin; everything else (including Vercel
+ * previews) uses the canonical production site so sessions land on getkrona.app.
  */
 export function getOAuthCookieOrigin(requestOrigin?: string): string {
 	const live = requestOrigin?.replace(/\/+$/, '');
@@ -50,34 +85,35 @@ export function getAuthCallbackURL(requestOrigin?: string): string {
 
 /** OAuth (Google etc.) — server route exchanges code using PKCE verifier cookies from the browser. */
 export function getOAuthCallbackURL(requestOrigin?: string): string {
-	const base = getAuthRedirectOrigin(requestOrigin);
+	const base = getOAuthCookieOrigin(requestOrigin);
 	return `${base}/auth/oauth-callback`;
 }
 
 export const getURL = (path: string = '') => {
 	path = path.replace(/^\/+/, '');
 
-	// In the browser, always use the current origin so OAuth/magic-link redirects work on
-	// Vercel without requiring NEXT_PUBLIC_VERCEL_URL in the client bundle.
+	// In the browser, prefer canonical production for auth-sensitive flows when
+	// the tab is on a Vercel preview; otherwise keep the live origin.
 	if (typeof window !== 'undefined' && window.location?.origin) {
 		const origin = window.location.origin.replace(/\/+$/, '');
-		return path ? `${origin}/${path}` : origin;
+		const resolved = isVercelDeploymentHost(origin)
+			? getCanonicalSiteOrigin()
+			: origin;
+		return path ? `${resolved}/${path}` : resolved;
 	}
 
-	// Server / RSC: prefer explicit site URL, then Vercel public URL, then VERCEL_URL (server-only on Vercel).
+	// Server / RSC: prefer explicit site URL. Never use VERCEL_URL for app links.
 	let url =
 		process?.env?.NEXT_PUBLIC_SITE_URL &&
 		process.env.NEXT_PUBLIC_SITE_URL.trim() !== ''
 			? process.env.NEXT_PUBLIC_SITE_URL
-			: process?.env?.NEXT_PUBLIC_VERCEL_URL &&
-				  process.env.NEXT_PUBLIC_VERCEL_URL.trim() !== ''
-				? process.env.NEXT_PUBLIC_VERCEL_URL
-				: process?.env?.VERCEL_URL && process.env.VERCEL_URL.trim() !== ''
-					? process.env.VERCEL_URL
-					: 'http://localhost:3000/';
+			: PRODUCTION_SITE_ORIGIN;
 
 	url = url.replace(/\/+$/, '');
 	url = url.includes('http') ? url : `https://${url}`;
+	if (isVercelDeploymentHost(url)) {
+		url = PRODUCTION_SITE_ORIGIN;
+	}
 
 	return path ? `${url}/${path}` : url;
 };

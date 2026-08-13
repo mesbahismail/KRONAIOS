@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 
 /**
  * Secure cron: drain signup_admin_notifications → email FEEDBACK_TO_EMAIL.
- * Authorization: Bearer CRON_SECRET (or ?secret=).
+ * Authorization: Bearer CRON_SECRET only.
  */
 export async function GET(request: NextRequest) {
 	const secret = process.env.CRON_SECRET?.trim();
@@ -17,9 +17,8 @@ export async function GET(request: NextRequest) {
 	}
 
 	const auth = request.headers.get('authorization');
-	const querySecret = request.nextUrl.searchParams.get('secret');
 	const bearer = auth?.startsWith('Bearer ') ? auth.slice(7) : null;
-	if (bearer !== secret && querySecret !== secret) {
+	if (bearer !== secret) {
 		return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 

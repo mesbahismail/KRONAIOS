@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { User } from '@supabase/supabase-js';
 import {
+	isAdminEmail,
 	resolveEffectiveRole,
 	syncAdminRoleToDatabase,
 	userIsAdmin,
@@ -19,7 +20,7 @@ const SUBSCRIPTION_COLUMNS =
 
 type FetchAccessOptions = {
 	email?: string | null;
-	/** When true, upsert admin role in DB if email is allowlisted. */
+	/** When true, sync DB role if it disagrees with the admin email allowlist. */
 	syncAdminRole?: boolean;
 };
 
@@ -43,8 +44,12 @@ export async function fetchUserAccessContext(
 	const dbRole = normalizeUserRole(profileResult.data?.role);
 	const role = resolveEffectiveRole(dbRole, email);
 
-	if (options.syncAdminRole && role === 'admin' && dbRole !== 'admin') {
-		await syncAdminRoleToDatabase(userId, email);
+	// Only write when allowlist and DB role disagree (promote or demote).
+	if (options.syncAdminRole && email) {
+		const desiredRole: UserRole = isAdminEmail(email) ? 'admin' : 'user';
+		if (dbRole !== desiredRole) {
+			await syncAdminRoleToDatabase(userId, email);
+		}
 	}
 
 	return {

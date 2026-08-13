@@ -85,6 +85,13 @@ export default function NotesApp() {
 		null,
 	);
 	const creatingFromNewRef = React.useRef(false);
+	const titleRef = React.useRef(title);
+	const bodyRef = React.useRef(body);
+	const activeIdRef = React.useRef(activeId);
+	const persistGenByIdRef = React.useRef<Map<string, number>>(new Map());
+	titleRef.current = title;
+	bodyRef.current = body;
+	activeIdRef.current = activeId;
 
 	const activeNote = notes.find((n) => n.id === activeId) ?? null;
 
@@ -116,14 +123,48 @@ export default function NotesApp() {
 		return () => window.removeEventListener('krona:notes-updated', onNotesUpdated);
 	}, [loadNotes]);
 
+	const persist = React.useCallback(
+		async (id: string, nextTitle: string, nextBody: string) => {
+			const nextGen = (persistGenByIdRef.current.get(id) ?? 0) + 1;
+			persistGenByIdRef.current.set(id, nextGen);
+			setSaving(true);
+			const bodyToSave = sanitizeNoteBodyForSave(nextBody);
+			const { data, error } = await supabase
+				.from('notes')
+				.update({ title: nextTitle, body: bodyToSave })
+				.eq('id', id)
+				.select('id, title, body, created_at, updated_at')
+				.single();
+			setSaving(false);
+			if (persistGenByIdRef.current.get(id) !== nextGen) return;
+			if (!error && data) {
+				const row = data as NoteRow;
+				setNotes((prev) => {
+					const rest = prev.filter((n) => n.id !== id);
+					return [row, ...rest];
+				});
+				notifyNotesUpdated();
+			}
+		},
+		[],
+	);
+
 	const selectNote = React.useCallback(
 		(note: NoteRow) => {
+			const prevId = activeIdRef.current;
+			if (prevId && prevId !== note.id) {
+				if (saveTimer.current) {
+					clearTimeout(saveTimer.current);
+					saveTimer.current = null;
+				}
+				void persist(prevId, titleRef.current, bodyRef.current);
+			}
 			setActiveId(note.id);
 			setTitle(note.title);
 			setBody(normalizeNoteBody(note.body));
 			router.replace(`/notes?id=${note.id}`, { scroll: false });
 		},
-		[router],
+		[persist, router],
 	);
 
 	const createNote = React.useCallback(async () => {
@@ -175,35 +216,10 @@ export default function NotesApp() {
 		if (notes.length > 0) {
 			const found = notes.find((n) => n.id === id);
 			if (found && found.id !== activeId) {
-				setActiveId(found.id);
-				setTitle(found.title);
-				setBody(normalizeNoteBody(found.body));
+				selectNote(found);
 			}
 		}
 	}, [loading, searchParams, notes, activeId, createNote, selectNote]);
-
-	const persist = React.useCallback(
-		async (id: string, nextTitle: string, nextBody: string) => {
-			setSaving(true);
-			const bodyToSave = sanitizeNoteBodyForSave(nextBody);
-			const { data, error } = await supabase
-				.from('notes')
-				.update({ title: nextTitle, body: bodyToSave })
-				.eq('id', id)
-				.select('id, title, body, created_at, updated_at')
-				.single();
-			setSaving(false);
-			if (!error && data) {
-				const row = data as NoteRow;
-				setNotes((prev) => {
-					const rest = prev.filter((n) => n.id !== id);
-					return [row, ...rest];
-				});
-				notifyNotesUpdated();
-			}
-		},
-		[],
-	);
 
 	const scheduleSave = React.useCallback(
 		(nextTitle: string, nextBody: string) => {

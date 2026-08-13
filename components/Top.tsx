@@ -81,13 +81,18 @@ export default function Top({
 	const showBack = !isHome;
 
 	React.useEffect(() => {
-		setDateLabel(
-			new Date().toLocaleDateString('en-US', {
-				weekday: 'short',
-				month: 'short',
-				day: 'numeric',
-			}),
-		);
+		const update = () => {
+			setDateLabel(
+				new Date().toLocaleDateString('en-US', {
+					weekday: 'short',
+					month: 'short',
+					day: 'numeric',
+				}),
+			);
+		};
+		update();
+		const id = window.setInterval(update, 60_000);
+		return () => window.clearInterval(id);
 	}, []);
 
 	const backButton = showBack ? (
