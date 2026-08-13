@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const USER_ID_TABLES = [
 	'personal',
@@ -52,7 +52,7 @@ function loadEnvFile() {
 }
 
 async function resolveUserIdByEmail(
-	admin: ReturnType<typeof createClient>,
+	admin: SupabaseClient,
 	email: string,
 ): Promise<{ id: string; email: string } | null> {
 	const normalized = email.trim().toLowerCase();
@@ -73,10 +73,7 @@ async function resolveUserIdByEmail(
 	return null;
 }
 
-async function purgeUser(
-	admin: ReturnType<typeof createClient>,
-	userId: string,
-) {
+async function purgeUser(admin: SupabaseClient, userId: string) {
 	const { error: profileError } = await admin.from('profiles').delete().eq('id', userId);
 	if (profileError) {
 		console.warn('  profiles:', profileError.message);
