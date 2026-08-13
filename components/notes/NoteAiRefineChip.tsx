@@ -3,9 +3,10 @@
 import * as React from 'react';
 import { Box, CircularProgress, Typography } from '@mui/joy';
 import type { Editor } from '@tiptap/react';
-import { SpellCheck2, X } from 'lucide-react';
+import { MessageSquareText, SpellCheck2, X } from 'lucide-react';
 import { showKronaToast } from '@/lib/kronaToast';
 import { KRONA_DROPDOWN_POPOVER_Z_INDEX } from '@/lib/kronaStyles';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 const MIN_CHARS = 8;
 const SHOW_DELAY_MS = 160;
@@ -31,6 +32,7 @@ type NoteAiRefineChipProps = {
  * Kept minimal — no modal, no long copy.
  */
 export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
+	const { composeWithReference } = useAiChat();
 	const [chip, setChip] = React.useState<ChipState | null>(null);
 	const [busy, setBusy] = React.useState(false);
 	const dismissedRef = React.useRef<string | null>(null);
@@ -192,6 +194,18 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 		[editor, chip, busy, hide],
 	);
 
+	const onAskKronaAi = React.useCallback(
+		(event: React.MouseEvent) => {
+			event.preventDefault();
+			event.stopPropagation();
+			if (!chip || busy) return;
+			composeWithReference(chip.text);
+			dismissedRef.current = selectionKey(chip.from, chip.to, chip.text);
+			hide();
+		},
+		[chip, busy, composeWithReference, hide],
+	);
+
 	if (!chip) return null;
 
 	const maxLeft =
@@ -201,7 +215,7 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 	return (
 		<Box
 			role="toolbar"
-			aria-label="Refine selection"
+			aria-label="Note selection actions"
 			onMouseDown={(event) => {
 				// Keep selection while clicking the chip.
 				event.preventDefault();
@@ -268,6 +282,43 @@ export default function NoteAiRefineChip({ editor }: NoteAiRefineChipProps) {
 					}}
 				>
 					{busy ? 'Refining…' : 'Refine'}
+				</Typography>
+			</Box>
+			<Box
+				component="button"
+				type="button"
+				aria-label="Ask Krona AI"
+				disabled={busy}
+				onClick={onAskKronaAi}
+				sx={{
+					all: 'unset',
+					cursor: busy ? 'wait' : 'pointer',
+					display: 'inline-flex',
+					alignItems: 'center',
+					gap: 0.5,
+					px: 0.85,
+					py: 0.35,
+					borderRadius: '999px',
+					color: 'var(--krona-text)',
+					fontSize: '12px',
+					fontWeight: 600,
+					letterSpacing: '0.01em',
+					opacity: busy ? 0.75 : 1,
+					'&:hover': { background: 'var(--krona-overlay-hover)' },
+				}}
+			>
+				<MessageSquareText size={13} strokeWidth={2.25} aria-hidden />
+				<Typography
+					level="body-xs"
+					sx={{
+						fontSize: '12px',
+						fontWeight: 600,
+						color: 'inherit',
+						lineHeight: 1,
+						whiteSpace: 'nowrap',
+					}}
+				>
+					Ask Krona AI
 				</Typography>
 			</Box>
 			<Box

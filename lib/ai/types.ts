@@ -89,3 +89,10 @@ export type AiChatResponseBody = {
 	error?: string;
 	code?: string;
 };
+
+/** Server-sent events from POST /api/ai/chat (token-by-token reply). */
+export type AiChatStreamEvent =
+	| { type: 'delta'; text: string }
+	| ({ type: 'meta' } & Omit<AiChatResponseBody, 'error' | 'code'>)
+	| { type: 'error'; error: string; code?: string }
+	| { type: 'done' };

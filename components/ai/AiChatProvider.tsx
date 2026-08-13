@@ -25,6 +25,7 @@ import {
 	Mic,
 	MicOff,
 	Paperclip,
+	Pause,
 	Send,
 	Settings2,
 	X,
@@ -36,6 +37,7 @@ import AiUsagePie from '@/components/ai/AiUsagePie';
 import type {
 	AiChatMessage,
 	AiChatResponseBody,
+	AiChatStreamEvent,
 	AiClientEffect,
 	AiProjectAssignmentPrompt,
 	AiUsageMeter,
@@ -208,6 +210,10 @@ type AiChatContextValue = {
 	applyDesktopPanelWidth: (pct: number) => void;
 	persistPanelWidth: () => void;
 	resetPanelWidth: () => void;
+	/** Open chat (if needed) and seed the composer with a note excerpt + blank line. */
+	composeWithReference: (text: string) => void;
+	composerSeed: string | null;
+	clearComposerSeed: () => void;
 };
 
 const AiChatContext = React.createContext<AiChatContextValue | null>(null);
@@ -221,6 +227,58 @@ export function useAiChat() {
 }
 
 const DEFAULT_ATTACH_PROMPT = 'Describe and analyze the attached files.';
+const MAX_NOTE_REFERENCE_CHARS = 6000;
+
+export function buildNoteReferenceDraft(text: string): string {
+	const excerpt = text.trim().slice(0, MAX_NOTE_REFERENCE_CHARS);
+	return excerpt ? `From notes:\n${excerpt}\n\n` : '';
+}
+
+async function readAiChatSse(
+	body: ReadableStream<Uint8Array>,
+	signal: AbortSignal,
+	onEvent: (event: AiChatStreamEvent) => boolean | void,
+): Promise<void> {
+	const reader = body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	try {
+		while (true) {
+			if (signal.aborted) {
+				await reader.cancel().catch(() => undefined);
+				throw new DOMException('Aborted', 'AbortError');
+			}
+			const { done, value } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			const lines = buffer.split('\n');
+			buffer = lines.pop() ?? '';
+			let stop = false;
+			for (const line of lines) {
+				const trimmed = line.trim();
+				if (!trimmed.startsWith('data:')) continue;
+				const data = trimmed.slice(5).trim();
+				if (!data) continue;
+				let event: AiChatStreamEvent;
+				try {
+					event = JSON.parse(data) as AiChatStreamEvent;
+				} catch {
+					continue;
+				}
+				if (onEvent(event) === false) {
+					stop = true;
+					break;
+				}
+			}
+			if (stop) {
+				await reader.cancel().catch(() => undefined);
+				return;
+			}
+		}
+	} finally {
+		reader.releaseLock();
+	}
+}
 
 function newMessage(
 	role: 'user' | 'assistant',
@@ -375,6 +433,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		DEFAULT_AI_ASSISTANT_NAME,
 	);
 	const [commandListening, setCommandListening] = React.useState(false);
+	const [composerSeed, setComposerSeed] = React.useState<string | null>(null);
 	const panelWidthPctRef = React.useRef(AI_PANEL_WIDTH_DEFAULT_PCT);
 
 	const applyDesktopPanelWidth = React.useCallback((pct: number) => {
@@ -406,6 +465,17 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		applyDesktopPanelWidth(AI_PANEL_WIDTH_DEFAULT_PCT);
 		persistPanelWidth();
 	}, [applyDesktopPanelWidth, persistPanelWidth]);
+
+	const composeWithReference = React.useCallback((text: string) => {
+		const draft = buildNoteReferenceDraft(text);
+		if (!draft) return;
+		setComposerSeed(draft);
+		setOpen(true);
+	}, []);
+
+	const clearComposerSeed = React.useCallback(() => {
+		setComposerSeed(null);
+	}, []);
 
 	const refreshAccess = React.useCallback(async () => {
 		try {
@@ -525,6 +595,9 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			applyDesktopPanelWidth,
 			persistPanelWidth,
 			resetPanelWidth,
+			composeWithReference,
+			composerSeed,
+			clearComposerSeed,
 		}),
 		[
 			open,
@@ -535,6 +608,9 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			applyDesktopPanelWidth,
 			persistPanelWidth,
 			resetPanelWidth,
+			composeWithReference,
+			composerSeed,
+			clearComposerSeed,
 		],
 	);
 
@@ -572,11 +648,16 @@ function AiChatSidebar() {
 		applyDesktopPanelWidth,
 		persistPanelWidth,
 		resetPanelWidth,
+		composerSeed,
+		clearComposerSeed,
 	} = useAiChat();
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [input, setInput] = React.useState('');
 	const inputRef = React.useRef(input);
 	inputRef.current = input;
+	const composerTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+	const chatAbortRef = React.useRef<AbortController | null>(null);
+	const sendingRef = React.useRef(false);
 	const [sending, setSending] = React.useState(false);
 	const [listening, setListening] = React.useState(false);
 	/** ChatGPT-style full-screen voice conversation (allowlisted only). */
@@ -704,6 +785,8 @@ function AiChatSidebar() {
 
 	React.useEffect(() => {
 		if (open) return;
+		chatAbortRef.current?.abort();
+		chatAbortRef.current = null;
 		void stopAssistantSpeech({ settle: false });
 		speakingRef.current = false;
 		speakNextReplyRef.current = false;
@@ -731,6 +814,8 @@ function AiChatSidebar() {
 
 	React.useEffect(() => {
 		const onReset = () => {
+			chatAbortRef.current?.abort();
+			chatAbortRef.current = null;
 			setMessages([]);
 			setUserId(null);
 			setUserEmail(null);
@@ -744,6 +829,26 @@ function AiChatSidebar() {
 		window.addEventListener(AI_SESSION_RESET_EVENT, onReset);
 		return () => window.removeEventListener(AI_SESSION_RESET_EVENT, onReset);
 	}, []);
+
+	React.useEffect(() => {
+		if (!open || !composerSeed) return;
+		const draft = composerSeed;
+		clearComposerSeed();
+		setTalkMode(false);
+		setInput(draft);
+		const focusId = window.setTimeout(() => {
+			const el = composerTextareaRef.current;
+			if (!el) return;
+			el.focus();
+			const end = el.value.length;
+			try {
+				el.setSelectionRange(end, end);
+			} catch {
+				/* ignore */
+			}
+		}, 80);
+		return () => window.clearTimeout(focusId);
+	}, [open, composerSeed, clearComposerSeed]);
 
 	React.useEffect(() => {
 		if (!userId) return;
@@ -1479,6 +1584,14 @@ function AiChatSidebar() {
 		[router],
 	);
 
+	const stopGenerating = React.useCallback(() => {
+		chatAbortRef.current?.abort();
+		chatAbortRef.current = null;
+		void stopAssistantSpeech({ settle: false });
+		speakingRef.current = false;
+		setAssistantSpeaking(false);
+	}, []);
+
 	const sendMessage = React.useCallback(
 		async (raw?: string, displayText?: string) => {
 			const typedText = (raw ?? input).trim();
@@ -1489,7 +1602,7 @@ function AiChatSidebar() {
 			const text =
 				typedText ||
 				(hasAttachments ? DEFAULT_ATTACH_PROMPT : '');
-			if (!text || sending) {
+			if (!text || sendingRef.current) {
 				sendAfterVoiceRef.current = false;
 				return;
 			}
@@ -1543,11 +1656,20 @@ function AiChatSidebar() {
 			const history = [...messages, userMessage];
 			setMessages(history);
 			if (sentImages?.length) setAttachedMedia([]);
+			chatAbortRef.current?.abort();
+			const abortController = new AbortController();
+			chatAbortRef.current = abortController;
+			sendingRef.current = true;
+			const assistantMessage = newMessage('assistant', '');
+			const assistantId = assistantMessage.id;
+			setMessages([...history, assistantMessage]);
 			setSending(true);
+			let paintRaf = 0;
 			try {
 				const res = await fetch('/api/ai/chat', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
+					signal: abortController.signal,
 					body: JSON.stringify({
 						messages: history.map((m, index) => ({
 							role: m.role,
@@ -1585,11 +1707,11 @@ function AiChatSidebar() {
 						},
 					}),
 				});
-				const json = (await res.json()) as AiChatResponseBody & {
-					code?: string;
-				};
-				if (json.usage) setUsage(json.usage);
 				if (!res.ok) {
+					const json = (await res.json()) as AiChatResponseBody & {
+						code?: string;
+					};
+					if (json.usage) setUsage(json.usage);
 					if (json.code === 'ai_spend_cap') {
 						setUsage(
 							json.usage ?? {
@@ -1617,14 +1739,80 @@ function AiChatSidebar() {
 					}
 					throw new Error(json.error || 'Could not reach Krona AI.');
 				}
-				if (json.preferences) {
-					setPreferences(json.preferences);
+				if (!res.body) {
+					throw new Error('Could not reach Krona AI.');
+				}
+
+				let acc = '';
+				let meta: AiChatResponseBody = {};
+				let streamError: Error | null = null;
+				const paintContent = () => {
+					paintRaf = 0;
+					const content = acc;
+					setMessages((prev) =>
+						prev.map((m) =>
+							m.id === assistantId ? { ...m, content } : m,
+						),
+					);
+				};
+				const queuePaint = () => {
+					if (!paintRaf) paintRaf = window.requestAnimationFrame(paintContent);
+				};
+
+				await readAiChatSse(res.body, abortController.signal, (event) => {
+					if (streamError) return false;
+					if (event.type === 'delta' && event.text) {
+						acc += event.text;
+						queuePaint();
+						return;
+					}
+					if (event.type === 'meta') {
+						meta = event;
+						if (typeof event.reply === 'string' && !acc.trim()) {
+							acc = event.reply;
+						}
+						if (event.usage) setUsage(event.usage);
+						setMessages((prev) =>
+							prev.map((m) =>
+								m.id === assistantId
+									? {
+											...m,
+											content: acc,
+											actions: event.actions,
+											views: event.views,
+											effects: event.effects,
+											projectAssignment: event.projectAssignment,
+											images: event.images,
+										}
+									: m,
+							),
+						);
+						return;
+					}
+					if (event.type === 'error') {
+						streamError = new Error(
+							event.code === 'ai_spend_cap'
+								? event.error ||
+									'Your monthly AI allowance is empty. It resets next month.'
+								: event.error || 'Could not reach Krona AI.',
+						);
+						return false;
+					}
+				});
+				if (paintRaf) {
+					window.cancelAnimationFrame(paintRaf);
+					paintContent();
+				}
+				if (streamError) throw streamError;
+
+				if (meta.preferences) {
+					setPreferences(meta.preferences);
 					if (userId) {
 						void saveUserAppSettings(
 							userId,
 							{
 								ai: {
-									preferences: json.preferences,
+									preferences: meta.preferences,
 									tone,
 									voiceEnabled,
 									voiceId,
@@ -1634,26 +1822,22 @@ function AiChatSidebar() {
 						);
 					}
 				}
-				const reply = json.reply || 'Done.';
-				setMessages((prev) => [
-					...prev,
-					newMessage(
-						'assistant',
-						reply,
-						json.actions,
-						json.views,
-						json.projectAssignment,
-						json.images,
-					),
-				]);
-				if (json.actions?.length || json.views?.length) {
+				const reply = acc.trim() || meta.reply || 'Done.';
+				if (!acc.trim() && reply) {
+					setMessages((prev) =>
+						prev.map((m) =>
+							m.id === assistantId ? { ...m, content: reply } : m,
+						),
+					);
+				}
+				if (meta.actions?.length || meta.views?.length) {
 					notifyTasksUpdated();
 					notifyNotesUpdated();
 					notifyRemindersUpdated();
 					notifyRoutinesUpdated();
 					notifyChallengesUpdated();
 				}
-				applyClientEffects(json.effects);
+				applyClientEffects(meta.effects);
 				setAttachedFolders([]);
 				setAttachedLocalFolders([]);
 				setAttachedMedia([]);
@@ -1664,9 +1848,9 @@ function AiChatSidebar() {
 					interruptArmAtRef.current = Date.now() + 600;
 					const spoken = buildSpokenAssistantLine({
 						reply,
-						actions: json.actions,
-						views: json.views,
-						effects: json.effects,
+						actions: meta.actions,
+						views: meta.views,
+						effects: meta.effects,
 						voiceMode: talkMode,
 					});
 					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
@@ -1694,10 +1878,45 @@ function AiChatSidebar() {
 					resumeAfterSpeech();
 				}
 			} catch (err) {
+				if (paintRaf) window.cancelAnimationFrame(paintRaf);
+				const aborted =
+					(typeof DOMException !== 'undefined' &&
+						err instanceof DOMException &&
+						err.name === 'AbortError') ||
+					(err instanceof Error && err.name === 'AbortError');
+				if (aborted) {
+					setMessages((prev) => {
+						const last = prev[prev.length - 1];
+						if (
+							last?.id === assistantId &&
+							!last.content.trim() &&
+							!last.actions?.length &&
+							!last.images?.length &&
+							!last.views?.length
+						) {
+							return prev.slice(0, -1);
+						}
+						return prev;
+					});
+					resumeAfterSpeech();
+					return;
+				}
 				const failReply =
 					'I could not complete that request. Please try again.';
 				setError(err instanceof Error ? err.message : 'Something went wrong.');
-				setMessages((prev) => [...prev, newMessage('assistant', failReply)]);
+				setMessages((prev) => {
+					const idx = prev.findIndex((m) => m.id === assistantId);
+					if (idx >= 0) {
+						const next = [...prev];
+						const existing = next[idx];
+						next[idx] = {
+							...existing,
+							content: existing.content.trim() || failReply,
+						};
+						return next;
+					}
+					return [...prev, newMessage('assistant', failReply)];
+				});
 				if (shouldSpeakReply) {
 					if (isVoiceSessionActive()) setCommandListening(true);
 					speakingRef.current = true;
@@ -1726,12 +1945,17 @@ function AiChatSidebar() {
 					resumeAfterSpeech();
 				}
 			} finally {
-				setSending(false);
+				if (chatAbortRef.current === abortController) {
+					chatAbortRef.current = null;
+				}
+				if (!chatAbortRef.current) {
+					sendingRef.current = false;
+					setSending(false);
+				}
 			}
 		},
 		[
 			input,
-			sending,
 			hasAccess,
 			messages,
 			preferences,
@@ -2217,6 +2441,10 @@ function AiChatSidebar() {
 								type="button"
 								aria-label={talkStatusLabel}
 								onClick={() => {
+									if (sending) {
+										stopGenerating();
+										return;
+									}
 									if (assistantSpeaking || speakingRef.current) {
 										void stopAssistantSpeech({ settle: false });
 										speakingRef.current = false;
@@ -2640,19 +2868,6 @@ function AiChatSidebar() {
 								) : null}
 							</Box>
 						))}
-						{sending ? (
-							<Box
-								sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
-							>
-								<CircularProgress size="sm" />
-								<Typography
-									level="body-xs"
-									sx={{ color: 'var(--krona-text-muted)' }}
-								>
-									Working…
-								</Typography>
-							</Box>
-						) : null}
 					</Box>
 					)}
 
@@ -2854,6 +3069,11 @@ function AiChatSidebar() {
 							maxRows={8}
 							value={input}
 							disabled={sending}
+							slotProps={{
+								textarea: {
+									ref: composerTextareaRef,
+								},
+							}}
 							placeholder={
 								listening
 									? 'Listening…'
@@ -3122,7 +3342,16 @@ function AiChatSidebar() {
 										)}
 									</IconButton>
 								) : null}
-								{talkMode ? (
+								{sending ? (
+									<IconButton
+										size="sm"
+										aria-label="Pause"
+										onClick={() => stopGenerating()}
+										sx={kronaPrimaryIconButtonSx}
+									>
+										<Pause size={16} />
+									</IconButton>
+								) : talkMode ? (
 									<IconButton
 										size="sm"
 										aria-label="Exit voice conversation"
@@ -3135,7 +3364,6 @@ function AiChatSidebar() {
 									<IconButton
 										size="sm"
 										aria-label="Talk with AI"
-										disabled={sending}
 										onClick={() => enterTalkMode()}
 										sx={kronaPrimaryIconButtonSx}
 									>
@@ -3146,7 +3374,6 @@ function AiChatSidebar() {
 										size="sm"
 										aria-label="Send"
 										disabled={
-											sending ||
 											(!input.trim() && !hasComposerAttachments) ||
 											usageExhausted
 										}

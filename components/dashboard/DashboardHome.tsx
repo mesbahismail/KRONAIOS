@@ -1447,7 +1447,7 @@ function DashboardHomeContent() {
 					aria-label={showPageSkeleton ? 'Loading dashboard' : undefined}
 					sx={{
 						display: 'grid',
-						gap: '32px',
+						gap: '24px',
 						width: '100%',
 						flex: { xs: '0 0 auto', lg: '1 1 0' },
 						minHeight: { xs: 'auto', lg: 0 },

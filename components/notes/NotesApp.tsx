@@ -795,7 +795,7 @@ export default function NotesApp() {
 								overscrollBehavior: 'contain',
 								WebkitOverflowScrolling: 'touch',
 								pt: { xs: 2, md: 3 },
-								pb: 0,
+								pb: { xs: 16, md: 20 },
 								px: { xs: 1, md: 2 },
 								display: 'flex',
 								flexDirection: 'column',

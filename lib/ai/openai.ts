@@ -41,19 +41,34 @@ export type OpenAiUsage = {
 	totalTokens: number;
 };
 
-export async function createOpenAiChatCompletion(input: {
+type OpenAiCompletionInput = {
 	messages: OpenAiChatMessage[];
 	tools?: OpenAiToolDefinition[];
 	model?: string;
 	/** Cap completion length (Talk mode uses a lower cap for snappier replies). */
 	maxTokens?: number;
 	temperature?: number;
-}): Promise<{
-	message: {
-		role: 'assistant';
-		content: string | null;
-		tool_calls?: OpenAiToolCall[];
-	};
+	signal?: AbortSignal;
+};
+
+export type OpenAiAssistantMessage = {
+	role: 'assistant';
+	content: string | null;
+	tool_calls?: OpenAiToolCall[];
+};
+
+export type OpenAiStreamEvent =
+	| { type: 'text'; text: string }
+	| { type: 'tools' }
+	| {
+			type: 'done';
+			message: OpenAiAssistantMessage;
+			usage: OpenAiUsage;
+			model: string;
+	  };
+
+export async function createOpenAiChatCompletion(input: OpenAiCompletionInput): Promise<{
+	message: OpenAiAssistantMessage;
 	usage: OpenAiUsage;
 	model: string;
 }> {
@@ -71,6 +86,7 @@ export async function createOpenAiChatCompletion(input: {
 			Authorization: `Bearer ${apiKey}`,
 			'Content-Type': 'application/json',
 		},
+		signal: input.signal,
 		body: JSON.stringify({
 			model: requestedModel,
 			messages: input.messages,
@@ -116,4 +132,167 @@ export async function createOpenAiChatCompletion(input: {
 	};
 
 	return { message, usage, model: json.model ?? requestedModel };
+}
+
+type OpenAiStreamChunk = {
+	model?: string;
+	choices?: Array<{
+		delta?: {
+			content?: string | null;
+			tool_calls?: Array<{
+				index?: number;
+				id?: string;
+				type?: string;
+				function?: { name?: string; arguments?: string };
+			}>;
+		};
+	}>;
+	usage?: {
+		prompt_tokens?: number;
+		completion_tokens?: number;
+		total_tokens?: number;
+	};
+};
+
+async function* readOpenAiSse(
+	body: ReadableStream<Uint8Array>,
+	signal?: AbortSignal,
+): AsyncGenerator<OpenAiStreamChunk> {
+	const reader = body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	try {
+		while (true) {
+			if (signal?.aborted) {
+				throw new DOMException('Aborted', 'AbortError');
+			}
+			const { done, value } = await reader.read();
+			if (done) break;
+			buffer += decoder.decode(value, { stream: true });
+			const lines = buffer.split('\n');
+			buffer = lines.pop() ?? '';
+			for (const line of lines) {
+				const trimmed = line.trim();
+				if (!trimmed.startsWith('data:')) continue;
+				const data = trimmed.slice(5).trim();
+				if (!data || data === '[DONE]') continue;
+				try {
+					yield JSON.parse(data) as OpenAiStreamChunk;
+				} catch {
+					/* ignore partial JSON */
+				}
+			}
+		}
+	} finally {
+		reader.releaseLock();
+	}
+}
+
+/** Stream a chat completion. Yields text deltas, then a final done event. */
+export async function* streamOpenAiChatCompletion(
+	input: OpenAiCompletionInput,
+): AsyncGenerator<OpenAiStreamEvent> {
+	const apiKey = process.env.OPENAI_API_KEY?.trim();
+	if (!apiKey) {
+		throw new Error('OPENAI_API_KEY is not configured');
+	}
+
+	const requestedModel =
+		input.model ?? process.env.OPENAI_MODEL?.trim() ?? 'gpt-4o-mini';
+
+	const res = await fetch(OPENAI_URL, {
+		method: 'POST',
+		headers: {
+			Authorization: `Bearer ${apiKey}`,
+			'Content-Type': 'application/json',
+		},
+		signal: input.signal,
+		body: JSON.stringify({
+			model: requestedModel,
+			stream: true,
+			stream_options: { include_usage: true },
+			messages: input.messages,
+			tools: input.tools,
+			tool_choice: input.tools?.length ? 'auto' : undefined,
+			temperature: input.temperature ?? 0.4,
+			...(typeof input.maxTokens === 'number' && input.maxTokens > 0
+				? { max_tokens: input.maxTokens }
+				: {}),
+		}),
+	});
+
+	if (!res.ok || !res.body) {
+		const text = await res.text().catch(() => '');
+		throw new Error(`OpenAI error (${res.status}): ${text.slice(0, 400)}`);
+	}
+
+	const toolAcc = new Map<
+		number,
+		{ id: string; name: string; arguments: string }
+	>();
+	let content = '';
+	let model = requestedModel;
+	let usage: OpenAiUsage = {
+		promptTokens: 0,
+		completionTokens: 0,
+		totalTokens: 0,
+	};
+	let emittedTools = false;
+
+	for await (const chunk of readOpenAiSse(res.body, input.signal)) {
+		if (chunk.model) model = chunk.model;
+		if (chunk.usage) {
+			usage = {
+				promptTokens: chunk.usage.prompt_tokens ?? 0,
+				completionTokens: chunk.usage.completion_tokens ?? 0,
+				totalTokens: chunk.usage.total_tokens ?? 0,
+			};
+		}
+		const delta = chunk.choices?.[0]?.delta;
+		if (!delta) continue;
+		if (Array.isArray(delta.tool_calls) && delta.tool_calls.length) {
+			if (!emittedTools) {
+				emittedTools = true;
+				yield { type: 'tools' };
+			}
+			for (const call of delta.tool_calls) {
+				const index = typeof call.index === 'number' ? call.index : 0;
+				const current = toolAcc.get(index) ?? {
+					id: '',
+					name: '',
+					arguments: '',
+				};
+				if (typeof call.id === 'string' && call.id) current.id = call.id;
+				if (call.function?.name) current.name += call.function.name;
+				if (typeof call.function?.arguments === 'string') {
+					current.arguments += call.function.arguments;
+				}
+				toolAcc.set(index, current);
+			}
+		}
+		if (typeof delta.content === 'string' && delta.content && !emittedTools) {
+			content += delta.content;
+			yield { type: 'text', text: delta.content };
+		}
+	}
+
+	const tool_calls: OpenAiToolCall[] = [...toolAcc.entries()]
+		.sort((a, b) => a[0] - b[0])
+		.filter(([, call]) => call.id && call.name)
+		.map(([, call]) => ({
+			id: call.id,
+			type: 'function',
+			function: { name: call.name, arguments: call.arguments },
+		}));
+
+	yield {
+		type: 'done',
+		message: {
+			role: 'assistant',
+			content: content || null,
+			...(tool_calls.length ? { tool_calls } : {}),
+		},
+		usage,
+		model,
+	};
 }
