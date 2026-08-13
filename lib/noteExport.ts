@@ -291,7 +291,7 @@ function buildNoteExportDocumentHtml(input: NoteExportInput): string {
   p { margin: 0 0 10px; }
   ul { margin: 0 0 12px 20px; padding: 0; }
   li { margin: 0 0 4px; }
-  .task-group { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 0 0 16px; }
+  .task-group { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 0 0 16px; }
   .muted { color: #666; font-size: 13px; }
   table { border-collapse: collapse; width: 100%; margin: 0 0 16px; }
   th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; vertical-align: top; }

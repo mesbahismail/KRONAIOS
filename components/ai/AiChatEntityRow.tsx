@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { AiChatViewLink, AiViewKind } from '@/lib/ai/viewLinks';
-import { kronaWidgetListItemSx } from '@/lib/kronaStyles';
+import { kronaIconTileSx, kronaWidgetListItemSx } from '@/lib/kronaStyles';
 
 const ENTITY_ICONS: Record<AiViewKind, LucideIcon> = {
 	project: FolderKanban,
@@ -99,20 +99,7 @@ export default function AiChatEntityRow({
 				},
 			}}
 		>
-			<Box
-				sx={{
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					flexShrink: 0,
-					width: 32,
-					height: 32,
-					borderRadius: '10px',
-					bgcolor: 'var(--krona-overlay-hover)',
-					color: 'var(--krona-text)',
-					zIndex: 1,
-				}}
-			>
+			<Box sx={[kronaIconTileSx, { zIndex: 1 }]}>
 				<Icon size={16} />
 			</Box>
 			<Box sx={{ minWidth: 0, flex: 1, zIndex: 1 }}>

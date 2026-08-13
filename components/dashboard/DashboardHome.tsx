@@ -30,6 +30,8 @@ import {
 	ChevronLeft,
 	Trophy,
 	Repeat2,
+	Edit,
+	Trash2,
 } from 'lucide-react';
 import KronaListDivider from '@/components/krona/KronaListDivider';
 import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolbar';
@@ -55,7 +57,6 @@ import {
 	kronaMenuSx,
 	kronaModalDialogSx,
 	kronaModalCloseButtonSx,
-	kronaMetaDotSx,
 	kronaTaskPriorityStarButtonSx,
 	kronaTaskRowMoreMenuButtonSx,
 	kronaTaskRowActionsSx,
@@ -64,6 +65,7 @@ import {
 	kronaTitleSx,
 	kronaWidgetListItemSx,
 	kronaWidgetListScrollSx,
+	kronaIconTileSx,
 } from '@/lib/kronaStyles';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
 import { supabase } from '@/lib/supabaseClient';
@@ -87,7 +89,7 @@ import {
 import { DashboardPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
-import { KRONA_DESKTOP_MIN_PX } from '@/lib/kronaBreakpoints';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
@@ -118,10 +120,9 @@ import {
 import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 import { TaskListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 
-function greetingPrefix() {
-	const h = new Date().getHours();
-	if (h < 12) return 'Morning';
-	if (h < 17) return 'Afternoon';
+function greetingPrefixFromHour(hour: number) {
+	if (hour < 12) return 'Morning';
+	if (hour < 17) return 'Afternoon';
 	return 'Evening';
 }
 
@@ -130,8 +131,9 @@ const cardSx = kronaWidgetCardSx;
 const UNASSIGNED_FOLDER_ID = '__unassigned__';
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
-	const { format, formatHours, running, mode } = usePomodoroTimer();
+	const { running, mode } = usePomodoroTimer();
 	const dashboard = useDashboardData();
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const challengesSync = useChallengesSyncOptional();
 	const dailyChallengeTaskIds = React.useMemo(
 		() => getTodayActiveTaskChallengeTaskIds(challengesSync?.challenges ?? []),
@@ -373,7 +375,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			onClick={() => setSelectedFolderProjectId(entry.id)}
 			sx={{
 				...kronaWidgetListItemSx,
-				borderRadius: '14px',
+				borderRadius: '18px',
 				border: '1px solid var(--krona-surface-border)',
 				p: 1.25,
 				cursor: 'pointer',
@@ -387,19 +389,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					minWidth: 0,
 				}}
 			>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						width: 32,
-						height: 32,
-						borderRadius: '10px',
-						flexShrink: 0,
-						bgcolor: kronaAccentColorMix(22),
-						color: '#fff',
-					}}
-				>
+				<Box sx={kronaIconTileSx}>
 					<Folder size={16} aria-hidden />
 				</Box>
 				<Box sx={{ minWidth: 0, flex: 1 }}>
@@ -431,16 +421,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		const isDone = isDashboardTaskDone(task.status);
 		const isPrioritized = isTaskPrioritized(task.id, task.prioritized);
 		const isActiveForTimer = !isDone && task.id === selectedTaskId;
-		const assignedLabel = task.assignedSeconds
-			? task.assignedSeconds >= 3600
-				? formatHours(task.assignedSeconds)
-				: format(task.assignedSeconds)
-			: '—';
-		const workedLabel =
-			task.totalTime >= 3600 ? formatHours(task.totalTime) : format(task.totalTime);
-		const metaLine = task.repeatable
-			? `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked · Daily`
-			: `${task.project} · ${assignedLabel} assigned · ${workedLabel} worked`;
 
 		return (
 			<Box
@@ -451,7 +431,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				}}
 				sx={{
 					...kronaWidgetListItemSx,
-					borderRadius: '14px',
+					borderRadius: '18px',
 					border: isActiveForTimer
 						? kronaTimerSelectedTaskBorder
 						: '1px solid var(--krona-surface-border)',
@@ -504,58 +484,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						>
 							{task.name}
 						</Typography>
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								mt: 0.25,
-								display: 'flex',
-								alignItems: 'center',
-								gap: 0.75,
-								minWidth: 0,
-								overflow: 'hidden',
-								whiteSpace: 'nowrap',
-							}}
-							title={metaLine}
-						>
-							<Box
-								component="span"
-								sx={{
-									overflow: 'hidden',
-									textOverflow: 'ellipsis',
-									minWidth: 0,
-									flexShrink: 1,
-								}}
-							>
-								{task.project}
-							</Box>
-							<Box component="span" sx={kronaMetaDotSx} aria-hidden />
-							<Box component="span" sx={{ flexShrink: 0 }}>
-								{assignedLabel} assigned
-							</Box>
-							<Box component="span" sx={kronaMetaDotSx} aria-hidden />
-							<Box component="span" sx={{ flexShrink: 0 }}>
-								{workedLabel} worked
-							</Box>
-							{task.repeatable ? (
-								<>
-									<Box component="span" sx={kronaMetaDotSx} aria-hidden />
-									<Box
-										component="span"
-										sx={{
-											flexShrink: 0,
-											display: 'inline-flex',
-											alignItems: 'center',
-											gap: 0.35,
-										}}
-										aria-label="Repeatable daily"
-									>
-										<Repeat2 size={12} aria-hidden />
-										Daily
-									</Box>
-								</>
-							) : null}
-						</Typography>
 					</Box>
 					<Box className="krona-task-row-actions" sx={kronaTaskRowActionsSx}>
 						{!isDone ? (
@@ -603,6 +531,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									openEditTask(task);
 								}}
 							>
+								<Edit size={16} style={{ marginRight: 8 }} />
 								Edit
 							</MenuItem>
 							<MenuItem
@@ -656,6 +585,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								}}
 								{...kronaDeleteMenuItemProps}
 							>
+								<Trash2 size={16} style={{ marginRight: 8 }} />
 								Delete
 							</MenuItem>
 						</Menu>
@@ -898,21 +828,23 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								maxHeight: `${pairHeight}px`,
 							}
 						: {
-								height: { xs: 'auto', lg: '100%' },
+								height: isDesktopDashboard ? '100%' : 'auto',
 								minHeight: 0,
 								maxHeight: 'none',
 							}),
 					// Clear locked px heights on desktop so grid fill can apply.
-					[`@media (min-width: ${KRONA_DESKTOP_MIN_PX}px)`]: {
-						height: '100%',
-						minHeight: 0,
-						maxHeight: 'none',
-					},
+					...(isDesktopDashboard
+						? {
+								height: '100%',
+								minHeight: 0,
+								maxHeight: 'none',
+							}
+						: {}),
 					overflow: 'hidden',
 					display: 'flex',
 					flexDirection: 'column',
-					flex: { xs: '0 0 auto', lg: 1 },
-					alignSelf: { xs: 'start', lg: 'stretch' },
+					flex: isDesktopDashboard ? 1 : '0 0 auto',
+					alignSelf: isDesktopDashboard ? 'stretch' : 'start',
 				}}
 			>
 				<DashboardWidgetHeader
@@ -1326,12 +1258,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				id="timer"
 				sx={{
 					// Content-sized below desktop; tasks mirrors this height.
-					height: { xs: 'auto', lg: '100%' },
+					height: isDesktopDashboard ? '100%' : 'auto',
 					minHeight: 0,
 					maxHeight: 'none',
 					overflow: 'hidden',
-					flex: { xs: '0 0 auto', lg: 1 },
-					alignSelf: { xs: 'start', lg: 'stretch' },
+					flex: isDesktopDashboard ? 1 : '0 0 auto',
+					alignSelf: isDesktopDashboard ? 'stretch' : 'start',
 					display: 'flex',
 					flexDirection: 'column',
 				}}
@@ -1380,40 +1312,47 @@ export default function DashboardHome() {
 function DashboardHomeContent() {
 	const dashboard = useDashboardData();
 	const { active: vacationActive } = useVacationMode();
+	const { isMobileNav, isTabletDashboard, isDesktopDashboard } =
+		useKronaLayoutMode();
 	const firstName = dashboard.firstName || 'there';
 	const showPageSkeleton = dashboard.loading;
+	const [greeting, setGreeting] = React.useState('Hello');
+
+	React.useEffect(() => {
+		setGreeting(greetingPrefixFromHour(new Date().getHours()));
+	}, []);
 
 	React.useEffect(() => {
 		if (typeof window === 'undefined') return;
-		const mq = window.matchMedia(`(min-width: ${KRONA_DESKTOP_MIN_PX}px)`);
 		const html = document.documentElement;
 		const body = document.body;
-		const apply = () => {
-			if (mq.matches) {
-				html.style.overflow = 'hidden';
-				body.style.overflow = 'hidden';
-			} else {
-				html.style.overflow = '';
-				body.style.overflow = '';
-			}
-		};
-		apply();
-		mq.addEventListener('change', apply);
+		if (isDesktopDashboard) {
+			html.style.overflow = 'hidden';
+			body.style.overflow = 'hidden';
+		} else {
+			html.style.overflow = '';
+			body.style.overflow = '';
+		}
 		return () => {
-			mq.removeEventListener('change', apply);
 			html.style.overflow = '';
 			body.style.overflow = '';
 		};
-	}, []);
+	}, [isDesktopDashboard]);
+
+	const gridColumns = isDesktopDashboard
+		? 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)'
+		: isTabletDashboard
+			? 'repeat(2, minmax(0, 1fr))'
+			: '1fr';
 
 	return (
 		<Box
 			sx={{
 				position: 'relative',
-				height: { xs: 'auto', lg: '100%' },
-				maxHeight: { xs: 'none', lg: '100%' },
-				minHeight: { xs: 'auto', lg: 0 },
-				overflow: { xs: 'visible', lg: 'hidden' },
+				height: isDesktopDashboard ? '100%' : 'auto',
+				maxHeight: isDesktopDashboard ? '100%' : 'none',
+				minHeight: isDesktopDashboard ? 0 : 'auto',
+				overflow: isDesktopDashboard ? 'hidden' : 'visible',
 				color: 'var(--krona-text)',
 				display: 'flex',
 				flexDirection: 'column',
@@ -1422,24 +1361,23 @@ function DashboardHomeContent() {
 			<Background />
 			<Top
 				showLogo
-				greetingLabel={`${greetingPrefix()}, ${firstName}!`}
+				greetingLabel={`${greeting}, ${firstName}!`}
 			/>
 
 			<Box
 				sx={{
 					pt: 'calc(var(--krona-top-height, 60px) + 24px)',
-					pb: {
-						xs: 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px) + 16px)',
-						md: 3,
-					},
-					px: { xs: '16px', md: 3 },
+					pb: isMobileNav
+						? 'calc(var(--krona-mobile-tab-height, 81px) + env(safe-area-inset-bottom, 0px) + 16px)'
+						: 3,
+					px: isMobileNav ? '16px' : 3,
 					width: '100%',
 					boxSizing: 'border-box',
-					flex: { xs: '0 0 auto', lg: 1 },
-					minHeight: { xs: 'auto', lg: 0 },
+					flex: isDesktopDashboard ? 1 : '0 0 auto',
+					minHeight: isDesktopDashboard ? 0 : 'auto',
 					display: 'flex',
 					flexDirection: 'column',
-					overflow: { xs: 'visible', lg: 'hidden' },
+					overflow: isDesktopDashboard ? 'hidden' : 'visible',
 					position: 'relative',
 					zIndex: 1,
 				}}
@@ -1452,21 +1390,16 @@ function DashboardHomeContent() {
 						display: 'grid',
 						gap: '24px',
 						width: '100%',
-						flex: { xs: '0 0 auto', lg: '1 1 0' },
-						minHeight: { xs: 'auto', lg: 0 },
-						maxHeight: { xs: 'none', lg: '100%' },
+						flex: isDesktopDashboard ? '1 1 0' : '0 0 auto',
+						minHeight: isDesktopDashboard ? 0 : 'auto',
+						maxHeight: isDesktopDashboard ? '100%' : 'none',
 						// Do not set overflowX:hidden here — with overflowY:visible it
 						// computes to auto and can trap scroll on short tablet viewports.
-						overflow: { xs: 'visible', lg: 'hidden' },
-						gridTemplateColumns: {
-							xs: '1fr',
-							tablet: 'repeat(2, minmax(0, 1fr))',
-							lg: 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)',
-						},
-						gridTemplateRows: {
-							xs: 'none',
-							lg: 'repeat(3, minmax(0, 1fr))',
-						},
+						overflow: isDesktopDashboard ? 'hidden' : 'visible',
+						gridTemplateColumns: gridColumns,
+						gridTemplateRows: isDesktopDashboard
+							? 'repeat(3, minmax(0, 1fr))'
+							: 'none',
 					}}
 				>
 					{showPageSkeleton ? (

@@ -33,10 +33,11 @@ import {
 	X,
 	Zap,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
 import AiChatEntityRow from '@/components/ai/AiChatEntityRow';
 import AiUsagePie from '@/components/ai/AiUsagePie';
+import { KronaLayoutModeProvider } from '@/components/KronaLayoutModeProvider';
 import type {
 	AiChatMessage,
 	AiChatResponseBody,
@@ -466,6 +467,7 @@ function formatCompactTokens(value: number | undefined): string {
 }
 
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
+	const pathname = usePathname();
 	const [open, setOpen] = React.useState(false);
 	const [hasAccess, setHasAccess] = React.useState<boolean | null>(null);
 	const [assistantName, setAssistantName] = React.useState(
@@ -474,6 +476,14 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	const [commandListening, setCommandListening] = React.useState(false);
 	const [composerSeed, setComposerSeed] = React.useState<string | null>(null);
 	const panelWidthPctRef = React.useRef(AI_PANEL_WIDTH_DEFAULT_PCT);
+	const contentShellRef = React.useRef<HTMLDivElement>(null);
+
+	/* Upgrade / subscribe is a full-page flow — never leave the AI dock open behind it. */
+	React.useEffect(() => {
+		if (pathname === '/subscribe' || pathname.startsWith('/subscribe/')) {
+			setOpen(false);
+		}
+	}, [pathname]);
 
 	const applyDesktopPanelWidth = React.useCallback((pct: number) => {
 		const clamped = clampPanelWidthPct(pct, window.innerWidth);
@@ -598,7 +608,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		panelWidthPctRef.current = loadPanelWidthPct();
 		const syncWidth = () => {
 			if (!open) {
-				root.style.setProperty('--krona-ai-panel-width', '0px');
+			root.style.setProperty('--krona-ai-panel-width', '0px');
 				delete root.dataset.aiChatOpen;
 				return;
 			}
@@ -667,7 +677,22 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 					overflowX: 'clip',
 				}}
 			>
-				{children}
+				{/* Inner shell = available chrome width after AI dock padding. */}
+				<Box
+					ref={contentShellRef}
+					sx={{
+						width: '100%',
+						minHeight: '100%',
+						boxSizing: 'border-box',
+					}}
+				>
+					<KronaLayoutModeProvider
+						contentRef={contentShellRef}
+						aiDockOpen={open}
+					>
+						{children}
+					</KronaLayoutModeProvider>
+				</Box>
 			</Box>
 			<AiChatSidebar />
 		</AiChatContext.Provider>
@@ -2381,7 +2406,7 @@ function AiChatSidebar() {
 					gap: 1,
 					px: 2,
 					py: 1.5,
-					borderBottom: '1px solid var(--krona-surface-border)',
+						borderBottom: '1px solid var(--krona-surface-border)',
 					minHeight: 'var(--krona-top-height, 60px)',
 				}}
 			>
@@ -2393,7 +2418,7 @@ function AiChatSidebar() {
 						level="body-xs"
 						sx={{
 							color: 'var(--krona-text-muted)',
-							border: '1px solid var(--krona-surface-border)',
+											border: '1px solid var(--krona-surface-border)',
 							borderRadius: '999px',
 							px: 0.75,
 							py: 0.15,
@@ -2411,7 +2436,7 @@ function AiChatSidebar() {
 								bgcolor: 'rgba(12, 14, 24, 0.64)',
 								backdropFilter: 'blur(18px) saturate(180%)',
 								WebkitBackdropFilter: 'blur(18px) saturate(180%)',
-								border: '1px solid var(--krona-surface-border)',
+											border: '1px solid var(--krona-surface-border)',
 								color: 'var(--krona-text)',
 								px: 1,
 								py: 0.5,
@@ -2549,7 +2574,7 @@ function AiChatSidebar() {
 										gap: 0.75,
 										px: 1.25,
 										py: 1,
-										borderRadius: '10px',
+										borderRadius: '14px',
 										cursor: 'pointer',
 										bgcolor: selected
 											? 'var(--krona-secondary-bg)'
@@ -2892,7 +2917,7 @@ function AiChatSidebar() {
 												m: 0,
 												px: 1.25,
 												py: 0.65,
-												borderRadius: '12px',
+												borderRadius: '16px',
 												cursor: 'pointer',
 												appearance: 'none',
 												WebkitAppearance: 'none',
@@ -2900,7 +2925,7 @@ function AiChatSidebar() {
 												textAlign: 'left',
 												color: 'var(--krona-text)',
 												bgcolor: 'var(--krona-secondary-bg)',
-												border: '1px solid var(--krona-surface-border)',
+											border: '1px solid var(--krona-surface-border)',
 												'&:hover': {
 													bgcolor: 'var(--krona-overlay-hover)',
 												},
@@ -2957,9 +2982,9 @@ function AiChatSidebar() {
 										? {
 												px: 1.5,
 												py: 1,
-												borderRadius: '14px',
+												borderRadius: '18px',
 												bgcolor: 'rgba(99, 140, 255, 0.22)',
-												border: '1px solid var(--krona-surface-border)',
+											border: '1px solid var(--krona-surface-border)',
 											}
 										: {
 												px: 0.25,
@@ -2996,10 +3021,10 @@ function AiChatSidebar() {
 													maxHeight: 180,
 													width: 'auto',
 													height: 'auto',
-													borderRadius: '10px',
+													borderRadius: '14px',
 													objectFit: 'cover',
 													display: 'block',
-													border: '1px solid var(--krona-surface-border)',
+											border: '1px solid var(--krona-surface-border)',
 												}}
 											/>
 										))}
@@ -3185,7 +3210,7 @@ function AiChatSidebar() {
 												)
 											}
 											sx={{
-												'--IconButton-size': '18px',
+												'--IconButton-size': '16px',
 												minWidth: 18,
 												minHeight: 18,
 												p: 0,
@@ -3241,7 +3266,7 @@ function AiChatSidebar() {
 												)
 											}
 											sx={{
-												'--IconButton-size': '18px',
+												'--IconButton-size': '16px',
 												minWidth: 18,
 												minHeight: 18,
 												p: 0,
@@ -3260,7 +3285,7 @@ function AiChatSidebar() {
 											width: 48,
 											height: 48,
 											flexShrink: 0,
-											borderRadius: '10px',
+											borderRadius: '14px',
 											border: '1px solid var(--krona-surface-border)',
 											overflow: 'hidden',
 										}}

@@ -226,7 +226,7 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 		function: {
 			name: 'set_theme',
 			description:
-				"Switch the app theme. Seasons: winter (charcoal dark), autumn (current dark), spring (green light), summer (bright light). light→summer, dark→autumn. Always call this instead of refusing or only explaining how.",
+				"Switch the app theme. Seasons: winter (charcoal dark), autumn (violet dark), spring (forest dark), summer (amber dark). light→summer, dark→autumn. Always call this instead of refusing or only explaining how.",
 			parameters: {
 				type: 'object',
 				properties: {

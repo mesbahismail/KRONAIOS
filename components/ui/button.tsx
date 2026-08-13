@@ -20,9 +20,9 @@ const buttonVariants = cva(
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
         krona:
-          "w-full rounded-full border-0 font-semibold text-white [background:var(--km-gradient,var(--krona-accent-gradient))] hover:[background:var(--km-gradient-hover,var(--krona-accent-gradient-hover))] shadow-[0_8px_32px_rgba(99,32,222,0.35)] hover:shadow-[0_12px_40px_rgba(21,161,241,0.35)] h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
+          "w-full rounded-full border-0 font-semibold text-white [background:var(--km-gradient)] hover:[background:var(--km-gradient-hover)] shadow-[0_8px_32px_rgba(99,32,222,0.35)] hover:shadow-[0_12px_40px_rgba(21,161,241,0.35)] h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
         kronaSecondary:
-          "w-full rounded-full border border-[var(--km-glass-stroke,var(--krona-secondary-border))] bg-[var(--km-glass-fill,var(--krona-secondary-bg))] font-semibold text-[var(--km-text,var(--krona-text))] shadow-none hover:bg-[var(--km-glass-fill,var(--krona-secondary-bg))] hover:opacity-90 h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
+          "w-full rounded-full border border-[var(--km-glass-stroke)] bg-[var(--km-glass-fill)] font-semibold text-[var(--km-text)] shadow-none hover:bg-[var(--km-glass-fill)] hover:opacity-90 h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

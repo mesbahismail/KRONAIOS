@@ -149,7 +149,7 @@ export default function KronaPageNavDropdown({
 								fontWeight: 600,
 								fontFamily: 'Poppins, sans-serif',
 								color: 'var(--krona-text)',
-								borderRadius: '10px',
+								borderRadius: '14px',
 								gap: 1.25,
 								py: 1,
 								px: 1.25,

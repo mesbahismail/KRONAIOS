@@ -19,8 +19,10 @@ import {
 } from '@/components/dashboard/DashboardWidgetChrome';
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 import { useDashboardReminders } from '@/components/dashboard/useDashboardReminders';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 
 export default function DashboardRemindersWidget() {
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const { reminders, loading } = useDashboardReminders();
 
 	return (
@@ -28,7 +30,7 @@ export default function DashboardRemindersWidget() {
 			id="reminders"
 			sx={{
 				minHeight: 0,
-				height: { lg: '100%' },
+				height: isDesktopDashboard ? '100%' : 'auto',
 				display: 'flex',
 				flexDirection: 'column',
 			}}

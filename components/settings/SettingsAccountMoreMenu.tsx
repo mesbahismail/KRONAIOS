@@ -27,10 +27,29 @@ type SettingsAccountMoreMenuProps = {
 export default function SettingsAccountMoreMenu({
 	onSignOut,
 }: SettingsAccountMoreMenuProps) {
+	const [menuOpen, setMenuOpen] = React.useState(false);
+	const [tooltipOpen, setTooltipOpen] = React.useState(false);
+
 	return (
-		<Tooltip title="More actions">
+		<Tooltip
+			title="More actions"
+			open={tooltipOpen}
+			onOpen={() => {
+				if (!menuOpen) setTooltipOpen(true);
+			}}
+			onClose={() => setTooltipOpen(false)}
+			disableHoverListener={menuOpen}
+			disableFocusListener={menuOpen}
+			disableTouchListener
+		>
 			<Box component="span" sx={{ display: 'inline-flex' }}>
-				<Dropdown>
+				<Dropdown
+					open={menuOpen}
+					onOpenChange={(_, next) => {
+						if (next) setTooltipOpen(false);
+						setMenuOpen(next);
+					}}
+				>
 					<MenuButton
 						slots={{ root: IconButton }}
 						slotProps={{

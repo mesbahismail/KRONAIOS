@@ -626,7 +626,7 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 				const blockShellSx = {
 					flexShrink: 0,
 					opacity: isDragging ? 0.55 : 1,
-					borderRadius: block.type === 'checklist' ? undefined : '12px',
+					borderRadius: block.type === 'checklist' ? undefined : '16px',
 					outline: isDragOver ? '1px solid rgba(73, 93, 253, 0.65)' : 'none',
 					boxShadow: isDragOver ? '0 0 0 1px rgba(73, 93, 253, 0.35)' : 'none',
 					transition: 'outline 0.15s, box-shadow 0.15s, opacity 0.15s',

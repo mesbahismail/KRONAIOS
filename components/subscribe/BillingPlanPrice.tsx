@@ -16,12 +16,12 @@ export default function BillingPlanPrice({
 }: BillingPlanPriceProps) {
 	const headlineClass =
 		size === 'lg'
-			? 'text-2xl font-semibold tracking-tight text-[var(--km-text,var(--krona-text))]'
-			: 'text-sm font-bold tracking-tight text-[var(--krona-text)]';
+			? 'text-2xl font-semibold tracking-tight text-[var(--km-text)]'
+			: 'text-sm font-bold tracking-tight text-[var(--km-text)]';
 	const hintClass =
 		size === 'lg'
-			? 'text-sm text-[var(--km-text-muted,var(--krona-text-muted))]'
-			: 'text-xs text-[var(--krona-text-muted)]';
+			? 'text-sm text-[var(--km-text-muted)]'
+			: 'text-xs text-[var(--km-text-muted)]';
 
 	if (interval === 'yearly') {
 		const yearly = BILLING_PLANS.yearly;

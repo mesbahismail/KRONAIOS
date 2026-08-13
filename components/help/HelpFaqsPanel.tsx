@@ -75,7 +75,7 @@ function FaqTrigger({
 
 export default function HelpFaqsPanel() {
 	return (
-		<section className="rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+		<section className="rounded-[24px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 			<h2 className="text-xl font-semibold text-[var(--krona-text)]">FAQs</h2>
 			<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 				Quick answers to common questions.

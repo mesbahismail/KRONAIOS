@@ -11,6 +11,7 @@ import {
 	KRONA_MOBILE_MORE_TAB,
 	shouldShowMobileAppTabBar,
 } from '@/lib/kronaAppNav';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { kronaActionDrawerSx, kronaNavBarSx } from '@/lib/kronaStyles';
 
 function isTabActive(pathname: string, path: string): boolean {
@@ -33,7 +34,7 @@ const mobileTabItemSx = (active: boolean) => ({
 	justifyContent: 'center',
 	gap: 0.75,
 	minHeight: 57,
-	borderRadius: '12px',
+	borderRadius: '16px',
 	textDecoration: 'none',
 	color: active ? 'var(--krona-accent)' : 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
 	background: active
@@ -45,13 +46,14 @@ const mobileTabItemSx = (active: boolean) => ({
 export default function MobileAppTabBar() {
 	const pathname = usePathname();
 	const router = useRouter();
+	const { isMobileNav } = useKronaLayoutMode();
 	const [moreOpen, setMoreOpen] = React.useState(false);
 
 	React.useEffect(() => {
 		setMoreOpen(false);
 	}, [pathname]);
 
-	if (!shouldShowMobileAppTabBar(pathname)) {
+	if (!shouldShowMobileAppTabBar(pathname) || !isMobileNav) {
 		return null;
 	}
 
@@ -63,18 +65,20 @@ export default function MobileAppTabBar() {
 				component="nav"
 				aria-label="App navigation"
 				sx={{
-					display: { xs: 'flex', md: 'none' },
+					display: 'flex',
 					position: 'fixed',
 					left: 0,
-					right: 0,
+					right: 'var(--krona-ai-panel-width, 0px)',
 					bottom: 0,
 					zIndex: 1250,
 					boxSizing: 'border-box',
 					px: '16px',
 					pt: '12px',
 					pb: 'calc(12px + env(safe-area-inset-bottom, 0px))',
-					borderRadius: '16px 16px 0 0',
+					borderRadius: '20px 20px 0 0',
 					overflow: 'hidden',
+					transition:
+						'var(--krona-ai-resize-transition, right 0.36s cubic-bezier(0.22, 1, 0.36, 1))',
 					...kronaNavBarSx,
 					borderTop: '1px solid var(--krona-surface-border)',
 					borderBottom: 'none',
@@ -141,10 +145,12 @@ export default function MobileAppTabBar() {
 					onClick={() => setMoreOpen(false)}
 					sx={{
 						position: 'fixed',
-						inset: 0,
+						left: 0,
+						right: 'var(--krona-ai-panel-width, 0px)',
+						top: 0,
+						bottom: 0,
 						zIndex: 1260,
 						bgcolor: 'rgba(0,0,0,0.45)',
-						display: { xs: 'block', md: 'none' },
 					}}
 				/>
 			) : null}
@@ -156,16 +162,15 @@ export default function MobileAppTabBar() {
 				sx={{
 					position: 'fixed',
 					left: 0,
-					right: 0,
+					right: 'var(--krona-ai-panel-width, 0px)',
 					bottom: 0,
 					zIndex: 1270,
-					borderRadius: '20px 20px 0 0',
+					borderRadius: '24px 24px 0 0',
 					pb: 'calc(16px + env(safe-area-inset-bottom, 0px))',
 					pt: 1.5,
 					px: 2,
 					transform: moreOpen ? 'translateY(0)' : 'translateY(100%)',
 					transition: 'transform 0.28s ease',
-					display: { xs: 'block', md: 'none' },
 					...kronaActionDrawerSx,
 				}}
 			>
@@ -200,7 +205,7 @@ export default function MobileAppTabBar() {
 									gap: 1.25,
 									width: '100%',
 									border: 'none',
-									borderRadius: '12px',
+									borderRadius: '16px',
 									px: 1.5,
 									py: 1.25,
 									cursor: 'pointer',

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Box, LinearProgress, Typography } from '@mui/joy';
+import { Box, Typography } from '@mui/joy';
 import { usePomodoroStats } from '@/components/PomodoroContext';
 import { useTodayTasksFinished } from '@/components/dashboard/useDashboardPerformance';
 import {
@@ -12,15 +12,12 @@ import {
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueCompactSx,
 } from '@/lib/kronaStyles';
-import {
-	DAILY_CHALLENGE_TITLE,
-} from '@/lib/challenges';
 import { secondsToDisplayHours } from '@/lib/taskTime';
 import { useVacationMode } from '@/components/VacationModeContext';
-import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { Palmtree } from 'lucide-react';
 import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 
 function TodayProgressStat({
 	label,
@@ -91,11 +88,10 @@ function TodayProgressDivider() {
 }
 
 export default function DashboardTodayProgressWidget() {
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const { active: vacationActive } = useVacationMode();
 	const { todayTotal } = usePomodoroStats();
 	const tasksFinished = useTodayTasksFinished();
-	const challengesSync = useChallengesSyncOptional();
-	const challengeProgress = vacationActive ? 0 : (challengesSync?.progress ?? 0);
 
 	const safeToday =
 		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
@@ -110,7 +106,7 @@ export default function DashboardTodayProgressWidget() {
 			id="work-hours"
 			sx={{
 				minHeight: 0,
-				height: { lg: '100%' },
+				height: isDesktopDashboard ? '100%' : 'auto',
 				display: 'flex',
 				flexDirection: 'column',
 				justifyContent: 'center',
@@ -144,38 +140,6 @@ export default function DashboardTodayProgressWidget() {
 					<TodayProgressStat label="Tasks finished" value={String(tasksFinished)} />
 				</Box>
 			)}
-
-			<Box sx={{ mt: 2, width: '100%', display: vacationActive ? 'none' : 'block' }}>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1,
-						mb: 0.75,
-					}}
-				>
-					<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)', fontWeight: 600 }}>
-						{DAILY_CHALLENGE_TITLE}
-					</Typography>
-					<Typography level="body-xs" sx={{ color: 'var(--krona-text)', fontWeight: 600 }}>
-						{challengeProgress}%
-					</Typography>
-				</Box>
-				<LinearProgress
-					determinate
-					value={challengeProgress}
-					sx={{
-						'--LinearProgress-radius': '999px',
-						'--LinearProgress-thickness': '16px',
-						bgcolor: 'var(--krona-progress-track)',
-						'&::before': {
-							background: 'var(--krona-accent-gradient)',
-							backgroundColor: 'transparent',
-						},
-					}}
-				/>
-			</Box>
 		</DashboardWidgetShell>
 	);
 }

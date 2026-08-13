@@ -551,7 +551,7 @@ export default function NotesApp() {
 												sx={{
 													px: 1.5,
 													py: 1,
-													borderRadius: '10px',
+													borderRadius: '14px',
 													bgcolor: selected
 														? 'var(--krona-secondary-bg)'
 														: 'transparent',
@@ -681,7 +681,7 @@ export default function NotesApp() {
 								sx={{
 									display: 'flex',
 									alignItems: 'center',
-									gap: '16px',
+										gap: '8px',
 									flexShrink: 0,
 									minWidth: 0,
 								}}

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, Typography } from '@mui/joy';
-import { ArrowDown, ArrowUp, BarChart3, Palmtree, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Palmtree } from 'lucide-react';
 import { useVacationMode } from '@/components/VacationModeContext';
 import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 import { usePomodoroStats } from '@/components/PomodoroContext';
@@ -21,11 +21,13 @@ import {
 } from '@/lib/performanceMetrics';
 import { formatDecimalHours } from '@/lib/taskTime';
 import { readInProgressWorkSeconds } from '@/lib/sessionSync';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 
 const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
 const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
 
 export default function DashboardPerformanceWidget() {
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const { active: vacationActive } = useVacationMode();
 	const { last7Days } = usePomodoroStats();
 
@@ -56,7 +58,7 @@ export default function DashboardPerformanceWidget() {
 			id="performance"
 			sx={{
 				minHeight: 0,
-				height: { lg: '100%' },
+				height: isDesktopDashboard ? '100%' : 'auto',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -121,12 +123,9 @@ export default function DashboardPerformanceWidget() {
 								</Typography>
 							) : null}
 						</Box>
-						<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-							<Zap size={18} color="#c4b5fd" aria-hidden />
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
-								Average daily working time (7d)
-							</Typography>
-						</Box>
+						<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+							Average daily working time (7d)
+						</Typography>
 					</Box>
 				) : (
 					<DashboardWidgetEmpty icon={BarChart3}>

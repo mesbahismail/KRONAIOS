@@ -726,7 +726,7 @@ export default function ChallengesApp() {
 								justifyContent: 'center',
 								width: 32,
 								height: 32,
-								color: '#fbbf24',
+								color: 'var(--krona-gold)',
 							}}
 							aria-label="Goal completed"
 						>
@@ -769,7 +769,7 @@ export default function ChallengesApp() {
 						sx={{
 							width: 40,
 							height: 40,
-							borderRadius: '12px',
+							borderRadius: '16px',
 							bgcolor: 'var(--krona-progress-track)',
 							display: 'flex',
 							alignItems: 'center',
@@ -917,7 +917,7 @@ export default function ChallengesApp() {
 												height: 22,
 												minWidth: 22,
 												minHeight: 22,
-												borderRadius: '6px',
+												borderRadius: '10px',
 											}}
 										/>
 									</Box>
@@ -1085,7 +1085,7 @@ export default function ChallengesApp() {
 					width: 18,
 					height: 18,
 					flexShrink: 0,
-					borderRadius: '4px',
+					borderRadius: '8px',
 					border:
 						'1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
 					background: checked ? 'var(--krona-accent-gradient)' : 'transparent',
@@ -1149,7 +1149,7 @@ export default function ChallengesApp() {
 					<Typography
 						level="body-sm"
 						sx={{
-							color: '#fbbf24',
+							color: 'var(--krona-gold)',
 							mb: 4,
 							fontWeight: 600,
 							textAlign: 'center',
@@ -1201,7 +1201,7 @@ export default function ChallengesApp() {
 						maxHeight: '100%',
 						maxWidth: '100%',
 						aspectRatio: '1 / 1',
-						borderRadius: '24px',
+						borderRadius: '28px',
 						overflow: 'hidden',
 						transform: 'translateZ(0)',
 						flexShrink: 1,
@@ -1339,7 +1339,7 @@ export default function ChallengesApp() {
 							sx={{
 								width: 72,
 								height: 72,
-								borderRadius: '20px',
+								borderRadius: '24px',
 								bgcolor: 'var(--krona-progress-track)',
 								display: 'flex',
 								alignItems: 'center',
@@ -1528,7 +1528,7 @@ export default function ChallengesApp() {
 							sx={{
 								mb: 2,
 								p: 1.5,
-								borderRadius: '12px',
+								borderRadius: '16px',
 								bgcolor: 'rgba(251, 191, 36, 0.12)',
 								border: '1px solid rgba(251, 191, 36, 0.28)',
 							}}
@@ -1606,7 +1606,7 @@ export default function ChallengesApp() {
 					</FormControl>
 
 					{form.challenge_type === 'focus_minutes' ? (
-						<FormControl sx={{ mb: '12px' }}>
+							<FormControl sx={{ mb: '12px' }}>
 							<FormLabel>Hours to work</FormLabel>
 							<Input
 								type="number"
@@ -1628,7 +1628,7 @@ export default function ChallengesApp() {
 					) : null}
 
 					{form.challenge_type === 'rest_minutes' ? (
-						<FormControl sx={{ mb: '12px' }}>
+							<FormControl sx={{ mb: '12px' }}>
 							<FormLabel>Hours to rest</FormLabel>
 							<Input
 								type="number"
@@ -1821,8 +1821,8 @@ export default function ChallengesApp() {
 							<Box
 								sx={{
 									p: 1.5,
-									borderRadius: '12px',
-									border: '1px solid var(--krona-surface-border)',
+									borderRadius: '16px',
+										border: '1px solid var(--krona-surface-border)',
 									bgcolor: 'var(--krona-widget-bg)',
 								}}
 							>
@@ -2045,7 +2045,7 @@ export default function ChallengesApp() {
 									sx={{
 										width: 120,
 										height: 120,
-										borderRadius: '16px',
+										borderRadius: '20px',
 										objectFit: 'cover',
 										border: '1px solid var(--krona-surface-border)',
 									}}

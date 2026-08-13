@@ -18,6 +18,7 @@ import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useDashboardRoutine } from '@/components/dashboard/useDashboardRoutine';
 
 function RoutineEmoji({ activity, size = 28 }: { activity: string; size?: number }) {
@@ -138,17 +139,6 @@ function RoutineCurrentBlock({
 						>
 							{routineActivityLabel(nextActivity)}
 						</Typography>
-						<Typography
-							level="body-xs"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								mt: 0.25,
-								fontWeight: 500,
-								lineHeight: 1.2,
-							}}
-						>
-							Up next
-						</Typography>
 					</Box>
 					<Typography
 						level="body-xs"
@@ -169,6 +159,7 @@ function RoutineCurrentBlock({
 }
 
 export default function DashboardRoutineWidget() {
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const { routine, loading } = useDashboardRoutine();
 	const [now, setNow] = React.useState<Date | null>(null);
 
@@ -192,9 +183,10 @@ export default function DashboardRoutineWidget() {
 			id="routine"
 			sx={{
 				minHeight: 0,
-				height: { lg: '100%' },
+				height: isDesktopDashboard ? '100%' : 'auto',
 				display: 'flex',
 				flexDirection: 'column',
+				pb: '24px',
 			}}
 		>
 			<DashboardWidgetHeader
@@ -222,6 +214,8 @@ export default function DashboardRoutineWidget() {
 					minHeight: 0,
 					display: 'flex',
 					flexDirection: 'column',
+					justifyContent: 'flex-start',
+					pb: 1.5,
 				}}
 			>
 				{loading || !timeState ? (

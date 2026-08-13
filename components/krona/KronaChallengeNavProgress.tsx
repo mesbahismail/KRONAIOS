@@ -23,6 +23,7 @@ export default function KronaChallengeNavProgress() {
 	const router = useRouter();
 	const anchorRef = React.useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = React.useState(false);
+	const [tooltipOpen, setTooltipOpen] = React.useState(false);
 	const { challenges, progress, loading } = useChallengesSync();
 
 	const primary = challenges[0];
@@ -52,6 +53,11 @@ export default function KronaChallengeNavProgress() {
 		<>
 			<Tooltip
 				title={DAILY_CHALLENGE_TITLE}
+				open={tooltipOpen}
+				onOpen={() => {
+					if (!open) setTooltipOpen(true);
+				}}
+				onClose={() => setTooltipOpen(false)}
 				disableHoverListener={open}
 				disableFocusListener={open}
 				disableTouchListener
@@ -63,7 +69,10 @@ export default function KronaChallengeNavProgress() {
 					aria-label={DAILY_CHALLENGE_TITLE}
 					aria-expanded={open}
 					aria-haspopup="menu"
-					onClick={() => setOpen((prev) => !prev)}
+					onClick={() => {
+						setTooltipOpen(false);
+						setOpen((prev) => !prev);
+					}}
 					sx={{
 						display: 'inline-flex',
 						alignItems: 'center',
@@ -190,7 +199,7 @@ export default function KronaChallengeNavProgress() {
 									alignItems: 'stretch',
 									gap: 0.75,
 									py: 1.25,
-									borderRadius: '12px',
+									borderRadius: '16px',
 									cursor: 'pointer',
 									'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 								}}

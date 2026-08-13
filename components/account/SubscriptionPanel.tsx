@@ -226,7 +226,7 @@ export default function SubscriptionPanel() {
 			<Box
 				sx={{
 					p: 2.5,
-					borderRadius: '20px',
+					borderRadius: '24px',
 					border: '1px solid var(--krona-surface-border)',
 					bgcolor: 'var(--krona-widget-bg)',
 					mb: 2,
@@ -250,7 +250,7 @@ export default function SubscriptionPanel() {
 								justifyContent: 'center',
 								width: 40,
 								height: 40,
-								borderRadius: '12px',
+								borderRadius: '16px',
 								bgcolor: 'var(--krona-accent-16)',
 								color: 'var(--krona-text)',
 							}}
@@ -361,7 +361,7 @@ export default function SubscriptionPanel() {
 				<Box
 					sx={{
 						p: 2,
-						borderRadius: '16px',
+						borderRadius: '20px',
 						border: '1px solid var(--krona-accent-28)',
 						bgcolor: 'var(--krona-accent-10)',
 						mb: 2,
@@ -417,7 +417,7 @@ export default function SubscriptionPanel() {
 				<Box
 					sx={{
 						p: 2,
-						borderRadius: '16px',
+						borderRadius: '20px',
 						border: '1px solid rgba(248, 113, 113, 0.24)',
 						bgcolor: 'rgba(248, 113, 113, 0.08)',
 					}}

@@ -29,23 +29,9 @@ import { defaultAvatarUrl } from '@/lib/defaultAvatar';
 import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 import { LEMON_AFFILIATE_URL } from '@/lib/lemonsqueezyConfig';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 
 const LOGOUT_RED = '#f87171';
-const MOBILE_NAV_MQ = '(max-width: 899px)';
-
-function useMobileNavLayout() {
-	const [isMobileNav, setIsMobileNav] = React.useState(false);
-
-	React.useEffect(() => {
-		const mq = window.matchMedia(MOBILE_NAV_MQ);
-		const sync = () => setIsMobileNav(mq.matches);
-		sync();
-		mq.addEventListener('change', sync);
-		return () => mq.removeEventListener('change', sync);
-	}, []);
-
-	return isMobileNav;
-}
 
 const kronaMobileAccountMenuModifier: Modifier<
 	'kronaMobileAccountMenu',
@@ -78,7 +64,7 @@ export default function UserAccountControls({
 	tourId?: string;
 }) {
 	const router = useRouter();
-	const isMobileNav = useMobileNavLayout();
+	const { isMobileNav } = useKronaLayoutMode();
 	const { active: vacationActive, setActive: setVacationActive } =
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
@@ -148,7 +134,11 @@ export default function UserAccountControls({
 	};
 
 	return (
-		<Box data-tour={tourId} className="krona-header-account" sx={{ display: 'inline-flex' }}>
+		<Box
+			data-tour={tourId}
+			className="krona-header-account"
+			sx={{ display: 'inline-flex', flexShrink: 0 }}
+		>
 				<IconButton
 					variant="plain"
 					size="sm"
@@ -212,11 +202,13 @@ export default function UserAccountControls({
 					]}
 					sx={{
 						...kronaMenuSx,
-						minWidth: isMobileNav ? 'calc(100vw - 32px)' : 264,
+						minWidth: isMobileNav
+							? 'calc(var(--krona-top-width, 100vw) - 32px)'
+							: 264,
 						...(isMobileNav
 							? {
-									width: 'calc(100vw - 32px)',
-									maxWidth: 'calc(100vw - 32px)',
+									width: 'calc(var(--krona-top-width, 100vw) - 32px)',
+									maxWidth: 'calc(var(--krona-top-width, 100vw) - 32px)',
 								}
 							: {}),
 						'--List-padding': '8px',

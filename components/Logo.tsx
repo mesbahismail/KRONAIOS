@@ -69,7 +69,7 @@ const Logo: React.FC<LogoProps> = ({
 		);
 	}
 
-	const fill = gradient ? `url(#${gradId})` : color;
+	const fill = `url(#${gradId})`;
 
 	return (
 		<svg
@@ -79,7 +79,8 @@ const Logo: React.FC<LogoProps> = ({
 			fill="none"
 			xmlns="http://www.w3.org/2000/svg"
 			className={className}
-			aria-hidden
+			role="img"
+			aria-label="Krona"
 		>
 			<defs>
 				<linearGradient

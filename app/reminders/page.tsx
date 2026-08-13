@@ -536,9 +536,9 @@ function AddEditReminderModal({
 											boxShadow:
 												type === option
 													? 'none'
-													: 'inset 0 0 0 1px var(--krona-surface-border)',
+														: 'inset 0 0 0 1px var(--krona-surface-border)',
 											overflow: 'hidden',
-											fontSize: '12px',
+												fontSize: '12px',
 										}}
 									>
 										{option}
@@ -1414,8 +1414,8 @@ export default function RemindersPage() {
 						minHeight: 0,
 						display: 'flex',
 						flexDirection: 'column',
-						borderRadius: '12px',
-						border: '1px solid var(--krona-surface-border)',
+						borderRadius: '16px',
+								border: '1px solid var(--krona-surface-border)',
 						overflow: 'hidden',
 					}}
 				>

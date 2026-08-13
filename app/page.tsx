@@ -1,9 +1,10 @@
-import { redirect } from 'next/navigation';
 import DashboardHome from '@/components/dashboard/DashboardHome';
+import DashboardViewportShell from '@/components/dashboard/DashboardViewportShell';
 import LandingPageView from '@/components/krona-marketing/LandingPageView';
 import MarketingThemeShell from '@/components/krona-marketing/MarketingThemeShell';
 import MarketingJsonLd from '@/components/krona-marketing/MarketingJsonLd';
 import { createClient } from '@/utils/supabase/server';
+import { redirect } from 'next/navigation';
 
 export default async function HomePage({
 	searchParams,
@@ -37,8 +38,8 @@ export default async function HomePage({
 	}
 
 	return (
-		<div className="flex w-full flex-col lg:h-[100dvh] lg:max-h-[100dvh] lg:min-h-0 lg:overflow-hidden">
+		<DashboardViewportShell>
 			<DashboardHome />
-		</div>
+		</DashboardViewportShell>
 	);
 }

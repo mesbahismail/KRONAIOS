@@ -21,7 +21,7 @@ function LineSkeleton({
 				...kronaSkeletonSx,
 				width,
 				height,
-				borderRadius: 6,
+				borderRadius: 10,
 				...sx,
 			}}
 		/>
@@ -47,7 +47,7 @@ function GoalCardSkeleton({ titleWidth }: { titleWidth: string }) {
 						...kronaSkeletonSx,
 						width: 40,
 						height: 40,
-						borderRadius: '12px',
+						borderRadius: '16px',
 						flexShrink: 0,
 					}}
 				/>
@@ -127,7 +127,7 @@ export default function ChallengesPageSkeleton() {
 							width: '100%',
 							maxWidth: 360,
 							aspectRatio: '4 / 3',
-							borderRadius: '20px',
+							borderRadius: '24px',
 						}}
 					/>
 					<LineSkeleton width="56%" height={20} sx={{ maxWidth: 220 }} />

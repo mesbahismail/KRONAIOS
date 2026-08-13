@@ -53,8 +53,8 @@ function XLeadConversion() {
 }
 
 /**
- * Page views + Lead conversion. Base uwt.js snippet lives in the root layout
- * (`beforeInteractive`) so it is not delayed by Suspense / useSearchParams.
+ * Page views + Lead conversion. Base uwt.js snippet is injected via XPixelInit
+ * (SSR stream) so it is not delayed by Suspense / useSearchParams.
  */
 export default function XPixel() {
 	return (

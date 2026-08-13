@@ -16,8 +16,8 @@
 	);
 	--km-banner-gradient: linear-gradient(64deg, #2e2b8b 0%, #151432 100%);
 	--km-shadow: 0 24px 80px rgba(15, 18, 35, 0.45);
-	--km-radius-lg: 20px;
-	--km-radius-xl: 28px;
+	--km-radius-lg: 24px;
+	--km-radius-xl: 32px;
 	--km-glass-fill: rgba(255, 255, 255, 0.05);
 	--km-glass-stroke: rgba(255, 255, 255, 0.08);
 	font-family: var(--font-geist-sans), 'Poppins', system-ui, sans-serif;
@@ -39,6 +39,32 @@
 	--km-nav-border: rgba(255, 255, 255, 0.04);
 	--km-mockup-bg: #060310;
 	--km-star: #fbbf24;
+	--km-accent: #495dfd;
+	/*
+	 * Auth/upgrade still use Joy + kronaPrimaryButtonSx (--krona-*).
+	 * Pin brand accents here so the in-app season theme cannot leak in.
+	 */
+	--krona-text: var(--km-text);
+	--krona-text-muted: var(--km-text-muted);
+	--krona-text-48: color-mix(in srgb, var(--km-text) 42%, transparent);
+	--krona-placeholder-color: rgba(255, 255, 255, 0.42);
+	--krona-input-border: rgba(255, 255, 255, 0.38);
+	--krona-widget-border-hover: rgba(255, 255, 255, 0.24);
+	--krona-secondary-bg: var(--km-glass-fill);
+	--krona-secondary-border: var(--km-glass-stroke);
+	--krona-accent: #495dfd;
+	--krona-accent-stop-0: #6320de;
+	--krona-accent-stop-34: #534fff;
+	--krona-accent-stop-68: #15a1f1;
+	--krona-accent-stop-100: #00bdd3;
+	--krona-accent-gradient: var(--km-gradient);
+	--krona-accent-gradient-hover: var(--km-gradient-hover);
+	--krona-accent-shadow: 0 8px 32px rgba(99, 32, 222, 0.35);
+	--krona-control-inset-stroke: inset 0 0 0 1px
+		color-mix(in srgb, #15a1f1 64%, transparent);
+	--krona-primary-hover-shadow: var(--krona-control-inset-stroke),
+		0 12px 40px rgba(21, 161, 241, 0.35);
+	--ring: color-mix(in srgb, #495dfd 45%, transparent);
 }
 
 .krona-marketing[data-krona-theme='light'] {
@@ -119,7 +145,7 @@
 	);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
 	.krona-landing-reviews-marquee {
 		-webkit-mask-image: linear-gradient(
 			to right,
@@ -144,7 +170,7 @@
 	pointer-events: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
 	.krona-landing-reviews-marquee .krona-marquee {
 		gap: 1.5rem;
 	}
@@ -194,7 +220,7 @@
 		transform: translateY(0);
 	}
 	50% {
-		transform: translateY(-10px);
+	transform: translateY(-1px);
 	}
 }
 
@@ -449,7 +475,7 @@
 
 .krona-marketing[data-krona-theme='light'] .krona-landing-btn,
 .krona-marketing[data-krona-theme='light'] .krona-landing-review-card {
-	box-shadow: 0 2px 12px rgba(18, 21, 31, 0.04);
+	box-shadow: 0 4px 24px rgba(18, 21, 31, 0.04);
 }
 
 /* Hero: one copy column + mockup — no split text rows */
@@ -507,7 +533,7 @@
 	}
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1024px) {
 	.krona-landing-hero-split {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 		gap: 2rem 3rem;
@@ -630,7 +656,7 @@
 
 .krona-web-mockup--hero {
 	aspect-ratio: auto;
-	border-radius: 12px;
+	border-radius: 16px;
 	box-shadow: none;
 }
 
@@ -658,7 +684,7 @@
 	margin-top: 3.5rem;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
 	.krona-landing-all-in-one-grid {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 1rem;
@@ -673,7 +699,7 @@
 	width: 100%;
 	min-width: 0;
 	padding: 0.85rem 1rem;
-	border-radius: 14px;
+	border-radius: 18px;
 	background: rgba(255, 255, 255, 0.06);
 	border: 1px solid rgba(255, 255, 255, 0.10);
 	text-align: left;
@@ -687,7 +713,7 @@
 	width: 2.25rem;
 	height: 2.25rem;
 	flex-shrink: 0;
-	border-radius: 10px;
+	border-radius: 14px;
 	background: rgba(255, 255, 255, 0.10);
 	color: #fff;
 }
@@ -698,7 +724,7 @@
 	gap: 2rem 1.5rem;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
 	.krona-landing-metrics-grid {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 2rem;
@@ -718,7 +744,7 @@
 	color: #fff;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
 	.krona-landing-metric-value {
 		font-size: 3.25rem;
 	}
@@ -804,7 +830,7 @@
 	width: 2.5rem;
 	height: 2.5rem;
 	flex-shrink: 0;
-	border-radius: 10px;
+	border-radius: 14px;
 	border: 1px solid var(--km-glass-stroke);
 	background: var(--km-glass-fill);
 	color: var(--km-text);

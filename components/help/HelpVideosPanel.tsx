@@ -40,7 +40,7 @@ export default function HelpVideosPanel() {
 
 	return (
 		<>
-			<section className="min-w-0 overflow-hidden rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+			<section className="min-w-0 overflow-hidden rounded-[24px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 				<h2 className="text-xl font-semibold text-[var(--krona-text)]">
 					Help videos
 				</h2>

@@ -205,7 +205,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 						mb: 2,
 						p: 1,
 						pl: 1.5,
-						borderRadius: '14px',
+						borderRadius: '18px',
 						border: '1px solid var(--krona-surface-border)',
 						background: 'var(--krona-secondary-bg)',
 					}}
@@ -230,7 +230,7 @@ export default function ShareKronaModal({ open, onClose }: ShareKronaModalProps)
 						aria-label={copied ? 'Link copied' : 'Copy link'}
 						onClick={() => void copyLink()}
 						sx={{
-							borderRadius: '10px',
+							borderRadius: '14px',
 							color: 'var(--krona-text)',
 							'&:hover': { bgcolor: 'var(--krona-overlay-hover)' },
 						}}

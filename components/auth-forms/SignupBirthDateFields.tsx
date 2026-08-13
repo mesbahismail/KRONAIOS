@@ -65,7 +65,7 @@ type SignupBirthDateFieldsProps = {
 };
 
 const fieldShell =
-	'relative flex h-12 items-center rounded-md border border-[color-mix(in_srgb,var(--km-text)_28%,transparent)] bg-transparent transition-[border-color,box-shadow] focus-within:border-[var(--krona-accent)] focus-within:shadow-[inset_0_-2px_0_0_var(--krona-accent)]';
+	'relative flex h-12 items-center rounded-md border border-[color-mix(in_srgb,var(--km-text)_28%,transparent)] bg-transparent transition-[border-color,box-shadow] focus-within:border-[var(--km-accent)] focus-within:shadow-[inset_0_-2px_0_0_var(--km-accent)]';
 
 const floatingLabel =
 	'pointer-events-none absolute -top-2 left-2.5 z-10 bg-[var(--km-surface)] px-1 text-[11px] leading-none text-[var(--km-text-muted)]';

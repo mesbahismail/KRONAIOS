@@ -84,7 +84,7 @@ function MetricCard({
 					sx={{
 						width: 32,
 						height: 32,
-						borderRadius: '10px',
+						borderRadius: '14px',
 						display: 'grid',
 						placeItems: 'center',
 						bgcolor: 'color-mix(in srgb, var(--krona-accent) 16%, transparent)',

@@ -34,7 +34,7 @@ export function ProjectsListSkeleton({ count = 5 }: { count?: number }) {
 									...kronaSkeletonSx,
 									width: 20,
 									height: 20,
-									borderRadius: 4,
+									borderRadius: 8,
 									flexShrink: 0,
 								}}
 							/>
@@ -63,7 +63,7 @@ export function ProjectsDetailSkeleton() {
 					pointerEvents: 'none',
 				}}
 			>
-				<LineSkeleton width="42%" height={28} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width="42%" height={28} sx={{ borderRadius: 12 }} />
 				<Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
 					<LineSkeleton width={96} height={14} />
 					<LineSkeleton width={120} height={14} />

@@ -260,7 +260,11 @@ export default function NavBarTimer({
 				alignItems: 'center',
 				justifyContent: 'center',
 				gap: { xs: 0.5, sm: 1 },
-				width: '100%',
+				/* max-content — never stretch to fill the center slot (that spaces
+				   Work / task / time apart). The wrapper centers this cluster
+				   between the left menu and the date chip. */
+				width: 'max-content',
+				maxWidth: '100%',
 				minWidth: 0,
 			}}
 		>
@@ -269,7 +273,7 @@ export default function NavBarTimer({
 				component="span"
 				sx={{
 					fontFamily: 'Poppins, sans-serif',
-					fontSize: { xs: 13, sm: 16 },
+					fontSize: { xs: 13, sm: 14 },
 					fontWeight: 500,
 					color: 'var(--krona-text)',
 					whiteSpace: 'nowrap',

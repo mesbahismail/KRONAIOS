@@ -65,7 +65,7 @@ export default function AuthQueryBanner({
 				style={{
 					width: '100%',
 					padding: '10px 12px',
-					borderRadius: 10,
+					borderRadius: 14,
 					marginBottom: 12,
 					fontSize: 13,
 					lineHeight: 1.4,

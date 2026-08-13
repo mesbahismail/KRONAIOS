@@ -15,7 +15,7 @@ function GraphFilters({ timeFilter, setTimeFilter }: GraphFiltersProps) {
 				onChange={(e) => setTimeFilter(e.target.value)}
 				style={{
 					padding: '8px 16px',
-					borderRadius: '8px',
+					borderRadius: '12px',
 					border: '1px solid #ccc',
 					fontSize: '16px',
 				}}

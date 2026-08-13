@@ -33,7 +33,7 @@ export function LineSkeleton({
 				...kronaSkeletonSx,
 				width,
 				height,
-				borderRadius: 6,
+				borderRadius: 10,
 				...sx,
 			}}
 		/>
@@ -51,7 +51,7 @@ export function TaskCheckboxSkeleton() {
 				height: 26,
 				minWidth: 26,
 				minHeight: 26,
-				borderRadius: '6px',
+				borderRadius: '10px',
 				flexShrink: 0,
 			}}
 		/>
@@ -119,7 +119,7 @@ export function WidgetHeaderSkeleton({
 				flexShrink: 0,
 			}}
 		>
-			<LineSkeleton width={titleWidth} height={18} sx={{ borderRadius: 6 }} />
+			<LineSkeleton width={titleWidth} height={18} sx={{ borderRadius: 10 }} />
 			{actionCount > 0 ? (
 				<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
 					{Array.from({ length: actionCount }, (_, i) => (
@@ -174,7 +174,7 @@ export function TaskListSkeleton({
 									animation="wave"
 									sx={{ ...kronaSkeletonSx, width: 14, height: 14, flexShrink: 0 }}
 								/>
-								<LineSkeleton width={72} height={13} sx={{ borderRadius: 4 }} />
+								<LineSkeleton width={72} height={13} sx={{ borderRadius: 8 }} />
 							</Box>
 						</Box>
 						<Box sx={kronaTaskRowActionsSx}>
@@ -193,7 +193,7 @@ export function TaskListSkeleton({
 					key={i}
 					sx={{
 						...kronaWidgetListItemSx,
-						borderRadius: '14px',
+						borderRadius: '18px',
 						p: 1.25,
 						display: 'flex',
 						alignItems: 'center',
@@ -208,7 +208,7 @@ export function TaskListSkeleton({
 						<LineSkeleton
 							width={i % 2 === 0 ? '88%' : '76%'}
 							height={12}
-							sx={{ mt: 0.25, borderRadius: 4 }}
+							sx={{ mt: 0.25, borderRadius: 8 }}
 						/>
 					</Box>
 					<Box sx={kronaTaskRowActionsSx}>
@@ -247,11 +247,11 @@ export function NotesListSkeleton({ count = 4 }: { count?: number }) {
 					}}
 				>
 					<Box sx={{ minWidth: 0 }}>
-						<LineSkeleton width="72%" height={14} sx={{ borderRadius: 4 }} />
+						<LineSkeleton width="72%" height={14} sx={{ borderRadius: 8 }} />
 						<Box sx={{ mt: 0.5, display: 'flex', flexDirection: 'column', gap: 0.35 }}>
-							<LineSkeleton width="100%" height={12} sx={{ borderRadius: 4 }} />
-							<LineSkeleton width="92%" height={12} sx={{ borderRadius: 4 }} />
-							<LineSkeleton width="78%" height={12} sx={{ borderRadius: 4 }} />
+							<LineSkeleton width="100%" height={12} sx={{ borderRadius: 8 }} />
+							<LineSkeleton width="92%" height={12} sx={{ borderRadius: 8 }} />
+							<LineSkeleton width="78%" height={12} sx={{ borderRadius: 8 }} />
 						</Box>
 					</Box>
 				</Box>
@@ -288,11 +288,11 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 					}}
 				>
 					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.35 }}>
-						<LineSkeleton width={i % 2 === 0 ? '88%' : '72%'} height={14} sx={{ borderRadius: 4 }} />
-						<LineSkeleton width={i % 2 === 0 ? '64%' : '80%'} height={14} sx={{ borderRadius: 4 }} />
+						<LineSkeleton width={i % 2 === 0 ? '88%' : '72%'} height={14} sx={{ borderRadius: 8 }} />
+						<LineSkeleton width={i % 2 === 0 ? '64%' : '80%'} height={14} sx={{ borderRadius: 8 }} />
 					</Box>
 					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
-						<LineSkeleton width="58%" height={12} sx={{ borderRadius: 4 }} />
+						<LineSkeleton width="58%" height={12} sx={{ borderRadius: 8 }} />
 						<LineSkeleton width={52} height={22} sx={{ borderRadius: '999px' }} />
 					</Box>
 				</Box>
@@ -322,8 +322,8 @@ export function RoutineCurrentSkeleton() {
 					sx={{ ...kronaSkeletonSx, width: 28, height: 28, flexShrink: 0 }}
 				/>
 				<Box sx={{ minWidth: 0, flex: 1 }}>
-					<LineSkeleton width="55%" height={14} sx={{ borderRadius: 4 }} />
-					<LineSkeleton width="40%" height={12} sx={{ mt: 0.35, borderRadius: 4 }} />
+					<LineSkeleton width="55%" height={14} sx={{ borderRadius: 8 }} />
+					<LineSkeleton width="40%" height={12} sx={{ mt: 0.35, borderRadius: 8 }} />
 				</Box>
 				<LineSkeleton width={52} height={22} sx={{ borderRadius: '999px', flexShrink: 0 }} />
 			</Box>
@@ -345,10 +345,10 @@ export function RoutineCurrentSkeleton() {
 					sx={{ ...kronaSkeletonSx, width: 22, height: 22, flexShrink: 0 }}
 				/>
 				<Box sx={{ minWidth: 0, flex: 1 }}>
-					<LineSkeleton width="45%" height={14} sx={{ borderRadius: 4 }} />
-					<LineSkeleton width={56} height={12} sx={{ mt: 0.25, borderRadius: 4 }} />
+					<LineSkeleton width="45%" height={14} sx={{ borderRadius: 8 }} />
+					<LineSkeleton width={56} height={12} sx={{ mt: 0.25, borderRadius: 8 }} />
 				</Box>
-				<LineSkeleton width={44} height={12} sx={{ borderRadius: 4, flexShrink: 0 }} />
+				<LineSkeleton width={44} height={12} sx={{ borderRadius: 8, flexShrink: 0 }} />
 			</Box>
 		</Box>
 	);
@@ -393,11 +393,11 @@ export function TimerWidgetSkeleton() {
 				}}
 			>
 				<Box sx={{ textAlign: 'center', width: '100%' }}>
-					<LineSkeleton width={132} height={18} sx={{ borderRadius: 6, mx: 'auto', mb: 0.5 }} />
+					<LineSkeleton width={132} height={18} sx={{ borderRadius: 10, mx: 'auto', mb: 0.5 }} />
 					<LineSkeleton
 						width={200}
 						height={56}
-						sx={{ borderRadius: 10, mx: 'auto', maxWidth: '100%' }}
+						sx={{ borderRadius: 14, mx: 'auto', maxWidth: '100%' }}
 					/>
 				</Box>
 				<Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
@@ -410,63 +410,75 @@ export function TimerWidgetSkeleton() {
 	);
 }
 
-export function TodayProgressSkeleton() {
+function TodayProgressMetricPlaceholder() {
 	return (
-		<Box sx={{ pointerEvents: 'none' }} aria-busy aria-label="Loading today's progress">
+		<Box
+			sx={{
+				flex: 1,
+				minWidth: 0,
+				display: 'flex',
+				flexDirection: 'column',
+				alignItems: 'center',
+				justifyContent: 'center',
+				gap: 0.75,
+			}}
+		>
 			<Box
 				sx={{
-					flex: 1,
-					display: 'flex',
-					alignItems: 'center',
-					gap: { xs: 1.5, md: 2.5 },
-					minHeight: 0,
+					width: '72%',
+					height: 10,
+					borderRadius: 8,
+					bgcolor: 'color-mix(in srgb, var(--krona-text) 8%, transparent)',
 				}}
-			>
-				{Array.from({ length: 3 }, (_, i) => (
-					<React.Fragment key={i}>
-						{i > 0 ? (
-							<Box
-								sx={{
+			/>
+			<Box
+				sx={{
+					width: '48%',
+					height: 28,
+					borderRadius: 12,
+					bgcolor: 'color-mix(in srgb, var(--krona-text) 8%, transparent)',
+				}}
+			/>
+		</Box>
+	);
+}
+
+export function TodayProgressSkeleton() {
+	return (
+		<Box
+			suppressHydrationWarning
+			aria-busy
+			aria-label="Loading today's progress"
+			sx={{
+				pointerEvents: 'none',
+				flex: 1,
+				display: 'flex',
+				alignItems: 'center',
+				gap: { xs: 1.5, md: 2.5 },
+				minHeight: 0,
+			}}
+		>
+			<TodayProgressMetricPlaceholder />
+			<Box
+				sx={{
 									width: '1px',
-									height: 48,
-									alignSelf: 'center',
-									flexShrink: 0,
-									bgcolor: 'color-mix(in srgb, var(--krona-text) 12%, transparent)',
-								}}
-							/>
-						) : null}
-						<Box
-							sx={{
-								flex: 1,
-								minWidth: 0,
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								justifyContent: 'center',
-								gap: 0.75,
-							}}
-						>
-							<LineSkeleton width="72%" height={10} sx={{ borderRadius: 4 }} />
-							<LineSkeleton width="48%" height={28} sx={{ borderRadius: 8 }} />
-						</Box>
-					</React.Fragment>
-				))}
-			</Box>
-			<Box sx={{ mt: 2, width: '100%' }}>
-				<Box
-					sx={{
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'space-between',
-						gap: 1,
-						mb: 0.75,
-					}}
-				>
-					<LineSkeleton width="42%" height={12} sx={{ borderRadius: 4 }} />
-					<LineSkeleton width={32} height={12} sx={{ borderRadius: 4 }} />
-				</Box>
-				<LineSkeleton width="100%" height={16} sx={{ borderRadius: '999px' }} />
-			</Box>
+					height: 48,
+					alignSelf: 'center',
+					flexShrink: 0,
+					bgcolor: 'var(--krona-surface-border)',
+				}}
+			/>
+			<TodayProgressMetricPlaceholder />
+			<Box
+				sx={{
+									width: '1px',
+					height: 48,
+					alignSelf: 'center',
+					flexShrink: 0,
+					bgcolor: 'var(--krona-surface-border)',
+				}}
+			/>
+			<TodayProgressMetricPlaceholder />
 		</Box>
 	);
 }
@@ -487,14 +499,14 @@ export function PerformanceWidgetSkeleton() {
 			aria-label="Loading performance"
 		>
 			<Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-				<LineSkeleton width={120} height={36} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width={120} height={36} sx={{ borderRadius: 12 }} />
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 					<Skeleton
 						variant="circular"
 						animation="wave"
 						sx={{ ...kronaSkeletonSx, width: 18, height: 18, flexShrink: 0 }}
 					/>
-					<LineSkeleton width={180} height={14} sx={{ borderRadius: 4 }} />
+					<LineSkeleton width={180} height={14} sx={{ borderRadius: 8 }} />
 				</Box>
 			</Box>
 		</Box>

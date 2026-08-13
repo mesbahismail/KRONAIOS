@@ -750,7 +750,7 @@ export default function App() {
 												sx={{
 													p: 2,
 													bgcolor: 'var(--krona-accent-16)',
-													borderRadius: '20px',
+													borderRadius: '24px',
 													border: '1px solid var(--krona-accent-28)',
 													display: 'flex',
 													justifyContent: 'space-between',
@@ -841,8 +841,8 @@ export default function App() {
 														sx={{
 															p: 2,
 															bgcolor: 'var(--krona-widget-bg)',
-															borderRadius: '20px',
-															border: '1px solid var(--krona-surface-border)',
+															borderRadius: '24px',
+														border: '1px solid var(--krona-surface-border)',
 															display: 'flex',
 															justifyContent: 'space-between',
 															alignItems: 'center',
@@ -889,7 +889,7 @@ export default function App() {
 													mt: 2,
 													borderRadius: '999px',
 													color: 'var(--krona-text)',
-													border: '1px solid var(--krona-surface-border)',
+														border: '1px solid var(--krona-surface-border)',
 													'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
 												}}
 											>
@@ -913,7 +913,7 @@ export default function App() {
 												sx={{
 													p: 2,
 													bgcolor: 'var(--krona-accent-16)',
-													borderRadius: '20px', // Fully round
+													borderRadius: '24px', // Fully round
 													border: '1px solid var(--krona-accent-28)',
 													display: 'flex',
 													justifyContent: 'space-between',
@@ -1178,7 +1178,7 @@ export default function App() {
 																	textAlign: 'left',
 																	cursor: 'pointer',
 																	p: 1.75,
-																	borderRadius: '16px',
+																	borderRadius: '20px',
 																	border: active
 																		? '1px solid var(--krona-accent, #638cff)'
 																		: '1px solid var(--krona-surface-border)',
@@ -1274,7 +1274,7 @@ export default function App() {
 													sx={{
 														p: 2,
 														bgcolor: 'var(--krona-widget-bg)',
-														borderRadius: '20px',
+														borderRadius: '24px',
 														border: '1px solid var(--krona-surface-border)',
 														display: 'flex',
 														justifyContent: 'space-between',

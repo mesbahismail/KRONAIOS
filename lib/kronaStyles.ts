@@ -17,12 +17,12 @@ export const kronaWidgetItemShadow = 'var(--krona-widget-item-shadow)';
 
 /** Nav-matching glass panel (widgets, cards). */
 export const kronaWidgetCardSx: SxProps = {
-	borderRadius: '20px',
+	borderRadius: '24px',
 	border: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-widget-bg)',
 	backdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
 	WebkitBackdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
-	boxShadow: 'none',
+	boxShadow: 'var(--krona-widget-shadow)',
 	display: 'flex',
 	flexDirection: 'column',
 	minHeight: 0,
@@ -37,7 +37,7 @@ export const kronaWidgetCardSx: SxProps = {
 
 /** Full-bleed glass shell (notes, split views). */
 export const kronaGlassShellSx: SxProps = {
-	borderRadius: { xs: '16px', md: '20px' },
+	borderRadius: { xs: '20px', md: '24px' },
 	border: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-surface-bg)',
 	backdropFilter: 'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
@@ -51,7 +51,7 @@ export const kronaGlassShellSx: SxProps = {
 };
 
 export const kronaListItemSelectedSx: SxProps = {
-	borderRadius: '10px',
+	borderRadius: '14px',
 	bgcolor: 'var(--krona-secondary-bg)',
 };
 
@@ -62,6 +62,16 @@ export const kronaWidgetListScrollSx: SxProps = {
 	display: 'flex',
 	flexDirection: 'column',
 	gap: kronaWidgetListGap,
+	// Room for row box-shadows inside overflow-x: hidden scroll areas.
+	// Negative margin keeps cards aligned with the widget header/search.
+	px: '16px',
+	mx: '-16px',
+	width: 'calc(100% + 32px)',
+	boxSizing: 'border-box',
+	pt: '16px',
+	mt: '-8px',
+	pb: '24px',
+	mb: '-16px',
 };
 
 /** Task completion checkbox in dashboard tasks widget. */
@@ -71,7 +81,7 @@ export const kronaTaskCheckboxSx: SxProps = {
 	minWidth: 24,
 	minHeight: 24,
 	flexShrink: 0,
-	borderRadius: '6px',
+	borderRadius: '10px',
 	overflow: 'visible',
 	'--Checkbox-size': '24px',
 	'& .MuiCheckbox-checkbox': {
@@ -103,7 +113,7 @@ export const kronaTaskRowActionButtonBaseSx: SxProps = {
 	height: kronaTaskRowActionButtonSize,
 	p: 0,
 	lineHeight: 0,
-	borderRadius: '8px',
+	borderRadius: '12px',
 	color: 'var(--krona-text-72)',
 	bgcolor: 'transparent',
 	backgroundColor: 'transparent',
@@ -279,7 +289,7 @@ export const kronaWidgetNavHintSx: SxProps = {
 	gap: 0.5,
 	flexShrink: 0,
 	borderRadius: '999px',
-	border: '1px solid transparent',
+		border: '1px solid transparent',
 	maxWidth: 0,
 	minWidth: 0,
 	overflow: 'hidden',
@@ -325,7 +335,7 @@ export const kronaWidgetNavHintRevealSx: SxProps = {
 
 /** In-widget list rows (tasks, reminders, notes). */
 export const kronaWidgetListItemSx: SxProps = {
-	borderRadius: '12px',
+	borderRadius: '16px',
 	border: '1px solid var(--krona-surface-border)',
 	bgcolor: 'var(--krona-widget-bg)',
 	boxShadow: kronaWidgetItemShadow,
@@ -348,6 +358,19 @@ export const kronaWidgetListItemSx: SxProps = {
 	'&:hover::before': {
 		bgcolor: 'var(--krona-widget-list-item-hover)',
 	},
+};
+
+/** Small accent chip behind list icons (project folders, entity rows). */
+export const kronaIconTileSx: SxProps = {
+	display: 'flex',
+	alignItems: 'center',
+	justifyContent: 'center',
+	width: 32,
+	height: 32,
+	borderRadius: '14px',
+	flexShrink: 0,
+	bgcolor: 'var(--krona-icon-tile-bg)',
+	color: 'var(--krona-icon-tile-fg)',
 };
 
 /** Horizontal bleed for projects task row bg (::before). Matches list container `px: 1.5`. */
@@ -391,7 +414,7 @@ export const kronaTaskListRowSx = (options?: {
 		position: 'relative',
 		boxSizing: 'border-box',
 		width: '100%',
-		borderRadius: '8px',
+		borderRadius: '12px',
 		bgcolor: 'transparent',
 		border: '1px solid transparent',
 		'&::before': {
@@ -421,8 +444,8 @@ export const kronaTaskListRowSx = (options?: {
  * matching negative margins so shadows render fully without moving the box.
  */
 export const kronaShadowBleedSx = {
-	pt: '8px',
-	pb: '16px',
+	pt: '16px',
+	pb: '24px',
 	pl: '12px',
 	pr: '12px',
 	mt: '-8px',
@@ -439,7 +462,7 @@ export const kronaWidgetHorizontalCardSx: SxProps = {
 	width: 140,
 	minHeight: 108,
 	boxSizing: 'border-box',
-	borderRadius: '16px',
+	borderRadius: '20px',
 };
 
 /** NextLink wrapper so strip cards share the tallest row height. */
@@ -507,7 +530,7 @@ export const kronaPopoverPositionModifiers = [
 ];
 
 export const kronaDropdownSurfaceSx: SxProps = {
-	borderRadius: '16px',
+	borderRadius: '20px',
 	background: 'var(--krona-dropdown-bg)',
 	border: '1px solid var(--krona-surface-border)',
 	color: 'var(--krona-text)',
@@ -516,8 +539,8 @@ export const kronaDropdownSurfaceSx: SxProps = {
 	boxShadow: 'var(--krona-dropdown-shadow)',
 	overflow: 'hidden',
 	'--List-padding': '6px',
-	'--List-radius': '16px',
-	'--ListItem-radius': '10px',
+	'--List-radius': '20px',
+	'--ListItem-radius': '14px',
 };
 
 export const kronaMenuSx: SxProps = {
@@ -543,8 +566,14 @@ export const kronaSelectSlotProps = {
 /** Standard menu / option row inside dropdown surfaces. */
 export const kronaMenuItemSx: SxProps = {
 	color: 'var(--krona-text)',
-	borderRadius: '10px',
+	borderRadius: '14px',
+	outline: 'none',
 	'&:hover': {
+		bgcolor: 'var(--krona-secondary-bg)',
+	},
+	'&:focus, &:focus-visible, &.Mui-focusVisible': {
+		outline: 'none',
+		boxShadow: 'none',
 		bgcolor: 'var(--krona-secondary-bg)',
 	},
 };
@@ -561,7 +590,7 @@ export const kronaActionDrawerSx: SxProps = {
 
 /** Standard modal shell (~40vw, 24px radius). Dark: #000 8%; light: white 8%. */
 export const kronaModalDialogSx: SxProps = {
-	borderRadius: '24px',
+	borderRadius: '28px',
 	border: '1px solid var(--krona-surface-border)',
 	background: 'var(--krona-modal-bg)',
 	backdropFilter: 'blur(32px) saturate(200%)',
@@ -622,7 +651,7 @@ export const kronaSideListScrollSx: SxProps = {
 
 /** Settings top nav — horizontal tabs, left-aligned flush with content. */
 export const kronaSettingsNavListSx: SxProps = {
-	'--List-padding': '0px',
+	'--List-padding': '6px',
 	'--List-gap': '8px',
 	'--ListItem-paddingY': '0px',
 	'--ListItem-paddingX': '0px',
@@ -710,7 +739,7 @@ export const kronaSearchToolbarInputSx: SxProps = {
 /** Select / sort controls — 16px radius, 8% fill, 24% hover. */
 export const kronaDropdownControlSx: SxProps = {
 	...kronaInputSx,
-	borderRadius: '16px',
+	borderRadius: '20px',
 	bgcolor: 'var(--krona-dropdown-bg)',
 	boxShadow: 'none',
 	'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
@@ -720,7 +749,7 @@ export const kronaDropdownControlSx: SxProps = {
 /** Shared nav-bar numeric/label type (timer countdown + date). */
 export const kronaNavBarTimeTextSx: SxProps = {
 	fontFamily: 'Poppins, sans-serif',
-	fontSize: { xs: 14, sm: 16 },
+	fontSize: 14,
 	fontWeight: 600,
 	lineHeight: 1.25,
 	color: 'var(--krona-text)',
@@ -828,7 +857,7 @@ export const kronaMetaDotSx: SxProps = {
 /** Settings / profile panels — glass surface; allow full-height scroll content. */
 export const kronaSettingsPanelSx: SxProps = {
 	...kronaWidgetCardSx,
-	borderRadius: '24px',
+	borderRadius: '28px',
 	boxShadow: 'none',
 	height: 'auto',
 	minHeight: 0,
@@ -894,13 +923,13 @@ export const kronaActiveTaskChipSx: SxProps = {
 	},
 };
 
-/** Task name badge in the top nav timer (max 30% of top bar width). */
+/** Task name badge in the top nav timer (cap so the centered cluster stays tight). */
 export const kronaNavTimerTaskBadgeSx: SxProps = {
 	display: 'inline-flex',
 	alignItems: 'center',
 	gap: 0.75,
 	minWidth: 0,
-	maxWidth: 'calc(var(--krona-top-width, 100vw) * 0.3)',
+	maxWidth: 'min(220px, calc(var(--krona-top-width, 100vw) * 0.22))',
 	borderRadius: '999px',
 	border: `1px solid ${kronaAccentColorMix(45)}`,
 	bgcolor: kronaAccentColorMix(18, 'var(--krona-widget-bg)'),
@@ -975,13 +1004,13 @@ export const kronaPrimaryButtonSx: SxProps = {
 		opacity: 1,
 		color: 'var(--krona-text-48)',
 		background:
-			'linear-gradient(45deg, color-mix(in srgb, #6320de 24%, transparent) 0%, color-mix(in srgb, #534fff 24%, transparent) 34%, color-mix(in srgb, #15a1f1 24%, transparent) 68%, color-mix(in srgb, #00bdd3 24%, transparent) 100%)',
+			'linear-gradient(45deg, color-mix(in srgb, var(--krona-accent-stop-0) 24%, transparent) 0%, color-mix(in srgb, var(--krona-accent-stop-34) 24%, transparent) 34%, color-mix(in srgb, var(--krona-accent-stop-68) 24%, transparent) 68%, color-mix(in srgb, var(--krona-accent-stop-100) 24%, transparent) 100%)',
 		boxShadow: 'none',
 		cursor: 'not-allowed',
 	},
 	'&:disabled:hover, &.Mui-disabled:hover': {
 		background:
-			'linear-gradient(45deg, color-mix(in srgb, #6320de 24%, transparent) 0%, color-mix(in srgb, #534fff 24%, transparent) 34%, color-mix(in srgb, #15a1f1 24%, transparent) 68%, color-mix(in srgb, #00bdd3 24%, transparent) 100%)',
+			'linear-gradient(45deg, color-mix(in srgb, var(--krona-accent-stop-0) 24%, transparent) 0%, color-mix(in srgb, var(--krona-accent-stop-34) 24%, transparent) 34%, color-mix(in srgb, var(--krona-accent-stop-68) 24%, transparent) 68%, color-mix(in srgb, var(--krona-accent-stop-100) 24%, transparent) 100%)',
 		border: 'none',
 		boxShadow: 'none',
 	},

@@ -291,20 +291,20 @@ export default function RoutinePage() {
 											minWidth: 96,
 											scrollSnapAlign: 'center',
 											touchAction: 'pan-x',
-											borderRadius: '14px',
+											borderRadius: '18px',
 											display: 'flex',
 											flexDirection: 'column',
 											alignItems: 'center',
 											gap: 0.35,
 											border: selected
-												? '2px solid rgba(73, 93, 253, 0.95)'
-												: '1px solid var(--krona-surface-border)',
+													? '2px solid rgba(73, 93, 253, 0.95)'
+													: '1px solid var(--krona-surface-border)',
 											background: selected
 												? 'var(--krona-overlay-active)'
 												: 'var(--krona-overlay-hover)',
 											color: selected ? 'var(--krona-text)' : 'var(--krona-text-muted)',
 											boxShadow: selected
-												? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
+													? '0 0 0 1px rgba(73, 93, 253, 0.5), 0 0 22px rgba(73, 93, 253, 0.28)'
 												: 'none',
 											transition: 'border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s',
 											'&:hover': {
@@ -411,7 +411,7 @@ export default function RoutinePage() {
 									justifyContent: 'center',
 									py: 6,
 									px: 2,
-									borderRadius: '20px',
+									borderRadius: '24px',
 									border: '1px solid var(--krona-surface-border)',
 									bgcolor: 'var(--krona-widget-bg)',
 								}}
@@ -454,7 +454,7 @@ export default function RoutinePage() {
 									justifyContent: 'center',
 									py: 6,
 									px: 2,
-									borderRadius: '20px',
+									borderRadius: '24px',
 									border: '1px solid var(--krona-surface-border)',
 									bgcolor: 'var(--krona-widget-bg)',
 								}}
@@ -496,7 +496,7 @@ export default function RoutinePage() {
 											sx={{
 												py: '8px',
 												px: '12px',
-												borderRadius: '16px',
+												borderRadius: '20px',
 												display: 'flex',
 												alignItems: 'center',
 												justifyContent: 'space-between',

@@ -1,14 +1,12 @@
 import type { Metadata } from 'next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Suspense, type CSSProperties, type ReactNode } from 'react';
-import Script from 'next/script';
-
 import Providers from '@/app/providers';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import MetaPixel from '@/components/MetaPixel';
 import XPixel from '@/components/XPixel';
+import XPixelInit from '@/components/XPixelInit';
 import MicrosoftClarity from '@/components/MicrosoftClarity';
-import { X_PIXEL_ID } from '@/lib/analytics/x-constants';
 import CrispChat from '@/components/CrispChat';
 import ApolloTracker from '@/components/ApolloTracker';
 import LemonSqueezyAffiliate from '@/components/LemonSqueezyAffiliate';
@@ -95,14 +93,7 @@ export default function RootLayout({
 		>
 			<body className="antialiased" suppressHydrationWarning>
 				<KronaThemeInit />
-				<Script id="x-pixel" strategy="beforeInteractive">
-					{`
-						!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
-						},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
-						u.onload=function(){e.__kronaUwtReady=true;},a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
-						twq('config','${X_PIXEL_ID}');
-					`}
-				</Script>
+				<XPixelInit />
 				<Suspense fallback={null}>
 					<GoogleAnalytics />
 				</Suspense>

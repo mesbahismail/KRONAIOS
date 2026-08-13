@@ -6,7 +6,7 @@ import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 
 /**
  * Full-width vacation notice — used on dashboard, reminders, performance, challenges.
- * Plain HTML + inline styles so Joy theme text colors cannot hide the content.
+ * Theme tokens so light seasons stay readable (no pale-on-pale yellow).
  */
 export default function VacationModeBanner() {
 	const { active, setActive } = useVacationMode();
@@ -31,11 +31,9 @@ export default function VacationModeBanner() {
 				paddingTop: 14,
 				paddingBottom: 14,
 				marginBottom: 16,
-				borderRadius: 16,
-				border: '1px solid rgba(251, 191, 36, 0.5)',
-				backgroundColor: 'rgba(251, 191, 36, 0.14)',
-				backgroundImage:
-					'linear-gradient(90deg, rgba(251, 191, 36, 0.22) 0%, rgba(251, 191, 36, 0.1) 100%)',
+				borderRadius: 20,
+				border: '1px solid var(--krona-vacation-border)',
+				backgroundColor: 'var(--krona-vacation-day-bg)',
 				flex: '0 0 auto',
 				alignSelf: 'stretch',
 				minHeight: 64,
@@ -55,16 +53,20 @@ export default function VacationModeBanner() {
 					style={{
 						width: 40,
 						height: 40,
-						borderRadius: 12,
+						borderRadius: 16,
 						display: 'flex',
 						alignItems: 'center',
 						justifyContent: 'center',
-						backgroundColor: 'rgba(251, 191, 36, 0.22)',
-						border: '1px solid rgba(251, 191, 36, 0.45)',
+						backgroundColor: 'var(--krona-vacation-label-bg)',
+						border: '1px solid var(--krona-vacation-border)',
 						flexShrink: 0,
 					}}
 				>
-					<Palmtree size={20} color="#fbbf24" strokeWidth={2.25} />
+					<Palmtree
+						size={20}
+						strokeWidth={2.25}
+						style={{ color: 'var(--krona-vacation-icon)' }}
+					/>
 				</div>
 				<div style={{ minWidth: 0, flex: '1 1 auto' }}>
 					<div
@@ -72,7 +74,7 @@ export default function VacationModeBanner() {
 							fontSize: 15,
 							fontWeight: 700,
 							lineHeight: 1.3,
-							color: '#fde68a',
+							color: 'var(--krona-vacation-text)',
 							fontFamily: 'Poppins, system-ui, sans-serif',
 						}}
 					>
@@ -84,7 +86,7 @@ export default function VacationModeBanner() {
 							fontSize: 13,
 							fontWeight: 500,
 							lineHeight: 1.4,
-							color: 'rgba(253, 230, 138, 0.82)',
+							color: 'var(--krona-vacation-muted)',
 							fontFamily: 'Poppins, system-ui, sans-serif',
 						}}
 					>
@@ -98,7 +100,7 @@ export default function VacationModeBanner() {
 				style={{
 					flexShrink: 0,
 					marginLeft: 'auto',
-					border: '1px solid rgba(251, 191, 36, 0.65)',
+					border: '1px solid var(--krona-vacation-border)',
 					borderRadius: 9999,
 					padding: '8px 18px',
 					minHeight: 34,
@@ -106,10 +108,10 @@ export default function VacationModeBanner() {
 					fontWeight: 600,
 					lineHeight: 1,
 					cursor: 'pointer',
-					color: '#1a102e',
-					backgroundColor: '#fbbf24',
+					color: 'var(--krona-vacation-cta-text)',
+					backgroundColor: 'var(--krona-vacation-cta-bg)',
 					fontFamily: 'Poppins, system-ui, sans-serif',
-					boxShadow: '0 4px 14px rgba(251, 191, 36, 0.28)',
+					boxShadow: '0 4px 14px color-mix(in srgb, var(--krona-vacation-cta-bg) 28%, transparent)',
 				}}
 			>
 				Back to work

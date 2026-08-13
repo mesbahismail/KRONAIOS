@@ -113,7 +113,7 @@ export default function LoginPage() {
 					bgcolor: 'var(--km-surface)',
 					backdropFilter: 'blur(16px)',
 					WebkitBackdropFilter: 'blur(16px)',
-					borderRadius: 'var(--km-radius-xl, 28px)',
+					borderRadius: 'var(--km-radius-xl, 32px)',
 					border: '1px solid var(--km-border)',
 					boxShadow: 'none',
 					px: { xs: '16px', sm: 4 },

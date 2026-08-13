@@ -26,7 +26,7 @@ export default function HelpPage() {
 						<div className="flex min-w-0 flex-col gap-7">
 							<HelpFaqsPanel />
 
-							<section className="min-w-0 rounded-[20px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+							<section className="min-w-0 rounded-[24px] border border-[var(--krona-surface-border)] bg-white/[0.01] p-5 backdrop-blur-[20px] backdrop-saturate-150">
 								<h2 className="text-xl font-semibold">Send Help Request</h2>
 								<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 									Describe your issue and our team can review it.

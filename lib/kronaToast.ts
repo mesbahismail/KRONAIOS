@@ -8,7 +8,7 @@ const kronaToastBaseStyle: Record<string, string | number> = {
 	backdropFilter: 'blur(32px) saturate(200%)',
 	WebkitBackdropFilter: 'blur(32px) saturate(200%)',
 	boxShadow: '0 12px 40px rgba(0, 0, 0, 0.18)',
-	borderRadius: '16px',
+	borderRadius: '20px',
 	padding: '12px 16px',
 	fontSize: '14px',
 	fontFamily: 'Poppins, sans-serif',

@@ -8,6 +8,13 @@ const HEIGHT_EPSILON_PX = 2;
 /** Phone + tablet; desktop uses CSS grid fill instead. */
 const BELOW_DESKTOP_MQ = `(max-width: ${KRONA_DESKTOP_MIN_PX - 1}px)`;
 
+/** Prefer content-width layout mode (AI panel aware) over viewport media queries. */
+function isBelowDesktopContentLayout(): boolean {
+	const mode = document.documentElement.dataset.kronaLayout;
+	if (mode) return mode !== 'desktop';
+	return window.matchMedia(BELOW_DESKTOP_MQ).matches;
+}
+
 /** Clears below-desktop inline locks so desktop CSS (flex / align-self) can apply. */
 function clearLockedHeight(node: HTMLElement) {
 	node.style.removeProperty('height');
@@ -70,7 +77,7 @@ export function useDashboardTasksTimerEqualHeight(
 		const timerNode = timerRef.current;
 		const tasksNode = tasksRef.current;
 
-		if (!window.matchMedia(BELOW_DESKTOP_MQ).matches) {
+		if (!isBelowDesktopContentLayout()) {
 			if (tasksNode) clearLockedHeight(tasksNode);
 			if (timerNode) clearLockedHeight(timerNode);
 			lastAppliedRef.current = null;
@@ -129,6 +136,12 @@ export function useDashboardTasksTimerEqualHeight(
 			characterData: true,
 		});
 
+		const layoutAttrObserver = new MutationObserver(() => scheduleMeasure());
+		layoutAttrObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-krona-layout'],
+		});
+
 		const onViewportChange = () => scheduleMeasure();
 		mq.addEventListener('change', onViewportChange);
 		window.addEventListener('orientationchange', onViewportChange);
@@ -142,6 +155,7 @@ export function useDashboardTasksTimerEqualHeight(
 		return () => {
 			observer.disconnect();
 			mutationObserver?.disconnect();
+			layoutAttrObserver.disconnect();
 			mq.removeEventListener('change', onViewportChange);
 			window.removeEventListener('orientationchange', onViewportChange);
 			window.removeEventListener('resize', onViewportChange);

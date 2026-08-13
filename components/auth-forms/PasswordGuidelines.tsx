@@ -38,7 +38,7 @@ export default function PasswordGuidelines({
 						) : (
 							<Circle
 								size={14}
-								color="var(--krona-text-muted)"
+								color="var(--km-text-muted)"
 								aria-hidden
 								style={{ marginTop: 2, opacity: 0.5 }}
 							/>
@@ -46,7 +46,7 @@ export default function PasswordGuidelines({
 						<Typography
 							level="body-xs"
 							sx={{
-								color: rule.met ? '#4ade80' : 'var(--krona-text-muted)',
+								color: rule.met ? '#4ade80' : 'var(--km-text-muted)',
 								lineHeight: 1.45,
 							}}
 						>
@@ -69,7 +69,7 @@ export default function PasswordGuidelines({
 					key={rule.id}
 					className={cn(
 						'flex items-start gap-1.5',
-						rule.met ? 'text-emerald-400' : 'text-[var(--krona-text-muted)]',
+						rule.met ? 'text-emerald-400' : 'text-[var(--km-text-muted)]',
 					)}
 				>
 					{rule.met ? (

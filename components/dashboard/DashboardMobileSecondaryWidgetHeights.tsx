@@ -20,6 +20,12 @@ const TABLET_EQUAL_HEIGHT_MQ =
 const HEIGHT_EPSILON_PX = 2;
 const SCROLL_MEASURE_BLOCK_MS = 350;
 
+function isTabletContentLayout(): boolean {
+	const mode = document.documentElement.dataset.kronaLayout;
+	if (mode) return mode === 'tablet';
+	return window.matchMedia(TABLET_EQUAL_HEIGHT_MQ).matches;
+}
+
 type DashboardMobileSecondaryWidgetHeightsContextValue = {
 	height: number | null;
 	registerWidget: (id: DashboardWidgetId, node: HTMLElement | null) => void;
@@ -48,7 +54,7 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 	const measure = React.useCallback(() => {
 		if (typeof window === 'undefined') return;
 		if (isScrollingRef.current) return;
-		if (!window.matchMedia(TABLET_EQUAL_HEIGHT_MQ).matches) {
+		if (!isTabletContentLayout()) {
 			setHeight(null);
 			return;
 		}
@@ -150,11 +156,19 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 		mq.addEventListener('change', onMqChange);
 		window.addEventListener('orientationchange', onMqChange);
 		window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+
+		const layoutAttrObserver = new MutationObserver(() => scheduleMeasure());
+		layoutAttrObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-krona-layout'],
+		});
+
 		scheduleMeasure();
 
 		return () => {
 			observer.disconnect();
 			observerRef.current = null;
+			layoutAttrObserver.disconnect();
 			for (const mutationObserver of mutationObserversRef.current.values()) {
 				mutationObserver.disconnect();
 			}

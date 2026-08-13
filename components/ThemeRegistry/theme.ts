@@ -82,7 +82,7 @@ const theme = extendTheme({
 					...(ownerState.color === 'primary' &&
 						ownerState.variant === 'solid' && {
 							backgroundColor: '#34B3F1',
-							border: '1px solid transparent',
+								border: '1px solid transparent',
 							boxSizing: 'border-box',
 							color: '#050B0F',
 							minWidth: 'unset',
@@ -134,7 +134,7 @@ const theme = extendTheme({
 						ownerState.variant === 'plain' && {
 							color: '#ffffff',
 							backgroundColor: 'transparent',
-							padding: '0 8px',
+					padding: '0 8px',
 							minHeight: 'auto',
 							transition: 'border-color 0.2s ease, background-color 0.2s ease',
 							'&:hover': {
@@ -196,8 +196,8 @@ const theme = extendTheme({
 			},
 			styleOverrides: {
 				root: () => ({
-					borderRadius: '16px',
-					fontSize: 'var(--krona-control-font-size, 14px)',
+					borderRadius: '20px',
+						fontSize: 'var(--krona-control-font-size, 14px)',
 					minHeight: 'var(--krona-control-height, 32px)',
 					border: '1px solid var(--krona-input-border)',
 					background: 'var(--krona-dropdown-bg)',
@@ -228,13 +228,42 @@ const theme = extendTheme({
 			},
 		},
 
+		JoyTooltip: {
+			styleOverrides: {
+				root: {
+					fontFamily: FONT_SANS,
+					fontSize: 12,
+					fontWeight: 600,
+					lineHeight: 1.35,
+					borderRadius: '14px',
+						padding: '6px 10px',
+					color: 'var(--krona-text)',
+					background: 'var(--krona-dropdown-bg)',
+					border: '1px solid var(--krona-surface-border)',
+					backdropFilter:
+						'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
+					WebkitBackdropFilter:
+						'blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate))',
+					boxShadow: 'var(--krona-dropdown-shadow)',
+					zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX + 20,
+				},
+				arrow: {
+					color: 'var(--krona-dropdown-bg)',
+					'&::before': {
+						background: 'var(--krona-dropdown-bg)',
+					border: '1px solid var(--krona-surface-border)',
+					},
+				},
+			},
+		},
+
 		JoyMenu: {
 			defaultProps: {
 				modifiers: kronaPopoverPositionModifiers,
 			},
 			styleOverrides: {
 				root: {
-					borderRadius: '16px',
+					borderRadius: '20px',
 					background: 'var(--krona-dropdown-bg)',
 					border: '1px solid var(--krona-surface-border)',
 					backdropFilter: 'blur(24px) saturate(180%)',
@@ -243,9 +272,9 @@ const theme = extendTheme({
 					color: 'var(--krona-text)',
 					overflow: 'hidden',
 					zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
-					'--List-padding': '6px',
-					'--List-radius': '16px',
-					'--ListItem-radius': '10px',
+						'--List-padding': '6px',
+					'--List-radius': '20px',
+					'--ListItem-radius': '14px',
 				},
 			},
 		},
@@ -253,11 +282,17 @@ const theme = extendTheme({
 			JoyMenuItem: {
 				styleOverrides: {
 					root: {
-						borderRadius: '10px',
+						borderRadius: '14px',
 						color: 'var(--krona-text)',
 						fontFamily: FONT_SANS,
 						fontSize: 'var(--krona-control-font-size, 14px)',
+						outline: 'none',
 					'&:hover': {
+						backgroundColor: 'var(--krona-secondary-bg)',
+					},
+					'&:focus, &:focus-visible, &.Mui-focusVisible': {
+						outline: 'none',
+						boxShadow: 'none',
 						backgroundColor: 'var(--krona-secondary-bg)',
 					},
 				},
@@ -268,7 +303,7 @@ const theme = extendTheme({
 				styleOverrides: {
 					root: {
 						'--List-padding': '6px',
-						'--List-radius': '16px',
+						'--List-radius': '20px',
 						backgroundColor: 'transparent',
 						fontFamily: FONT_SANS,
 					},
@@ -281,9 +316,14 @@ const theme = extendTheme({
 						color: 'var(--krona-text)',
 						fontSize: 'var(--krona-control-font-size, 14px)',
 						padding: '8px 12px',
-						borderRadius: '10px',
+						borderRadius: '14px',
 						fontFamily: FONT_SANS,
 					'&:hover': {
+						backgroundColor: 'var(--krona-secondary-bg)',
+					},
+					'&:focus, &:focus-visible, &.Mui-focusVisible': {
+						outline: 'none',
+						boxShadow: 'none',
 						backgroundColor: 'var(--krona-secondary-bg)',
 					},
 					'&[aria-selected="true"]': {
@@ -335,7 +375,7 @@ const theme = extendTheme({
 			},
 				styleOverrides: {
 					root: () => ({
-						borderRadius: '12px',
+						borderRadius: '16px',
 						fontSize: '14px',
 						fontFamily: FONT_SANS,
 					transition: 'border-color 0.2s ease, background-color 0.2s ease',

@@ -25,6 +25,7 @@ import NavBarTimer from '@/components/NavBarTimer';
 import NavBarTimerCenter from '@/components/NavBarTimerCenter';
 import UserAccountControls from '@/components/UserAccountControls';
 import { useAiChat } from '@/components/ai/AiChatProvider';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useTopBarWidth } from '@/hooks/useTopBarWidth';
 import {
 	kronaDateChipSx,
@@ -77,6 +78,7 @@ export default function Top({
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
 	const { open: aiOpen, toggle: toggleAiChat, hasAccess } = useAiChat();
+	const { isMobileNav } = useKronaLayoutMode();
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
@@ -114,10 +116,10 @@ export default function Top({
 					whiteSpace: 'nowrap',
 				}}
 			>
-				<Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
+				<Box component="span" sx={{ display: { xs: 'none', xl: 'inline' } }}>
 					Upgrade to Pro
 				</Box>
-				<Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>
+				<Box component="span" sx={{ display: { xs: 'inline', xl: 'none' } }}>
 					Upgrade
 				</Box>
 			</Button>
@@ -143,7 +145,7 @@ export default function Top({
 				<Box
 					component="header"
 					sx={{
-						display: { xs: 'flex', md: 'none' },
+						display: isMobileNav ? 'flex' : 'none',
 						alignItems: 'center',
 						gap: 0.75,
 						px: '16px',
@@ -196,11 +198,11 @@ export default function Top({
 					<UserAccountControls />
 				</Box>
 
-				{/* Web top bar — pre-mobile layout */}
+				{/* Web top bar — space-between sides + absolutely centered timer */}
 				<Sheet
 					component="header"
 					sx={{
-						display: { xs: 'none', md: 'flex' },
+						display: isMobileNav ? 'none' : 'flex',
 						alignItems: 'center',
 						justifyContent: 'space-between',
 						gap: 1,
@@ -209,6 +211,8 @@ export default function Top({
 						bgcolor: 'transparent',
 						height: '100%',
 						position: 'relative',
+						minWidth: 0,
+						boxSizing: 'border-box',
 					}}
 				>
 					<Box
@@ -244,6 +248,7 @@ export default function Top({
 							justifyContent: 'flex-end',
 							maxWidth: '38%',
 							pl: 0.5,
+							flexShrink: 0,
 						}}
 					>
 						{!aiOpen ? (
@@ -259,6 +264,7 @@ export default function Top({
 									background: 'none',
 									boxShadow: 'none',
 									display: { xs: 'none', lg: 'inline-flex' },
+									flexShrink: 0,
 									textDecoration: 'none',
 									cursor: 'pointer',
 									'&:hover': {
@@ -277,6 +283,7 @@ export default function Top({
 									display: 'inline-flex',
 									alignItems: 'center',
 									gap: 3,
+									flexShrink: 0,
 								}}
 							>
 								<KronaChallengeNavProgress />

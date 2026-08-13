@@ -37,6 +37,34 @@ export type DashboardWidgetPlacement = {
 
 export type DashboardLayoutState = Record<DashboardWidgetId, DashboardWidgetPlacement>;
 
+/** Resolve MUI breakpoint placement objects against content-width layout mode. */
+export function resolveDashboardPlacementForLayout(
+	placement: DashboardWidgetPlacement,
+	mode: 'mobile' | 'tablet' | 'desktop',
+): {
+	gridColumn: string;
+	gridRow?: string;
+	order: number | 'unset';
+} {
+	if (mode === 'desktop') {
+		return {
+			gridColumn: placement.gridColumn.lg,
+			gridRow: placement.gridRow?.lg,
+			order: placement.order.lg,
+		};
+	}
+	if (mode === 'tablet') {
+		return {
+			gridColumn: placement.gridColumn.tablet,
+			order: placement.order.tablet,
+		};
+	}
+	return {
+		gridColumn: placement.gridColumn.xs,
+		order: placement.order.xs,
+	};
+}
+
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutState = {
 	tasks: {
 		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },

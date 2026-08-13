@@ -92,6 +92,13 @@
 		var(--krona-text) 16%,
 		transparent
 	);
+	/* Folder / entity icon chips — dark glyph on light wash, white on dark. */
+	--krona-icon-tile-bg: color-mix(
+		in srgb,
+		var(--krona-accent) 16%,
+		var(--krona-secondary-bg)
+	);
+	--krona-icon-tile-fg: var(--krona-accent-stop-0);
 	/* Unfilled part of progress bars — needs more weight on the light page
 	   background than a plain overlay to stay readable. */
 	--krona-progress-track: rgba(26, 16, 46, 0.2);
@@ -99,6 +106,11 @@
 	--krona-vacation-label-bg: rgba(251, 191, 36, 0.28);
 	--krona-vacation-border: rgba(180, 83, 9, 0.38);
 	--krona-vacation-text: #78350f;
+	--krona-vacation-muted: rgba(120, 53, 15, 0.78);
+	--krona-vacation-icon: #b45309;
+	--krona-vacation-cta-bg: #d97706;
+	--krona-vacation-cta-text: #fff8e8;
+	--krona-gold: #b45309;
 	--krona-note-title-placeholder-color: rgba(26, 16, 46, 0.24);
 	--krona-surface-bg: rgba(255, 255, 255, 0.66);
 	--krona-surface-border: rgba(26, 16, 46, 0.12);
@@ -106,6 +118,7 @@
 	--krona-widget-bg: rgba(255, 255, 255, 0.02);
 	--krona-widget-list-item-hover: rgba(26, 16, 46, 0.06);
 	--krona-widget-item-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.22);
+	--krona-widget-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
 	--krona-input-bg: transparent;
 	--krona-input-border: rgba(26, 16, 46, 0.48);
 	--krona-secondary-bg: rgba(26, 16, 46, 0.08);
@@ -151,7 +164,7 @@
 	--krona-modal-bg: rgba(255, 255, 255, 0.05);
 	--krona-dropdown-bg: #f4f5fa;
 	--krona-dropdown-shadow: 0 24px 48px rgba(26, 16, 46, 0.16);
-	--radius: 0.625rem;
+	--radius: 0.875rem;
 	--background: #e8e8e8;
 	--foreground: #111111;
 	--card: #ffffff;
@@ -169,7 +182,7 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: rgba(0, 0, 0, 0.12);
 	--input: rgba(0, 0, 0, 0.08);
-	--ring: rgba(73, 93, 253, 0.4);
+	--ring: color-mix(in srgb, var(--krona-accent) 45%, transparent);
 	--chart-1: oklch(0.646 0.222 41.116);
 	--chart-2: oklch(0.6 0.118 184.704);
 	--chart-3: oklch(0.398 0.07 227.392);
@@ -185,104 +198,68 @@
 	--sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
-/* Summer — light frosted glass, orange → yellow primary. */
-html[data-krona-season='summer'] {
-	--krona-widget-blur: 36px;
-	--krona-shell-blur: 40px;
-	--krona-widget-saturate: 180%;
-	--krona-shell-saturate: 200%;
+/* Summer — dark amber night, gold primary. */
+html.dark[data-krona-season='summer'] {
 	--krona-bg-gradient: linear-gradient(
 		135deg,
-		#fffdf6 0%,
-		#faf4e4 28%,
-		#f4e8c8 58%,
-		#ecd9a8 100%
+		#140f06 0%,
+		#201508 48%,
+		#0c0906 100%
 	);
-	--krona-text: #2a1810;
-	--krona-text-muted: rgba(42, 24, 16, 0.68);
-	--krona-placeholder-color: rgba(42, 24, 16, 0.48);
-	--krona-note-title-placeholder-color: rgba(42, 24, 16, 0.24);
-	--krona-surface-bg: rgba(255, 255, 255, 0.64);
-	--krona-surface-border: rgba(160, 120, 40, 0.14);
-	--krona-widget-border-hover: rgba(160, 120, 40, 0.24);
-	--krona-widget-bg: rgba(255, 255, 255, 0.64);
-	--krona-widget-list-item-hover: rgba(160, 120, 40, 0.06);
-	--krona-input-border: rgba(160, 120, 40, 0.38);
-	--krona-secondary-bg: rgba(160, 120, 40, 0.08);
-	--krona-secondary-border: rgba(160, 120, 40, 0.14);
-	--krona-progress-track: rgba(160, 120, 40, 0.16);
-	--krona-dropdown-bg: rgba(255, 255, 255, 0.64);
-	--krona-dropdown-shadow: 0 24px 48px rgba(80, 50, 10, 0.12);
-	--krona-modal-bg: rgba(255, 255, 255, 0.64);
-	--background: #faf4e4;
-	--foreground: #2a1810;
-	--card: rgba(255, 255, 255, 0.64);
-	--card-foreground: #2a1810;
-	--popover: rgba(255, 255, 255, 0.64);
-	--popover-foreground: #2a1810;
-	--krona-accent: #c9a227;
-	--krona-accent-stop-0: #8f5f10;
-	--krona-accent-stop-34: #c4921a;
-	--krona-accent-stop-68: #d4af37;
-	--krona-accent-stop-100: #e8c547;
+	--krona-dropdown-bg: #14100a;
+	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+	--krona-modal-bg: rgba(0, 0, 0, 0.28);
+	--background: #0c0906;
+	--foreground: #ffffff;
+	--card: #181410;
+	--card-foreground: #ffffff;
+	--popover: #181410;
+	--popover-foreground: #ffffff;
+	--krona-accent: #d4af37;
+	--krona-accent-stop-0: #6b4708;
+	--krona-accent-stop-34: #a67c12;
+	--krona-accent-stop-68: #c4921a;
+	--krona-accent-stop-100: #d4af37;
 	--krona-accent-gradient-hover: linear-gradient(
 		45deg,
-		#a16207 0%,
-		#ca8a04 34%,
-		#e0b429 68%,
-		#edc85a 100%
+		#7a520a 0%,
+		#b88914 34%,
+		#d4a31c 68%,
+		#e0b429 100%
 	);
 	--krona-accent-shadow: 0 8px 24px rgba(196, 146, 26, 0.28);
 	--krona-control-inset-stroke: inset 0 0 0 1px
 		color-mix(in srgb, #d4af37 64%, transparent);
 }
 
-/* Spring — light green surfaces, nature-green primary. */
-html[data-krona-season='spring'] {
-	--krona-widget-blur: 36px;
-	--krona-shell-blur: 40px;
-	--krona-widget-saturate: 180%;
-	--krona-shell-saturate: 200%;
+/* Spring — dark forest night, nature-green primary. */
+html.dark[data-krona-season='spring'] {
 	--krona-bg-gradient: linear-gradient(
 		135deg,
-		#f4fbf6 0%,
-		#e8f5ec 28%,
-		#dcefe3 58%,
-		#d0e8d8 100%
+		#08100c 0%,
+		#0b170f 50%,
+		#050e09 100%
 	);
-	--krona-text: #12261a;
-	--krona-text-muted: rgba(18, 38, 26, 0.68);
-	--krona-placeholder-color: rgba(18, 38, 26, 0.48);
-	--krona-note-title-placeholder-color: rgba(18, 38, 26, 0.24);
-	--krona-surface-bg: rgba(255, 255, 255, 0.64);
-	--krona-surface-border: rgba(18, 70, 40, 0.12);
-	--krona-widget-border-hover: rgba(18, 70, 40, 0.24);
-	--krona-widget-bg: rgba(255, 255, 255, 0.64);
-	--krona-widget-list-item-hover: rgba(18, 70, 40, 0.06);
-	--krona-input-border: rgba(18, 70, 40, 0.4);
-	--krona-secondary-bg: rgba(18, 70, 40, 0.08);
-	--krona-secondary-border: rgba(18, 70, 40, 0.14);
-	--krona-progress-track: rgba(18, 70, 40, 0.16);
-	--krona-dropdown-bg: rgba(255, 255, 255, 0.64);
-	--krona-dropdown-shadow: 0 24px 48px rgba(18, 38, 26, 0.12);
-	--krona-modal-bg: rgba(255, 255, 255, 0.64);
-	--background: #eef6f0;
-	--foreground: #12261a;
-	--card: rgba(255, 255, 255, 0.64);
-	--card-foreground: #12261a;
-	--popover: rgba(255, 255, 255, 0.64);
-	--popover-foreground: #12261a;
-	--krona-accent: #2f9e57;
-	--krona-accent-stop-0: #1b5e3b;
-	--krona-accent-stop-34: #2d8a4e;
-	--krona-accent-stop-68: #4caf70;
-	--krona-accent-stop-100: #8bc34a;
+	--krona-dropdown-bg: #0c1410;
+	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+	--krona-modal-bg: rgba(0, 0, 0, 0.28);
+	--background: #050e09;
+	--foreground: #ffffff;
+	--card: #101814;
+	--card-foreground: #ffffff;
+	--popover: #101814;
+	--popover-foreground: #ffffff;
+	--krona-accent: #3cb371;
+	--krona-accent-stop-0: #14532d;
+	--krona-accent-stop-34: #1b7a42;
+	--krona-accent-stop-68: #2d8a4e;
+	--krona-accent-stop-100: #4caf70;
 	--krona-accent-gradient-hover: linear-gradient(
 		45deg,
-		#227a4c 0%,
-		#3aa05c 34%,
-		#66bb7a 68%,
-		#9ccc65 100%
+		#176338 0%,
+		#228c4c 34%,
+		#3aa05c 68%,
+		#66bb7a 100%
 	);
 	--krona-accent-shadow: 0 8px 24px rgba(47, 158, 87, 0.28);
 	--krona-control-inset-stroke: inset 0 0 0 1px
@@ -292,9 +269,9 @@ html[data-krona-season='spring'] {
 .dark {
 	--krona-bg-gradient: linear-gradient(
 		135deg,
-		#100c24 0%,
-		#1a1748 55%,
-		#12183c 100%
+		#0c091b 0%,
+		#141136 55%,
+		#0e122d 100%
 	);
 	--krona-text: #ffffff;
 	--krona-text-72: color-mix(in srgb, var(--krona-text) 66%, transparent);
@@ -313,6 +290,8 @@ html[data-krona-season='spring'] {
 		var(--krona-text) 11%,
 		transparent
 	);
+	--krona-icon-tile-bg: color-mix(in srgb, var(--krona-accent) 28%, transparent);
+	--krona-icon-tile-fg: #fff;
 	--krona-text-muted: rgba(255, 255, 255, 0.48);
 	--krona-placeholder-color: rgba(255, 255, 255, 0.42);
 	--krona-note-title-placeholder-color: rgba(255, 255, 255, 0.20);
@@ -331,10 +310,15 @@ html[data-krona-season='spring'] {
 	--krona-vacation-label-bg: rgba(251, 191, 36, 0.2);
 	--krona-vacation-border: rgba(251, 191, 36, 0.4);
 	--krona-vacation-text: #fde68a;
+	--krona-vacation-muted: rgba(253, 230, 138, 0.82);
+	--krona-vacation-icon: #fbbf24;
+	--krona-vacation-cta-bg: #fbbf24;
+	--krona-vacation-cta-text: #1a102e;
+	--krona-gold: #fbbf24;
 	--krona-modal-bg: rgba(0, 0, 0, 0.08);
 	--krona-dropdown-bg: #12102e;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
-	--background: #100c24;
+	--background: #0c091b;
 	--foreground: #ffffff;
 	--card: #181818;
 	--card-foreground: #ffffff;
@@ -369,7 +353,7 @@ html[data-krona-season='spring'] {
 
 /* Winter — charcoal dark, grey primary. */
 html.dark[data-krona-season='winter'] {
-	--krona-bg-gradient: linear-gradient(135deg, #181818 0%, #080808 100%);
+	--krona-bg-gradient: linear-gradient(135deg, #121212 0%, #060606 100%);
 	--krona-surface-bg: rgba(18, 18, 18, 0.78);
 	--krona-surface-border: rgba(255, 255, 255, 0.1);
 	--krona-widget-border-hover: rgba(255, 255, 255, 0.2);
@@ -383,7 +367,7 @@ html.dark[data-krona-season='winter'] {
 	--krona-modal-bg: rgba(0, 0, 0, 0.32);
 	--krona-dropdown-bg: #101010;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
-	--background: #080808;
+	--background: #060606;
 	--foreground: #ffffff;
 	--card: #141414;
 	--card-foreground: #ffffff;
@@ -747,7 +731,7 @@ html.krona-theme-settle body {
 	}
 	.krona-note-prose-editable .suggestion {
 		background: rgba(73, 93, 253, 0.14);
-		border-radius: 4px;
+		border-radius: 8px;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
 	}
@@ -846,7 +830,7 @@ html.krona-theme-settle body {
 	}
 	[role='menu'],
 	[class*='MuiMenu-listbox'] {
-		border-radius: 20px !important;
+		border-radius: 24px !important;
 	}
 	.krona-timer-tab {
 		min-height: var(--krona-control-height) !important;
@@ -903,10 +887,37 @@ html.krona-theme-settle body {
 		box-shadow: none !important;
 	}
 
+	[class*='MuiTooltip-root'],
+	[class*='JoyTooltip-root'] {
+		background: var(--krona-dropdown-bg) !important;
+		color: var(--krona-text) !important;
+		border: 1px solid var(--krona-surface-border) !important;
+		border-radius: 14px !important;
+		box-shadow: var(--krona-dropdown-shadow) !important;
+		backdrop-filter: blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate)) !important;
+		-webkit-backdrop-filter: blur(var(--krona-shell-blur)) saturate(var(--krona-shell-saturate)) !important;
+		font-family: Poppins, system-ui, sans-serif !important;
+		font-size: 12px !important;
+		font-weight: 600 !important;
+		padding: 6px 10px !important;
+		z-index: 1720 !important;
+	}
+
+	[class*='MuiTooltip-arrow'],
+	[class*='JoyTooltip-arrow'] {
+		color: var(--krona-dropdown-bg) !important;
+	}
+
+	[class*='MuiTooltip-arrow']::before,
+	[class*='JoyTooltip-arrow']::before {
+		background: var(--krona-dropdown-bg) !important;
+		border: 1px solid var(--krona-surface-border) !important;
+	}
+
 	/* Unified dropdown / option menus — calendar-matched surface */
 	[class*='MuiMenu-root'] {
 		background: var(--krona-dropdown-bg) !important;
-		border-radius: 16px !important;
+		border-radius: 20px !important;
 		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -915,14 +926,14 @@ html.krona-theme-settle body {
 		z-index: 1700 !important;
 		overflow: hidden !important;
 		--List-padding: 6px;
-		--List-radius: 16px;
-		--ListItem-radius: 10px;
+		--List-radius: 20px;
+		--ListItem-radius: 14px;
 	}
 
 	[class*='MuiSelect-listbox'],
 	[class*='MuiAutocomplete-listbox'] {
 		background: var(--krona-dropdown-bg) !important;
-		border-radius: 16px !important;
+		border-radius: 20px !important;
 		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -931,8 +942,8 @@ html.krona-theme-settle body {
 		z-index: 1700 !important;
 		overflow: auto !important;
 		--List-padding: 6px;
-		--List-radius: 16px;
-		--ListItem-radius: 10px;
+		--List-radius: 20px;
+		--ListItem-radius: 14px;
 	}
 
 	[class*='MuiMenu-listbox'] {
@@ -943,8 +954,20 @@ html.krona-theme-settle body {
 
 	[class*='MuiMenuItem-root']:not(.krona-menu-item-delete),
 	[class*='MuiOption-root'] {
-		border-radius: 10px !important;
+		border-radius: 14px !important;
 		color: var(--krona-text) !important;
+		outline: none !important;
+	}
+
+	[class*='MuiMenuItem-root']:focus,
+	[class*='MuiMenuItem-root']:focus-visible,
+	[class*='MuiMenuItem-root'].Mui-focusVisible,
+	[class*='MuiOption-root']:focus,
+	[class*='MuiOption-root']:focus-visible,
+	[class*='MuiOption-root'].Mui-focusVisible {
+		outline: none !important;
+		box-shadow: none !important;
+		background: var(--krona-secondary-bg) !important;
 	}
 
 	[class*='MuiMenuItem-root'].krona-menu-item-delete {
@@ -995,7 +1018,7 @@ html.krona-theme-settle body {
 	[data-slot='dropdown-menu-sub-content'],
 	[data-slot='select-content'] {
 		background: var(--krona-dropdown-bg) !important;
-		border-radius: 16px !important;
+		border-radius: 20px !important;
 		border: 1px solid var(--krona-surface-border) !important;
 		backdrop-filter: blur(24px) saturate(180%) !important;
 		-webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -1009,7 +1032,7 @@ html.krona-theme-settle body {
 	}
 
 	.krona-dashboard-widget {
-		box-shadow: none !important;
+		box-shadow: var(--krona-widget-shadow) !important;
 		transition: border-color 0.25s ease !important;
 	}
 

@@ -98,7 +98,7 @@ export default function AiVoicePicker({
 								minWidth: 0,
 								px: compact ? 0.75 : 1,
 								py: compact ? 0.5 : 0.65,
-								borderRadius: '12px',
+								borderRadius: '16px',
 								border: '1px solid',
 								borderColor: active
 									? 'color-mix(in srgb, var(--krona-accent, #638cff) 55%, var(--krona-surface-border))'

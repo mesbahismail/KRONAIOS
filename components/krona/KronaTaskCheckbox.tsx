@@ -11,7 +11,7 @@ const baseSx: SxProps = {
 	minWidth: 26,
 	minHeight: 26,
 	flexShrink: 0,
-	borderRadius: '6px',
+	borderRadius: '10px',
 	p: 0,
 	border: '1.5px solid color-mix(in srgb, var(--krona-text) 40%, transparent)',
 	bgcolor: 'transparent',

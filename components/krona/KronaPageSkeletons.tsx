@@ -12,13 +12,14 @@ import {
 	SETTINGS_PAGE_MAX_WIDTH,
 	ROUTINE_VIEW_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
-import { DEFAULT_DASHBOARD_LAYOUT, type DashboardWidgetId } from '@/lib/dashboardLayout';
+import { DEFAULT_DASHBOARD_LAYOUT, resolveDashboardPlacementForLayout, type DashboardWidgetId } from '@/lib/dashboardLayout';
 import {
 	DashboardMobileSecondaryWidgetHeightsProvider,
 	isMobileSecondaryEqualHeightWidget,
 	mergeDashboardWidgetShellRefs,
 	useDashboardMobileSecondaryWidgetHeightsOptional,
 } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
 import {
 	LineSkeleton,
@@ -49,6 +50,8 @@ function DashboardWidgetShellSkeleton({
 	shellRef?: React.Ref<HTMLDivElement>;
 }) {
 	const placement = DEFAULT_DASHBOARD_LAYOUT[id];
+	const { mode, isTabletDashboard, isDesktopDashboard } = useKronaLayoutMode();
+	const resolvedPlacement = resolveDashboardPlacementForLayout(placement, mode);
 	const mobileSecondaryHeights = useDashboardMobileSecondaryWidgetHeightsOptional();
 	const registerRef = React.useCallback(
 		(node: HTMLDivElement | null) => {
@@ -56,6 +59,13 @@ function DashboardWidgetShellSkeleton({
 		},
 		[id, mobileSecondaryHeights],
 	);
+
+	const equalHeight =
+		isMobileSecondaryEqualHeightWidget(id) &&
+		isTabletDashboard &&
+		mobileSecondaryHeights?.height
+			? mobileSecondaryHeights.height
+			: null;
 
 	return (
 		<Box
@@ -66,16 +76,16 @@ function DashboardWidgetShellSkeleton({
 					kronaWidgetCardSx,
 					kronaWidgetPaddingSx,
 					{
-						gridColumn: placement.gridColumn,
-						gridRow: placement.gridRow,
-						order: placement.order,
+						gridColumn: resolvedPlacement.gridColumn,
+						gridRow: resolvedPlacement.gridRow,
+						order: resolvedPlacement.order,
 						pointerEvents: 'none',
 					},
-					isMobileSecondaryEqualHeightWidget(id) && mobileSecondaryHeights?.height
+					equalHeight != null
 						? {
-								height: { xs: mobileSecondaryHeights.height },
-								maxHeight: { xs: mobileSecondaryHeights.height, md: 'none' },
-								minHeight: { xs: mobileSecondaryHeights.height },
+								height: equalHeight,
+								maxHeight: isDesktopDashboard ? 'none' : equalHeight,
+								minHeight: equalHeight,
 							}
 						: null,
 					...(sx ? [sx] : []),
@@ -197,7 +207,7 @@ function ReminderListColumnSkeleton({ count = 5 }: { count?: number }) {
 function CalendarGridSkeleton() {
 	return (
 		<Box sx={{ pointerEvents: 'none' }}>
-			<LineSkeleton width="42%" height={22} sx={{ borderRadius: 8, mb: 2 }} />
+			<LineSkeleton width="42%" height={22} sx={{ borderRadius: 12, mb: 2 }} />
 			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.75, mb: 1 }}>
 				{Array.from({ length: 7 }, (_, i) => (
 					<LineSkeleton key={i} width="100%" height={12} />
@@ -209,7 +219,7 @@ function CalendarGridSkeleton() {
 						key={i}
 						variant="rectangular"
 						animation="wave"
-						sx={{ ...kronaSkeletonSx, width: '100%', aspectRatio: '1', borderRadius: 10 }}
+						sx={{ ...kronaSkeletonSx, width: '100%', aspectRatio: '1', borderRadius: 14 }}
 					/>
 				))}
 			</Box>
@@ -250,7 +260,7 @@ export function NotesPageSkeleton() {
 						pointerEvents: 'none',
 					}}
 				>
-					<LineSkeleton width="46%" height={28} sx={{ borderRadius: 8 }} />
+					<LineSkeleton width="46%" height={28} sx={{ borderRadius: 12 }} />
 					<LineSkeleton width="100%" height={14} />
 					<LineSkeleton width="96%" height={14} />
 					<LineSkeleton width="88%" height={14} />
@@ -287,14 +297,14 @@ export function RoutineViewPageSkeleton() {
 							...kronaSkeletonSx,
 							width: 56,
 							height: 64,
-							borderRadius: 14,
+							borderRadius: 18,
 							flexShrink: 0,
 						}}
 					/>
 				))}
 			</Box>
 			<Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-				<LineSkeleton width="38%" height={24} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width="38%" height={24} sx={{ borderRadius: 12 }} />
 				<LineSkeleton width={120} height={40} sx={{ borderRadius: '999px' }} />
 			</Box>
 			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -304,7 +314,7 @@ export function RoutineViewPageSkeleton() {
 						sx={{
 							py: 1,
 							px: 1.5,
-							borderRadius: '16px',
+							borderRadius: '20px',
 							border: '1px solid var(--krona-surface-border)',
 							display: 'flex',
 							alignItems: 'center',
@@ -359,7 +369,7 @@ export function RoutineEditorPageSkeleton() {
 					animation="wave"
 					sx={{ ...kronaSkeletonSx, width: 36, height: 36, flexShrink: 0 }}
 				/>
-				<LineSkeleton width="42%" height={22} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width="42%" height={22} sx={{ borderRadius: 12 }} />
 			</Box>
 			<LineSkeleton width="56%" height={14} sx={{ mb: 2 }} />
 			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -367,7 +377,7 @@ export function RoutineEditorPageSkeleton() {
 					<Box
 						key={i}
 						sx={{
-							borderRadius: '16px',
+							borderRadius: '20px',
 							border: '1px solid var(--krona-surface-border)',
 							p: 2,
 							display: 'flex',
@@ -383,7 +393,7 @@ export function RoutineEditorPageSkeleton() {
 							/>
 							<LineSkeleton width={i % 2 === 0 ? '40%' : '52%'} height={16} />
 						</Box>
-						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 16 }} />
 						<LineSkeleton width="72%" height={32} sx={{ borderRadius: '999px' }} />
 					</Box>
 				))}
@@ -432,11 +442,11 @@ export function SettingsPageSkeleton() {
 				))}
 			</Box>
 			<Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 2 }}>
-				<LineSkeleton width="34%" height={24} sx={{ borderRadius: 8 }} />
+				<LineSkeleton width="34%" height={24} sx={{ borderRadius: 12 }} />
 				{Array.from({ length: 3 }, (_, i) => (
 					<Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
 						<LineSkeleton width="28%" height={12} />
-						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+						<LineSkeleton width="100%" height={40} sx={{ borderRadius: 16 }} />
 					</Box>
 				))}
 				<LineSkeleton width={140} height={40} sx={{ borderRadius: '999px', mt: 1 }} />
@@ -465,7 +475,7 @@ export function PasswordPageSkeleton() {
 			{Array.from({ length: 3 }, (_, i) => (
 				<Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
 					<LineSkeleton width="36%" height={12} />
-					<LineSkeleton width="100%" height={40} sx={{ borderRadius: 12 }} />
+					<LineSkeleton width="100%" height={40} sx={{ borderRadius: 16 }} />
 				</Box>
 			))}
 			<LineSkeleton width={160} height={40} sx={{ borderRadius: '999px', mt: 1 }} />
@@ -480,8 +490,8 @@ export function SubscriptionPanelSkeleton() {
 			aria-label="Loading subscription"
 			sx={{ display: 'flex', flexDirection: 'column', gap: 2, pointerEvents: 'none' }}
 		>
-			<LineSkeleton width="40%" height={22} sx={{ borderRadius: 8 }} />
-			<LineSkeleton width="100%" height={88} sx={{ borderRadius: 12 }} />
+			<LineSkeleton width="40%" height={22} sx={{ borderRadius: 12 }} />
+			<LineSkeleton width="100%" height={88} sx={{ borderRadius: 16 }} />
 			<LineSkeleton width={180} height={40} sx={{ borderRadius: '999px' }} />
 		</Box>
 	);

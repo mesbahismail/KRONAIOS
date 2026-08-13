@@ -146,7 +146,7 @@ export default function DashboardOnboardingTour() {
 						justifyContent: 'center',
 						width: 64,
 						height: 64,
-						borderRadius: '20px',
+						borderRadius: '24px',
 						border: '1px solid var(--krona-surface-border)',
 						background: 'var(--krona-secondary-bg)',
 						color: '#fff',

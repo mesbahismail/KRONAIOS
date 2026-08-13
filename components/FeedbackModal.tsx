@@ -140,7 +140,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
 						resize: 'none',
 						overflowY: 'hidden',
 						boxSizing: 'border-box',
-						borderRadius: '16px',
+						borderRadius: '20px',
 						bgcolor: 'color-mix(in srgb, var(--krona-text) 6%, transparent)',
 						border: '1px solid var(--krona-surface-border)',
 						color: 'var(--krona-text)',

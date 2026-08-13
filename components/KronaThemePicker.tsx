@@ -13,6 +13,7 @@ import {
 	type KronaThemeChangeDetail,
 	type KronaThemeSeason,
 } from '@/lib/kronaTheme';
+import { KRONA_DROPDOWN_POPOVER_Z_INDEX } from '@/lib/kronaStyles';
 
 const DISC_SIZE = 28;
 const RING_PX = 1;
@@ -64,62 +65,79 @@ export default function KronaThemePicker() {
 					const label = KRONA_THEME_LABELS[id];
 					const primary = KRONA_THEME_PRIMARIES[id];
 					return (
-						<Tooltip key={id} title={label} placement="top">
-							<Box
-								component="button"
-								type="button"
-								role="radio"
-								aria-checked={selected}
-								aria-label={label}
-								onClick={() => {
-									if (season === id) return;
-									setSeason(id);
-									applyKronaTheme(id);
-								}}
-								sx={{
-									width: DISC_SIZE + RING_PX * 2,
-									height: DISC_SIZE + RING_PX * 2,
-									p: `${RING_PX}px`,
-									border: 'none',
-									borderRadius: '999px',
-									cursor: 'pointer',
-									flexShrink: 0,
-									background: 'transparent',
-									transition: 'background 0.15s ease',
-									'&:hover, &:focus-visible': {
-										outline: 'none',
-										background:
-											'color-mix(in srgb, var(--krona-text) 55%, transparent)',
+						<Tooltip
+							key={id}
+							title={label}
+							placement="top"
+							arrow
+							disableInteractive
+							enterDelay={120}
+							slotProps={{
+								root: {
+									sx: {
+										zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX + 20,
+										pointerEvents: 'none',
 									},
-								}}
-							>
+								},
+							}}
+						>
+							<span style={{ display: 'inline-flex', lineHeight: 0 }}>
 								<Box
+									component="button"
+									type="button"
+									role="radio"
+									aria-checked={selected}
+									aria-label={label}
+									onClick={() => {
+										if (season === id) return;
+										setSeason(id);
+										applyKronaTheme(id);
+									}}
 									sx={{
-										position: 'relative',
-										width: DISC_SIZE,
-										height: DISC_SIZE,
-										borderRadius: 'inherit',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-										background: primary,
-										boxShadow:
-											'inset 0 0 0 1px color-mix(in srgb, #000 18%, transparent)',
+										width: DISC_SIZE + RING_PX * 2,
+										height: DISC_SIZE + RING_PX * 2,
+										p: `${RING_PX}px`,
+										border: 'none',
+										borderRadius: '999px',
+										cursor: 'pointer',
+										flexShrink: 0,
+										background: 'transparent',
+										transition: 'background 0.15s ease',
+										'&:hover, &:focus-visible': {
+											outline: 'none',
+											background:
+												'color-mix(in srgb, var(--krona-text) 55%, transparent)',
+										},
 									}}
 								>
-									{selected ? (
-										<Check
-											size={14}
-											strokeWidth={2.75}
-											color="#fff"
-											aria-hidden
-											style={{
+									<Box
+										sx={{
+											position: 'relative',
+											width: DISC_SIZE,
+											height: DISC_SIZE,
+											borderRadius: 'inherit',
+											display: 'flex',
+											alignItems: 'center',
+											justifyContent: 'center',
+											background: primary,
+											boxShadow:
+											'inset 0 0 0 1px color-mix(in srgb, #000 18%, transparent)',
+										}}
+									>
+										{selected ? (
+											<Check
+												size={14}
+												strokeWidth={2.75}
+												color="#fff"
+												aria-hidden
+												style={{
 												filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.45))',
-											}}
-										/>
-									) : null}
+												}}
+											/>
+										) : null}
+									</Box>
 								</Box>
-							</Box>
+							</span>
 						</Tooltip>
 					);
 				})}

@@ -120,7 +120,7 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 		>
 			<Skeleton
 				variant="rectangular"
-				sx={{ ...kronaSkeletonSx, width: '38%', maxWidth: 220, height: 20, mb: 2, borderRadius: 8 }}
+				sx={{ ...kronaSkeletonSx, width: '38%', maxWidth: 220, height: 20, mb: 2, borderRadius: 12 }}
 			/>
 			<Box
 				sx={{
@@ -153,12 +153,12 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 								maxWidth: 48,
 								height: `${24 + (i % 5) * 12}%`,
 								maxHeight: '88%',
-								borderRadius: '8px',
+								borderRadius: '12px',
 							}}
 						/>
 						<Skeleton
 							variant="rectangular"
-							sx={{ ...kronaSkeletonSx, width: 16, height: 10, borderRadius: 4 }}
+							sx={{ ...kronaSkeletonSx, width: 16, height: 10, borderRadius: 8 }}
 						/>
 					</Box>
 				))}
@@ -172,11 +172,11 @@ function PerformanceMetricSkeleton() {
 		<Sheet sx={{ ...kronaWidgetCardSx, p: 2.5, height: '100%', minHeight: 0 }}>
 			<Skeleton
 				variant="rectangular"
-				sx={{ ...kronaSkeletonSx, width: '62%', height: 14, borderRadius: 6 }}
+				sx={{ ...kronaSkeletonSx, width: '62%', height: 14, borderRadius: 10 }}
 			/>
 			<Skeleton
 				variant="rectangular"
-				sx={{ ...kronaSkeletonSx, width: '42%', height: 34, mt: 1.25, borderRadius: 8 }}
+				sx={{ ...kronaSkeletonSx, width: '42%', height: 34, mt: 1.25, borderRadius: 12 }}
 			/>
 		</Sheet>
 	);
@@ -300,7 +300,7 @@ function WorkHoursChart({
 											sx={{
 												width: '100%',
 												height: 4,
-												borderRadius: '8px',
+												borderRadius: '12px',
 												background: 'var(--krona-accent-gradient)',
 												opacity: 0.3,
 											}}
@@ -714,7 +714,7 @@ export default function App() {
 													...kronaSkeletonSx,
 													width: '48%',
 													height: 14,
-													borderRadius: 6,
+													borderRadius: 10,
 												}}
 											/>
 											<Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -726,7 +726,7 @@ export default function App() {
 															...kronaSkeletonSx,
 															width: '100%',
 															height: 14,
-															borderRadius: 6,
+															borderRadius: 10,
 														}}
 													/>
 												))}
@@ -873,7 +873,7 @@ export default function App() {
 																...kronaSkeletonSx,
 																width: '100%',
 																height: 14,
-																borderRadius: 6,
+																borderRadius: 10,
 															}}
 														/>
 													))}

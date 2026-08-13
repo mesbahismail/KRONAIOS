@@ -229,8 +229,8 @@ export default function AiSettingsPanel({
 					sx={{
 						p: 2,
 						bgcolor: 'var(--krona-widget-bg)',
-						borderRadius: '20px',
-						border: '1px solid var(--krona-surface-border)',
+						borderRadius: '24px',
+							border: '1px solid var(--krona-surface-border)',
 						display: 'flex',
 						justifyContent: 'space-between',
 						alignItems: 'center',
@@ -265,7 +265,7 @@ export default function AiSettingsPanel({
 						sx={{
 							p: 2,
 							bgcolor: 'var(--krona-widget-bg)',
-							borderRadius: '20px',
+							borderRadius: '24px',
 							border: '1px solid var(--krona-surface-border)',
 							width: '100%',
 							maxWidth: { xs: '100%', md: 480 },
@@ -291,7 +291,7 @@ export default function AiSettingsPanel({
 						sx={{
 							p: 2,
 							bgcolor: 'var(--krona-widget-bg)',
-							borderRadius: '20px',
+							borderRadius: '24px',
 							border: '1px solid var(--krona-surface-border)',
 							display: 'flex',
 							alignItems: 'flex-start',
@@ -308,7 +308,7 @@ export default function AiSettingsPanel({
 								flexShrink: 0,
 								width: 36,
 								height: 36,
-								borderRadius: '12px',
+								borderRadius: '16px',
 								bgcolor: 'var(--krona-overlay-hover)',
 								color: 'var(--krona-text)',
 							}}

@@ -7,7 +7,7 @@ export const KRONA_CALENDAR_ACCENT = KRONA_ACCENT;
 export const kronaCalendarPopoverSx: SxProps = {
 	...kronaMenuSx,
 	zIndex: KRONA_DROPDOWN_POPOVER_Z_INDEX,
-	borderRadius: '24px',
+	borderRadius: '28px',
 	border: `1px solid ${kronaAccentColorMix(36)}`,
 	p: 3,
 	minWidth: 0,
@@ -44,7 +44,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 		border: 'none',
 		bgcolor: 'transparent',
 		color: KRONA_CALENDAR_ACCENT,
-		borderRadius: '10px',
+		borderRadius: '14px',
 		width: 32,
 		height: 32,
 		cursor: 'pointer',
@@ -72,7 +72,7 @@ export const kronaCalendarDayPickerSx: SxProps = {
 	},
 	'& .rdp-day_button': {
 		border: '1px solid transparent',
-		borderRadius: '10px',
+		borderRadius: '14px',
 		width: 36,
 		height: 36,
 		bgcolor: 'transparent',

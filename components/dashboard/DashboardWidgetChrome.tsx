@@ -17,6 +17,7 @@ import {
 import {
 	canSwapWidgets,
 	parseDragWidgetId,
+	resolveDashboardPlacementForLayout,
 	resolveDashboardWidgetNavHint,
 	type DashboardWidgetId,
 } from '@/lib/dashboardLayout';
@@ -30,7 +31,7 @@ import {
 	mergeDashboardWidgetShellRefs,
 	useDashboardMobileSecondaryWidgetHeightsOptional,
 } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
-
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 const EMPTY_DRAG_IMAGE =
 	typeof document !== 'undefined'
 		? (() => {
@@ -102,6 +103,8 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 	ref: React.ForwardedRef<HTMLDivElement>,
 ) {
 	const placement = useDashboardWidgetPlacement(id);
+	const { mode, isTabletDashboard, isDesktopDashboard } = useKronaLayoutMode();
+	const resolvedPlacement = resolveDashboardPlacementForLayout(placement, mode);
 	const mobileSecondaryHeights = useDashboardMobileSecondaryWidgetHeightsOptional();
 	const { draggingId, commitDrag, setHoverTargetId, hoverTargetId } =
 		useDashboardLayout();
@@ -126,6 +129,12 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 		if (!draggingId) clearDropHighlight();
 	}, [draggingId, clearDropHighlight]);
 
+	const equalHeight =
+		isMobileSecondaryEqualHeightWidget(id) &&
+		isTabletDashboard &&
+		mobileSecondaryHeights?.height
+			? mobileSecondaryHeights.height
+			: null;
 	return (
 		<Box
 			ref={mergedRef}
@@ -170,9 +179,9 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 				kronaWidgetCardSx,
 				kronaWidgetPaddingSx,
 				{
-					gridColumn: placement.gridColumn,
-					gridRow: placement.gridRow,
-					order: placement.order,
+					gridColumn: resolvedPlacement.gridColumn,
+					gridRow: resolvedPlacement.gridRow,
+					order: resolvedPlacement.order,
 					position: 'relative',
 					transition: draggingId
 						? 'opacity 0.15s ease, outline 0.15s ease'
@@ -193,22 +202,11 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 						kronaWidgetNavHintRevealSx,
 				},
 				...(sx ? [sx] : []),
-				isMobileSecondaryEqualHeightWidget(id) &&
-				mobileSecondaryHeights?.height
+				equalHeight != null
 					? {
-							height: {
-								xs: 'auto',
-								tablet: mobileSecondaryHeights.height,
-							},
-							maxHeight: {
-								xs: 'none',
-								tablet: mobileSecondaryHeights.height,
-								lg: 'none',
-							},
-							minHeight: {
-								xs: 0,
-								tablet: mobileSecondaryHeights.height,
-							},
+							height: equalHeight,
+							maxHeight: isDesktopDashboard ? 'none' : equalHeight,
+							minHeight: equalHeight,
 						}
 					: null,
 			] as SxProps}
@@ -233,6 +231,8 @@ function DashboardWidgetTitle({
 			component={href ? 'span' : 'div'}
 			sx={{
 				...kronaTitleSx,
+				/* Locked home widget headline — Joy title-lg default (1.125rem / 18px). */
+				fontSize: '1.125rem',
 				color: 'var(--krona-text)',
 				fontFamily: 'Poppins, sans-serif',
 				lineHeight: 1.2,
@@ -246,7 +246,7 @@ function DashboardWidgetTitle({
 							...(navHint
 								? {}
 								: {
-										borderRadius: '10px',
+										borderRadius: '14px',
 										px: 0.5,
 										mx: -0.5,
 										transition: 'color 0.2s, background 0.2s',

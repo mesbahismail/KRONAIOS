@@ -40,7 +40,7 @@ function PlanFeatureRow({
 			{included ? (
 				<Check
 					size={16}
-					className="mt-0.5 shrink-0 text-[var(--krona-accent)]"
+					className="mt-0.5 shrink-0 text-[var(--km-accent)]"
 					aria-hidden
 				/>
 			) : (
@@ -164,7 +164,7 @@ export default function SubscribeLockedActions({
 			<div className="grid gap-6 sm:grid-cols-2">
 				{/* Free plan */}
 				<section
-					className="flex flex-col rounded-[var(--km-radius-xl,28px)] border border-[var(--km-border)] bg-[var(--km-surface)] p-6 text-left"
+					className="flex flex-col rounded-[var(--km-radius-xl,32px)] border border-[var(--km-border)] bg-[var(--km-surface)] p-6 text-left"
 					aria-labelledby="free-plan-title"
 				>
 					<div className="flex items-center justify-between gap-2">
@@ -207,7 +207,7 @@ export default function SubscribeLockedActions({
 
 				{/* Pro plan */}
 				<section
-					className="krona-pro-plan-card relative flex flex-col rounded-[var(--km-radius-xl,28px)] p-6 text-left"
+					className="krona-pro-plan-card relative flex flex-col rounded-[var(--km-radius-xl,32px)] p-6 text-left"
 					aria-labelledby="pro-plan-title"
 					style={{
 						border: '2px solid transparent',
@@ -223,7 +223,7 @@ export default function SubscribeLockedActions({
 						className="pointer-events-none absolute inset-0 opacity-22"
 						style={{
 							background:
-								'radial-gradient(420px 180px at 80% 0%, color-mix(in srgb, var(--krona-accent) 16%, transparent), transparent)',
+								'radial-gradient(420px 180px at 80% 0%, color-mix(in srgb, var(--km-accent) 16%, transparent), transparent)',
 						}}
 					/>
 					<div className="relative flex items-center justify-between gap-2">
@@ -233,7 +233,7 @@ export default function SubscribeLockedActions({
 						>
 							Pro Plan
 						</h2>
-						<span className="rounded-full border border-[color-mix(in_srgb,var(--krona-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--krona-accent)_16%,transparent)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--krona-accent)]">
+						<span className="rounded-full border border-[color-mix(in_srgb,var(--km-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--km-accent)_16%,transparent)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--km-accent)]">
 							Recommended
 						</span>
 					</div>

@@ -65,8 +65,8 @@ export default function BillingIntervalToggle({
 												color: '#fff',
 											}
 										: {
-												bgcolor: 'color-mix(in srgb, var(--krona-accent) 22%, transparent)',
-												color: 'var(--krona-accent)',
+												bgcolor: 'color-mix(in srgb, var(--km-accent) 22%, transparent)',
+												color: 'var(--km-accent)',
 											}),
 								}}
 							>

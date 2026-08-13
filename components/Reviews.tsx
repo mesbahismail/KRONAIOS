@@ -104,7 +104,7 @@ export default function Reviews() {
 					<Card
 						key={index}
 						sx={{
-							borderRadius: { xs: '24px', md: '32px' },
+							borderRadius: { xs: '28px', md: '32px' },
 							minWidth: { xs: 300, md: 400 },
 							maxWidth: { xs: 340, md: 420 },
 							flex: '0 0 auto',
@@ -115,7 +115,7 @@ export default function Reviews() {
 					>
 						<CardContent
 							sx={{
-								borderRadius: { xs: '12px', md: '24px' },
+								borderRadius: { xs: '16px', md: '28px' },
 								p: { xs: 3, md: 3.5 },
 								pb: '36px !important',
 							}}

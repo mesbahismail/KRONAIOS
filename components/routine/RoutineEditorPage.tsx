@@ -69,7 +69,7 @@ const routineActivityInputSx = {
 	bgcolor: 'transparent',
 	'--Input-minHeight': '28px',
 	'--Input-paddingInline': '0px',
-	'--Input-focusedThickness': '1px',
+									'--Input-focusedThickness': '1px',
 	'&::before, &::after': { display: 'none' },
 	'& input': {
 		color: 'var(--krona-text)',
@@ -670,7 +670,7 @@ export default function RoutineEditorPage() {
 								sx={{
 									flex: 1,
 									'--Input-focusedThickness': '1px',
-									borderRadius: '12px',
+									borderRadius: '16px',
 									color: 'var(--krona-text)',
 									'& input': {
 										color: 'var(--krona-text)',
@@ -694,7 +694,7 @@ export default function RoutineEditorPage() {
 									bgcolor: 'transparent',
 									cursor: 'text',
 									textAlign: 'left',
-									borderRadius: '8px',
+									borderRadius: '12px',
 									color: 'var(--krona-text)',
 									'&:hover': {
 										color: 'color-mix(in srgb, var(--krona-text) 82%, transparent)',
@@ -760,10 +760,10 @@ export default function RoutineEditorPage() {
 							sx={{
 								mb: 2,
 								p: 1.5,
-								borderRadius: '12px',
-								bgcolor: 'rgba(251, 191, 36, 0.12)',
-								color: '#fde68a',
-								border: '1px solid rgba(251, 191, 36, 0.35)',
+								borderRadius: '16px',
+								bgcolor: 'var(--krona-vacation-day-bg)',
+								color: 'var(--krona-vacation-text)',
+								border: '1px solid var(--krona-vacation-border)',
 							}}
 						>
 							These days have different routines. Adjust your day selection, or build a new
@@ -813,7 +813,7 @@ export default function RoutineEditorPage() {
 									rowGap: { xs: 1, md: 0 },
 									px: { xs: 1.5, md: 2 },
 									py: 1.5,
-									borderRadius: '16px',
+									borderRadius: '20px',
 									border: isDragOver
 										? '1px solid rgba(73, 93, 253, 0.65)'
 										: '1px solid var(--krona-surface-border)',
@@ -939,7 +939,7 @@ export default function RoutineEditorPage() {
 										}}
 										sx={{
 											color: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
-											borderRadius: '8px',
+											borderRadius: '12px',
 											cursor: 'grab',
 											'&:hover': {
 												bgcolor: 'var(--krona-overlay-hover)',
@@ -956,7 +956,7 @@ export default function RoutineEditorPage() {
 										onClick={() => removeItemByKey(item.editorKey)}
 										sx={{
 											color: '#f87171',
-											borderRadius: '8px',
+											borderRadius: '12px',
 											'&:hover': {
 												bgcolor: 'rgba(248, 113, 113, 0.14)',
 												color: '#ef4444',
@@ -979,7 +979,7 @@ export default function RoutineEditorPage() {
 							onClick={addNewBlock}
 							sx={{
 								width: '100%',
-								borderRadius: '14px',
+								borderRadius: '18px',
 								height: 48,
 								fontWeight: 700,
 								border: '1px solid var(--krona-surface-border)',

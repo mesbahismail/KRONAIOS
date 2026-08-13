@@ -28,10 +28,29 @@ export default function NoteMoreMenu({
 	onDelete,
 	disabled,
 }: NoteMoreMenuProps) {
+	const [menuOpen, setMenuOpen] = React.useState(false);
+	const [tooltipOpen, setTooltipOpen] = React.useState(false);
+
 	return (
-		<Tooltip title="Note options">
+		<Tooltip
+			title="Note options"
+			open={tooltipOpen}
+			onOpen={() => {
+				if (!menuOpen) setTooltipOpen(true);
+			}}
+			onClose={() => setTooltipOpen(false)}
+			disableHoverListener={menuOpen}
+			disableFocusListener={menuOpen}
+			disableTouchListener
+		>
 			<Box component="span" sx={{ display: 'inline-flex' }}>
-				<Dropdown>
+				<Dropdown
+					open={menuOpen}
+					onOpenChange={(_, next) => {
+						if (next) setTooltipOpen(false);
+						setMenuOpen(next);
+					}}
+				>
 					<MenuButton
 						slots={{ root: IconButton }}
 						slotProps={{

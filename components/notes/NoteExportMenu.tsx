@@ -18,6 +18,8 @@ export default function NoteExportMenu({
 	disabled,
 }: NoteExportMenuProps) {
 	const [exporting, setExporting] = React.useState<'pdf' | 'doc' | null>(null);
+	const [menuOpen, setMenuOpen] = React.useState(false);
+	const [tooltipOpen, setTooltipOpen] = React.useState(false);
 
 	const runExport = async (format: 'pdf' | 'doc') => {
 		if (exporting) return;
@@ -41,9 +43,25 @@ export default function NoteExportMenu({
 	};
 
 	return (
-		<Tooltip title="Export note">
+		<Tooltip
+			title="Export note"
+			open={tooltipOpen}
+			onOpen={() => {
+				if (!menuOpen) setTooltipOpen(true);
+			}}
+			onClose={() => setTooltipOpen(false)}
+			disableHoverListener={menuOpen}
+			disableFocusListener={menuOpen}
+			disableTouchListener
+		>
 			<Box component="span" sx={{ display: 'inline-flex' }}>
-				<Dropdown>
+				<Dropdown
+					open={menuOpen}
+					onOpenChange={(_, next) => {
+						if (next) setTooltipOpen(false);
+						setMenuOpen(next);
+					}}
+				>
 					<MenuButton
 						slots={{ root: IconButton }}
 						slotProps={{

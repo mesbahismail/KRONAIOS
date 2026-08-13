@@ -2462,7 +2462,7 @@ export default function App() {
 												px: 1,
 												py: 0.5,
 												cursor: 'pointer',
-												borderRadius: '8px',
+												borderRadius: '12px',
 												bgcolor:
 													realIdx === selectedProjectIdx
 														? 'var(--krona-overlay-hover)'
@@ -2485,7 +2485,7 @@ export default function App() {
 													sx={{
 														flex: 1,
 														color: 'var(--krona-text)',
-														fontSize: '16px',
+																fontSize: '16px',
 														fontWeight: 500,
 														fontFamily: 'Poppins, sans-serif',
 													}}
@@ -2566,7 +2566,7 @@ export default function App() {
 
 							{/* Done Projects */}
 							{filteredDoneProjects.length > 0 && (
-								<Box sx={{ mt: '20px' }}>
+													<Box sx={{ mt: '10px' }}>
 									<KronaListDivider label="Done" />
 									<Box
 										sx={{
@@ -2604,7 +2604,7 @@ export default function App() {
 														px: 1,
 														py: 0.5,
 														cursor: 'pointer',
-														borderRadius: '8px',
+														borderRadius: '12px',
 														bgcolor:
 															realIdx === selectedProjectIdx
 																? 'var(--krona-overlay-hover)'
@@ -2709,8 +2709,8 @@ export default function App() {
 										sx={{
 											...kronaModalDialogSx,
 											position: 'relative',
-											px: { xs: '20px', sm: '24px' },
-											py: '18px',
+										px: { xs: '20px', sm: '24px' },
+										py: '18px',
 										}}
 									>
 										<IconButton
@@ -3360,7 +3360,7 @@ export default function App() {
 												fontWeight: 600,
 												color: 'var(--krona-text)',
 												cursor: 'text',
-												borderRadius: '8px',
+												borderRadius: '12px',
 												px: 0.5,
 												mx: -0.5,
 												width: { xs: '100%', md: 'auto' },
@@ -3742,7 +3742,7 @@ export default function App() {
 											) : null}
 
 											{displaySortedDoneTasks.length > 0 ? (
-												<Box sx={{ mt: '10px' }}>
+													<Box sx={{ mt: '10px' }}>
 													<KronaListDivider label="Done tasks" compact />
 													<Box sx={{ mt: '10px' }}>
 														{displaySortedDoneTasks.map((task) => {
@@ -4027,7 +4027,7 @@ function EditableAssignedHours({
 					sx={{
 						width: 72,
 						minHeight: 28,
-						borderRadius: '8px',
+						borderRadius: '12px',
 						'--Input-focusedThickness': '1px',
 						...kronaNumberInputHideSpinnersSx,
 						'& input': {
@@ -4063,7 +4063,7 @@ function EditableAssignedHours({
 			onClick={startEdit}
 			sx={{
 				cursor: 'pointer',
-				borderRadius: '4px',
+				borderRadius: '8px',
 				px: 0.25,
 				boxSizing: 'border-box',
 				'&:hover': {
@@ -4184,7 +4184,7 @@ function TaskItem({
 					size="sm"
 					sx={{
 						flex: 1,
-						borderRadius: '8px',
+						borderRadius: '12px',
 						color: 'var(--krona-text)',
 						'& input': { color: 'var(--krona-text)' },
 					}}

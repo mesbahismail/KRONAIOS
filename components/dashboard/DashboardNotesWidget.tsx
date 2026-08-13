@@ -20,10 +20,12 @@ import {
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
+import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 
 const NOTES_FETCH_LIMIT = 8;
 
 export default function DashboardNotesWidget() {
+	const { isDesktopDashboard } = useKronaLayoutMode();
 	const dashboard = useDashboardDataOptional();
 	const [localNotes, setLocalNotes] = React.useState<NoteRow[]>([]);
 	const [localLoading, setLocalLoading] = React.useState(true);
@@ -71,7 +73,7 @@ export default function DashboardNotesWidget() {
 			id="notes"
 			sx={{
 				minHeight: 0,
-				height: { lg: '100%' },
+				height: isDesktopDashboard ? '100%' : 'auto',
 				display: 'flex',
 				flexDirection: 'column',
 			}}

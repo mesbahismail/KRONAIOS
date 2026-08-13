@@ -15,7 +15,7 @@ type RoutineActivityEmojiPickerProps = {
 const editorButtonSx = {
 	width: 40,
 	height: 40,
-	borderRadius: '12px',
+	borderRadius: '16px',
 	bgcolor: 'var(--krona-overlay-active)',
 	fontSize: 22,
 	flexShrink: 0,
@@ -26,7 +26,7 @@ const editorButtonSx = {
 const modalButtonSx = {
 	width: 44,
 	height: 44,
-	borderRadius: '12px',
+	borderRadius: '16px',
 	border: '1px solid var(--krona-surface-border)',
 	bgcolor: 'var(--krona-secondary-bg)',
 	fontSize: 24,
@@ -79,7 +79,7 @@ export default function RoutineActivityEmojiPicker({
 							}}
 							sx={{
 								fontSize: 20,
-								borderRadius: '10px',
+								borderRadius: '14px',
 								...(option === emoji
 									? {
 											bgcolor: 'rgba(73, 93, 253, 0.18)',

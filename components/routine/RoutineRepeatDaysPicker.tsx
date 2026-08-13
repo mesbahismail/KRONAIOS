@@ -66,7 +66,7 @@ export default function RoutineRepeatDaysPicker({
 						selected.length > 1
 							? 'rgba(129, 140, 248, 0.95)'
 							: 'color-mix(in srgb, var(--krona-text) 45%, transparent)',
-					borderRadius: '8px',
+					borderRadius: '12px',
 					flexShrink: 0,
 					'&:hover': {
 						bgcolor: 'var(--krona-overlay-hover)',
