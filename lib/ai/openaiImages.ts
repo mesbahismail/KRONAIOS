@@ -2,6 +2,29 @@ const OPENAI_IMAGES_URL = 'https://api.openai.com/v1/images/generations';
 
 export const OPENAI_IMAGE_MODEL = 'dall-e-3';
 
+function friendlyImageError(status: number, body: string): string {
+	const text = body.toLowerCase();
+	if (
+		text.includes('content_policy') ||
+		text.includes('safety') ||
+		text.includes('moderation') ||
+		text.includes('rejected')
+	) {
+		return 'That image was blocked by content rules. Try a more generic scene with no logos, brand marks, real people, or celebrity likeness.';
+	}
+	if (status === 401 || status === 403 || text.includes('billing') || text.includes('insufficient_quota')) {
+		return 'Image generation is not available on this OpenAI account right now (access or billing).';
+	}
+	if (status === 429 || text.includes('rate_limit')) {
+		return 'Image generation is rate-limited. Wait a moment and try again.';
+	}
+	if (status >= 500) {
+		return 'The image service had a temporary error. Try again in a moment.';
+	}
+	const compact = body.replace(/\s+/g, ' ').trim().slice(0, 160);
+	return compact || `Image API ${status}`;
+}
+
 export async function createOpenAiImage(input: {
 	prompt: string;
 }): Promise<{ dataUrl: string; revisedPrompt?: string }> {
@@ -30,7 +53,7 @@ export async function createOpenAiImage(input: {
 	});
 	if (!res.ok) {
 		const err = await res.text();
-		throw new Error(err.slice(0, 240) || `Image API ${res.status}`);
+		throw new Error(friendlyImageError(res.status, err));
 	}
 	const json = (await res.json()) as {
 		data?: Array<{ b64_json?: string; revised_prompt?: string }>;

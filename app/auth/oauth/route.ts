@@ -11,7 +11,7 @@ import {
 } from '@/utils/helpers';
 import { GOOGLE_PEOPLE_SCOPES } from '@/lib/googlePeopleProfile';
 
-const ALLOWED_PROVIDERS = new Set<string>(['google', 'x']);
+const ALLOWED_PROVIDERS = new Set<string>(['google']);
 
 /**
  * Starts OAuth on the server so the PKCE code verifier is written via Set-Cookie

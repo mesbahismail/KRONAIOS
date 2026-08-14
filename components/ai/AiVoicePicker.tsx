@@ -101,10 +101,10 @@ export default function AiVoicePicker({
 								borderRadius: '16px',
 								border: '1px solid',
 								borderColor: active
-									? 'color-mix(in srgb, var(--krona-accent, #638cff) 55%, var(--krona-surface-border))'
+									? 'color-mix(in srgb, var(--krona-accent) 55%, var(--krona-surface-border))'
 									: 'var(--krona-surface-border)',
 								bgcolor: active
-									? 'color-mix(in srgb, var(--krona-accent, #638cff) 12%, transparent)'
+									? 'color-mix(in srgb, var(--krona-accent) 12%, transparent)'
 									: 'transparent',
 							}}
 						>

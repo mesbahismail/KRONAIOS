@@ -44,6 +44,8 @@ import {
 import { parseAttachedMedia } from '@/lib/ai/mediaAttach';
 
 export const dynamic = 'force-dynamic';
+/** Image generation + tool rounds can exceed the default serverless budget. */
+export const maxDuration = 60;
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 24;
@@ -369,6 +371,8 @@ export async function POST(request: Request) {
 				images: generatedImages.length ? generatedImages : undefined,
 			});
 
+			/** Failed generate_image calls this request only (not across chat turns). */
+			let imageGenFailures = 0;
 			try {
 				for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
 					if (request.signal.aborted) {
@@ -456,14 +460,32 @@ export async function POST(request: Request) {
 						if (request.signal.aborted) {
 							throw new DOMException('Aborted', 'AbortError');
 						}
-						const result = await executeKronaAiTool({
-							db: supabase,
-							userId: user.id,
-							email: user.email,
-							name: call.function.name,
-							argsJson: call.function.arguments,
-							today: localDate,
-						});
+						const result =
+							call.function.name === 'generate_image' &&
+							imageGenFailures >= 2
+								? {
+										ok: false as const,
+										summary:
+											'Image generation already failed twice this turn. Stop retrying. Deliver the ad copy in text and ask if they want a different concept.',
+										data: {
+											image_failed: true,
+											reason: 'max_retries',
+										},
+									}
+								: await executeKronaAiTool({
+										db: supabase,
+										userId: user.id,
+										email: user.email,
+										name: call.function.name,
+										argsJson: call.function.arguments,
+										today: localDate,
+									});
+						if (
+							call.function.name === 'generate_image' &&
+							!result.ok
+						) {
+							imageGenFailures += 1;
+						}
 						if (result.ok) actions.push(result.summary);
 						if (result.ok && result.view) mergeView(result.view);
 						if (result.ok && result.views) {

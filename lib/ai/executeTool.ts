@@ -870,12 +870,17 @@ export async function executeKronaAiTool(input: {
 					image: { name, src: image.dataUrl },
 				};
 			} catch (err) {
+				const detail =
+					err instanceof Error ? err.message : 'Could not generate image.';
 				return {
 					ok: false,
-					summary:
-						err instanceof Error
-							? `Could not generate image: ${err.message}`
-							: 'Could not generate image.',
+					summary: `Could not generate image: ${detail}`,
+					data: {
+						image_failed: true,
+						reason: detail,
+						guidance:
+							'Do not claim you will try again unless you call generate_image with a safer prompt. Prefer delivering useful ad copy text, and optionally one safer image retry without logos, trademarks, or real people.',
+					},
 				};
 			}
 		}

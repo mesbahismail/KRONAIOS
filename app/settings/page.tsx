@@ -65,6 +65,7 @@ import {
 	showKronaSuccess,
 	showKronaToast,
 } from '@/lib/kronaToast';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import AiSettingsPanel from '@/components/settings/AiSettingsPanel';
 import SettingsAccountMoreMenu from '@/components/settings/SettingsAccountMoreMenu';
@@ -83,18 +84,12 @@ const joyTheme = extendTheme({
 	colorSchemes: {
 		light: {
 			palette: {
-				primary: {
-					50: '#f0f4ff',
-					100: '#e0e9ff',
-					200: '#c7d7fe',
-					300: '#a5b8fc',
-					400: '#8491f8',
-					500: '#495DFD',
-					600: '#495DFD',
-					700: '#4338ca',
-					800: '#3730a3',
-					900: '#312e81',
-				},
+				primary: KRONA_JOY_PRIMARY,
+			},
+		},
+		dark: {
+			palette: {
+				primary: KRONA_JOY_PRIMARY,
 			},
 		},
 	},
@@ -1180,15 +1175,15 @@ export default function App() {
 																	p: 1.75,
 																	borderRadius: '20px',
 																	border: active
-																		? '1px solid var(--krona-accent, #638cff)'
+																		? '1px solid var(--krona-accent)'
 																		: '1px solid var(--krona-surface-border)',
 																	bgcolor: active
-																		? 'rgba(99, 140, 255, 0.14)'
+																		? 'var(--krona-accent-soft-bg)'
 																		: 'var(--krona-widget-bg)',
 																	color: 'var(--krona-text)',
 																	'&:hover': {
 																		bgcolor: active
-																			? 'rgba(99, 140, 255, 0.18)'
+																			? 'var(--krona-accent-22)'
 																			: 'var(--krona-overlay-hover)',
 																	},
 																}}

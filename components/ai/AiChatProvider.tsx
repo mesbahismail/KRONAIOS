@@ -370,7 +370,7 @@ function renderAssistantInline(text: string, keyPrefix = 'ai-md'): React.ReactNo
 					target="_blank"
 					rel="noopener noreferrer"
 					sx={{
-						color: 'var(--krona-accent, #638cff)',
+						color: 'var(--krona-accent)',
 						textDecoration: 'underline',
 						wordBreak: 'break-word',
 					}}
@@ -2477,10 +2477,10 @@ function AiChatSidebar() {
 						transition: 'background-color 0.15s ease',
 					},
 					'&:hover::after, &:focus-visible::after': {
-						bgcolor: 'var(--krona-accent, #638cff)',
+						bgcolor: 'var(--krona-accent)',
 					},
 					'html[data-ai-resizing="true"] &::after': {
-						bgcolor: 'var(--krona-accent, #638cff)',
+						bgcolor: 'var(--krona-accent)',
 					},
 				}}
 			/>
@@ -2495,8 +2495,8 @@ function AiChatSidebar() {
 						alignItems: 'center',
 						justifyContent: 'center',
 						pointerEvents: 'none',
-						bgcolor: 'rgba(99, 140, 255, 0.14)',
-						border: '2px dashed var(--krona-accent, #638cff)',
+						bgcolor: 'var(--krona-accent-soft-bg)',
+						border: '2px dashed var(--krona-accent)',
 						borderRadius: 0,
 					}}
 				>
@@ -2905,7 +2905,7 @@ function AiChatSidebar() {
 										inset: -14,
 										borderRadius: '50%',
 										background:
-											'color-mix(in srgb, var(--krona-accent, #638cff) 22%, transparent)',
+											'color-mix(in srgb, var(--krona-accent) 22%, transparent)',
 										opacity: listening || assistantSpeaking || sending ? 0.9 : 0.45,
 										filter: 'blur(10px)',
 										zIndex: 0,
@@ -2930,7 +2930,7 @@ function AiChatSidebar() {
 										display: 'grid',
 										placeItems: 'center',
 										background: 'var(--krona-accent-gradient)',
-										boxShadow: '0 12px 40px color-mix(in srgb, var(--krona-accent, #638cff) 35%, transparent)',
+										boxShadow: '0 12px 40px color-mix(in srgb, var(--krona-accent) 35%, transparent)',
 									}}
 								>
 									<Box
@@ -3121,7 +3121,7 @@ function AiChatSidebar() {
 												px: 1.5,
 												py: 1,
 												borderRadius: '18px',
-												bgcolor: 'rgba(99, 140, 255, 0.22)',
+												bgcolor: 'var(--krona-accent-22)',
 											border: '1px solid var(--krona-surface-border)',
 											}
 										: {
@@ -3376,7 +3376,7 @@ function AiChatSidebar() {
 											px: 0.85,
 											py: 0.35,
 											borderRadius: '999px',
-											bgcolor: 'rgba(99, 140, 255, 0.16)',
+											bgcolor: 'var(--krona-accent-soft-bg)',
 											border: '1px solid var(--krona-surface-border)',
 										}}
 									>
@@ -3427,7 +3427,7 @@ function AiChatSidebar() {
 											px: 0.85,
 											py: 0.35,
 											borderRadius: '999px',
-											bgcolor: 'rgba(99, 140, 255, 0.16)',
+											bgcolor: 'var(--krona-accent-soft-bg)',
 											border: '1px solid var(--krona-surface-border)',
 										}}
 									>
@@ -3623,7 +3623,7 @@ function AiChatSidebar() {
 															attachedFolders.length > 0 ||
 															attachedLocalFolders.length > 0 ||
 															attachedMedia.length > 0
-																? 'var(--krona-accent, #638cff)'
+																? 'var(--krona-accent)'
 																: undefined,
 													},
 												},

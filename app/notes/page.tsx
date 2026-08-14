@@ -9,13 +9,14 @@ import Box from '@mui/joy/Box';
 import Background from '@/components/Background';
 import Top from '@/components/Top';
 import NotesApp from '@/components/notes/NotesApp';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 
 const MOBILE_NAV_MQ = '(max-width: 899px)';
 
 const theme = extendTheme({
 	colorSchemes: {
-		light: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
-		dark: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
+		light: { palette: { primary: KRONA_JOY_PRIMARY } },
+		dark: { palette: { primary: KRONA_JOY_PRIMARY } },
 	},
 	fontFamily: {
 		display: 'Poppins, sans-serif',

@@ -704,8 +704,9 @@ export default function ChallengesApp() {
 					height: 'auto',
 					...(highlighted
 						? {
-								borderColor: 'rgba(96, 97, 243, 0.6)',
-								boxShadow: 'inset 0 0 0 2px rgba(96, 97, 243, 0.35)',
+								borderColor: 'var(--krona-accent-70)',
+								boxShadow:
+									'inset 0 0 0 2px var(--krona-accent-35)',
 							}
 						: null),
 				}}

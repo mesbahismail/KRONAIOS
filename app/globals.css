@@ -137,6 +137,24 @@
 	--krona-accent-45: color-mix(in srgb, var(--krona-accent) 45%, transparent);
 	--krona-accent-55: color-mix(in srgb, var(--krona-accent) 55%, transparent);
 	--krona-accent-70: color-mix(in srgb, var(--krona-accent) 70%, transparent);
+	/* Semantic accent treatments. Components should use these instead of
+	   fixed blue/purple values so every season keeps its own visual language. */
+	--krona-accent-soft-bg: color-mix(
+		in srgb,
+		var(--krona-accent) 16%,
+		transparent
+	);
+	--krona-accent-soft-border: color-mix(
+		in srgb,
+		var(--krona-accent) 42%,
+		transparent
+	);
+	--krona-accent-soft-text: color-mix(
+		in srgb,
+		var(--krona-accent) 82%,
+		var(--krona-text)
+	);
+	--krona-on-accent: #ffffff;
 	--krona-accent-stop-0: #6320de;
 	--krona-accent-stop-34: #534fff;
 	--krona-accent-stop-68: #15a1f1;
@@ -218,7 +236,11 @@ html.dark[data-krona-season='summer'] {
 	--popover-foreground: #fff8ee;
 	/* Warm off-white keeps the whole UI (text, overlays, hovers) sun-lit. */
 	--krona-text: #fff7ea;
-	--krona-text-muted: rgba(255, 232, 200, 0.52);
+	--krona-text-muted: color-mix(
+		in srgb,
+		var(--krona-text) 64%,
+		transparent
+	);
 	--krona-placeholder-color: rgba(255, 232, 200, 0.44);
 	--krona-surface-bg: rgba(32, 21, 11, 0.6);
 	--krona-surface-border: rgba(255, 199, 122, 0.16);
@@ -285,11 +307,11 @@ html.dark[data-krona-season='spring'] {
 		#0e122d 100%
 	);
 	--krona-text: #ffffff;
-	--krona-text-72: color-mix(in srgb, var(--krona-text) 66%, transparent);
-	--krona-text-64: color-mix(in srgb, var(--krona-text) 58%, transparent);
-	--krona-text-48: color-mix(in srgb, var(--krona-text) 42%, transparent);
-	--krona-text-36: color-mix(in srgb, var(--krona-text) 30%, transparent);
-	--krona-text-24: color-mix(in srgb, var(--krona-text) 20%, transparent);
+	--krona-text-72: color-mix(in srgb, var(--krona-text) 72%, transparent);
+	--krona-text-64: color-mix(in srgb, var(--krona-text) 64%, transparent);
+	--krona-text-48: color-mix(in srgb, var(--krona-text) 48%, transparent);
+	--krona-text-36: color-mix(in srgb, var(--krona-text) 36%, transparent);
+	--krona-text-24: color-mix(in srgb, var(--krona-text) 24%, transparent);
 	--krona-overlay-hover: color-mix(in srgb, var(--krona-text) 5%, transparent);
 	--krona-overlay-active: color-mix(
 		in srgb,
@@ -303,7 +325,7 @@ html.dark[data-krona-season='spring'] {
 	);
 	--krona-icon-tile-bg: color-mix(in srgb, var(--krona-accent) 28%, transparent);
 	--krona-icon-tile-fg: #fff;
-	--krona-text-muted: rgba(255, 255, 255, 0.48);
+	--krona-text-muted: var(--krona-text-64);
 	--krona-placeholder-color: rgba(255, 255, 255, 0.42);
 	--krona-note-title-placeholder-color: rgba(255, 255, 255, 0.20);
 	--krona-surface-bg: rgba(24, 24, 28, 0.55);

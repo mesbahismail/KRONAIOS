@@ -124,10 +124,10 @@ export default function DashboardRemindersWidget() {
 												fontWeight: 600,
 												...(badge === 'Today'
 													? {
-															bgcolor: 'rgba(99, 140, 255, 0.16)',
-															color: 'var(--krona-accent, #638cff)',
+															bgcolor: 'var(--krona-accent-soft-bg)',
+															color: 'var(--krona-accent-soft-text)',
 															border:
-																'1px solid rgba(99, 140, 255, 0.35)',
+																'1px solid var(--krona-accent-soft-border)',
 														}
 													: {
 															bgcolor: 'var(--krona-overlay-hover)',

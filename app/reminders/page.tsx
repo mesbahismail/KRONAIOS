@@ -86,6 +86,7 @@ import {
 	kronaTabButtonSx,
 	kronaWidgetListItemSx,
 } from '@/lib/kronaStyles';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 import { RemindersPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import ReminderTypeIcon from '@/components/ReminderTypeIcon';
 import VacationModeBanner from '@/components/VacationModeBanner';
@@ -95,18 +96,16 @@ const theme = extendTheme({
 	colorSchemes: {
 		light: {
 			palette: {
-				primary: {
-					50: '#f0f4ff',
-					100: '#e0e9ff',
-					200: '#c7d7fe',
-					300: '#a5b8fc',
-					400: '#8491f8',
-					500: '#495DFD',
-					600: '#495DFD',
-					700: '#4338ca',
-					800: '#3730a3',
-					900: '#312e81',
+				primary: KRONA_JOY_PRIMARY,
+				text: {
+					primary: 'var(--krona-text)',
+					secondary: 'var(--krona-text-muted)',
 				},
+			},
+		},
+		dark: {
+			palette: {
+				primary: KRONA_JOY_PRIMARY,
 				text: {
 					primary: 'var(--krona-text)',
 					secondary: 'var(--krona-text-muted)',
@@ -1481,7 +1480,9 @@ export default function RemindersPage() {
 										overflow: 'hidden',
 										display: 'flex',
 										flexDirection: 'column',
-										outline: isToday ? '2px solid #6061F3' : 'none',
+										outline: isToday
+											? '2px solid var(--krona-accent)'
+											: 'none',
 										outlineOffset: -2,
 									}}
 								>
@@ -1525,8 +1526,9 @@ export default function RemindersPage() {
 													px: 0.5,
 													py: 0.25,
 													borderRadius: 1,
-													bgcolor: 'rgba(96, 97, 243, 0.2)',
-													border: '1px solid rgba(96, 97, 243, 0.4)',
+													bgcolor: 'var(--krona-accent-soft-bg)',
+													border:
+														'1px solid var(--krona-accent-soft-border)',
 													color: 'var(--krona-text)',
 													fontSize: 10,
 													lineHeight: 1.2,
@@ -1647,9 +1649,9 @@ export default function RemindersPage() {
 									pt: 2.25,
 									...(highlighted
 										? {
-												borderColor: 'rgba(96, 97, 243, 0.6)',
+												borderColor: 'var(--krona-accent-70)',
 												boxShadow:
-													'inset 0 0 0 2px rgba(96, 97, 243, 0.35), var(--krona-widget-item-shadow)',
+													'inset 0 0 0 2px var(--krona-accent-35), var(--krona-widget-item-shadow)',
 											}
 										: null),
 								}}

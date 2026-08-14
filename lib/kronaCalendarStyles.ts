@@ -1,8 +1,8 @@
 import type { SxProps } from '@mui/joy/styles/types';
-import { KRONA_ACCENT, kronaAccentColorMix } from '@/lib/kronaAccent';
+import { kronaAccentColorMix } from '@/lib/kronaAccent';
 import { KRONA_DROPDOWN_POPOVER_Z_INDEX, kronaMenuSx } from '@/lib/kronaStyles';
 
-export const KRONA_CALENDAR_ACCENT = KRONA_ACCENT;
+export const KRONA_CALENDAR_ACCENT = 'var(--krona-accent)';
 
 export const kronaCalendarPopoverSx: SxProps = {
 	...kronaMenuSx,

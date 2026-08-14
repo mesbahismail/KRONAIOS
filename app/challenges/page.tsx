@@ -8,11 +8,12 @@ import Background from '@/components/Background';
 import Top from '@/components/Top';
 import ChallengesApp from '@/components/challenges/ChallengesApp';
 import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 
 const theme = extendTheme({
 	colorSchemes: {
-		light: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
-		dark: { palette: { primary: { 500: '#495DFD', 600: '#495DFD' } } },
+		light: { palette: { primary: KRONA_JOY_PRIMARY } },
+		dark: { palette: { primary: KRONA_JOY_PRIMARY } },
 	},
 	fontFamily: {
 		display: 'Poppins, sans-serif',

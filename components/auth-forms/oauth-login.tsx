@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { type Provider } from '@supabase/supabase-js';
-import { IconBrandGoogle, IconBrandX } from '@tabler/icons-react';
+import { IconBrandGoogle } from '@tabler/icons-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -15,16 +15,12 @@ type OAuthProviders = {
 };
 
 export default function OauthSignIn({ view }: { view: string }) {
+	// X OAuth hidden until provider config is fixed.
 	const oAuthProviders: OAuthProviders[] = [
 		{
 			displayName: 'Google',
 			icon: <IconBrandGoogle />,
 			name: 'google',
-		},
-		{
-			displayName: 'X',
-			icon: <IconBrandX />,
-			name: 'x' as Provider,
 		},
 	];
 	const [isSubmitting, setIsSubmitting] = useState(false);

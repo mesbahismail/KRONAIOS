@@ -34,23 +34,22 @@ import {
 	kronaSecondaryIconButtonSx,
 	ROUTINE_VIEW_PAGE_MAX_WIDTH,
 } from '@/lib/kronaStyles';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 
 const theme = extendTheme({
 	colorSchemes: {
 		light: {
 			palette: {
-				primary: {
-					50: '#f0f4ff',
-					100: '#e0e9ff',
-					200: '#c7d7fe',
-					300: '#a5b8fc',
-					400: '#8491f8',
-					500: '#495DFD',
-					600: '#495DFD',
-					700: '#4338ca',
-					800: '#3730a3',
-					900: '#312e81',
+				primary: KRONA_JOY_PRIMARY,
+				text: {
+					primary: 'var(--krona-text)',
+					secondary: 'var(--krona-text-muted)',
 				},
+			},
+		},
+		dark: {
+			palette: {
+				primary: KRONA_JOY_PRIMARY,
 				text: {
 					primary: 'var(--krona-text)',
 					secondary: 'var(--krona-text-muted)',

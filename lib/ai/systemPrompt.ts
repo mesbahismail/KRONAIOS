@@ -273,13 +273,14 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 		function: {
 			name: 'generate_image',
 			description:
-				'Generate an image from a text description (ads, mockups, illustrations, concepts). Call this when the user asks to create, draw, generate, or design an image. Do not refuse or tell them you cannot make images.',
+				'Generate an image from a text description (ads, mockups, illustrations, concepts). Call this when the user asks to create, draw, generate, or design an image. Do not refuse or tell them you cannot make images. For brand/ad creatives, describe an original scene and typography-safe layout — never ask for real logos, trademarks, celebrities, or exact brand marks.',
 			parameters: {
 				type: 'object',
 				properties: {
 					prompt: {
 						type: 'string',
-						description: 'Detailed visual description of the image to generate.',
+						description:
+							'Detailed visual description. Prefer original abstract/lifestyle scenes. Avoid logos, watermarks, trademarked UI, celebrity likeness, and “in the style of [famous artist]”. For ads, describe colors, composition, product-like abstract objects, and short readable headline text only.',
 					},
 				},
 				required: ['prompt'],
@@ -385,6 +386,7 @@ export function buildKronaAiSystemPrompt(input: {
 		'- When the user asks for examples, inspiration, ads, videos, articles, or sources, give a concrete list with real https links. Do not refuse. Do not say you cannot provide links. Do not only tell them to search themselves.',
 		'- Never invent Krona app deep links or fake domains (app.krona.com, /notes?id=…). In-app items use the UI cards from tools.',
 		'- When the user asks to generate, draw, create, or design an image, call generate_image. Do not say you cannot create images.',
+		'- For ad/social creatives: give caption/copy in conversation, and use generate_image with a policy-safe prompt (no real logos, brand marks, or celebrity likeness). If generate_image fails, explain briefly once, deliver the text ad, and only retry once with a safer prompt — never loop apologizing.',
 		'- In conversation mode: match the request. Short for small talk; lists and links when they asked for ideas or examples.',
 		'- In action mode: max one confirmation line + “What should I do next?” (image gen: one short intro line).',
 		'- Be direct. Lead with the useful answer, not a preamble.',

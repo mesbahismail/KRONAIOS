@@ -109,6 +109,7 @@ import {
 	formatDecimalHoursLabel,
 	hoursFromMinutes,
 } from '@/lib/taskTime';
+import { KRONA_JOY_PRIMARY } from '@/lib/kronaAccent';
 import {
 	clearTaskPrioritized,
 	isTaskPrioritized,
@@ -173,18 +174,16 @@ const theme = extendTheme({
 	colorSchemes: {
 		light: {
 			palette: {
-				primary: {
-					50: '#f0f4ff',
-					100: '#e0e9ff',
-					200: '#c7d7fe',
-					300: '#a5b8fc',
-					400: '#8491f8',
-					500: '#495DFD',
-					600: '#495DFD',
-					700: '#4338ca',
-					800: '#3730a3',
-					900: '#312e81',
+				primary: KRONA_JOY_PRIMARY,
+				text: {
+					primary: 'var(--krona-text)',
+					secondary: 'var(--krona-text-muted)',
 				},
+			},
+		},
+		dark: {
+			palette: {
+				primary: KRONA_JOY_PRIMARY,
 				text: {
 					primary: 'var(--krona-text)',
 					secondary: 'var(--krona-text-muted)',
@@ -3423,11 +3422,16 @@ export default function App() {
 												px: 1.25,
 												py: 0.375,
 												borderRadius: '100px',
-												bgcolor: 'rgba(96, 97, 243, 0.12)',
-												border: '1px solid rgba(96, 97, 243, 0.24)',
+												bgcolor: 'var(--krona-accent-soft-bg)',
+												border:
+													'1px solid var(--krona-accent-soft-border)',
 											}}
 										>
-											<Clock size={14} color="#6061F3" aria-hidden />
+											<Clock
+												size={14}
+												color="var(--krona-accent-soft-text)"
+												aria-hidden
+											/>
 											<Typography
 												level="body-sm"
 												component="span"

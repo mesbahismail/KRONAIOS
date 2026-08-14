@@ -73,7 +73,7 @@ export default function HelpRequestForm() {
 				placeholder={kronaPlaceholders.help.subject}
 				maxLength={200}
 				disabled={submitting}
-				className="w-full rounded-md border border-white/16 bg-black/25 px-3 py-2 text-[var(--krona-text)] outline-none focus:border-white/32 disabled:opacity-60"
+				className="w-full rounded-md border border-[var(--krona-input-border)] bg-[var(--krona-secondary-bg)] px-3 py-2 text-[var(--krona-text)] outline-none focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
 			/>
 			<textarea
 				rows={4}
@@ -82,7 +82,7 @@ export default function HelpRequestForm() {
 				placeholder={kronaPlaceholders.help.message}
 				maxLength={5000}
 				disabled={submitting}
-				className="w-full rounded-md border border-white/16 bg-black/25 px-3 py-2 text-[var(--krona-text)] outline-none focus:border-white/32 disabled:opacity-60"
+				className="w-full rounded-md border border-[var(--krona-input-border)] bg-[var(--krona-secondary-bg)] px-3 py-2 text-[var(--krona-text)] outline-none focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
 			/>
 			<div className="flex justify-end">
 				<Button

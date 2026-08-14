@@ -15,7 +15,6 @@ import {
 	CircularProgress,
 } from '@mui/joy';
 import { FcGoogle } from 'react-icons/fc';
-import { FaXTwitter } from 'react-icons/fa6';
 import { TbCheck } from 'react-icons/tb';
 import NextLink from 'next/link';
 import { createClient } from '@/utils/supabase/client';
@@ -95,12 +94,6 @@ export default function LoginPage() {
 		setLoading(true);
 		setError('');
 		startOAuthSignIn('google', '/', '/login');
-	};
-
-	const handleTwitterSignIn = () => {
-		setLoading(true);
-		setError('');
-		startOAuthSignIn('x' as Parameters<typeof startOAuthSignIn>[0], '/', '/login');
 	};
 
 	return (
@@ -256,18 +249,6 @@ export default function LoginPage() {
 									}}
 								>
 									Google
-								</Button>
-								<Button
-									variant="soft"
-									color="neutral"
-									onClick={handleTwitterSignIn}
-									startDecorator={<FaXTwitter size={18} />}
-									sx={{
-										...kronaSecondaryButtonSx,
-										flex: 1,
-									}}
-								>
-									X
 								</Button>
 							</Stack>
 
