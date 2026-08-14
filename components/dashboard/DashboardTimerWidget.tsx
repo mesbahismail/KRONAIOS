@@ -267,7 +267,8 @@ function TimerTaskChip({
 			sx={{
 				...kronaActiveTaskChipSx,
 				mx: 'auto',
-				width: '100%',
+				// Hug the label; never stretch to the ring / widget width.
+				width: 'fit-content',
 				maxWidth: '100%',
 				minWidth: 0,
 				boxSizing: 'border-box',
@@ -304,7 +305,6 @@ function TimerTaskChip({
 					textOverflow: 'ellipsis',
 					whiteSpace: 'nowrap',
 					minWidth: 0,
-					flex: 1,
 				}}
 			>
 				{label}
@@ -367,6 +367,40 @@ function WorkTodayStats({
 				</Box>
 			</Typography>
 		</Box>
+	);
+}
+
+function ChallengeProgressStats({
+	spentLabel,
+	leftLabel,
+}: {
+	spentLabel: string;
+	leftLabel: string;
+}) {
+	const { compact, tight } = useTimerRingLayout();
+	if (tight) return null;
+
+	return (
+		<Typography
+			level="body-sm"
+			sx={{
+				color: 'var(--krona-text-muted)',
+				fontWeight: 600,
+				lineHeight: 1.2,
+				fontSize: compact ? 12 : undefined,
+				whiteSpace: 'nowrap',
+				flexShrink: 0,
+			}}
+		>
+			Spent{' '}
+			<Box component="span" sx={{ color: 'var(--krona-text)' }}>
+				{spentLabel}
+			</Box>
+			{' · '}Left{' '}
+			<Box component="span" sx={{ color: 'var(--krona-text)' }}>
+				{leftLabel}
+			</Box>
+		</Typography>
 	);
 }
 
@@ -476,21 +510,27 @@ export default function DashboardTimerWidget({
 	const challengesSync = useChallengesSyncOptional();
 	const { hasAccess } = useAiChat();
 	const workFree = timerStyle === 'workFree';
+	// Daily Challenges is Pro-only, so free accounts never drive the ring.
+	const canUseChallengeGoals = hasAccess === true && challengesSync != null;
 	const workFreeGoalType =
 		viewMode === 'work' ? 'focus_minutes' : 'rest_minutes';
-	const workFreeGoal = challengesSync?.challenges.find(
-		(challenge) =>
-			challenge.challenge_type === workFreeGoalType &&
-			challenge.status !== 'archived' &&
-			challenge.target_value > 0,
-	);
+	const workFreeGoal = canUseChallengeGoals
+		? challengesSync.challenges.find(
+				(challenge) =>
+					challenge.challenge_type === workFreeGoalType &&
+					challenge.status !== 'archived' &&
+					challenge.target_value > 0,
+			)
+		: undefined;
 	const workFreeGoalTargetSeconds =
 		(workFreeGoal?.target_value ?? 0) * 60;
 	const workFreeGoalProgressSeconds =
 		viewMode === 'work' ? todayTotal.work : todayTotal.rest;
 	const workFreeGoalConfigured = workFreeGoalTargetSeconds > 0;
 	const showWorkFreeGoalSetup =
-		challengesSync?.loading === false && !workFreeGoalConfigured;
+		!workFreeGoalConfigured &&
+		hasAccess !== null &&
+		(hasAccess === false || challengesSync?.loading === false);
 	const challengesHref =
 		hasAccess === false ? '/subscribe?feature=challenges' : '/challenges';
 	const pomodoroTotalSeconds =
@@ -589,6 +629,17 @@ export default function DashboardTimerWidget({
 			compact={showTaskChip}
 		/>
 	);
+	const challengeProgressStats = (
+		<ChallengeProgressStats
+			spentLabel={formatHours(workFreeGoalProgressSeconds)}
+			leftLabel={formatHours(
+				Math.max(
+					workFreeGoalTargetSeconds - workFreeGoalProgressSeconds,
+					0,
+				),
+			)}
+		/>
+	);
 
 	const workFreeGoalSetupPrompt = showWorkFreeGoalSetup ? (
 		<Box
@@ -682,7 +733,7 @@ export default function DashboardTimerWidget({
 						>
 							{statusTypography}
 							{timerDigits}
-							{workTodayStats}
+							{challengeProgressStats}
 							{taskChip}
 							{timerControls}
 						</TimerProgressRing>
