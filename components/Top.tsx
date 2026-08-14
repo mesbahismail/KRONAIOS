@@ -9,6 +9,7 @@ import {
 	IconButton,
 	Chip,
 	Tooltip,
+	Typography,
 } from '@mui/joy';
 import { useRouter, usePathname } from 'next/navigation';
 import {
@@ -27,6 +28,7 @@ import UserAccountControls from '@/components/UserAccountControls';
 import { useAiChat } from '@/components/ai/AiChatProvider';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useTopBarWidth } from '@/hooks/useTopBarWidth';
+import { KRONA_COMPACT_TITLE_MIN_PX } from '@/lib/kronaBreakpoints';
 import {
 	kronaDateChipSx,
 	kronaHeaderActionsSx,
@@ -71,13 +73,15 @@ export default function Top({
 	const pathname = usePathname();
 	const navRef = React.useRef<HTMLDivElement>(null);
 	const { open: aiOpen, toggle: toggleAiChat, hasAccess } = useAiChat();
-	const { isMobileNav } = useKronaLayoutMode();
+	const { isMobileNav, contentWidth } = useKronaLayoutMode();
 	const [dateLabel, setDateLabel] = React.useState('');
 	useTopBarWidth(navRef);
 
 	const isHome = pathname === '/';
 	const showBack = !isHome;
 	const pageTitle = greetingLabel || title || '';
+	const showCompactTitle =
+		!!pageTitle && contentWidth >= KRONA_COMPACT_TITLE_MIN_PX;
 
 	React.useEffect(() => {
 		const update = () => {
@@ -142,7 +146,7 @@ export default function Top({
 	return (
 		<>
 			<Box ref={navRef} sx={topBarShellSx}>
-				{/* Compact top bar — bottom tabs own page nav; no title/menu here. */}
+				{/* Compact top bar — bottom tabs own page nav; title only (no page menu). */}
 				<Box
 					component="header"
 					sx={{
@@ -161,12 +165,29 @@ export default function Top({
 							display: 'flex',
 							alignItems: 'center',
 							gap: 0.75,
-							flexShrink: 0,
+							flexShrink: showCompactTitle ? 1 : 0,
+							minWidth: 0,
 						}}
 					>
 						{renderBackButton()}
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
+						) : null}
+						{showCompactTitle ? (
+							<Typography
+								level="title-lg"
+								sx={{
+									color: 'var(--krona-text)',
+									fontSize: { xs: 17, sm: 22 },
+									fontWeight: 600,
+									overflow: 'hidden',
+									textOverflow: 'ellipsis',
+									whiteSpace: 'nowrap',
+									minWidth: 0,
+								}}
+							>
+								{pageTitle}
+							</Typography>
 						) : null}
 					</Box>
 
@@ -187,7 +208,7 @@ export default function Top({
 						sx={{
 							display: 'flex',
 							alignItems: 'center',
-							gap: 0.75,
+							gap: 1.75,
 							flexShrink: 0,
 						}}
 					>

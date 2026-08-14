@@ -1432,7 +1432,7 @@ export default function ChallengesApp() {
 								</Typography>
 							</Box>
 
-							<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+							<Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
 								{todayChallenges.map(renderGoalCard)}
 								{canAddGoal ? (
 									<Box sx={{ mt: 1 }}>

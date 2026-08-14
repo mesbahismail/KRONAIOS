@@ -15,6 +15,7 @@ import {
 	CircularProgress,
 } from '@mui/joy';
 import {
+	ArrowLeft,
 	ArrowUpRight,
 	AudioLines,
 	BotMessageSquare,
@@ -64,7 +65,12 @@ import {
 	notifyTasksUpdated,
 } from '@/lib/kronaDataEvents';
 import { showKronaToast } from '@/lib/kronaToast';
-import { kronaPrimaryButtonSx, kronaPrimaryIconButtonSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
+import {
+	kronaNavBarSx,
+	kronaPrimaryButtonSx,
+	kronaPrimaryIconButtonSx,
+	kronaSecondaryIconButtonSx,
+} from '@/lib/kronaStyles';
 import {
 	ASSISTANT_TTS_FAILED_EVENT,
 	DEFAULT_AI_ASSISTANT_NAME,
@@ -543,10 +549,19 @@ function formatTokenCount(value: number | undefined): string {
 function formatCompactTokens(value: number | undefined): string {
 	const tokens = Math.max(0, Math.round(Number(value) || 0));
 	if (tokens < 10_000) return tokens.toLocaleString();
+	// Two fraction digits so early burn (e.g. 12.44M of 12.50M) is visible;
+	// one digit keeps remaining stuck at "12.4M of 12.5M" for ~100k tokens.
 	return new Intl.NumberFormat(undefined, {
 		notation: 'compact',
-		maximumFractionDigits: 1,
+		maximumFractionDigits: tokens >= 1_000_000 ? 2 : 1,
 	}).format(tokens);
+}
+
+/** Remaining % with 0.1 precision so small usage does not round to a stuck 100%. */
+function formatPercentRemaining(percentRemaining: number): string {
+	const clamped = Math.max(0, Math.min(100, percentRemaining));
+	const rounded = Math.round(clamped * 10) / 10;
+	return `${rounded.toFixed(rounded % 1 === 0 ? 0 : 1)}%`;
 }
 
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
@@ -2538,35 +2553,58 @@ function AiChatSidebar() {
 			/>
 			<Box
 				sx={{
+					...kronaNavBarSx,
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'space-between',
 					gap: 1,
 					px: 2,
 					py: 1.5,
-						borderBottom: '1px solid var(--krona-surface-border)',
 					minHeight: 'var(--krona-top-height, 60px)',
 				}}
 			>
 				<Box
 					sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
 				>
-					<Logo height={20} width={75} />
-					<Typography
-						level="body-xs"
-						sx={{
-							color: 'var(--krona-text-muted)',
-											border: '1px solid var(--krona-surface-border)',
-							borderRadius: '999px',
-							px: 0.75,
-							py: 0.15,
-							fontSize: 10,
-							fontWeight: 600,
-						}}
-					>
-						AI
-					</Typography>
-					{usage ? (
+					{historyOpen && !locked ? (
+						<>
+							<Tooltip title="Back to AI chat" placement="bottom">
+								<IconButton
+									size="sm"
+									aria-label="Back to AI chat"
+									onClick={() => setHistoryOpen(false)}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<ArrowLeft size={16} />
+								</IconButton>
+							</Tooltip>
+							<Typography
+								level="title-sm"
+								sx={{ color: 'var(--krona-text)', fontWeight: 700 }}
+							>
+								Chat history
+							</Typography>
+						</>
+					) : (
+						<Logo height={20} width={75} />
+					)}
+					{!historyOpen ? (
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text-muted)',
+								border: '1px solid var(--krona-surface-border)',
+								borderRadius: '999px',
+								px: 0.75,
+								py: 0.15,
+								fontSize: 10,
+								fontWeight: 600,
+							}}
+						>
+							AI
+						</Typography>
+					) : null}
+					{usage && !historyOpen ? (
 						<Tooltip
 							variant="soft"
 							placement="bottom-start"
@@ -2574,7 +2612,7 @@ function AiChatSidebar() {
 								bgcolor: 'rgba(12, 14, 24, 0.64)',
 								backdropFilter: 'blur(18px) saturate(180%)',
 								WebkitBackdropFilter: 'blur(18px) saturate(180%)',
-											border: '1px solid var(--krona-surface-border)',
+								border: '1px solid var(--krona-surface-border)',
 								color: 'var(--krona-text)',
 								px: 1,
 								py: 0.5,
@@ -2632,7 +2670,7 @@ function AiChatSidebar() {
 								>
 									{usage.limitReached
 										? 'Empty'
-										: `${Math.round(100 - usage.percentUsed)}%`}
+										: formatPercentRemaining(100 - usage.percentUsed)}
 								</Typography>
 							</Box>
 						</Tooltip>
@@ -2641,124 +2679,50 @@ function AiChatSidebar() {
 				<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
 					{!locked ? (
 						<>
-							<IconButton
-								size="sm"
-								aria-label="Chat history"
-								aria-pressed={historyOpen}
-								onClick={() => {
-									setHistoryOpen((v) => !v);
-									setPrefsOpen(false);
-								}}
-								sx={kronaSecondaryIconButtonSx}
-							>
-								<History size={16} />
-							</IconButton>
-							<IconButton
-								size="sm"
-								aria-label="AI preferences"
-								aria-pressed={prefsOpen}
-								onClick={() => {
-									setPrefsOpen((v) => !v);
-									setHistoryOpen(false);
-								}}
-								sx={kronaSecondaryIconButtonSx}
-							>
-								<Settings2 size={16} />
-							</IconButton>
+							{!historyOpen ? (
+								<>
+									<Tooltip title="Chat history" placement="bottom">
+										<IconButton
+											size="sm"
+											aria-label="Chat history"
+											onClick={() => {
+												setHistoryOpen(true);
+												setPrefsOpen(false);
+											}}
+											sx={kronaSecondaryIconButtonSx}
+										>
+											<History size={16} />
+										</IconButton>
+									</Tooltip>
+									<Tooltip title="AI preferences" placement="bottom">
+										<IconButton
+											size="sm"
+											aria-label="AI preferences"
+											aria-pressed={prefsOpen}
+											onClick={() => setPrefsOpen((v) => !v)}
+											sx={kronaSecondaryIconButtonSx}
+										>
+											<Settings2 size={16} />
+										</IconButton>
+									</Tooltip>
+								</>
+							) : null}
 						</>
 					) : null}
-					<IconButton
-						size="sm"
-						aria-label="Close AI chat"
-						onClick={() => setOpen(false)}
-						sx={kronaSecondaryIconButtonSx}
-					>
-						<X size={16} />
-					</IconButton>
+					{!historyOpen ? (
+						<Tooltip title="Close AI chat" placement="bottom">
+							<IconButton
+								size="sm"
+								aria-label="Close AI chat"
+								onClick={() => setOpen(false)}
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<X size={16} />
+							</IconButton>
+						</Tooltip>
+					) : null}
 				</Box>
 			</Box>
-
-			{historyOpen && !locked ? (
-				<Box
-					sx={{
-						px: 1,
-						py: 1,
-						borderBottom: '1px solid var(--krona-surface-border)',
-						maxHeight: 280,
-						overflowY: 'auto',
-					}}
-				>
-					{conversations.length === 0 ? (
-						<Typography
-							level="body-sm"
-							sx={{
-								color: 'var(--krona-text-muted)',
-								px: 1.25,
-								py: 1.25,
-							}}
-						>
-							No past conversations yet. Close Krona AI to save this chat.
-						</Typography>
-					) : (
-						conversations.map((conversation) => {
-							const selected = conversation.id === activeConversationId;
-							return (
-								<Box
-									key={conversation.id}
-									onClick={() => openConversationFromHistory(conversation)}
-									sx={{
-										display: 'flex',
-										alignItems: 'center',
-										gap: 0.75,
-										px: 1.25,
-										py: 1,
-										borderRadius: '14px',
-										cursor: 'pointer',
-										bgcolor: selected
-											? 'var(--krona-secondary-bg)'
-											: 'transparent',
-										'&:hover': {
-											bgcolor: 'var(--krona-secondary-bg)',
-										},
-									}}
-								>
-									<Box sx={{ minWidth: 0, flex: 1 }}>
-										<Typography
-											level="body-sm"
-											sx={{
-												color: 'var(--krona-text)',
-												fontWeight: 600,
-												overflow: 'hidden',
-												textOverflow: 'ellipsis',
-												whiteSpace: 'nowrap',
-											}}
-										>
-											{conversation.title || 'Chat'}
-										</Typography>
-										<Typography
-											level="body-xs"
-											sx={{ color: 'var(--krona-text-muted)' }}
-										>
-											{formatConversationTime(conversation.updatedAt)}
-										</Typography>
-									</Box>
-									<IconButton
-										size="sm"
-										aria-label="Delete conversation"
-										onClick={(event) => {
-											event.stopPropagation();
-											removeConversationFromHistory(conversation.id);
-										}}
-										sx={kronaSecondaryIconButtonSx}
-									>
-										<Trash2 size={14} />
-									</IconButton>
-								</Box>
-							);
-						})
-					)}
-				</Box>
-			) : null}
 
 			{prefsOpen && !locked ? (
 				<Box
@@ -2795,7 +2759,93 @@ function AiChatSidebar() {
 				</Box>
 			) : null}
 
-			{locked ? (
+			{historyOpen && !locked ? (
+				<Box
+					sx={{
+						flex: 1,
+						minHeight: 0,
+						overflowY: 'auto',
+						px: 1.5,
+						py: 1.5,
+					}}
+				>
+					{conversations.length === 0 ? (
+						<Box
+							sx={{
+								height: '100%',
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'center',
+								px: 3,
+								textAlign: 'center',
+							}}
+						>
+							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+								No past conversations yet. Close Krona AI to save this chat.
+							</Typography>
+						</Box>
+					) : (
+						<Box sx={{ display: 'grid', gap: 0.75 }}>
+							{conversations.map((conversation) => {
+								const selected = conversation.id === activeConversationId;
+								return (
+									<Box
+										key={conversation.id}
+										onClick={() => openConversationFromHistory(conversation)}
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											gap: 0.75,
+											px: 1.25,
+											py: 1,
+											borderRadius: '14px',
+											cursor: 'pointer',
+											bgcolor: selected
+												? 'var(--krona-secondary-bg)'
+												: 'transparent',
+											'&:hover': { bgcolor: 'var(--krona-secondary-bg)' },
+										}}
+									>
+										<Box sx={{ minWidth: 0, flex: 1 }}>
+											<Typography
+												level="body-sm"
+												sx={{
+													color: 'var(--krona-text)',
+													fontWeight: 600,
+													overflow: 'hidden',
+													textOverflow: 'ellipsis',
+													whiteSpace: 'nowrap',
+												}}
+											>
+												{conversation.title || 'Chat'}
+											</Typography>
+											<Typography
+												level="body-xs"
+												sx={{ color: 'var(--krona-text-muted)' }}
+											>
+												{formatConversationTime(conversation.updatedAt)}
+											</Typography>
+										</Box>
+										<Tooltip title="Delete conversation" placement="left">
+											<IconButton
+												size="sm"
+												aria-label="Delete conversation"
+												onClick={(event) => {
+													event.stopPropagation();
+													removeConversationFromHistory(conversation.id);
+												}}
+												sx={kronaSecondaryIconButtonSx}
+											>
+												<Trash2 size={14} />
+											</IconButton>
+										</Tooltip>
+									</Box>
+								);
+							})}
+						</Box>
+					)}
+				</Box>
+			) : locked ? (
 				<Box
 					sx={{
 						flex: 1,

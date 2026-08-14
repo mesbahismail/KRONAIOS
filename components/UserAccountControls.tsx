@@ -67,7 +67,10 @@ export default function UserAccountControls({
 	tourId?: string;
 }) {
 	const router = useRouter();
-	const { isMobileNav } = useKronaLayoutMode();
+	const { mode } = useKronaLayoutMode();
+	/* Full-bleed menu only on the phone layout — tablet keeps a compact menu even
+	 * when the bottom tab bar is showing. */
+	const stretchAccountMenu = mode === 'mobile';
 	const { active: vacationActive, setActive: setVacationActive } =
 		useVacationMode();
 	const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
@@ -217,20 +220,20 @@ export default function UserAccountControls({
 					anchorEl={anchorEl}
 					open={open}
 					onClose={() => close()}
-					placement={isMobileNav ? 'bottom' : 'bottom-end'}
+					placement={stretchAccountMenu ? 'bottom' : 'bottom-end'}
 					modifiers={[
 						{
 							name: 'offset',
-							options: { offset: [0, isMobileNav ? 8 : 20] },
+							options: { offset: [0, stretchAccountMenu ? 8 : 20] },
 						},
-						...(isMobileNav ? [kronaMobileAccountMenuModifier] : []),
+						...(stretchAccountMenu ? [kronaMobileAccountMenuModifier] : []),
 					]}
 					sx={{
 						...kronaMenuSx,
-						minWidth: isMobileNav
+						minWidth: stretchAccountMenu
 							? 'calc(100vw - var(--krona-ai-panel-width, 0px) - 32px)'
 							: 264,
-						...(isMobileNav
+						...(stretchAccountMenu
 							? {
 									width: 'calc(100vw - var(--krona-ai-panel-width, 0px) - 32px)',
 									maxWidth:

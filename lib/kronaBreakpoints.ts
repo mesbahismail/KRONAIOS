@@ -7,6 +7,12 @@ export const KRONA_TABLET_MIN_PX = 800;
 export const KRONA_TABLET_MAX_PX = 1199;
 export const KRONA_TABLET_MQ = `(min-width: ${KRONA_TABLET_MIN_PX}px) and (max-width: ${KRONA_TABLET_MAX_PX}px)`;
 
+/**
+ * Narrowest compact top bar that still fits the page title next to the back
+ * control, timer and account cluster. Below this the title is dropped.
+ */
+export const KRONA_COMPACT_TITLE_MIN_PX = 620;
+
 /** Full web / desktop — 3-column dashboard + complete top bar chrome. */
 export const KRONA_DESKTOP_MIN_PX = 1200;
 export const KRONA_DESKTOP_MQ = `(min-width: ${KRONA_DESKTOP_MIN_PX}px)`;

@@ -13,7 +13,7 @@ import {
 	type SessionRow,
 } from '@/lib/sessionSync';
 
-export type PerformancePeriodKey = 'week' | 'month' | 'quarter' | 'year';
+export type PerformancePeriodKey = 'week' | 'month';
 
 export type PerformanceChartDay = {
 	label: string;
@@ -60,7 +60,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 11;
+const PERFORMANCE_CACHE_VERSION = 12;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -174,8 +174,6 @@ export async function resolvePerformanceUserId(): Promise<string | null> {
 
 export function periodStart(now: dayjs.Dayjs, period: PerformancePeriodKey): dayjs.Dayjs {
 	if (period === 'month') return now.subtract(1, 'month');
-	if (period === 'quarter') return now.subtract(3, 'month');
-	if (period === 'year') return now.subtract(1, 'year');
 	// Match Pomodoro `last7Days`: today + previous 6 calendar days.
 	return now.startOf('day').subtract(6, 'day');
 }
@@ -204,10 +202,7 @@ export function previousEqualPeriodBounds(
 }
 
 export function chartBarCount(period: PerformancePeriodKey): number {
-	if (period === 'week') return 7;
-	if (period === 'month') return 30;
-	if (period === 'quarter') return 15;
-	return 12;
+	return period === 'week' ? 7 : 30;
 }
 
 function periodDayCount(start: dayjs.Dayjs, end: dayjs.Dayjs): number {
@@ -309,62 +304,6 @@ export function buildChartDaysFromTotals(
 	byDate: Map<string, SessionDayTotals>,
 	now: dayjs.Dayjs,
 ): PerformanceChartDay[] {
-	if (period === 'year') {
-		return Array.from({ length: 12 }, (_, i) => {
-			const mStart = now.subtract(11 - i, 'month').startOf('month');
-			const mEnd = mStart.endOf('month');
-			let workSeconds = 0;
-			let restSeconds = 0;
-			byDate.forEach((totals, key) => {
-				const d = dayjs(key);
-				if (
-					(d.isAfter(mStart) || d.isSame(mStart, 'day')) &&
-					(d.isBefore(mEnd) || d.isSame(mEnd, 'day'))
-				) {
-					workSeconds += totals.workSeconds;
-					restSeconds += totals.restSeconds;
-				}
-			});
-			return {
-				label: mStart.format('MMM'),
-				workHours: workSeconds / 3600,
-				restHours: restSeconds / 3600,
-			};
-		});
-	}
-
-	if (period === 'quarter') {
-		const rangeStart = now.subtract(3, 'month').startOf('day');
-		let weekStart = rangeStart.startOf('week');
-		const weeks: PerformanceChartDay[] = [];
-		while (weekStart.isBefore(now) || weekStart.isSame(now, 'week')) {
-			const weekEnd = weekStart.endOf('week');
-			let workSeconds = 0;
-			let restSeconds = 0;
-			byDate.forEach((totals, key) => {
-				const d = dayjs(key);
-				if (d.isBefore(weekStart, 'day') || d.isAfter(weekEnd, 'day')) return;
-				workSeconds += totals.workSeconds;
-				restSeconds += totals.restSeconds;
-			});
-			weeks.push({
-				label: weekStart.format('MMM D'),
-				workHours: workSeconds / 3600,
-				restHours: restSeconds / 3600,
-			});
-			weekStart = weekStart.add(1, 'week');
-			if (weeks.length >= 15) break;
-		}
-		if (weeks.length === 0) {
-			weeks.push({
-				label: now.startOf('week').format('MMM D'),
-				workHours: 0,
-				restHours: 0,
-			});
-		}
-		return weeks;
-	}
-
 	const barCount = period === 'week' ? 7 : 30;
 	return Array.from({ length: barCount }, (_, i) => {
 		const d = now.subtract(barCount - 1 - i, 'day');
@@ -721,29 +660,6 @@ export async function fetchPerformanceCoreMetrics(
 		);
 	}
 
-	// Quarter / year: use the daily `work` aggregates only — paging a year of
-	// `sessions` rows saturates small compute. Week / month keep session detail.
-	if (period === 'quarter' || period === 'year') {
-		const [workCurrent, workPrevious] = await Promise.all([
-			fetchWorkDayTotalsInRange(options.userId, start, now),
-			fetchWorkDayTotalsInRange(
-				options.userId,
-				prevBounds.start,
-				prevBounds.end.subtract(1, 'day'),
-			),
-		]);
-		const currentByDate = applyLocalSessionFallback(workCurrent, start, now);
-		const previousByDate = clampImpossibleDayTotals(workPrevious);
-		return buildMetricsFromDayTotals(
-			period,
-			currentByDate,
-			previousByDate,
-			start,
-			now,
-			dayCount,
-		);
-	}
-
 	// Month: build each bar from real sessions (work table is often capped at
 	// 24h/24h and produces fake 12h/12h splits after clamping).
 	const [sessionCurrent, sessionPrevious] = await Promise.all([
@@ -822,16 +738,13 @@ export async function fetchPerformanceExtendedMetrics(
 			.eq('user_id', userId)
 			.gte('updated_at', start.toISOString())
 			.lte('updated_at', now.toISOString()),
-		// Only week / month page `sessions`. Longer tabs skip the heavy scan.
-		period === 'week' || period === 'month'
-			? fetchMergedSessionsInRange(userId, start.toISOString(), {
-					awaitBackfill: false,
-					endIso: now.toISOString(),
-					includeLocal: true,
-					prefetchHours: 24,
-					skipBackfill: true,
-				})
-			: Promise.resolve([] as Awaited<ReturnType<typeof fetchMergedSessionsInRange>>),
+		fetchMergedSessionsInRange(userId, start.toISOString(), {
+			awaitBackfill: false,
+			endIso: now.toISOString(),
+			includeLocal: true,
+			prefetchHours: 24,
+			skipBackfill: true,
+		}),
 	]);
 
 	const topTasks = await buildTopTasksFromSessionRows(userId, sessions);

@@ -92,7 +92,7 @@ export default function ChallengesPageSkeleton() {
 					<LineSkeleton width="78%" height={12} sx={{ maxWidth: 360 }} />
 				</Box>
 
-				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+				<Box sx={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
 					<GoalCardSkeleton titleWidth="68%" />
 					<GoalCardSkeleton titleWidth="54%" />
 				</Box>
