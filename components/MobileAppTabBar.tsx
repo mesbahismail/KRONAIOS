@@ -4,7 +4,6 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Box, IconButton, Sheet, Typography } from '@mui/joy';
-import { Lock } from 'lucide-react';
 import {
 	KRONA_MOBILE_MORE_TAB,
 	resolveMobileBottomTabs,
@@ -53,19 +52,32 @@ const mobileTabItemSx = (active: boolean, locked?: boolean) => ({
 	background: active
 		? 'color-mix(in srgb, var(--krona-accent) 14%, transparent)'
 		: 'transparent',
-	opacity: locked ? 0.48 : 1,
+	opacity: locked ? 0.72 : 1,
 	transition: 'background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
 });
 
-const navLockBadgeSx = {
-	position: 'absolute' as const,
-	top: 6,
-	right: 'calc(50% - 22px)',
+const kronaProBadgeSx = {
 	display: 'inline-flex',
 	alignItems: 'center',
 	justifyContent: 'center',
-	color: 'var(--krona-text-muted)',
+	background: 'var(--krona-accent-gradient)',
+	color: '#fff',
+	borderRadius: '999px',
+	px: 0.6,
+	py: 0.1,
+	fontSize: 9,
+	fontWeight: 700,
+	lineHeight: 1.2,
+	letterSpacing: '0.02em',
 	pointerEvents: 'none' as const,
+	flexShrink: 0,
+};
+
+const navProBadgeSx = {
+	...kronaProBadgeSx,
+	position: 'absolute' as const,
+	top: 4,
+	right: 'calc(50% - 28px)',
 };
 
 const MIN_EXPANDED_TAB_WIDTH_PX = 108;
@@ -180,12 +192,12 @@ export default function MobileAppTabBar() {
 								component={Link}
 								href={hrefForNavPath(path, locked)}
 								aria-current={active ? 'page' : undefined}
-								aria-label={locked ? `${label} (locked)` : label}
+								aria-label={locked ? `${label} (Pro)` : label}
 								sx={mobileTabItemSx(active, locked)}
 							>
 								{locked ? (
-									<Box component="span" sx={navLockBadgeSx}>
-										<Lock size={11} strokeWidth={2.25} aria-hidden />
+									<Box component="span" sx={navProBadgeSx}>
+										Pro
 									</Box>
 								) : null}
 								<Icon size={22} strokeWidth={active ? 2.25 : 2} aria-hidden />
@@ -282,7 +294,7 @@ export default function MobileAppTabBar() {
 								key={path}
 								component="button"
 								type="button"
-								aria-label={locked ? `${label} (locked)` : label}
+								aria-label={locked ? `${label} (Pro)` : label}
 								onClick={() => {
 									setMoreOpen(false);
 									router.push(hrefForNavPath(path, locked));
@@ -297,12 +309,12 @@ export default function MobileAppTabBar() {
 									borderRadius: '16px',
 									px: 1.5,
 									py: 1.25,
-									pr: locked ? 3.25 : 1.5,
+									pr: locked ? 5 : 1.5,
 									cursor: 'pointer',
 									fontFamily: 'inherit',
 									textAlign: 'left',
 									color: active ? '#fff' : 'var(--krona-text)',
-									opacity: locked ? 0.48 : 1,
+									opacity: locked ? 0.72 : 1,
 									background: active
 										? 'var(--krona-accent-gradient)'
 										: 'transparent',
@@ -333,15 +345,14 @@ export default function MobileAppTabBar() {
 									<Box
 										component="span"
 										sx={{
+											...kronaProBadgeSx,
 											position: 'absolute',
-											top: 10,
+											top: '50%',
 											right: 12,
-											display: 'inline-flex',
-											color: 'var(--krona-text-muted)',
-											pointerEvents: 'none',
+											transform: 'translateY(-50%)',
 										}}
 									>
-										<Lock size={12} strokeWidth={2.25} aria-hidden />
+										Pro
 									</Box>
 								) : null}
 							</Box>

@@ -1143,7 +1143,8 @@ export const PomodoroProvider = ({
 			setViewModeState(targetMode);
 			return;
 		}
-		if (runningRef.current && newMode !== modeRef.current) return;
+		// Browsing tabs while a period runs is preview-only: the running mode keeps
+		// counting (`displayRunning` is false off-tab) until Play commits the switch.
 		setViewModeState(newMode);
 	}, []);
 

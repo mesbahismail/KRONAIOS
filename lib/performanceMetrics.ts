@@ -26,18 +26,21 @@ export type TaskCompletionRow = {
 	status?: string | null;
 	time_assigned_minutes?: number | null;
 	total_time_worked_minutes?: number | null;
+	completed_at?: string | null;
 	updated_at?: string | null;
 };
 
-/** Tasks marked done within [startMs, endMs] by completion (`updated_at`). */
+/** Tasks marked done within [startMs, endMs] by completion timestamp. */
 export function countTasksFinishedInRange(
 	tasks: TaskCompletionRow[],
 	startMs: number,
 	endMs = Date.now(),
 ): number {
 	return tasks.filter((task) => {
-		if (!isTaskDone(task) || !task.updated_at) return false;
-		const at = new Date(task.updated_at).getTime();
+		if (!isTaskDone(task)) return false;
+		const stamp = task.completed_at || task.updated_at;
+		if (!stamp) return false;
+		const at = new Date(stamp).getTime();
 		return at >= startMs && at <= endMs;
 	}).length;
 }

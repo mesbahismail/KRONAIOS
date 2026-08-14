@@ -55,6 +55,10 @@ import {
 	kronaMenuSx,
 	kronaModalDialogSx,
 	kronaModalCloseButtonSx,
+	kronaModalTitleSx,
+	kronaModalFormSx,
+	kronaModalFieldsSx,
+	kronaModalPrimaryActionSx,
 	kronaTaskPriorityStarButtonSx,
 	kronaTaskRowMoreMenuButtonSx,
 	kronaTaskRowActionsSx,
@@ -66,6 +70,7 @@ import {
 	kronaIconTileSx,
 } from '@/lib/kronaStyles';
 import { usePomodoroTimer } from '@/components/PomodoroContext';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import { supabase } from '@/lib/supabaseClient';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
 import {
@@ -134,7 +139,9 @@ const UNASSIGNED_FOLDER_ID = '__unassigned__';
 const UNDEFINED_PROJECT_OPTION = '__undefined_project__';
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
-	const { running, mode } = usePomodoroTimer();
+	const { running, mode, timerStyle } = usePomodoroTimer();
+	const { hasAccess } = useAiChat();
+	const remindersLocked = hasAccess === false;
 	const dashboard = useDashboardData();
 	const { isDesktopDashboard } = useKronaLayoutMode();
 	const challengesSync = useChallengesSyncOptional();
@@ -827,7 +834,8 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					? Number(newTaskHours) || 0
 					: null,
 			deadline,
-			addToReminders: newTaskReminder && Boolean(deadline),
+			addToReminders:
+				!remindersLocked && newTaskReminder && Boolean(deadline),
 			repeatable: newTaskRepeatable,
 		});
 		setSavingTask(false);
@@ -905,7 +913,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						selectedFolderProjectId && selectedFolderName
 							? selectedFolderName
 							: folderBrowseOpen
-								? 'Projects'
+								? 'My projects'
 								: 'My tasks'
 					}
 					href={
@@ -1084,10 +1092,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					>
 						<X size={18} />
 					</IconButton>
-					<Typography
-						level="h4"
-						sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
-					>
+					<Typography level="h4" sx={kronaModalTitleSx}>
 						{editingTaskId ? 'Edit task' : 'New task'}
 					</Typography>
 					<Box
@@ -1096,8 +1101,10 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							e.preventDefault();
 							void handleSaveTask();
 						}}
+						sx={kronaModalFormSx}
 					>
-					<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.taskName)}>
+					<Box sx={kronaModalFieldsSx}>
+					<FormControl error={Boolean(taskFormErrors.taskName)}>
 						<FormLabel sx={{ color: 'var(--krona-text)' }}>Task name</FormLabel>
 						<Input
 							placeholder={kronaPlaceholders.dashboard.taskName}
@@ -1114,7 +1121,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							<FormHelperText>{taskFormErrors.taskName}</FormHelperText>
 						) : null}
 					</FormControl>
-					<FormControl sx={{ mb: 1.25 }}>
+					<FormControl>
 						<FormLabel sx={{ color: 'var(--krona-text)' }}>Project</FormLabel>
 						<Select
 							value={newTaskProjectId ?? UNDEFINED_PROJECT_OPTION}
@@ -1185,7 +1192,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</FormControl>
 						) : null}
 					</FormControl>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 						<Checkbox
 							checked={newTaskHasTime}
 							onChange={(e) => {
@@ -1204,7 +1211,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						</Typography>
 					</Box>
 					{newTaskHasTime && (
-						<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.assignedHours)}>
+						<FormControl error={Boolean(taskFormErrors.assignedHours)}>
 							<FormLabel sx={{ color: 'var(--krona-text)' }}>
 								Assigned time (hours)
 							</FormLabel>
@@ -1231,7 +1238,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					)}
 					{!editingTaskId && (
 						<>
-							<FormControl sx={{ mb: 1.25 }} error={Boolean(taskFormErrors.deadline)}>
+							<FormControl error={Boolean(taskFormErrors.deadline)}>
 								<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
 								<KronaDatePickerButton
 									width="100%"
@@ -1254,11 +1261,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									<FormHelperText>{taskFormErrors.deadline}</FormHelperText>
 								) : null}
 							</FormControl>
-							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
+							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 								<Checkbox
-									checked={newTaskReminder}
-									disabled={!newTaskDeadline}
+									checked={newTaskReminder && !remindersLocked}
+									disabled={remindersLocked || !newTaskDeadline}
 									onChange={(e) => {
+										if (remindersLocked) return;
 										setNewTaskReminder(e.target.checked);
 										if (!e.target.checked && taskFormErrors.deadline) {
 											setTaskFormErrors((prev) => ({
@@ -1269,13 +1277,39 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 									}}
 									sx={{ color: 'var(--krona-text)' }}
 								/>
-								<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+								<Typography
+									level="body-sm"
+									sx={{
+										color: 'var(--krona-text)',
+										display: 'inline-flex',
+										alignItems: 'center',
+										gap: 0.75,
+									}}
+								>
 									Add to reminders
+									{remindersLocked ? (
+										<Box
+											component="span"
+											sx={{
+												background: 'var(--krona-accent-gradient)',
+												color: '#fff',
+												borderRadius: '999px',
+												px: 0.75,
+												py: 0.1,
+												fontSize: 10,
+												fontWeight: 700,
+												lineHeight: 1.2,
+												letterSpacing: '0.02em',
+											}}
+										>
+											Pro
+										</Box>
+									) : null}
 								</Typography>
 							</Box>
 						</>
 					)}
-					<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.25 }}>
+					<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
 						<Checkbox
 							checked={newTaskRepeatable}
 							onChange={(event) =>
@@ -1295,11 +1329,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</Typography>
 						</Box>
 					</Box>
+					</Box>
 					<Button
 						type="submit"
 						fullWidth
 						loading={savingTask}
-						sx={kronaPrimaryButtonSx}
+						sx={{ ...kronaPrimaryButtonSx, ...kronaModalPrimaryActionSx }}
 					>
 						{editingTaskId ? 'Save changes' : 'Create task'}
 					</Button>
@@ -1342,7 +1377,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			>
 				<DashboardWidgetHeader
 					widgetId="timer"
-					title="Timer"
+					title={timerStyle === 'workFree' ? 'Timer' : 'Pomodoro timer'}
 					actions={
 						<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
 							<IconButton

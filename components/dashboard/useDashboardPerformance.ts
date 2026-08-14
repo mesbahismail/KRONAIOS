@@ -21,7 +21,7 @@ async function fetchRecentTasks(
 	const { data, error } = await supabase
 		.from('tasks')
 		.select(
-			'status, time_assigned_minutes, total_time_worked_minutes, created_at, updated_at',
+			'status, time_assigned_minutes, total_time_worked_minutes, created_at, updated_at, completed_at',
 		)
 		.eq('user_id', userId)
 		.gte(filterColumn, startIso);

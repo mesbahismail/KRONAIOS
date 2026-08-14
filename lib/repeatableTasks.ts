@@ -15,7 +15,7 @@ export async function resetStaleRepeatableTasks(
 	const todayKey = localDateKey();
 	const { data: rows, error } = await client
 		.from('tasks')
-		.select('id, updated_at')
+		.select('id, updated_at, completed_at')
 		.eq('user_id', userId)
 		.eq('repeatable', true)
 		.eq('status', 'done');
@@ -23,14 +23,17 @@ export async function resetStaleRepeatableTasks(
 	if (error || !rows?.length) return 0;
 
 	const staleIds = rows
-		.filter((row) => localDateKey(new Date(row.updated_at)) < todayKey)
+		.filter((row) => {
+			const stamp = row.completed_at || row.updated_at;
+			return localDateKey(new Date(stamp)) < todayKey;
+		})
 		.map((row) => row.id);
 
 	if (staleIds.length === 0) return 0;
 
 	const { error: updateError } = await client
 		.from('tasks')
-		.update({ status: 'pending' })
+		.update({ status: 'pending', completed_at: null })
 		.in('id', staleIds)
 		.eq('user_id', userId);
 

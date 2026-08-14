@@ -516,6 +516,7 @@ export type Database = {
       }
       tasks: {
         Row: {
+          completed_at: string | null
           created_at: string
           daily_goal_minutes: number
           deadline: string | null
@@ -533,6 +534,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          completed_at?: string | null
           created_at?: string
           daily_goal_minutes?: number
           deadline?: string | null
@@ -550,6 +552,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          completed_at?: string | null
           created_at?: string
           daily_goal_minutes?: number
           deadline?: string | null

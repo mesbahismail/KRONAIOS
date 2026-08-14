@@ -446,6 +446,7 @@ export function dailyWorkRowsFromSessionTotals(
 export type TaskBreakdownEntry = {
 	taskId: string;
 	name: string;
+	projectName: string | null;
 	seconds: number;
 };
 
@@ -506,6 +507,7 @@ export async function fetchTopTasksInRange(
 		.map(([taskId, entry]) => ({
 			taskId,
 			name: entry.name,
+			projectName: null,
 			seconds: entry.seconds,
 		}))
 		.sort((a, b) => b.seconds - a.seconds)
@@ -535,15 +537,31 @@ export async function buildTopTasksFromSessionRows(
 	const taskIds = sorted.map(([taskId]) => taskId);
 	const { data: tasks } = await supabase
 		.from('tasks')
-		.select('id, name')
+		.select('id, name, projects(name)')
 		.eq('user_id', userId)
 		.in('id', taskIds);
 
-	const nameById = new Map((tasks ?? []).map((task) => [task.id as string, task.name as string]));
+	const taskById = new Map(
+		(tasks ?? []).map((task) => {
+			const relation = task.projects as
+				| { name?: string | null }
+				| Array<{ name?: string | null }>
+				| null;
+			const project = Array.isArray(relation) ? relation[0] : relation;
+			return [
+				task.id as string,
+				{
+					name: task.name as string,
+					projectName: project?.name ? String(project.name) : null,
+				},
+			] as const;
+		}),
+	);
 
 	return sorted.map(([taskId, seconds]) => ({
 		taskId,
-		name: nameById.get(taskId) || 'Task',
+		name: taskById.get(taskId)?.name || 'Task',
+		projectName: taskById.get(taskId)?.projectName ?? null,
 		seconds,
 	}));
 }

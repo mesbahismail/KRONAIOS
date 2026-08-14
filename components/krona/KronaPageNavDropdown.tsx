@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Box, IconButton, Menu, MenuItem, Typography } from '@mui/joy';
-import { Lock, Menu as MenuIcon } from 'lucide-react';
+import { Menu as MenuIcon } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import { resolvePageSwitcherItems } from '@/lib/kronaAppNav';
 import { subscribeHrefForPath } from '@/lib/premiumFeatures';
@@ -10,6 +10,23 @@ import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaMenuSx } from '@/lib/kronaStyles';
 
 const MENU_OFFSET_PX = 16;
+
+const kronaProBadgeSx = {
+	display: 'inline-flex',
+	alignItems: 'center',
+	justifyContent: 'center',
+	background: 'var(--krona-accent-gradient)',
+	color: '#fff',
+	borderRadius: '999px',
+	px: 0.75,
+	py: 0.15,
+	fontSize: 10,
+	fontWeight: 700,
+	lineHeight: 1.2,
+	letterSpacing: '0.02em',
+	pointerEvents: 'none' as const,
+	flexShrink: 0,
+};
 
 type KronaPageNavDropdownProps = {
 	title: string;
@@ -132,7 +149,7 @@ export default function KronaPageNavDropdown({
 				}}
 				sx={{
 					...kronaMenuSx,
-					minWidth: 200,
+					minWidth: 260,
 					'& .MuiMenu-listbox': {
 						px: 1.25,
 						py: 0.75,
@@ -164,9 +181,7 @@ export default function KronaPageNavDropdown({
 								gap: 1.25,
 								py: 1,
 								px: 1.25,
-								pr: locked ? 3.25 : 1.25,
 								justifyContent: 'flex-start',
-								opacity: locked ? 0.48 : 1,
 								'&:hover': {
 									bgcolor: 'var(--krona-overlay-strong)',
 								},
@@ -191,22 +206,22 @@ export default function KronaPageNavDropdown({
 							>
 								<NavIcon size={20} strokeWidth={2} aria-hidden />
 							</Box>
-							{label}
-							{locked ? (
+							<Box
+								component="span"
+								sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+							>
 								<Box
 									component="span"
-									sx={{
-										position: 'absolute',
-										top: 8,
-										right: 10,
-										display: 'inline-flex',
-										color: 'var(--krona-text-muted)',
-										pointerEvents: 'none',
-									}}
+									sx={{ opacity: locked ? 0.72 : 1, whiteSpace: 'nowrap' }}
 								>
-									<Lock size={12} strokeWidth={2.25} aria-hidden />
+									{label}
 								</Box>
-							) : null}
+								{locked ? (
+									<Box component="span" sx={kronaProBadgeSx}>
+										Pro
+									</Box>
+								) : null}
+							</Box>
 						</MenuItem>
 					);
 				})}

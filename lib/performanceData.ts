@@ -40,7 +40,12 @@ export type PerformanceMetrics = {
 	trendAvgDailyRest: number | null;
 	chartDays: PerformanceChartDay[];
 	activityByHour: PerformanceActivityBucket[];
-	taskBreakdown: Array<{ taskId: string; name: string; hours: number }> | null;
+	taskBreakdown: Array<{
+		taskId: string;
+		name: string;
+		projectName: string | null;
+		hours: number;
+	}> | null;
 	/** False while tasks finished / focus / top tasks are still loading. */
 	extendedReady: boolean;
 };
@@ -55,7 +60,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 9;
+const PERFORMANCE_CACHE_VERSION = 10;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -790,7 +795,7 @@ export async function fetchPerformanceExtendedMetrics(
 	const [taskRes, sessions] = await Promise.all([
 		supabase
 			.from('tasks')
-			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at')
+			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at, completed_at')
 			.eq('user_id', userId)
 			.gte('updated_at', start.toISOString())
 			.lte('updated_at', now.toISOString()),
@@ -812,6 +817,7 @@ export async function fetchPerformanceExtendedMetrics(
 		taskBreakdown: topTasks.map((entry) => ({
 			taskId: entry.taskId,
 			name: entry.name,
+			projectName: entry.projectName,
 			hours: Number(formatDecimalHours(entry.seconds / 3600)),
 		})),
 		extendedReady: true,

@@ -93,6 +93,7 @@ export async function syncProjectGroupToDb(
 					project_id: projectId,
 					name: taskName,
 					status,
+					completed_at: status === 'done' ? new Date().toISOString() : null,
 					schedule_mode: 'manual',
 					time_assigned_minutes:
 						item.assignedHours != null && item.assignedHours > 0
@@ -112,9 +113,16 @@ export async function syncProjectGroupToDb(
 			continue;
 		}
 
-		const updates: { name?: string; status?: string } = {};
+		const updates: {
+			name?: string;
+			status?: string;
+			completed_at?: string | null;
+		} = {};
 		if (existing.name !== taskName) updates.name = taskName;
-		if (existing.status !== status) updates.status = status;
+		if (existing.status !== status) {
+			updates.status = status;
+			updates.completed_at = status === 'done' ? new Date().toISOString() : null;
+		}
 
 		if (Object.keys(updates).length > 0) {
 			await supabase.from('tasks').update(updates).eq('id', existing.id);

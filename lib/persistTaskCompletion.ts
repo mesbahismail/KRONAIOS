@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabaseClient';
 
 export type PersistTaskCompletionResult =
-	| { ok: true; status: 'done' | 'pending' }
+	| { ok: true; status: 'done' | 'pending'; completedAt: string | null }
 	| { ok: false; error: string };
 
 /**
@@ -24,12 +24,13 @@ export async function persistTaskCompletion(input: {
 	if (!userId) return { ok: false, error: 'not_signed_in' };
 
 	const status = input.completed ? 'done' : 'pending';
+	const completedAt = input.completed ? new Date().toISOString() : null;
 	const { data, error } = await supabase
 		.from('tasks')
-		.update({ status })
+		.update({ status, completed_at: completedAt })
 		.eq('id', taskId)
 		.eq('user_id', userId)
-		.select('id, status')
+		.select('id, status, completed_at')
 		.maybeSingle();
 
 	if (error) {
@@ -41,5 +42,9 @@ export async function persistTaskCompletion(input: {
 		return { ok: false, error: 'task_not_found' };
 	}
 
-	return { ok: true, status };
+	return {
+		ok: true,
+		status,
+		completedAt: data.completed_at ? String(data.completed_at) : completedAt,
+	};
 }

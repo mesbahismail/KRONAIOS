@@ -68,6 +68,14 @@ const theme = extendTheme({
 		'title-sm': { fontWeight: KRONA_TITLE_FONT_WEIGHT },
 	},
 	components: {
+		JoyModal: {
+			styleOverrides: {
+				backdrop: {
+					backgroundColor: 'var(--krona-modal-overlay, rgba(6, 4, 18, 0.5))',
+				},
+			},
+		},
+
 		JoyButton: {
 			defaultProps: {
 				color: 'primary',

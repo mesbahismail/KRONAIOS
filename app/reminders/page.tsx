@@ -1715,7 +1715,8 @@ export default function RemindersPage() {
 				flex: 1,
 				overflowY: 'auto',
 				overflowX: 'hidden',
-				py: 1,
+				pt: { xs: 0, md: '16px' },
+				pb: 1,
 				minHeight: 0,
 			}}
 		>
@@ -1756,7 +1757,14 @@ export default function RemindersPage() {
 					</Typography>
 				</Box>
 			) : (
-				displayReminders.map((rem, idx) => {
+				<Box
+					sx={{
+						display: 'flex',
+						flexDirection: 'column',
+						gap: '12px',
+					}}
+				>
+				{displayReminders.map((rem, idx) => {
 					const linked = isLinkedReminder(rem);
 					const highlighted =
 						Boolean(rem.id) && rem.id === highlightReminderId;
@@ -1774,7 +1782,6 @@ export default function RemindersPage() {
 								cursor: 'pointer',
 								bgcolor: 'transparent',
 								color: 'inherit',
-								mb: 0.75,
 							}}
 						>
 							<Box
@@ -1892,7 +1899,8 @@ export default function RemindersPage() {
 							</Box>
 						</Box>
 					);
-				})
+				})}
+				</Box>
 			)}
 		</Box>
 	);
@@ -1991,7 +1999,8 @@ export default function RemindersPage() {
 								>
 									<Box
 										sx={{
-											py: 1.5,
+											pt: 1.5,
+											pb: 0,
 											display: 'flex',
 											alignItems: 'center',
 											gap: 1,
@@ -2025,7 +2034,7 @@ export default function RemindersPage() {
 										</IconButton>
 									</Box>
 
-									<Box sx={{ mb: 1.5, flexShrink: 0 }}>
+									<Box sx={{ mt: '16px', mb: 0, flexShrink: 0 }}>
 										<Box
 											sx={kronaTabBarSx}
 											role="tablist"
@@ -2088,7 +2097,7 @@ export default function RemindersPage() {
 									}}
 									sidebar={
 										<>
-											<Box sx={kronaSideListToolbarRowSx}>
+											<Box sx={{ ...kronaSideListToolbarRowSx, pb: 0 }}>
 												<Input
 													startDecorator={<Search size={16} aria-hidden />}
 													placeholder={kronaPlaceholders.search.reminders}

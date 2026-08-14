@@ -180,6 +180,7 @@
 	--krona-primary-hover-shadow: var(--krona-control-inset-stroke),
 		var(--krona-accent-shadow);
 	--krona-modal-bg: rgba(255, 255, 255, 0.05);
+	--krona-modal-overlay: rgba(10, 12, 24, 0.42);
 	--krona-dropdown-bg: #f4f5fa;
 	--krona-dropdown-shadow: 0 24px 48px rgba(26, 16, 46, 0.16);
 	--radius: 0.875rem;
@@ -228,6 +229,7 @@ html.dark[data-krona-season='summer'] {
 	--krona-dropdown-bg: #17110a;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
 	--krona-modal-bg: rgba(20, 8, 0, 0.3);
+	--krona-modal-overlay: rgba(8, 4, 0, 0.5);
 	--background: #0d0805;
 	--foreground: #fff8ee;
 	--card: #1b140d;
@@ -276,6 +278,7 @@ html.dark[data-krona-season='spring'] {
 	--krona-dropdown-bg: #0c1410;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
 	--krona-modal-bg: rgba(0, 0, 0, 0.28);
+	--krona-modal-overlay: rgba(2, 8, 5, 0.5);
 	--background: #050e09;
 	--foreground: #ffffff;
 	--card: #101814;
@@ -349,6 +352,7 @@ html.dark[data-krona-season='spring'] {
 	--krona-vacation-cta-text: #1a102e;
 	--krona-gold: #fbbf24;
 	--krona-modal-bg: rgba(0, 0, 0, 0.08);
+	--krona-modal-overlay: rgba(6, 4, 18, 0.5);
 	--krona-dropdown-bg: #12102e;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
 	--background: #0c091b;
@@ -398,6 +402,7 @@ html.dark[data-krona-season='winter'] {
 	--krona-input-border: rgba(255, 255, 255, 0.32);
 	--krona-progress-track: rgba(255, 255, 255, 0.08);
 	--krona-modal-bg: rgba(0, 0, 0, 0.32);
+	--krona-modal-overlay: rgba(0, 0, 0, 0.5);
 	--krona-dropdown-bg: #101010;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
 	--background: #060606;
@@ -924,6 +929,11 @@ html.krona-theme-settle body {
 	[class*='MuiModal-root'] {
 		right: var(--krona-ai-panel-width, 0px) !important;
 		z-index: 1500 !important;
+	}
+
+	[class*='MuiModal-backdrop'],
+	[class*='JoyModal-backdrop'] {
+		background-color: var(--krona-modal-overlay, rgba(6, 4, 18, 0.5)) !important;
 	}
 
 	[class*='MuiModalDialog-root'] {

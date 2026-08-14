@@ -25,7 +25,7 @@ const REMINDERS_FETCH_LIMIT = 40;
 const TASKS_LIMIT = 300;
 
 const TASK_SELECT_BASE =
-	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at,repeatable';
+	'id,name,time_assigned_minutes,total_time_worked_minutes,created_at,project_id,status,updated_at,completed_at,repeatable';
 
 async function fetchDashboardTaskRows(
 	supabase: SupabaseClient,
@@ -66,6 +66,7 @@ type TaskRow = {
 	project_id: string | null;
 	status: string | null;
 	updated_at?: string | null;
+	completed_at?: string | null;
 	prioritized?: boolean | null;
 	repeatable?: boolean | null;
 };
@@ -151,9 +152,10 @@ export async function loadDashboardBundle(
 			: [];
 
 	const tasksFinishedToday = countTasksFinishedOnDay(
-		taskRows.filter(
-			(t) => t.updated_at && t.updated_at >= startIso,
-		) as Parameters<typeof countTasksFinishedOnDay>[0],
+		taskRows.filter((t) => {
+			const stamp = t.completed_at || t.updated_at;
+			return Boolean(stamp && stamp >= startIso);
+		}) as Parameters<typeof countTasksFinishedOnDay>[0],
 		new Date(),
 	);
 

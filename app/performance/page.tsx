@@ -100,9 +100,11 @@ function periodTabLabel(period: PeriodKey): string {
 function PerformanceWidgetTitle({
 	children,
 	endDecorator,
+	contentGap = '24px',
 }: {
 	children: React.ReactNode;
 	endDecorator?: React.ReactNode;
+	contentGap?: string | number;
 }) {
 	return (
 		<Box
@@ -111,7 +113,7 @@ function PerformanceWidgetTitle({
 				alignItems: 'center',
 				justifyContent: 'space-between',
 				gap: 1,
-				mb: '20px',
+				mb: contentGap,
 				minWidth: 0,
 				flexShrink: 0,
 			}}
@@ -240,9 +242,6 @@ function PerformanceMetricSkeleton() {
 	);
 }
 
-const REST_BAR_GRADIENT =
-	'linear-gradient(180deg, rgba(210, 210, 210, 0.72) 0%, rgba(130, 130, 130, 0.42) 100%)';
-
 function WorkHoursChart({
 	days,
 	periodLabel,
@@ -265,7 +264,7 @@ function WorkHoursChart({
 				flexDirection: 'column',
 			}}
 		>
-			<PerformanceWidgetTitle>
+			<PerformanceWidgetTitle contentGap="20px">
 				Focus time · {periodLabel}
 			</PerformanceWidgetTitle>
 			<Box
@@ -336,7 +335,8 @@ function WorkHoursChart({
 											sx={{
 												width: '100%',
 												height: `${restHeight}%`,
-												background: REST_BAR_GRADIENT,
+												background: 'var(--krona-accent-gradient)',
+												opacity: 0.48,
 												borderRadius:
 													workHeight > 0 ? '8px 8px 0 0' : '8px',
 											}}
@@ -400,7 +400,6 @@ function PerformanceMetricCard({
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				minHeight: 190,
-				justifyContent: 'space-between',
 			}}
 		>
 			<PerformanceWidgetTitle>{label}</PerformanceWidgetTitle>
@@ -428,37 +427,41 @@ function ActivityOverDay({
 	loading: boolean;
 }) {
 	const max = Math.max(
-		...buckets.map((bucket) => bucket.workHours + bucket.restHours),
+		...buckets.flatMap((bucket) => [bucket.workHours, bucket.restHours]),
 		0.25,
 	);
 	const hasActivity = buckets.some(
 		(bucket) => bucket.workHours > 0 || bucket.restHours > 0,
 	);
+	const graphBottom = 42;
+	const graphTop = 4;
+	const pointFor = (value: number, index: number) => {
+		const x = buckets.length <= 1 ? 50 : (index / (buckets.length - 1)) * 100;
+		const y = graphBottom - (value / max) * (graphBottom - graphTop);
+		return `${x},${y}`;
+	};
+	const workPoints = buckets
+		.map((bucket, index) => pointFor(bucket.workHours, index))
+		.join(' ');
+	const restPoints = buckets
+		.map((bucket, index) => pointFor(bucket.restHours, index))
+		.join(' ');
 
 	return (
 		<Sheet
 			sx={{
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
-				minHeight: 260,
+				minHeight: 300,
+				gridColumn: { lg: 'span 2' },
 			}}
 		>
 			<PerformanceWidgetTitle>Average activity over the day</PerformanceWidgetTitle>
 			{loading ? (
-				<Box sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-end', flex: 1 }}>
-					{Array.from({ length: 12 }, (_, index) => (
-						<Skeleton
-							key={index}
-							variant="rectangular"
-							sx={{
-								...kronaSkeletonSx,
-								flex: 1,
-								height: `${20 + (index % 5) * 12}%`,
-								borderRadius: '8px 8px 3px 3px',
-							}}
-						/>
-					))}
-				</Box>
+				<Skeleton
+					variant="rectangular"
+					sx={{ ...kronaSkeletonSx, flex: 1, minHeight: 170, borderRadius: 12 }}
+				/>
 			) : !hasActivity ? (
 				<Box
 					sx={{
@@ -479,113 +482,205 @@ function ActivityOverDay({
 						flex: 1,
 						minHeight: 0,
 						display: 'flex',
-						alignItems: 'flex-end',
-						gap: 0.5,
+						flexDirection: 'column',
+						gap: 1,
 					}}
 				>
-					{buckets.map((bucket, index) => {
-						const total = bucket.workHours + bucket.restHours;
-						const height = total > 0 ? Math.max(8, (total / max) * 100) : 3;
-						const workPercent = total > 0 ? (bucket.workHours / total) * 100 : 0;
-						const restPercent = total > 0 ? (bucket.restHours / total) * 100 : 0;
-						return (
-							<Box
+					<Box sx={{ flex: 1, minHeight: 160, position: 'relative' }}>
+						<Box
+							component="svg"
+							viewBox="0 0 100 48"
+							preserveAspectRatio="none"
+							role="img"
+							aria-label="Average work and rest activity by time of day"
+							sx={{ width: '100%', height: '100%', overflow: 'visible' }}
+						>
+							<defs>
+								<linearGradient id="performanceActivityGradient" x1="0" y1="0" x2="1" y2="0">
+									<stop offset="0%" stopColor="var(--krona-accent-stop-0)" />
+									<stop offset="34%" stopColor="var(--krona-accent-stop-34)" />
+									<stop offset="68%" stopColor="var(--krona-accent-stop-68)" />
+									<stop offset="100%" stopColor="var(--krona-accent-stop-100)" />
+								</linearGradient>
+							</defs>
+							{[graphTop, 23, graphBottom].map((y) => (
+								<line
+									key={y}
+									x1="0"
+									x2="100"
+									y1={y}
+									y2={y}
+									stroke="var(--krona-surface-border)"
+									strokeWidth="0.35"
+									vectorEffect="non-scaling-stroke"
+								/>
+							))}
+							<polyline
+								points={restPoints}
+								fill="none"
+								stroke="url(#performanceActivityGradient)"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								opacity="0.48"
+								vectorEffect="non-scaling-stroke"
+							/>
+							<polyline
+								points={workPoints}
+								fill="none"
+								stroke="url(#performanceActivityGradient)"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								vectorEffect="non-scaling-stroke"
+							/>
+						</Box>
+					</Box>
+					<Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.5 }}>
+						{buckets.map((bucket, index) => (
+							<Typography
 								key={bucket.label}
+								level="body-xs"
+								title={`${bucket.label} — worked ${formatDecimalHours(bucket.workHours)}h, rested ${formatDecimalHours(bucket.restHours)}h`}
 								sx={{
+									color: 'var(--krona-text-muted)',
+									fontSize: 9,
 									flex: 1,
-									minWidth: 0,
-									height: '100%',
-									display: 'flex',
-									flexDirection: 'column',
-									alignItems: 'center',
-									justifyContent: 'flex-end',
-									gap: 0.75,
+									textAlign: index === 0 ? 'left' : index === buckets.length - 1 ? 'right' : 'center',
+									whiteSpace: 'nowrap',
 								}}
 							>
-								<Tooltip
-									title={`Worked: ${formatDecimalHours(bucket.workHours)}h · Rested: ${formatDecimalHours(bucket.restHours)}h`}
-									placement="top"
-								>
-									<Box
-										sx={{
-											width: '100%',
-											maxWidth: 24,
-											height: `${height}%`,
-											minHeight: total > 0 ? 8 : 3,
-											display: 'flex',
-											flexDirection: 'column',
-											justifyContent: 'flex-end',
-											borderRadius: '7px',
-											overflow: 'hidden',
-											bgcolor:
-												total > 0
-													? 'transparent'
-													: 'var(--krona-overlay-hover)',
-										}}
-									>
-										{restPercent > 0 ? (
-											<Box
-												sx={{
-													height: `${restPercent}%`,
-													background: REST_BAR_GRADIENT,
-												}}
-											/>
-										) : null}
-										{workPercent > 0 ? (
-											<Box
-												sx={{
-													height: `${workPercent}%`,
-													background: 'var(--krona-accent-gradient)',
-												}}
-											/>
-										) : null}
-									</Box>
-								</Tooltip>
-								<Typography
-									level="body-xs"
+								{index % 2 === 0 ? bucket.label : ''}
+							</Typography>
+						))}
+					</Box>
+					<Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+						{[
+							{ label: 'Work', opacity: 1 },
+							{ label: 'Rest', opacity: 0.48 },
+						].map((item) => (
+							<Box key={item.label} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+								<Box
 									sx={{
-										color: 'var(--krona-text-muted)',
-										fontSize: 9,
-										whiteSpace: 'nowrap',
+										width: 18,
+										height: 3,
+										borderRadius: 99,
+										background: 'var(--krona-accent-gradient)',
+										opacity: item.opacity,
 									}}
-								>
-									{index % 2 === 0 ? bucket.label : '\u00a0'}
+								/>
+								<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+									{item.label}
 								</Typography>
 							</Box>
-						);
-					})}
+						))}
+					</Box>
 				</Box>
 			)}
 		</Sheet>
 	);
 }
 
-function performanceTips(metrics: PerformanceMetrics): string[] {
-	const tips: string[] = [];
+function performanceInsights(metrics: PerformanceMetrics): string[] {
 	if (metrics.totalWorkHours <= 0) {
 		return [
-			'Start a focused work session to establish your baseline.',
-			'Select a task before starting the timer to reveal task-level patterns.',
+			'No focus pattern is available yet. Track two or three work sessions with a selected task to establish a useful baseline.',
 		];
 	}
-	if (metrics.bestFocusPeriod !== '--') {
-		tips.push(`Protect your strongest focus window: ${metrics.bestFocusPeriod}.`);
+
+	const candidates: Array<{ score: number; text: string }> = [];
+	const restRatio =
+		metrics.totalWorkHours > 0
+			? metrics.totalRestHours / metrics.totalWorkHours
+			: 0;
+	const busiestBucket = metrics.activityByHour.reduce<
+		PerformanceActivityBucket | null
+	>((best, bucket) => {
+		if (!best || bucket.workHours > best.workHours) return bucket;
+		return best;
+	}, null);
+	const trackedTaskHours =
+		metrics.taskBreakdown?.reduce((sum, task) => sum + task.hours, 0) ?? 0;
+	const topTask = metrics.taskBreakdown?.[0] ?? null;
+	const topTaskShare =
+		topTask && trackedTaskHours > 0 ? topTask.hours / trackedTaskHours : 0;
+
+	if (metrics.avgDailyWorkHours >= 8) {
+		candidates.push({
+			score: 100,
+			text: `Your average focus load is ${formatDecimalHours(metrics.avgDailyWorkHours)}h per day. Protect a firm stop time and move lower-value work out of your peak window.`,
+		});
+	} else if (metrics.avgDailyWorkHours >= 5) {
+		candidates.push({
+			score: 72,
+			text: `You average ${formatDecimalHours(metrics.avgDailyWorkHours)}h of focused work per day. Keep the final block lighter to preserve next-day consistency.`,
+		});
 	}
+
+	if (restRatio < 0.12) {
+		candidates.push({
+			score: 96,
+			text: `Only ${Math.round(restRatio * 100)}% of your tracked focus time is recovery. Add a short break after each concentrated block instead of waiting for fatigue.`,
+		});
+	} else if (restRatio > 0.45) {
+		candidates.push({
+			score: 64,
+			text: `Rest equals ${Math.round(restRatio * 100)}% of focus time. Check whether interruptions are being logged as rest and consolidate fragmented blocks where possible.`,
+		});
+	}
+
 	if (
-		metrics.avgDailyWorkHours > 0 &&
-		metrics.avgDailyRestHours < metrics.avgDailyWorkHours * 0.15
+		metrics.trendWork != null &&
+		metrics.trendWork >= 15 &&
+		(metrics.trendRest == null || metrics.trendRest < metrics.trendWork / 2)
 	) {
-		tips.push('Your rest time is low compared with focus time. Add short recovery breaks.');
+		candidates.push({
+			score: 88,
+			text: `Focus time rose ${Math.round(metrics.trendWork)}%, faster than recovery time. Hold output steady before adding more hours.`,
+		});
+	} else if (metrics.trendWork != null && metrics.trendWork <= -15) {
+		candidates.push({
+			score: 86,
+			text: `Focus time fell ${Math.abs(Math.round(metrics.trendWork))}% versus the prior period. Schedule one protected block during ${metrics.bestFocusPeriod !== '--' ? metrics.bestFocusPeriod : 'your strongest time of day'}.`,
+		});
 	}
-	if (metrics.trendWork != null && metrics.trendWork > 10) {
-		tips.push('Focus time is rising. Keep the pace sustainable instead of extending every day.');
-	} else if (metrics.trendWork != null && metrics.trendWork < -10) {
-		tips.push('Focus time dipped. Schedule one protected block at your best time of day.');
+
+	if (busiestBucket && busiestBucket.workHours > 0) {
+		candidates.push({
+			score: 70,
+			text: `Your activity peaks around ${busiestBucket.label}. Reserve that window for the task requiring the most concentration, not routine admin.`,
+		});
 	}
-	if (metrics.tasksFinished === 0) {
-		tips.push('Connect timer sessions to tasks so effort and completed outcomes stay aligned.');
+
+	if (topTask && topTaskShare >= 0.55) {
+		candidates.push({
+			score: 82,
+			text: `${topTask.name} received ${Math.round(topTaskShare * 100)}% of task-linked focus time. Confirm that this concentration matches your current priority.`,
+		});
+	} else if ((metrics.taskBreakdown?.length ?? 0) >= 5 && topTaskShare < 0.35) {
+		candidates.push({
+			score: 76,
+			text: `Your tracked time is spread across ${metrics.taskBreakdown?.length ?? 0} tasks. Reduce switching by batching similar tasks into one block.`,
+		});
 	}
-	return tips.slice(0, 3);
+
+	if (metrics.tasksFinished === 0 && trackedTaskHours > 0) {
+		candidates.push({
+			score: 84,
+			text: `You logged ${formatDecimalHours(trackedTaskHours)}h against tasks without finishing one. Narrow the next block to a concrete deliverable.`,
+		});
+	} else if (metrics.tasksFinished > 0 && metrics.totalWorkHours > 0) {
+		const hoursPerTask = metrics.totalWorkHours / metrics.tasksFinished;
+		candidates.push({
+			score: 52,
+			text: `You completed ${metrics.tasksFinished} tasks at roughly ${formatDecimalHours(hoursPerTask)} focused hours per completion. Use that pace when planning the next period.`,
+		});
+	}
+
+	return candidates
+		.sort((a, b) => b.score - a.score)
+		.slice(0, 3)
+		.map((candidate) => candidate.text);
 }
 
 function PerformanceTips({
@@ -596,13 +691,16 @@ function PerformanceTips({
 	hasAccess: boolean | null;
 }) {
 	const unlocked = hasAccess === true;
-	const tips = performanceTips(metrics);
+	const tips = performanceInsights(metrics);
 	return (
 		<Sheet
 			sx={{
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
-				minHeight: 260,
+				minHeight: 300,
+				height: '100%',
+				gridColumn: { lg: '3' },
+				gridRow: { lg: 'span 2' },
 			}}
 		>
 			<PerformanceWidgetTitle
@@ -614,7 +712,7 @@ function PerformanceTips({
 					)
 				}
 			>
-				Personal tips
+				Krona insights
 			</PerformanceWidgetTitle>
 			{unlocked ? (
 				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
@@ -679,7 +777,8 @@ function TasksWorkedCard({
 			sx={{
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
-				minHeight: 260,
+				minHeight: 300,
+				gridColumn: { lg: 'span 2' },
 			}}
 		>
 			<PerformanceWidgetTitle>Tasks worked</PerformanceWidgetTitle>
@@ -725,10 +824,8 @@ function TasksWorkedCard({
 					</Typography>
 				</Box>
 			) : (
-				<DashboardWidgetScrollArea
-					sx={{ ...kronaWidgetListScrollSx, mt: 0, gap: 0.75 }}
-				>
-					{metrics.taskBreakdown.map((task) => (
+				<DashboardWidgetScrollArea sx={{ ...kronaWidgetListScrollSx, mt: 0, gap: 0 }}>
+					{metrics.taskBreakdown.map((task, index) => (
 						<Box
 							key={task.taskId}
 							sx={{
@@ -736,21 +833,39 @@ function TasksWorkedCard({
 								alignItems: 'center',
 								justifyContent: 'space-between',
 								gap: 1.5,
+								py: 1.1,
+								borderTop:
+									index === 0
+										? 'none'
+										: '1px solid var(--krona-surface-border)',
 							}}
 						>
-							<Typography
-								level="body-sm"
-								sx={{
-									color: 'var(--krona-text)',
-									fontWeight: 500,
-									overflow: 'hidden',
-									textOverflow: 'ellipsis',
-									whiteSpace: 'nowrap',
-									minWidth: 0,
-								}}
-							>
-								{task.name}
-							</Typography>
+							<Box sx={{ minWidth: 0, flex: 1 }}>
+								<Typography
+									level="body-sm"
+									sx={{
+										color: 'var(--krona-text)',
+										fontWeight: 500,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{task.name}
+								</Typography>
+								<Typography
+									level="body-xs"
+									sx={{
+										color: 'var(--krona-text-muted)',
+										mt: 0.25,
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
+										whiteSpace: 'nowrap',
+									}}
+								>
+									{task.projectName || 'Undefined'}
+								</Typography>
+							</Box>
 							<Typography
 								level="body-sm"
 								sx={{ color: 'var(--krona-text-muted)', flexShrink: 0 }}

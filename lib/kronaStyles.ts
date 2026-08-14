@@ -605,6 +605,33 @@ export const kronaModalDialogSx: SxProps = {
 	boxSizing: 'border-box',
 };
 
+/** Equal vertical rhythm: title → fields and fields → primary action. */
+export const KRONA_MODAL_SECTION_GAP = '16px';
+/** Spacing between stacked fields inside a modal form. */
+export const KRONA_MODAL_FIELD_GAP = '14px';
+
+export const kronaModalTitleSx: SxProps = {
+	mb: KRONA_MODAL_SECTION_GAP,
+	pr: 4,
+	color: 'var(--krona-text)',
+};
+
+export const kronaModalFormSx: SxProps = {
+	display: 'flex',
+	flexDirection: 'column',
+	gap: 0,
+};
+
+export const kronaModalFieldsSx: SxProps = {
+	display: 'flex',
+	flexDirection: 'column',
+	gap: KRONA_MODAL_FIELD_GAP,
+};
+
+export const kronaModalPrimaryActionSx = {
+	mt: KRONA_MODAL_SECTION_GAP,
+} as const;
+
 export const kronaModalCloseButtonSx: SxProps = {
 	position: 'absolute',
 	top: 16,

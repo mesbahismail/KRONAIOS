@@ -132,6 +132,10 @@ import {
 	kronaMenuSx,
 	kronaModalCloseButtonSx,
 	kronaModalDialogSx,
+	kronaModalTitleSx,
+	kronaModalFormSx,
+	kronaModalFieldsSx,
+	kronaModalPrimaryActionSx,
 	kronaNumberInputHideSpinnersSx,
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
@@ -227,6 +231,7 @@ type Task = {
 	prioritized?: boolean;
 	time?: TaskTime;
 	createdAt?: Date;
+	completedAt?: Date;
 	repeatable?: boolean;
 };
 
@@ -277,7 +282,7 @@ function sortPendingTasks(tasks: Task[]): Task[] {
 }
 
 const TASK_SELECT_BASE =
-	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at, repeatable';
+	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at, completed_at, repeatable';
 const LAST_OPENED_PROJECT_ID_KEY = 'krona:last-opened-project-id';
 
 function mapTaskRow(
@@ -291,6 +296,7 @@ function mapTaskRow(
 		daily_goal_minutes: number | null;
 		prioritized?: boolean | null;
 		created_at?: string | null;
+		completed_at?: string | null;
 		repeatable?: boolean | null;
 	},
 ): Task {
@@ -298,6 +304,7 @@ function mapTaskRow(
 		id: row.id,
 		text: row.name,
 		createdAt: row.created_at ? new Date(row.created_at) : undefined,
+		completedAt: row.completed_at ? new Date(row.completed_at) : undefined,
 		prioritized: isTaskPrioritized(row.id, row.prioritized),
 		repeatable: Boolean(row.repeatable),
 		time: {
@@ -1999,7 +2006,10 @@ export default function App() {
 				if (idx !== selectedProjectIdx) return proj;
 				const task = proj.tasks.pending[taskIdx];
 				const newPending = proj.tasks.pending.filter((_, i) => i !== taskIdx);
-				const newDone = [task, ...proj.tasks.done];
+				const newDone = [
+					{ ...task, completedAt: task.completedAt ?? new Date() },
+					...proj.tasks.done,
+				];
 				return {
 					...proj,
 					tasks: {
@@ -2169,7 +2179,10 @@ export default function App() {
 				if (idx !== selectedProjectIdx) return proj;
 				const task = proj.tasks.done[taskIdx];
 				const newDone = proj.tasks.done.filter((_, i) => i !== taskIdx);
-				const newPending = sortPendingTasks([...proj.tasks.pending, task]);
+				const newPending = sortPendingTasks([
+					...proj.tasks.pending,
+					{ ...task, completedAt: undefined },
+				]);
 				return {
 					...proj,
 					tasks: {
@@ -2246,11 +2259,26 @@ export default function App() {
 			const daysLeft = Math.ceil(
 				(deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
 			);
-			const totalNeeded = daysLeft * (dailyGoal || 2);
-			return `${formatDecimalHoursLabel(trackedHours)} / ~${formatDecimalHoursLabel(totalNeeded)} (${daysLeft}d left)`;
+			const totalNeeded = Math.max(0, daysLeft) * (dailyGoal || 2);
+			return `${formatDecimalHoursLabel(trackedHours)} / ${formatDecimalHoursLabel(totalNeeded)}`;
 		}
 
 		return null;
+	};
+
+	const formatTaskDaysLeft = (task: Task): string | null => {
+		if (!task.time || task.time.mode !== 'deadline' || !task.time.deadline) {
+			return null;
+		}
+		const daysLeft = Math.ceil(
+			(task.time.deadline.getTime() - nowMs) / (1000 * 60 * 60 * 24),
+		);
+		if (daysLeft < 0) {
+			const daysOverdue = Math.abs(daysLeft);
+			return `${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} overdue`;
+		}
+		if (daysLeft === 0) return 'Due today';
+		return `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
 	};
 
 	const selectedProject = projects[selectedProjectIdx];
@@ -2360,7 +2388,7 @@ export default function App() {
 					}}
 				>
 					<Top
-						title="Projects"
+						title="My projects"
 						onBack={() => {
 							if (mobileDetails) setMobileDetails(false);
 							else router.push('/');
@@ -3160,10 +3188,7 @@ export default function App() {
 									>
 										<X size={18} />
 									</IconButton>
-									<Typography
-										level="h4"
-										sx={{ mb: 1.5, pr: 4, color: 'var(--krona-text)' }}
-									>
+									<Typography level="h4" sx={kronaModalTitleSx}>
 										Add task
 									</Typography>
 									<Box
@@ -3172,8 +3197,9 @@ export default function App() {
 											e.preventDefault();
 											handleAddTask({ fromModal: true });
 										}}
-										sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
+										sx={kronaModalFormSx}
 									>
+										<Box sx={kronaModalFieldsSx}>
 										<FormControl>
 											<FormLabel sx={{ color: 'var(--krona-text)' }}>
 												Task name
@@ -3253,7 +3279,12 @@ export default function App() {
 												}
 											/>
 										</Box>
-										<Button type="submit" fullWidth sx={kronaPrimaryButtonSx}>
+										</Box>
+										<Button
+											type="submit"
+											fullWidth
+											sx={{ ...kronaPrimaryButtonSx, ...kronaModalPrimaryActionSx }}
+										>
 											Add task
 										</Button>
 									</Box>
@@ -3750,6 +3781,7 @@ export default function App() {
 																	}
 																	onCancelEdit={handleCancelTaskEdit}
 																	formatTaskTime={formatTaskTime}
+																	formatTaskDaysLeft={formatTaskDaysLeft}
 																	onSaveAssignedTime={(hours) =>
 																		handleSaveTaskAssignedTime('pending', index, hours)
 																	}
@@ -3817,6 +3849,7 @@ export default function App() {
 																	}
 																	onCancelEdit={handleCancelTaskEdit}
 																	formatTaskTime={formatTaskTime}
+																	formatTaskDaysLeft={formatTaskDaysLeft}
 																	onSaveAssignedTime={(hours) =>
 																		handleSaveTaskAssignedTime('done', index, hours)
 																	}
@@ -4133,6 +4166,7 @@ function TaskItem({
 	onSaveEdit,
 	onCancelEdit,
 	formatTaskTime,
+	formatTaskDaysLeft,
 	onSaveAssignedTime,
 	onTogglePriority,
 	onSelectForTimer,
@@ -4155,6 +4189,7 @@ function TaskItem({
 	onSaveEdit?: (text: string) => void;
 	onCancelEdit?: () => void;
 	formatTaskTime: (task: Task) => string | null;
+	formatTaskDaysLeft?: (task: Task) => string | null;
 	onSaveAssignedTime?: (hours: number) => void;
 	onTogglePriority?: () => void;
 	onSelectForTimer?: () => void;
@@ -4170,6 +4205,27 @@ function TaskItem({
 	};
 	const isManualTime = taskTime.mode !== 'deadline';
 	const timeDisplay = formatTaskTime({ ...task, time: taskTime });
+	const trackedHours = taskTime.trackedHours ?? 0;
+	const assignedHours =
+		taskTime.mode === 'manual' ? (taskTime.manualHours ?? 0) : 0;
+	const isOverAssigned =
+		isManualTime && assignedHours > 0 && trackedHours > assignedHours;
+	const timeMetaColor = isOverAssigned ? '#f87171' : 'var(--krona-text-64)';
+	const completedAtLabel =
+		completed && task.completedAt
+			? task.completedAt.toLocaleDateString(undefined, {
+					month: 'short',
+					day: 'numeric',
+					year: 'numeric',
+				})
+			: null;
+	const daysLeftLabel = formatTaskDaysLeft?.(
+		{ ...task, time: taskTime },
+	) ?? null;
+	const secondaryMetaLabel = completedAtLabel ?? daysLeftLabel;
+	const showTimeMeta = isManualTime || Boolean(timeDisplay);
+	const showMetaRow =
+		showTimeMeta || Boolean(task.repeatable) || Boolean(secondaryMetaLabel);
 	const isPrioritized = isTaskPrioritized(task.id, task.prioritized);
 	const editInputRef = React.useRef<HTMLInputElement>(null);
 	const editOpenedAtRef = React.useRef(0);
@@ -4248,7 +4304,7 @@ function TaskItem({
 					>
 						{task.text}
 					</Typography>
-					{(isManualTime || timeDisplay || task.repeatable) && (
+					{(showMetaRow) && (
 						<Box
 							sx={{
 								display: 'flex',
@@ -4256,19 +4312,19 @@ function TaskItem({
 								gap: 0.5,
 								flexShrink: 0,
 								flexWrap: 'wrap',
-								color: 'var(--krona-text-64)',
+								color: timeMetaColor,
 							}}
 						>
-							{(isManualTime || timeDisplay) && (
+							{showTimeMeta && (
 								<>
-									<Clock size={14} color="var(--krona-text-64)" />
+									<Clock size={14} color={timeMetaColor} />
 									{isManualTime ? (
 										<>
 											<Typography
 												level="body-sm"
 												sx={{ color: 'inherit', fontSize: 13, lineHeight: 1.35 }}
 											>
-												{formatDecimalHoursLabel(taskTime.trackedHours ?? 0)}
+												{formatDecimalHoursLabel(trackedHours)}
 											</Typography>
 											<Typography
 												level="body-sm"
@@ -4304,9 +4360,35 @@ function TaskItem({
 									)}
 								</>
 							)}
+							{secondaryMetaLabel ? (
+								<>
+									{showTimeMeta ? (
+										<Box
+											component="span"
+											sx={{
+												...kronaMetaDotSx,
+												opacity: 0.55,
+												mx: '2px',
+											}}
+											aria-hidden
+										/>
+									) : null}
+									<Typography
+										level="body-sm"
+										sx={{
+											color: 'inherit',
+											fontSize: 13,
+											lineHeight: 1.35,
+											whiteSpace: 'nowrap',
+										}}
+									>
+										{secondaryMetaLabel}
+									</Typography>
+								</>
+							) : null}
 							{task.repeatable ? (
 								<>
-									{(isManualTime || timeDisplay) && (
+									{(showTimeMeta || secondaryMetaLabel) && (
 										<Box component="span" sx={kronaMetaDotSx} aria-hidden />
 									)}
 									<Box

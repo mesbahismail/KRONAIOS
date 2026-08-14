@@ -13,7 +13,7 @@ import { isPremiumAppPath } from '@/lib/premiumFeatures';
 
 export const KRONA_APP_NAV_ITEMS = [
 	{ path: '/', label: 'Home' },
-	{ path: '/projects', label: 'Projects' },
+	{ path: '/projects', label: 'My projects' },
 	{ path: '/challenges', label: DAILY_CHALLENGES_NAME },
 	{ path: '/performance', label: 'Performance' },
 	{ path: '/reminders', label: 'Reminders' },
@@ -32,7 +32,7 @@ export type KronaMobileTabItem = {
 /** Primary bottom tabs on mobile. */
 export const KRONA_MOBILE_BOTTOM_TABS: KronaMobileTabItem[] = [
 	{ path: '/', label: 'Home', icon: Home },
-	{ path: '/projects', label: 'Projects', icon: FolderKanban },
+	{ path: '/projects', label: 'My projects', icon: FolderKanban },
 	{ path: '/challenges', label: 'Challenges', icon: Trophy },
 	{ path: '/reminders', label: 'Reminders', icon: Bell },
 ];

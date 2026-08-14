@@ -594,9 +594,11 @@ export default function DashboardTimerWidget({
 	);
 
 	const timerDigits = (
+		// Sized off task selection, not the active tab, so digits never resize
+		// when you move between Work / Short break / Long break.
 		<TimerDigits
 			value={format(displayRemaining)}
-			compactFallback={showTaskChip || workFree}
+			compactFallback={Boolean(selectedTaskLabel) || workFree}
 		/>
 	);
 
