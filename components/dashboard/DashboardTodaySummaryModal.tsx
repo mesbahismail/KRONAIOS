@@ -112,12 +112,6 @@ export default function DashboardTodaySummaryModal({
 					Today summary
 				</Typography>
 
-				<Typography
-					level="title-sm"
-					sx={{ color: 'var(--krona-text)', mb: '12px', flexShrink: 0 }}
-				>
-					Recorded logs
-				</Typography>
 				<Box
 					className="krona-widget-scroll"
 					sx={{
