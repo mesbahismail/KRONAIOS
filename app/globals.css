@@ -893,6 +893,17 @@ html.krona-theme-settle body {
 		box-shadow: none !important;
 	}
 
+	/*
+	  AI dock is fixed at z-index 1400 and shrinks the chrome via
+	  --krona-ai-panel-width. Portaled modals still default to the full
+	  viewport, so inset + raise them so dialogs center in the remaining
+	  workspace and stay above the dock.
+	*/
+	[class*='MuiModal-root'] {
+		right: var(--krona-ai-panel-width, 0px) !important;
+		z-index: 1500 !important;
+	}
+
 	[class*='MuiModalDialog-root'] {
 		background: var(--krona-modal-bg) !important;
 		box-shadow: none !important;

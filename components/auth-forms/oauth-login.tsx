@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { type Provider } from '@supabase/supabase-js';
-import { IconBrandGoogle } from '@tabler/icons-react';
+import { IconBrandGoogle, IconBrandX } from '@tabler/icons-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -20,6 +20,11 @@ export default function OauthSignIn({ view }: { view: string }) {
 			displayName: 'Google',
 			icon: <IconBrandGoogle />,
 			name: 'google',
+		},
+		{
+			displayName: 'X',
+			icon: <IconBrandX />,
+			name: 'x' as Provider,
 		},
 	];
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +44,7 @@ export default function OauthSignIn({ view }: { view: string }) {
 	};
 
 	return (
-		<div className="flex flex-col space-y-2 mt-6">
+		<div className="flex flex-col gap-4 mt-6">
 			{oauthError ? (
 				<p className="text-center text-sm text-destructive" role="alert">
 					{oauthError}

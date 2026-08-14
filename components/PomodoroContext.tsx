@@ -46,6 +46,7 @@ import {
 	KRONA_TASK_STATUS_CHANGED,
 	type TaskStatusChangedDetail,
 } from '@/lib/kronaDataEvents';
+import { useAppRuntimeActive } from '@/app/AppRuntimeActiveContext';
 
 export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
@@ -187,6 +188,7 @@ export const PomodoroProvider = ({
 }: {
 	children: React.ReactNode;
 }) => {
+	const runtimeActive = useAppRuntimeActive();
 	const [durationsSeconds, setDurationsSeconds] =
 		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
 
@@ -223,6 +225,7 @@ export const PomodoroProvider = ({
 	const workPeriodEndHandledRef = useRef(false);
 
 	useEffect(() => {
+		if (!runtimeActive) return;
 		autoAdvanceRef.current = readPomodoroPreferences().autoAdvance;
 		const syncPrefs = () => {
 			autoAdvanceRef.current = readPomodoroPreferences().autoAdvance;
@@ -230,9 +233,10 @@ export const PomodoroProvider = ({
 		window.addEventListener(POMODORO_PREFS_CHANGED_EVENT, syncPrefs);
 		return () =>
 			window.removeEventListener(POMODORO_PREFS_CHANGED_EVENT, syncPrefs);
-	}, []);
+	}, [runtimeActive]);
 
 	useEffect(() => {
+		if (!runtimeActive) return;
 		setTimerStyleState(readTimerStyle());
 		let cancelled = false;
 		const generationAtStart = getTimerStyleWriteGeneration();
@@ -274,7 +278,7 @@ export const PomodoroProvider = ({
 			cancelled = true;
 			window.removeEventListener(TIMER_STYLE_CHANGED_EVENT, syncStyle);
 		};
-	}, []);
+	}, [runtimeActive]);
 
 	useLayoutEffect(() => {
 		runningRef.current = running;
@@ -552,6 +556,7 @@ export const PomodoroProvider = ({
 	// Restore clock from localStorage BEFORE paint/persist effects so we never write
 	// default running:false over a live session (Strict Mode remounts included).
 	useLayoutEffect(() => {
+		if (!runtimeActive) return;
 		if (typeof window === 'undefined') return;
 
 		const durations = readPomodoroDurations();
@@ -748,7 +753,7 @@ export const PomodoroProvider = ({
 		clientReadyRef.current = true;
 		setStorageReady(true);
 		return () => clearInterval(interval);
-	}, []);
+	}, [runtimeActive]);
 
 	useEffect(() => {
 		if (!running || !activeStartAtRef.current) {

@@ -11,7 +11,7 @@ import {
 } from '@/utils/helpers';
 import { GOOGLE_PEOPLE_SCOPES } from '@/lib/googlePeopleProfile';
 
-const ALLOWED_PROVIDERS = new Set<Provider>(['google', 'twitter']);
+const ALLOWED_PROVIDERS = new Set<string>(['google', 'x']);
 
 /**
  * Starts OAuth on the server so the PKCE code verifier is written via Set-Cookie
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 	const requestUrl = new URL(request.url);
 	const providerParam = (requestUrl.searchParams.get('provider') ?? 'google')
 		.trim()
-		.toLowerCase() as Provider;
+		.toLowerCase();
 	const next = sanitizeRedirectPath(requestUrl.searchParams.get('next'));
 	const returnPath = sanitizeAuthReturnPath(
 		requestUrl.searchParams.get('return'),
@@ -87,7 +87,9 @@ export async function GET(request: NextRequest) {
 	});
 
 	const { data, error } = await supabase.auth.signInWithOAuth({
-		provider: providerParam,
+		// Supabase OAuth 2.0 X provider id is `x` (legacy OAuth 1.0a was `twitter`).
+		// SDK types may lag behind Auth; cast until Provider includes `x`.
+		provider: providerParam as Provider,
 		options: {
 			redirectTo,
 			skipBrowserRedirect: true,

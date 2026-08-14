@@ -1058,7 +1058,23 @@ export const kronaSecondaryButtonSx: SxProps = {
 	color: 'var(--krona-text)',
 	border: '1px solid var(--krona-secondary-border)',
 	background: 'var(--krona-secondary-bg)',
-	'&:hover': { bgcolor: 'var(--krona-secondary-bg)', opacity: 0.92 },
+	transition:
+		'background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease',
+	'&:hover': {
+		bgcolor: 'color-mix(in srgb, var(--krona-text) 10%, transparent)',
+		borderColor: 'color-mix(in srgb, var(--krona-text) 18%, transparent)',
+		transform: 'translateY(-1px)',
+	},
+	'&:active': {
+		bgcolor: 'color-mix(in srgb, var(--krona-text) 14%, transparent)',
+		borderColor: 'color-mix(in srgb, var(--krona-text) 24%, transparent)',
+		transform: 'translateY(0)',
+	},
+	'&:focus-visible': {
+		borderColor: 'color-mix(in srgb, var(--krona-text) 28%, transparent)',
+		outline: '2px solid color-mix(in srgb, var(--krona-text) 20%, transparent)',
+		outlineOffset: 0,
+	},
 };
 
 /** Destructive action button — red fill for confirm-delete modals and similar. */

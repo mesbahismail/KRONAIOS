@@ -100,7 +100,7 @@ export default function LoginPage() {
 	const handleTwitterSignIn = () => {
 		setLoading(true);
 		setError('');
-		startOAuthSignIn('twitter', '/', '/login');
+		startOAuthSignIn('x' as Parameters<typeof startOAuthSignIn>[0], '/', '/login');
 	};
 
 	return (

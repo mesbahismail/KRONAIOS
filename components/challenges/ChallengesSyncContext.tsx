@@ -12,6 +12,7 @@ import {
 	todayDateKey,
 	type DailyChallenge,
 } from '@/lib/challenges';
+import { useAppRuntimeActive } from '@/app/AppRuntimeActiveContext';
 
 type ReloadOptions = {
 	fetchOnly?: boolean;
@@ -62,6 +63,7 @@ export function useChallengesSyncOptional(): ChallengesSyncState | null {
 }
 
 export function ChallengesSyncProvider({ children }: { children: React.ReactNode }) {
+	const runtimeActive = useAppRuntimeActive();
 	const [challenges, setChallenges] = React.useState<DailyChallenge[]>([]);
 	const [loading, setLoading] = React.useState(true);
 	const [dateKey, setDateKey] = React.useState(todayDateKey);
@@ -101,12 +103,14 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 	}, []);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		void reload();
-	}, [reload]);
+	}, [reload, runtimeActive]);
 
 	// After midnight (or when returning to a tab left open overnight), rematerialize
 	// repeat_daily focus/rest goals for the new calendar day — fetchOnly skips ensure.
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		const lastDateKeyRef = { current: todayDateKey() };
 		const rematerializeIfDayChanged = () => {
 			const nextKey = todayDateKey();
@@ -126,9 +130,10 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 			document.removeEventListener('visibilitychange', onVisible);
 			window.removeEventListener('focus', rematerializeIfDayChanged);
 		};
-	}, [reload]);
+	}, [reload, runtimeActive]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		const onChallengesUpdated = () => {
 			void reload({ fetchOnly: true });
 		};
@@ -169,7 +174,7 @@ export function ChallengesSyncProvider({ children }: { children: React.ReactNode
 			window.removeEventListener('krona:sessions-updated', onTasksOrSessionsUpdated);
 			window.removeEventListener('krona:challenges-updated', onChallengesUpdated);
 		};
-	}, [reload]);
+	}, [reload, runtimeActive]);
 
 	const todayChallenges = React.useMemo(
 		() => getTodayChallenges(challenges, dateKey),

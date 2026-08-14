@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { PomodoroProvider } from '@/components/PomodoroContext';
 import { VacationModeProvider } from '@/components/VacationModeContext';
 import { AiChatProvider } from '@/components/ai/AiChatProvider';
@@ -9,30 +10,36 @@ import DocumentTitleTimer from '@/components/DocumentTitleTimer';
 import NotificationAlerts from '@/components/NotificationAlerts';
 import KronaThemeSync from '@/components/KronaThemeSync';
 import { ChallengesSyncProvider } from '@/components/challenges/ChallengesSyncContext';
+import { AppRuntimeActiveProvider } from '@/app/AppRuntimeActiveContext';
 
 /**
- * Authenticated app runtime. Kept in its own client chunk so public marketing
- * and auth pages do not download or initialize timers, AI, and data sync.
+ * Authenticated app runtime. Always wraps `children` in the same provider
+ * tree so enabling the runtime never remounts the page. Side-effect hosts
+ * and provider work stay gated on `active`.
  */
 export default function AppRuntimeProviders({
+	active,
 	children,
 }: {
-	children: React.ReactNode;
+	active: boolean;
+	children: ReactNode;
 }) {
 	return (
-		<VacationModeProvider>
-			<PomodoroProvider>
-				<DocumentTitleTimer />
-				<KronaThemeSync />
-				<ChallengesSyncProvider>
-					<AiChatProvider>
-						<NotificationAlerts />
-						{children}
-						<AiHintsAlerts />
-						<MotivationalWins />
-					</AiChatProvider>
-				</ChallengesSyncProvider>
-			</PomodoroProvider>
-		</VacationModeProvider>
+		<AppRuntimeActiveProvider active={active}>
+			<VacationModeProvider>
+				<PomodoroProvider>
+					{active ? <DocumentTitleTimer /> : null}
+					{active ? <KronaThemeSync /> : null}
+					<ChallengesSyncProvider>
+						<AiChatProvider>
+							{active ? <NotificationAlerts /> : null}
+							{children}
+							{active ? <AiHintsAlerts /> : null}
+							{active ? <MotivationalWins /> : null}
+						</AiChatProvider>
+					</ChallengesSyncProvider>
+				</PomodoroProvider>
+			</VacationModeProvider>
+		</AppRuntimeActiveProvider>
 	);
 }

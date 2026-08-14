@@ -22,7 +22,7 @@ const buttonVariants = cva(
         krona:
           "w-full rounded-full border-0 font-semibold text-white [background:var(--km-gradient)] hover:[background:var(--km-gradient-hover)] shadow-[0_8px_32px_rgba(99,32,222,0.35)] hover:shadow-[0_12px_40px_rgba(21,161,241,0.35)] h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
         kronaSecondary:
-          "w-full rounded-full border border-[var(--km-glass-stroke)] bg-[var(--km-glass-fill)] font-semibold text-[var(--km-text)] shadow-none hover:bg-[var(--km-glass-fill)] hover:opacity-90 h-11 min-h-11 px-6 text-sm transition-all disabled:opacity-50",
+          "w-full rounded-full border border-[var(--km-glass-stroke)] bg-[var(--km-glass-fill)] font-semibold text-[var(--km-text)] shadow-none h-11 min-h-11 px-6 text-sm transition-[background-color,border-color,transform,box-shadow,opacity] duration-200 hover:bg-[color-mix(in_srgb,var(--km-text)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--km-text)_18%,transparent)] hover:-translate-y-px active:translate-y-0 active:bg-[color-mix(in_srgb,var(--km-text)_14%,transparent)] active:border-[color-mix(in_srgb,var(--km-text)_24%,transparent)] focus-visible:border-[color-mix(in_srgb,var(--km-text)_28%,transparent)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--km-text)_20%,transparent)] focus-visible:ring-offset-0 disabled:opacity-50 disabled:hover:translate-y-0",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

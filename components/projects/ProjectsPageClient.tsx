@@ -274,6 +274,7 @@ function sortPendingTasks(tasks: Task[]): Task[] {
 
 const TASK_SELECT_BASE =
 	'id, project_id, name, time_assigned_minutes, total_time_worked_minutes, deadline, status, schedule_mode, daily_goal_minutes, created_at, repeatable';
+const LAST_OPENED_PROJECT_ID_KEY = 'krona:last-opened-project-id';
 
 function mapTaskRow(
 	row: {
@@ -523,6 +524,8 @@ export default function App() {
 		Set<string>
 	>(() => new Set());
 	const deepLinkFocusAppliedRef = React.useRef(false);
+	const [initialProjectSelectionReady, setInitialProjectSelectionReady] =
+		React.useState(false);
 	const highlightTimeoutRef = React.useRef<number | null>(null);
 
 	// Task edit modal state (name + time)
@@ -727,6 +730,7 @@ export default function App() {
 
 			const idx = projects.findIndex((p) => p.id === projectId);
 			if (idx >= 0) setSelectedProjectIdx(idx);
+			setInitialProjectSelectionReady(true);
 
 			if (taskId) {
 				if (highlightTimeoutRef.current !== null) {
@@ -780,8 +784,35 @@ export default function App() {
 			return;
 		}
 
+		try {
+			const lastOpenedId = window.localStorage.getItem(
+				LAST_OPENED_PROJECT_ID_KEY,
+			);
+			if (lastOpenedId) {
+				const idx = projects.findIndex((p) => p.id === lastOpenedId);
+				if (idx >= 0) {
+					applyFocus(lastOpenedId);
+					return;
+				}
+			}
+		} catch {
+			/* ignore */
+		}
+
 		deepLinkFocusAppliedRef.current = true;
+		setInitialProjectSelectionReady(true);
 	}, [projects]);
+
+	React.useEffect(() => {
+		if (!initialProjectSelectionReady) return;
+		const projectId = projects[selectedProjectIdx]?.id;
+		if (!projectId) return;
+		try {
+			window.localStorage.setItem(LAST_OPENED_PROJECT_ID_KEY, projectId);
+		} catch {
+			/* ignore */
+		}
+	}, [initialProjectSelectionReady, projects, selectedProjectIdx]);
 
 	React.useEffect(
 		() => () => {

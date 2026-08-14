@@ -21,6 +21,7 @@ import {
 	FileText,
 	Folder,
 	FolderKanban,
+	Grip,
 	Image as ImageIcon,
 	Mic,
 	MicOff,
@@ -76,6 +77,7 @@ import {
 } from '@/lib/ai/voiceWake';
 import { canUseAiVoiceCommands } from '@/lib/ai/voiceCommandAccess';
 import { buildSpokenAssistantLine } from '@/lib/ai/spokenReply';
+import { useAppRuntimeActive } from '@/app/AppRuntimeActiveContext';
 import {
 	DEFAULT_OPENAI_TTS_VOICE,
 	resolveOpenAiTtsVoice,
@@ -341,7 +343,7 @@ function newMessage(
 }
 
 function formatAssistantText(text: string): string {
-	return text.replace(/\n{3,}/g, '\n\n').trim();
+	return text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function renderAssistantInline(text: string, keyPrefix = 'ai-md'): React.ReactNode {
@@ -414,7 +416,10 @@ function renderAssistantLine(line: string, lineKey: number): React.ReactNode {
 	const heading = line.match(/^(#{1,6})\s+(.*)$/);
 	if (heading) {
 		return (
-			<Box component="strong" sx={{ fontWeight: 700 }}>
+			<Box
+				component="strong"
+				sx={{ display: 'block', fontWeight: 700, mt: lineKey ? 0.35 : 0 }}
+			>
 				{renderAssistantInline(heading[2], `h-${lineKey}`)}
 			</Box>
 		);
@@ -422,33 +427,111 @@ function renderAssistantLine(line: string, lineKey: number): React.ReactNode {
 	const bullet = line.match(/^(\s*)[-*+]\s+(.*)$/);
 	if (bullet) {
 		return (
-			<>
-				{bullet[1]}• {renderAssistantInline(bullet[2], `li-${lineKey}`)}
-			</>
+			<Box
+				component="span"
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: '0.8em minmax(0, 1fr)',
+					gap: 0.4,
+					pl: bullet[1].length ? 1.5 : 0.25,
+					my: 0.18,
+				}}
+			>
+				<Box component="span">•</Box>
+				<Box component="span">
+					{renderAssistantInline(bullet[2], `li-${lineKey}`)}
+				</Box>
+			</Box>
 		);
 	}
 	const numbered = line.match(/^(\s*)(\d+)\.\s+(.*)$/);
 	if (numbered) {
 		return (
-			<>
-				{numbered[1]}
-				{numbered[2]}. {renderAssistantInline(numbered[3], `ol-${lineKey}`)}
-			</>
+			<Box
+				component="span"
+				sx={{
+					display: 'grid',
+					gridTemplateColumns: '1.4em minmax(0, 1fr)',
+					gap: 0.4,
+					pl: numbered[1].length ? 1.5 : 0.25,
+					my: 0.18,
+				}}
+			>
+				<Box component="span">{numbered[2]}.</Box>
+				<Box component="span">
+					{renderAssistantInline(numbered[3], `ol-${lineKey}`)}
+				</Box>
+			</Box>
 		);
 	}
-	return renderAssistantInline(line, `p-${lineKey}`);
+	return (
+		<Box component="span" sx={{ display: 'block' }}>
+			{renderAssistantInline(line, `p-${lineKey}`)}
+		</Box>
+	);
 }
 
 function renderAssistantContent(text: string): React.ReactNode {
 	const cleaned = formatAssistantText(text);
 	if (!cleaned) return cleaned;
 	const lines = cleaned.split('\n');
-	return lines.map((line, index) => (
-		<React.Fragment key={`ai-line-${index}`}>
-			{index > 0 ? '\n' : null}
-			{renderAssistantLine(line, index)}
-		</React.Fragment>
-	));
+	const blocks: React.ReactNode[] = [];
+
+	for (let index = 0; index < lines.length; index += 1) {
+		const fence = lines[index].match(/^```([\w+-]*)\s*$/);
+		if (fence) {
+			const fenceStart = index;
+			const codeLines: string[] = [];
+			while (index + 1 < lines.length && !/^```\s*$/.test(lines[index + 1])) {
+				codeLines.push(lines[index + 1]);
+				index += 1;
+			}
+			if (index + 1 < lines.length) index += 1;
+			blocks.push(
+				<Box
+					key={`ai-code-${fenceStart}`}
+					component="pre"
+					aria-label={fence[1] ? `${fence[1]} code` : 'Code'}
+					sx={{
+						m: 0,
+						my: 0.75,
+						p: 1.15,
+						overflowX: 'auto',
+						borderRadius: '8px',
+						border: '1px solid var(--krona-surface-border)',
+						backgroundColor: 'var(--krona-surface-soft)',
+						fontFamily: 'var(--font-geist-mono)',
+						fontSize: '0.88em',
+						lineHeight: 1.55,
+						whiteSpace: 'pre',
+					}}
+				>
+					{codeLines.join('\n')}
+				</Box>,
+			);
+			continue;
+		}
+
+		if (!lines[index].trim()) {
+			blocks.push(
+				<Box
+					key={`ai-gap-${index}`}
+					component="span"
+					aria-hidden="true"
+					sx={{ display: 'block', height: '0.7em' }}
+				/>,
+			);
+			continue;
+		}
+
+		blocks.push(
+			<React.Fragment key={`ai-line-${index}`}>
+				{renderAssistantLine(lines[index], index)}
+			</React.Fragment>,
+		);
+	}
+
+	return blocks;
 }
 
 function formatTokenCount(value: number | undefined): string {
@@ -467,6 +550,7 @@ function formatCompactTokens(value: number | undefined): string {
 }
 
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
+	const runtimeActive = useAppRuntimeActive();
 	const pathname = usePathname();
 	const [open, setOpen] = React.useState(false);
 	const [hasAccess, setHasAccess] = React.useState<boolean | null>(null);
@@ -480,10 +564,11 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 
 	/* Upgrade / subscribe is a full-page flow — never leave the AI dock open behind it. */
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		if (pathname === '/subscribe' || pathname.startsWith('/subscribe/')) {
 			setOpen(false);
 		}
-	}, [pathname]);
+	}, [pathname, runtimeActive]);
 
 	const applyDesktopPanelWidth = React.useCallback((pct: number) => {
 		const clamped = clampPanelWidthPct(pct, window.innerWidth);
@@ -544,10 +629,12 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		void refreshAccess();
-	}, [refreshAccess]);
+	}, [refreshAccess, runtimeActive]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		const {
 			data: { subscription },
 		} = supabase.auth.onAuthStateChange((event) => {
@@ -569,9 +656,10 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			}
 		});
 		return () => subscription.unsubscribe();
-	}, [refreshAccess]);
+	}, [refreshAccess, runtimeActive]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		void (async () => {
 			try {
 				const {
@@ -601,12 +689,17 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 		window.addEventListener('krona:ai-settings-updated', onUpdate);
 		return () =>
 			window.removeEventListener('krona:ai-settings-updated', onUpdate);
-	}, []);
+	}, [runtimeActive]);
 
 	/* Layout effect: the panel measures `--krona-ai-panel-width` for its own
 	   width, so it must be final before the first painted frame — otherwise the
 	   slide-in (a % of that width) starts from the wrong offset and snaps. */
 	React.useLayoutEffect(() => {
+		if (!runtimeActive) {
+			document.documentElement.style.setProperty('--krona-ai-panel-width', '0px');
+			delete document.documentElement.dataset.aiChatOpen;
+			return;
+		}
 		const root = document.documentElement;
 		panelWidthPctRef.current = loadPanelWidthPct();
 		const syncWidth = () => {
@@ -631,7 +724,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			delete root.dataset.aiChatOpen;
 			delete root.dataset.aiResizing;
 		};
-	}, [open]);
+	}, [open, runtimeActive]);
 
 	const value = React.useMemo(
 		() => ({
@@ -697,7 +790,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 					</KronaLayoutModeProvider>
 				</Box>
 			</Box>
-			<AiChatSidebar />
+			{runtimeActive ? <AiChatSidebar /> : null}
 		</AiChatContext.Provider>
 	);
 }
@@ -758,6 +851,7 @@ function AiChatSidebar() {
 	const activeConversationIdRef = React.useRef(activeConversationId);
 	activeConversationIdRef.current = activeConversationId;
 	const [sending, setSending] = React.useState(false);
+	const [thinkingSeconds, setThinkingSeconds] = React.useState(0);
 	const [listening, setListening] = React.useState(false);
 	/** ChatGPT-style full-screen voice conversation (allowlisted only). */
 	const [talkMode, setTalkMode] = React.useState(false);
@@ -1122,6 +1216,21 @@ function AiChatSidebar() {
 		if (!listRef.current) return;
 		listRef.current.scrollTop = listRef.current.scrollHeight;
 	}, [messages, sending, open]);
+
+	React.useEffect(() => {
+		if (!sending) {
+			setThinkingSeconds(0);
+			return;
+		}
+		const startedAt = Date.now();
+		setThinkingSeconds(0);
+		const tick = () => {
+			setThinkingSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+		};
+		tick();
+		const id = window.setInterval(tick, 250);
+		return () => window.clearInterval(id);
+	}, [sending]);
 
 	React.useEffect(() => {
 		const onTtsFail = (event: Event) => {
@@ -3066,14 +3175,14 @@ function AiChatSidebar() {
 										message.content === DEFAULT_ATTACH_PROMPT
 									)) ? (
 									<Typography
+										component="div"
 										level="body-sm"
 										sx={{
 											color: 'var(--krona-text)',
-											whiteSpace: 'pre-wrap',
 											wordBreak: 'break-word',
 											...(message.role === 'assistant'
 												? { opacity: 0.95, lineHeight: 1.5 }
-												: null),
+												: { whiteSpace: 'pre-wrap' }),
 										}}
 									>
 										{message.role === 'assistant'
@@ -3163,6 +3272,63 @@ function AiChatSidebar() {
 								) : null}
 							</Box>
 						))}
+						{!talkMode &&
+						sending &&
+						(!messages.length ||
+							(messages[messages.length - 1]?.role === 'assistant' &&
+								!messages[messages.length - 1]?.content?.trim() &&
+								!messages[messages.length - 1]?.views?.length &&
+								!messages[messages.length - 1]?.actions?.length)) ? (
+							<Box
+								aria-live="polite"
+								aria-label={`Thinking ${thinkingSeconds} seconds`}
+								sx={{
+									alignSelf: 'flex-start',
+									display: 'inline-flex',
+									alignItems: 'center',
+									gap: 0.7,
+									px: 0.25,
+									py: 0.35,
+									color: 'var(--krona-text-muted)',
+									userSelect: 'none',
+								}}
+							>
+								<Grip size={14} strokeWidth={1.75} aria-hidden />
+								<Typography
+									level="body-sm"
+									sx={{
+										color: 'inherit',
+										fontWeight: 500,
+										letterSpacing: '0.01em',
+									}}
+								>
+									Thinking
+								</Typography>
+								<Box
+									component="span"
+									aria-hidden
+									sx={{
+										width: 3,
+										height: 3,
+										borderRadius: '50%',
+										bgcolor: 'currentColor',
+										opacity: 0.7,
+										flexShrink: 0,
+									}}
+								/>
+								<Typography
+									level="body-sm"
+									sx={{
+										color: 'inherit',
+										fontWeight: 500,
+										fontVariantNumeric: 'tabular-nums',
+										minWidth: '1.6em',
+									}}
+								>
+									{thinkingSeconds}s
+								</Typography>
+							</Box>
+						) : null}
 					</Box>
 					)}
 

@@ -14,9 +14,11 @@ function clearTimerDocumentTitle() {
 
 /**
  * Mounts the authenticated app runtime only while a session exists.
- * Server `enabled` drives the first paint and route changes; auth events
- * override it so sign-in on lightweight routes still activates the runtime,
- * and logout tears it down immediately.
+ * Server `enabled` drives the first paint on app routes; client session
+ * covers sign-in on lightweight routes and the first paint after redirect.
+ *
+ * Always wrap with AppRuntimeProviders so flipping session/enabled never
+ * remounts `children` (which would drop local form and page state).
  */
 export default function AppRuntimeGate({
 	enabled,
@@ -25,30 +27,34 @@ export default function AppRuntimeGate({
 	enabled: boolean;
 	children: React.ReactNode;
 }) {
-	const [active, setActive] = React.useState(enabled);
+	const [sessionActive, setSessionActive] = React.useState(false);
 
 	React.useEffect(() => {
-		setActive(enabled);
-	}, [enabled]);
-
-	React.useEffect(() => {
+		let cancelled = false;
+		void supabase.auth.getSession().then(({ data }) => {
+			if (cancelled) return;
+			if (data.session?.user) setSessionActive(true);
+		});
 		const {
 			data: { subscription },
 		} = supabase.auth.onAuthStateChange((event, session) => {
 			if (event === 'SIGNED_OUT' || !session?.user) {
-				setActive(false);
+				setSessionActive(false);
 				clearTimerDocumentTitle();
 				return;
 			}
-			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-				// Always on once a session exists — do not reuse the SSR `enabled`
-				// snapshot (false on /login and other lightweight routes).
-				setActive(true);
-			}
+			// Keep runtime on for any authenticated session — including sign-in
+			// that happens on /login or /signin before the next navigation.
+			setSessionActive(true);
 		});
-		return () => subscription.unsubscribe();
+		return () => {
+			cancelled = true;
+			subscription.unsubscribe();
+		};
 	}, []);
 
-	if (!active) return <>{children}</>;
-	return <AppRuntimeProviders>{children}</AppRuntimeProviders>;
+	const active = enabled || sessionActive;
+	return (
+		<AppRuntimeProviders active={active}>{children}</AppRuntimeProviders>
+	);
 }

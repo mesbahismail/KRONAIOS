@@ -19,6 +19,7 @@ import {
 	saveUserAppSettings,
 	type VacationSettings,
 } from '@/lib/userAppSettings';
+import { useAppRuntimeActive } from '@/app/AppRuntimeActiveContext';
 
 type VacationModeState = {
 	active: boolean;
@@ -143,6 +144,7 @@ export function useVacationMode(): VacationModeState {
 }
 
 export function VacationModeProvider({ children }: { children: React.ReactNode }) {
+	const runtimeActive = useAppRuntimeActive();
 	// Always start inactive so SSR HTML matches the first client render.
 	// localStorage is applied after mount, then remote settings via hydrate().
 	const [active, setActiveState] = React.useState(false);
@@ -233,6 +235,7 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 	}, [applyVacation, resolveUserId]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		// Restore cached vacation after mount (never in useState — localStorage
 		// differs from the SSR default and would hydrate-mismatch the banner).
 		if (!savingRef.current) {
@@ -242,9 +245,10 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 			});
 		}
 		void hydrate();
-	}, [applyVacation, hydrate]);
+	}, [applyVacation, hydrate, runtimeActive]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		const onRefresh = () => {
 			if (savingRef.current) return;
 			void hydrate();
@@ -255,15 +259,16 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 			window.removeEventListener('krona:vacation-updated', onRefresh);
 			window.removeEventListener('krona:reminders-updated', onRefresh);
 		};
-	}, [hydrate]);
+	}, [hydrate, runtimeActive]);
 
 	React.useEffect(() => {
+		if (!runtimeActive) return;
 		const interval = window.setInterval(() => void hydrate(), 60_000);
 		return () => window.clearInterval(interval);
-	}, [hydrate]);
+	}, [hydrate, runtimeActive]);
 
 	React.useEffect(() => {
-		if (!active) return;
+		if (!runtimeActive || !active) return;
 		const tick = () => {
 			const today = localDateKey();
 			if (daysRef.current.includes(today)) return;
@@ -283,7 +288,7 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 		tick();
 		const interval = window.setInterval(tick, 60_000);
 		return () => window.clearInterval(interval);
-	}, [active, applyVacation, resolveUserId]);
+	}, [active, applyVacation, resolveUserId, runtimeActive]);
 
 	const setActive = React.useCallback(
 		async (next: boolean) => {
