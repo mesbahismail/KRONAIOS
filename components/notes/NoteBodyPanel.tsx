@@ -458,6 +458,7 @@ function TaskGroupCard({
 
 type NoteBodyPanelProps = {
 	body: string;
+	getCurrentBody: () => string;
 	onBodyChange: (next: string) => void;
 };
 
@@ -469,7 +470,7 @@ export type NoteBodyPanelHandle = NoteContentEditorHandle & {
 const NOTE_BLOCK_GAP = 3;
 
 const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
-	function NoteBodyPanel({ body, onBodyChange }, ref) {
+	function NoteBodyPanel({ body, getCurrentBody, onBodyChange }, ref) {
 	const router = useRouter();
 	const blocks = React.useMemo(() => getNoteBodyBlocksForEditor(body), [body]);
 	const [projectDeadlines, setProjectDeadlines] = React.useState<
@@ -686,9 +687,16 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								}}
 								prose={block.text}
 								onProseChange={(text) => {
+									const currentBody = getCurrentBody();
+									const currentBlocks = getNoteBodyBlocksForEditor(currentBody);
+									// Structural inserts (project / to-do cards) can move or
+									// remove this prose block. Ignore the old editor's final
+									// blur event instead of overwriting the newly inserted card.
+									if (currentBlocks[blockIndex]?.type !== 'prose') return;
+
 									if (text.length === 0) {
-										const prev = blocks[blockIndex - 1];
-										const next = blocks[blockIndex + 1];
+										const prev = currentBlocks[blockIndex - 1];
+										const next = currentBlocks[blockIndex + 1];
 										const isCompactBeforeChecklist =
 											blockIndex === 0 && next?.type === 'checklist';
 										const isSandwichedBetweenChecklists =
@@ -698,15 +706,21 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 											isCompactBeforeChecklist ||
 											isSandwichedBetweenChecklists
 										) {
-											onBodyChange(
-												updateNoteBodyBlocks(body, (nextBlocks) =>
+											const nextBody = updateNoteBodyBlocks(
+												currentBody,
+												(nextBlocks) =>
 													nextBlocks.filter((_, index) => index !== blockIndex),
-												),
 											);
+											onBodyChange(nextBody);
 											return;
 										}
 									}
-									onBodyChange(updateProseBlockAt(body, blockIndex, text));
+									const nextBody = updateProseBlockAt(
+										currentBody,
+										blockIndex,
+										text,
+									);
+									onBodyChange(nextBody);
 								}}
 								minHeight={proseMinHeight}
 								compact={compactProse}
@@ -714,7 +728,10 @@ const NoteBodyPanel = React.forwardRef<NoteBodyPanelHandle, NoteBodyPanelProps>(
 								onFocusCapture={() => {
 									activeProseBlockIndexRef.current = blockIndex;
 								}}
-								onInsertTodoList={() => onBodyChange(insertTodoListGroup(body))}
+								onInsertTodoList={() => {
+									const nextBody = insertTodoListGroup(getCurrentBody());
+									onBodyChange(nextBody);
+								}}
 							/>
 						</Box>
 					);

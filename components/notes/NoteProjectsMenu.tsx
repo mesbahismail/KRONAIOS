@@ -18,7 +18,11 @@ import {
 	parseChecklistGroups,
 } from '@/lib/notes';
 import { useNoteProjects, type NoteProject } from '@/lib/useNoteProjects';
-import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import {
+	showKronaError,
+	showKronaSuccess,
+	showKronaToast,
+} from '@/lib/kronaToast';
 import { kronaMenuSx, kronaSecondaryIconButtonSx } from '@/lib/kronaStyles';
 
 type NoteProjectsMenuProps = {
@@ -55,6 +59,7 @@ export default function NoteProjectsMenu({
 			)
 		) {
 			setMenuOpen(false);
+			showKronaToast('This project is already in the note.');
 			return;
 		}
 		const taskNames = taskNamesForProject(project);

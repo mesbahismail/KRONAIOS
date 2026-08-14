@@ -76,6 +76,11 @@ export default function NotesApp() {
 	const [activeId, setActiveId] = React.useState<string | null>(null);
 	const [title, setTitle] = React.useState('');
 	const [body, setBody] = React.useState('');
+	const bodyRef = React.useRef('');
+	const setCurrentBody = React.useCallback((next: string) => {
+		bodyRef.current = next;
+		setBody(next);
+	}, []);
 	const [query, setQuery] = React.useState('');
 	const [loading, setLoading] = React.useState(true);
 	const [saving, setSaving] = React.useState(false);
@@ -86,14 +91,12 @@ export default function NotesApp() {
 	);
 	const creatingFromNewRef = React.useRef(false);
 	const titleRef = React.useRef(title);
-	const bodyRef = React.useRef(body);
 	const activeIdRef = React.useRef(activeId);
 	const persistGenByIdRef = React.useRef<Map<string, number>>(new Map());
 	/** Note id we just navigated to — ignore stale searchParams until replace lands. */
 	const pendingUrlIdRef = React.useRef<string | null>(null);
 	const prevSearchRef = React.useRef(searchParams.toString());
 	titleRef.current = title;
-	bodyRef.current = body;
 	activeIdRef.current = activeId;
 
 	const activeNote = notes.find((n) => n.id === activeId) ?? null;
@@ -164,9 +167,9 @@ export default function NotesApp() {
 			}
 			setActiveId(note.id);
 			setTitle(note.title);
-			setBody(normalizeNoteBody(note.body));
+			setCurrentBody(normalizeNoteBody(note.body));
 		},
-		[persist],
+		[persist, setCurrentBody],
 	);
 
 	const selectNote = React.useCallback(
@@ -232,7 +235,7 @@ export default function NotesApp() {
 				if (activeIdRef.current) {
 					setActiveId(null);
 					setTitle('');
-					setBody('');
+					setCurrentBody('');
 				}
 				return;
 			}
@@ -245,7 +248,15 @@ export default function NotesApp() {
 		if (id === activeIdRef.current) return;
 		const found = notes.find((n) => n.id === id);
 		if (found) applyNoteLocal(found);
-	}, [loading, searchParams, notes, createNote, selectNote, applyNoteLocal]);
+	}, [
+		loading,
+		searchParams,
+		notes,
+		createNote,
+		selectNote,
+		applyNoteLocal,
+		setCurrentBody,
+	]);
 
 	const scheduleSave = React.useCallback(
 		(nextTitle: string, nextBody: string) => {
@@ -284,7 +295,7 @@ export default function NotesApp() {
 	};
 
 	const onBodyChange = (v: string) => {
-		setBody(v);
+		setCurrentBody(v);
 		patchActiveInList(title, v);
 		scheduleSave(title, v);
 		scheduleProjectSync(v);
@@ -296,7 +307,7 @@ export default function NotesApp() {
 		void (async () => {
 			const linkedBody = await resolveProjectIdsInNoteBody(body);
 			if (cancelled || linkedBody === body) return;
-			setBody(linkedBody);
+			setCurrentBody(linkedBody);
 			patchActiveInList(title, linkedBody);
 			scheduleSave(title, linkedBody);
 		})();
@@ -352,7 +363,7 @@ export default function NotesApp() {
 				pendingUrlIdRef.current = null;
 				setActiveId(null);
 				setTitle('');
-				setBody('');
+				setCurrentBody('');
 				router.replace('/notes', { scroll: false });
 			} else {
 				selectNote(rest[0]);
@@ -361,7 +372,7 @@ export default function NotesApp() {
 			pendingUrlIdRef.current = null;
 			setActiveId(null);
 			setTitle('');
-			setBody('');
+			setCurrentBody('');
 			router.replace('/notes', { scroll: false });
 		}
 	};
@@ -808,6 +819,7 @@ export default function NotesApp() {
 								key={activeId}
 								ref={editorRef}
 								body={body}
+								getCurrentBody={() => bodyRef.current}
 								onBodyChange={onBodyChange}
 							/>
 						</Box>

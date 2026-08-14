@@ -118,6 +118,7 @@ const DEFAULT_LONG_BREAK_SECONDS = 15 * 60;
 const SESSIONS_KEY = POMODORO_SESSIONS_KEY;
 const REST_SESSIONS_KEY = POMODORO_REST_SESSIONS_KEY;
 const POMODORO_CONFIG_KEY = 'krona:pomodoro-config';
+const POMODORO_STATE_KEY = 'pomodoro_state';
 
 type PomodoroDurationsSeconds = {
 	work: number;
@@ -296,6 +297,51 @@ export const PomodoroProvider = ({
 	const clientReadyRef = useRef(false);
 	/** Work free: seconds already recorded for the current work/rest stretch. */
 	const workFreeBaseRef = useRef(0);
+
+	/**
+	 * Synchronous live-clock snapshot. Timestamps are the source of truth, so
+	 * Work Free and Pomodoro can both resume accurately after logout/reload.
+	 */
+	const persistTimerSnapshot = useCallback(() => {
+		if (typeof window === 'undefined') return;
+		try {
+			window.localStorage.setItem(
+				POMODORO_STATE_KEY,
+				JSON.stringify({
+					remaining: remainingRef.current,
+					mode: modeRef.current,
+					running: runningRef.current,
+					periodEndAt: periodEndAtRef.current,
+					segmentStartedAt: runningRef.current
+						? activeStartAtRef.current
+						: null,
+					workFreeBase: workFreeBaseRef.current,
+					style: timerStyleRef.current,
+					workStartedAt:
+						runningRef.current && modeRef.current === 'work'
+							? activeStartAtRef.current
+							: null,
+				}),
+			);
+		} catch {
+			/* localStorage unavailable */
+		}
+	}, []);
+
+	useEffect(() => {
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange((event) => {
+			if (event === 'SIGNED_OUT') persistTimerSnapshot();
+		});
+		const onPageHide = () => persistTimerSnapshot();
+		window.addEventListener('pagehide', onPageHide);
+		return () => {
+			persistTimerSnapshot();
+			window.removeEventListener('pagehide', onPageHide);
+			subscription.unsubscribe();
+		};
+	}, [persistTimerSnapshot]);
 
 	const syncRemainingFromDeadline = useCallback(() => {
 		if (!runningRef.current) return;
@@ -595,7 +641,7 @@ export const PomodoroProvider = ({
 		})();
 
 		try {
-			const saved = localStorage.getItem('pomodoro_state');
+			const saved = localStorage.getItem(POMODORO_STATE_KEY);
 			if (saved) {
 				const {
 					remaining: r,
@@ -661,6 +707,7 @@ export const PomodoroProvider = ({
 					const maxForMode = secondsForMode(restoredMode, durations);
 					let clampedRemaining = maxForMode;
 					let shouldRun = false;
+					let completedWhileAway = false;
 
 					if (
 						wasRunning &&
@@ -676,11 +723,12 @@ export const PomodoroProvider = ({
 							periodEndAtRef.current = periodEndAt;
 							shouldRun = true;
 						} else {
-							// Expired while away — stay idle; do not leave a stale deadline
-							// that would re-fire period completion.
+							// Let the normal completion effect credit this finished period.
+							// Resetting to a full idle period here silently discarded work.
 							periodEndAtRef.current = null;
-							shouldRun = false;
-							clampedRemaining = maxForMode;
+							shouldRun = true;
+							completedWhileAway = true;
+							clampedRemaining = 0;
 						}
 					} else {
 						const restoredRemaining = Number(r);
@@ -707,7 +755,9 @@ export const PomodoroProvider = ({
 						const elapsed = Math.max(0, maxForMode - clampedRemaining);
 						if (restoredMode === 'work') {
 							activeTaskIdRef.current = getSelectedTaskId();
-							if (
+							if (completedWhileAway) {
+								activeStartAtRef.current = Date.now() - maxForMode * 1000;
+							} else if (
 								typeof workStartedAt === 'number' &&
 								Number.isFinite(workStartedAt)
 							) {
@@ -796,21 +846,15 @@ export const PomodoroProvider = ({
 
 	useEffect(() => {
 		if (!storageReady || typeof window === 'undefined') return;
-		localStorage.setItem(
-			'pomodoro_state',
-			JSON.stringify({
-				remaining,
-				mode,
-				running,
-				periodEndAt: periodEndAtRef.current,
-				segmentStartedAt: running ? activeStartAtRef.current : null,
-				workFreeBase: workFreeBaseRef.current,
-				style: timerStyle,
-				workStartedAt:
-					running && mode === 'work' ? activeStartAtRef.current : null,
-			}),
-		);
-	}, [remaining, mode, running, timerStyle, storageReady]);
+		persistTimerSnapshot();
+	}, [
+		remaining,
+		mode,
+		running,
+		timerStyle,
+		storageReady,
+		persistTimerSnapshot,
+	]);
 
 	useEffect(() => {
 		if (!running) return;

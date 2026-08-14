@@ -94,7 +94,27 @@ export default function Top({
 		return () => window.clearInterval(id);
 	}, []);
 
-	const upgradeButton =
+	const handleBack = () => {
+		if (onBack) onBack();
+		else router.push('/');
+	};
+
+	const backAria =
+		backAriaLabel ?? (onBack ? 'Go back' : 'Back to dashboard');
+
+	const renderBackButton = () =>
+		showBack ? (
+			<IconButton
+				size="sm"
+				aria-label={backAria}
+				onClick={handleBack}
+				sx={kronaNavTimerControlSx}
+			>
+				<ChevronLeft size={20} />
+			</IconButton>
+		) : null;
+
+	const renderUpgradeButton = () =>
 		hasAccess === false ? (
 			<Button
 				size="sm"
@@ -118,19 +138,6 @@ export default function Top({
 				</Box>
 			</Button>
 		) : null;
-
-	const backButton = showBack ? (
-		<IconButton
-			size="sm"
-			aria-label={
-				backAriaLabel ?? (onBack ? 'Go back' : 'Back to dashboard')
-			}
-			onClick={() => (onBack ? onBack() : router.push('/'))}
-			sx={kronaNavTimerControlSx}
-		>
-			<ChevronLeft size={20} />
-		</IconButton>
-	) : null;
 
 	return (
 		<>
@@ -157,7 +164,7 @@ export default function Top({
 							flexShrink: 0,
 						}}
 					>
-						{backButton}
+						{renderBackButton()}
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
@@ -196,7 +203,7 @@ export default function Top({
 								<KronaAiNavIcon size={18} />
 							</IconButton>
 						</Tooltip>
-						{upgradeButton}
+						{renderUpgradeButton()}
 						<UserAccountControls />
 					</Box>
 				</Box>
@@ -227,9 +234,11 @@ export default function Top({
 							minWidth: 0,
 							maxWidth: '32%',
 							pr: 0.5,
+							position: 'relative',
+							zIndex: 3,
 						}}
 					>
-						{backButton}
+						{renderBackButton()}
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
@@ -324,7 +333,7 @@ export default function Top({
 										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
-								{upgradeButton}
+								{renderUpgradeButton()}
 								<UserAccountControls />
 							</Box>
 						) : (
@@ -342,7 +351,7 @@ export default function Top({
 										<KronaAiNavIcon size={18} />
 									</IconButton>
 								</Tooltip>
-								{upgradeButton}
+								{renderUpgradeButton()}
 								<UserAccountControls />
 							</>
 						)}

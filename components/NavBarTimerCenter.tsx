@@ -27,9 +27,14 @@ export default function NavBarTimerCenter({
 				alignItems: 'center',
 				justifyContent: 'center',
 				minWidth: 0,
-				pointerEvents: 'auto',
-				zIndex: 2,
+				/* Let clicks pass through empty center chrome so left/right
+				   controls (especially Back) are never blocked. */
+				pointerEvents: 'none',
+				zIndex: 1,
 				...sx,
+				'& > *': {
+					pointerEvents: 'auto',
+				},
 			}}
 		>
 			{children}
