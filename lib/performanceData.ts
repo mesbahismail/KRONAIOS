@@ -60,7 +60,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 10;
+const PERFORMANCE_CACHE_VERSION = 11;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -721,8 +721,31 @@ export async function fetchPerformanceCoreMetrics(
 		);
 	}
 
-	// Month / quarter / year: build each bar from real sessions (work table is
-	// often capped at 24h/24h and produces fake 12h/12h splits after clamping).
+	// Quarter / year: use the daily `work` aggregates only — paging a year of
+	// `sessions` rows saturates small compute. Week / month keep session detail.
+	if (period === 'quarter' || period === 'year') {
+		const [workCurrent, workPrevious] = await Promise.all([
+			fetchWorkDayTotalsInRange(options.userId, start, now),
+			fetchWorkDayTotalsInRange(
+				options.userId,
+				prevBounds.start,
+				prevBounds.end.subtract(1, 'day'),
+			),
+		]);
+		const currentByDate = applyLocalSessionFallback(workCurrent, start, now);
+		const previousByDate = clampImpossibleDayTotals(workPrevious);
+		return buildMetricsFromDayTotals(
+			period,
+			currentByDate,
+			previousByDate,
+			start,
+			now,
+			dayCount,
+		);
+	}
+
+	// Month: build each bar from real sessions (work table is often capped at
+	// 24h/24h and produces fake 12h/12h splits after clamping).
 	const [sessionCurrent, sessionPrevious] = await Promise.all([
 		fetchSessionDayTotalsInRange(options.userId, start, now),
 		fetchSessionDayTotalsInRange(
@@ -799,13 +822,16 @@ export async function fetchPerformanceExtendedMetrics(
 			.eq('user_id', userId)
 			.gte('updated_at', start.toISOString())
 			.lte('updated_at', now.toISOString()),
-		fetchMergedSessionsInRange(userId, start.toISOString(), {
-			awaitBackfill: false,
-			endIso: now.toISOString(),
-			includeLocal: true,
-			prefetchHours: 24,
-			skipBackfill: true,
-		}),
+		// Only week / month page `sessions`. Longer tabs skip the heavy scan.
+		period === 'week' || period === 'month'
+			? fetchMergedSessionsInRange(userId, start.toISOString(), {
+					awaitBackfill: false,
+					endIso: now.toISOString(),
+					includeLocal: true,
+					prefetchHours: 24,
+					skipBackfill: true,
+				})
+			: Promise.resolve([] as Awaited<ReturnType<typeof fetchMergedSessionsInRange>>),
 	]);
 
 	const topTasks = await buildTopTasksFromSessionRows(userId, sessions);

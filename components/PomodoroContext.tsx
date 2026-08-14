@@ -555,7 +555,7 @@ export const PomodoroProvider = ({
 		setRunning(false);
 	}, []);
 
-	const hydrateSessionsFromDb = useCallback(async () => {
+	const hydrateSessionsFromDb = useCallback(async (options?: { backfill?: boolean }) => {
 		try {
 			const {
 				data: { user },
@@ -563,7 +563,9 @@ export const PomodoroProvider = ({
 			if (!user) return;
 			const since = new Date();
 			since.setDate(since.getDate() - 30);
-			void scheduleBackfillLocalSessionsToDb(user.id);
+			if (options?.backfill !== false) {
+				void scheduleBackfillLocalSessionsToDb(user.id);
+			}
 			const { data: rows } = await supabase
 				.from('sessions')
 				.select('duration_seconds,session_kind,started_at,task_id,created_at')
@@ -606,7 +608,7 @@ export const PomodoroProvider = ({
 		let cancelled = false;
 		const runHydrate = () => {
 			if (cancelled) return;
-			void hydrateSessionsFromDb();
+			void hydrateSessionsFromDb({ backfill: true });
 			lastHydrateAtRef.current = Date.now();
 		};
 		const deferId = window.setTimeout(runHydrate, 250);
@@ -615,7 +617,8 @@ export const PomodoroProvider = ({
 			if (runningRef.current) return;
 			if (Date.now() - lastHydrateAtRef.current < HYDRATE_FOCUS_MIN_MS) return;
 			lastHydrateAtRef.current = Date.now();
-			void hydrateSessionsFromDb();
+			// Focus refresh: read recent rows only — never re-trigger year/month backfill.
+			void hydrateSessionsFromDb({ backfill: false });
 		};
 		window.addEventListener('focus', onFocus);
 		return () => {

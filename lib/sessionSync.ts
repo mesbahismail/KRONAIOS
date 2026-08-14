@@ -142,15 +142,52 @@ function readSelectedTaskId(): string | null {
 	}
 }
 
+/** Keep backfill light — year-scale pulls were saturating small compute. */
+export const SESSION_BACKFILL_LOOKBACK_DAYS = 30;
+/** Don't re-scan sessions on every focus / performance refresh. */
+const BACKFILL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const BACKFILL_COOLDOWN_KEY = 'krona_sessions_backfill_at';
+
 let inFlightBackfill: { userId: string; promise: Promise<void> } | null = null;
+const lastBackfillAtByUser = new Map<string, number>();
+
+function readBackfillCooldownAt(userId: string): number {
+	const mem = lastBackfillAtByUser.get(userId);
+	if (typeof mem === 'number') return mem;
+	if (typeof window === 'undefined') return 0;
+	try {
+		const raw = window.localStorage.getItem(`${BACKFILL_COOLDOWN_KEY}:${userId}`);
+		const parsed = raw ? Number(raw) : 0;
+		return Number.isFinite(parsed) ? parsed : 0;
+	} catch {
+		return 0;
+	}
+}
+
+function writeBackfillCooldownAt(userId: string, at: number): void {
+	lastBackfillAtByUser.set(userId, at);
+	if (typeof window === 'undefined') return;
+	try {
+		window.localStorage.setItem(`${BACKFILL_COOLDOWN_KEY}:${userId}`, String(at));
+	} catch {
+		/* ignore */
+	}
+}
+
+function isBackfillCoolingDown(userId: string): boolean {
+	return Date.now() - readBackfillCooldownAt(userId) < BACKFILL_COOLDOWN_MS;
+}
 
 async function backfillLocalSessionsToDbImpl(userId: string): Promise<void> {
 	const workLocal = readLocalSessions(POMODORO_SESSIONS_KEY);
 	const restLocal = readLocalSessions(POMODORO_REST_SESSIONS_KEY);
-	if (workLocal.length === 0 && restLocal.length === 0) return;
+	if (workLocal.length === 0 && restLocal.length === 0) {
+		writeBackfillCooldownAt(userId, Date.now());
+		return;
+	}
 
 	const since = new Date();
-	since.setDate(since.getDate() - 365);
+	since.setDate(since.getDate() - SESSION_BACKFILL_LOOKBACK_DAYS);
 	const existing: Array<{
 		started_at: string;
 		duration_seconds: number;
@@ -217,10 +254,20 @@ async function backfillLocalSessionsToDbImpl(userId: string): Promise<void> {
 	if (inserted) {
 		notifySessionsUpdated();
 	}
+	writeBackfillCooldownAt(userId, Date.now());
 }
 
-/** Deduped backfill — concurrent callers share one in-flight run per user. */
-export function scheduleBackfillLocalSessionsToDb(userId: string): Promise<void> {
+/**
+ * Deduped backfill — concurrent callers share one in-flight run per user.
+ * Skips when a successful run happened within the cooldown (unless `force`).
+ */
+export function scheduleBackfillLocalSessionsToDb(
+	userId: string,
+	options?: { force?: boolean },
+): Promise<void> {
+	if (!options?.force && isBackfillCoolingDown(userId)) {
+		return Promise.resolve();
+	}
 	if (inFlightBackfill?.userId === userId) {
 		return inFlightBackfill.promise;
 	}
@@ -580,7 +627,9 @@ export async function fetchMergedSessionsInRange(
 	},
 ): Promise<SessionRow[]> {
 	const shouldIncludeLocal = options?.includeLocal !== false;
-	const shouldBackfill = shouldIncludeLocal && options?.skipBackfill !== true;
+	// Opt-in only. Default used to backfill on every range fetch and piled onto
+	// focus/performance loads. Pomodoro hydrate owns the cooldown-gated sync.
+	const shouldBackfill = shouldIncludeLocal && options?.skipBackfill === false;
 	if (shouldBackfill) {
 		const backfill = scheduleBackfillLocalSessionsToDb(userId);
 		if (options?.awaitBackfill === true) {
