@@ -64,18 +64,6 @@ function hoursUntil(isoOrDate: string, now: Date): number | null {
 	return (due.getTime() - now.getTime()) / (1000 * 60 * 60);
 }
 
-function minutesUntilTime(hhmmss: string, now: Date): number | null {
-	const m = hhmmss.slice(0, 5).match(/^(\d{2}):(\d{2})$/);
-	if (!m) return null;
-	const target = new Date(now);
-	target.setHours(Number(m[1]), Number(m[2]), 0, 0);
-	return (target.getTime() - now.getTime()) / (1000 * 60);
-}
-
-function isWorkout(name: string): boolean {
-	return /gym|workout|run|fitness|exercise|sport|train|yoga|lift/i.test(name);
-}
-
 function taskView(task: {
 	id: string;
 	project_id: string | null;
@@ -132,43 +120,6 @@ export function buildAiHintsFromSnapshot(
 				body: `Block time for “${name}” this week.`,
 				cta: 'View task',
 				view: taskView(task),
-			});
-		}
-	}
-
-	for (const row of snapshot.routineToday) {
-		const mins = minutesUntilTime(row.activity_start_time, now);
-		if (mins == null || mins < -5 || mins > 90) continue;
-		const name = shortName(row.activity_name, 24);
-		if (isWorkout(name)) {
-			hints.push({
-				id: `routine-gym:${snapshot.localDate}:${row.activity_start_time}`,
-				kind: 'wellness',
-				title: mins <= 15 ? 'Gym soon' : 'Workout ahead',
-				body:
-					mins <= 15
-						? `“${name}” starts soon — hydrate and go.`
-						: `“${name}” in ${Math.round(mins)} min. Showing up beats perfect.`,
-				cta: 'View routine',
-				view: { kind: 'routine', label: 'View routine', href: '/routine' },
-			});
-		} else if (/deep work|focus|work block|study/i.test(name)) {
-			hints.push({
-				id: `routine-focus:${snapshot.localDate}:${row.activity_start_time}`,
-				kind: 'focus',
-				title: 'Focus block',
-				body: `“${name}” soon — pick one Krona task first.`,
-				cta: 'View routine',
-				view: { kind: 'routine', label: 'View routine', href: '/routine' },
-			});
-		} else if (mins <= 20) {
-			hints.push({
-				id: `routine:${snapshot.localDate}:${row.activity_start_time}`,
-				kind: 'routine',
-				title: 'Routine next',
-				body: `“${name}” in ${Math.max(1, Math.round(mins))} min.`,
-				cta: 'View routine',
-				view: { kind: 'routine', label: 'View routine', href: '/routine' },
 			});
 		}
 	}
@@ -272,10 +223,10 @@ export function buildAiHintsFromSnapshot(
 			body: first
 				? `Park “${shortName(first.name, 22)}” for tomorrow.`
 				: 'Close Krona for tonight — plan tomorrow first.',
-			cta: first ? 'View task' : 'View routine',
+			cta: first ? 'View task' : 'View projects',
 			view: first
 				? taskView(first)
-				: { kind: 'routine', label: 'View routine', href: '/routine' },
+				: { kind: 'project', label: 'View projects', href: '/projects' },
 		});
 	} else if (hour >= 9 && hour <= 11 && openCount > 0) {
 		const first = snapshot.pendingTasks[0];
@@ -293,33 +244,25 @@ export function buildAiHintsFromSnapshot(
 
 	const prefs = snapshot.preferences?.toLowerCase() ?? '';
 	if (prefs.includes('gym') || prefs.includes('workout')) {
-		const gymSoon = snapshot.routineToday.some((row) => {
-			const mins = minutesUntilTime(row.activity_start_time, now);
-			return (
-				isWorkout(row.activity_name) && mins != null && mins > 0 && mins <= 120
-			);
+		hints.push({
+			id: `pref-gym:${snapshot.localDate}`,
+			kind: 'wellness',
+			title: 'Training priority',
+			body: 'Your prefs say protect workout time — schedule it as a task or reminder.',
+			cta: 'View projects',
+			view: { kind: 'project', label: 'View projects', href: '/projects' },
 		});
-		if (gymSoon) {
-			hints.push({
-				id: `pref-gym:${snapshot.localDate}`,
-				kind: 'wellness',
-				title: 'Training priority',
-				body: 'Your prefs say protect this workout.',
-				cta: 'View routine',
-				view: { kind: 'routine', label: 'View routine', href: '/routine' },
-			});
-		}
 	}
 
 	const priority: Record<AiHintKind, number> = {
 		overdue: 0,
 		deadline: 1,
 		challenge: 2,
-		routine: 3,
-		wellness: 4,
-		reminder: 5,
-		focus: 6,
-		productivity: 7,
+		wellness: 3,
+		reminder: 4,
+		focus: 5,
+		productivity: 6,
+		routine: 7,
 	};
 
 	return hints.sort((a, b) => priority[a.kind] - priority[b.kind]);

@@ -26,11 +26,6 @@ const HELP_VIDEOS: HelpVideoItem[] = [
 		title: 'Setup Daily Challenges',
 		description: 'Boost Your Productivity with Daily Challenges.',
 	},
-	{
-		id: 'xrLuF3lGNog',
-		title: 'Daily Routine Guide',
-		description: 'Create daily routines, plan your day, and build better habits.',
-	},
 ];
 
 export default function HelpVideosPanel() {

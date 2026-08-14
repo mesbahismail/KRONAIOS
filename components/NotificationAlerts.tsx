@@ -86,7 +86,8 @@ export default function NotificationAlerts() {
 				} = await supabase.auth.getUser();
 				if (!user || cancelled) return;
 
-				const wantReminders = prefs.allowAll && prefs.notifyReminders;
+				const wantReminders =
+					hasAccess === true && prefs.allowAll && prefs.notifyReminders;
 				const wantDeadlines = prefs.allowAll && prefs.notifyDeadlines;
 				const wantRoutine =
 					canUseRoutineAlerts && prefs.allowAll && prefs.notifyRoutine;

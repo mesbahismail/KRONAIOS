@@ -23,6 +23,7 @@ import {
 	ProductReleaseEmail,
 	type ProductReleaseEmailProps,
 } from '@/emails/releases/ProductReleaseEmail';
+import { ReminderDueEmail } from '@/emails/product/ReminderDueEmail';
 import { getAppBaseUrl } from '@/lib/email/config';
 import {
 	buildPreferencesUrl,
@@ -43,6 +44,11 @@ export type CommonEmailVars = {
 	actionUrl?: string;
 	expiresIn?: string;
 	release?: ProductReleaseEmailProps;
+	reminder?: {
+		name?: string;
+		type?: string;
+		dueLabel?: string;
+	};
 };
 
 function marketingLinks(userId?: string) {
@@ -98,6 +104,10 @@ export function getTemplateSubject(emailKey: string, vars: CommonEmailVars = {})
 			return 'A week that runs well in Krona';
 		case 'release.product':
 			return vars.release?.releaseTitle || 'What’s new in Krona';
+		case 'reminders.due':
+			return vars.reminder?.name
+				? `Reminder: ${vars.reminder.name}`
+				: 'Your Krona reminder is due';
 		default:
 			return 'Krona';
 	}
@@ -298,6 +308,17 @@ export function renderEmailTemplate(
 					...vars.release,
 					unsubscribeUrl: links.unsubscribeUrl,
 					preferencesUrl: links.preferencesUrl,
+				}),
+			};
+		case 'reminders.due':
+			return {
+				subject,
+				react: React.createElement(ReminderDueEmail, {
+					firstName,
+					reminderName: vars.reminder?.name || 'Your reminder',
+					reminderType: vars.reminder?.type || 'Personal',
+					dueLabel: vars.reminder?.dueLabel || 'now',
+					ctaUrl: vars.ctaUrl || `${base}/reminders`,
 				}),
 			};
 		default:

@@ -4,12 +4,14 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Box, IconButton, Sheet, Typography } from '@mui/joy';
+import { Lock } from 'lucide-react';
 import {
 	KRONA_MOBILE_MORE_TAB,
 	resolveMobileBottomTabs,
 	resolveMobileMoreItems,
 	shouldShowMobileAppTabBar,
 } from '@/lib/kronaAppNav';
+import { subscribeHrefForPath } from '@/lib/premiumFeatures';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaActionDrawerSx, kronaNavBarSx } from '@/lib/kronaStyles';
@@ -19,15 +21,24 @@ function isTabActive(pathname: string, path: string): boolean {
 	return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-const mobileTabLabelSx = (active: boolean) => ({
+function hrefForNavPath(path: string, locked?: boolean): string {
+	if (!locked) return path;
+	return subscribeHrefForPath(path) ?? '/subscribe';
+}
+
+const mobileTabLabelSx = (active: boolean, locked?: boolean) => ({
 	fontSize: 11,
 	fontWeight: active ? 700 : 600,
 	lineHeight: 1.1,
 	textAlign: 'center' as const,
-	color: active ? 'var(--krona-accent)' : 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
+	color: active
+		? 'var(--krona-accent)'
+		: 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
+	opacity: locked ? 0.72 : 1,
 });
 
-const mobileTabItemSx = (active: boolean) => ({
+const mobileTabItemSx = (active: boolean, locked?: boolean) => ({
+	position: 'relative' as const,
 	display: 'flex',
 	flexDirection: 'column' as const,
 	alignItems: 'center',
@@ -36,12 +47,26 @@ const mobileTabItemSx = (active: boolean) => ({
 	minHeight: 57,
 	borderRadius: '16px',
 	textDecoration: 'none',
-	color: active ? 'var(--krona-accent)' : 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
+	color: active
+		? 'var(--krona-accent)'
+		: 'color-mix(in srgb, var(--krona-accent) 42%, var(--krona-text-muted))',
 	background: active
 		? 'color-mix(in srgb, var(--krona-accent) 14%, transparent)'
 		: 'transparent',
-	transition: 'background-color 0.15s ease, color 0.15s ease',
+	opacity: locked ? 0.48 : 1,
+	transition: 'background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
 });
+
+const navLockBadgeSx = {
+	position: 'absolute' as const,
+	top: 6,
+	right: 'calc(50% - 22px)',
+	display: 'inline-flex',
+	alignItems: 'center',
+	justifyContent: 'center',
+	color: 'var(--krona-text-muted)',
+	pointerEvents: 'none' as const,
+};
 
 const MIN_EXPANDED_TAB_WIDTH_PX = 108;
 
@@ -103,7 +128,9 @@ export default function MobileAppTabBar() {
 		...moreItems.slice(0, promotedCount),
 	];
 	const hiddenMoreItems = moreItems.slice(promotedCount);
-	const moreActive = hiddenMoreItems.some(({ path }) => isTabActive(pathname, path));
+	const moreActive = hiddenMoreItems.some(
+		({ path, locked }) => !locked && isTabActive(pathname, path),
+	);
 	const drawerOpen = needsMoreTab && moreOpen;
 
 	if (!shouldShowMobileAppTabBar(pathname) || !isMobileNav) {
@@ -145,18 +172,24 @@ export default function MobileAppTabBar() {
 						width: '100%',
 					}}
 				>
-					{visibleTabs.map(({ path, label, icon: Icon }) => {
-						const active = isTabActive(pathname, path);
+					{visibleTabs.map(({ path, label, icon: Icon, locked }) => {
+						const active = !locked && isTabActive(pathname, path);
 						return (
 							<Box
 								key={path}
 								component={Link}
-								href={path}
+								href={hrefForNavPath(path, locked)}
 								aria-current={active ? 'page' : undefined}
-								sx={mobileTabItemSx(active)}
+								aria-label={locked ? `${label} (locked)` : label}
+								sx={mobileTabItemSx(active, locked)}
 							>
+								{locked ? (
+									<Box component="span" sx={navLockBadgeSx}>
+										<Lock size={11} strokeWidth={2.25} aria-hidden />
+									</Box>
+								) : null}
 								<Icon size={22} strokeWidth={active ? 2.25 : 2} aria-hidden />
-								<Typography level="body-xs" sx={mobileTabLabelSx(active)}>
+								<Typography level="body-xs" sx={mobileTabLabelSx(active, locked)}>
 									{label}
 								</Typography>
 							</Box>
@@ -242,18 +275,20 @@ export default function MobileAppTabBar() {
 					More
 				</Typography>
 				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-					{hiddenMoreItems.map(({ path, label, icon: Icon }) => {
-						const active = isTabActive(pathname, path);
+					{hiddenMoreItems.map(({ path, label, icon: Icon, locked }) => {
+						const active = !locked && isTabActive(pathname, path);
 						return (
 							<Box
 								key={path}
 								component="button"
 								type="button"
+								aria-label={locked ? `${label} (locked)` : label}
 								onClick={() => {
 									setMoreOpen(false);
-									router.push(path);
+									router.push(hrefForNavPath(path, locked));
 								}}
 								sx={{
+									position: 'relative',
 									display: 'flex',
 									alignItems: 'center',
 									gap: 1.25,
@@ -262,11 +297,12 @@ export default function MobileAppTabBar() {
 									borderRadius: '16px',
 									px: 1.5,
 									py: 1.25,
+									pr: locked ? 3.25 : 1.5,
 									cursor: 'pointer',
 									fontFamily: 'inherit',
 									textAlign: 'left',
 									color: active ? '#fff' : 'var(--krona-text)',
-									opacity: 1,
+									opacity: locked ? 0.48 : 1,
 									background: active
 										? 'var(--krona-accent-gradient)'
 										: 'transparent',
@@ -293,6 +329,21 @@ export default function MobileAppTabBar() {
 								>
 									{label}
 								</Typography>
+								{locked ? (
+									<Box
+										component="span"
+										sx={{
+											position: 'absolute',
+											top: 10,
+											right: 12,
+											display: 'inline-flex',
+											color: 'var(--krona-text-muted)',
+											pointerEvents: 'none',
+										}}
+									>
+										<Lock size={12} strokeWidth={2.25} aria-hidden />
+									</Box>
+								) : null}
 							</Box>
 						);
 					})}

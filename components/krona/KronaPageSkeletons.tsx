@@ -23,10 +23,8 @@ import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { KRONA_TABLET_MAX_PX } from '@/lib/kronaBreakpoints';
 import {
 	LineSkeleton,
-	NotesListSkeleton,
 	PerformanceWidgetSkeleton,
 	ReminderListSkeleton,
-	RoutineCurrentSkeleton,
 	SearchFieldSkeleton,
 	SearchToolbarSkeleton,
 	TaskListSkeleton,
@@ -572,24 +570,6 @@ export function DashboardPageSkeleton() {
 			</DashboardWidgetShellSkeleton>
 
 			<DashboardWidgetShellSkeleton
-				id="routine"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
-			>
-				<WidgetHeaderSkeleton actionCount={1} titleWidth={72} />
-				<RoutineCurrentSkeleton />
-			</DashboardWidgetShellSkeleton>
-
-			<DashboardWidgetShellSkeleton
-				id="notes"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
-			>
-				<WidgetHeaderSkeleton actionCount={1} titleWidth={56} />
-				<Box sx={{ flex: 1, minHeight: 0 }}>
-					<NotesListSkeleton />
-				</Box>
-			</DashboardWidgetShellSkeleton>
-
-			<DashboardWidgetShellSkeleton
 				id="work-hours"
 				sx={{
 					minHeight: 0,
@@ -605,7 +585,12 @@ export function DashboardPageSkeleton() {
 
 			<DashboardWidgetShellSkeleton
 				id="reminders"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+				sx={{
+					minHeight: 0,
+					height: { lg: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
+				}}
 			>
 				<WidgetHeaderSkeleton actionCount={1} titleWidth={88} mb={1} />
 				<Box sx={{ flex: 1, minHeight: 0 }}>
@@ -615,7 +600,12 @@ export function DashboardPageSkeleton() {
 
 			<DashboardWidgetShellSkeleton
 				id="performance"
-				sx={{ minHeight: 0, height: { lg: '100%' }, display: 'flex', flexDirection: 'column' }}
+				sx={{
+					minHeight: 0,
+					height: { lg: '100%' },
+					display: 'flex',
+					flexDirection: 'column',
+				}}
 			>
 				<WidgetHeaderSkeleton actionCount={0} titleWidth={120} mb={0} />
 				<PerformanceWidgetSkeleton />

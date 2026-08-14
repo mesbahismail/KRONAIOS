@@ -210,7 +210,6 @@ export default function App() {
 	const [allowSound, setAllowSound] = React.useState(true);
 	const [notifyTimer, setNotifyTimer] = React.useState(true);
 	const [notifyReminders, setNotifyReminders] = React.useState(true);
-	const [notifyRoutine, setNotifyRoutine] = React.useState(true);
 	const [notifyDeadlines, setNotifyDeadlines] = React.useState(true);
 	const [notifyTaskComplete, setNotifyTaskComplete] = React.useState(true);
 	const [workMinutes, setWorkMinutes] = React.useState(durations.workMinutes);
@@ -259,7 +258,6 @@ export default function App() {
 				const notifPrefs = readNotificationPreferences();
 				setAllowAllNotifications(notifPrefs.allowAll);
 				setNotifyReminders(notifPrefs.notifyReminders);
-				setNotifyRoutine(notifPrefs.notifyRoutine);
 				setNotifyDeadlines(notifPrefs.notifyDeadlines);
 				setNotifyTaskComplete(notifPrefs.notifyTaskComplete);
 
@@ -310,7 +308,6 @@ export default function App() {
 		(patch: {
 			allowAll?: boolean;
 			notifyReminders?: boolean;
-			notifyRoutine?: boolean;
 			notifyDeadlines?: boolean;
 			notifyTaskComplete?: boolean;
 		}) => {
@@ -581,11 +578,6 @@ export default function App() {
 		persistNotificationSettings({ notifyReminders: checked });
 	};
 
-	const handleNotifyRoutineChange = (checked: boolean) => {
-		setNotifyRoutine(checked);
-		persistNotificationSettings({ notifyRoutine: checked });
-	};
-
 	const handleNotifyDeadlinesChange = (checked: boolean) => {
 		setNotifyDeadlines(checked);
 		persistNotificationSettings({ notifyDeadlines: checked });
@@ -806,13 +798,6 @@ export default function App() {
 														value: notifyReminders,
 														onToggle: () =>
 															handleNotifyRemindersChange(!notifyReminders),
-													},
-													{
-														label: 'Routine',
-														desc: 'Chime when a routine block starts',
-														value: notifyRoutine,
-														onToggle: () =>
-															handleNotifyRoutineChange(!notifyRoutine),
 													},
 													{
 														label: 'Deadlines',

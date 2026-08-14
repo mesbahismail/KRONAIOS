@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 import { Box, IconButton, Menu, MenuItem, Typography } from '@mui/joy';
-import { Menu as MenuIcon } from 'lucide-react';
+import { Lock, Menu as MenuIcon } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import { resolvePageSwitcherItems } from '@/lib/kronaAppNav';
+import { subscribeHrefForPath } from '@/lib/premiumFeatures';
 import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaMenuSx } from '@/lib/kronaStyles';
 
@@ -138,17 +139,23 @@ export default function KronaPageNavDropdown({
 					},
 				}}
 			>
-				{switcherItems.map(({ path, label, icon: NavIcon }) => {
-					const isActive = pathname === path;
+				{switcherItems.map(({ path, label, icon: NavIcon, locked }) => {
+					const isActive = !locked && pathname === path;
 					return (
 						<MenuItem
 							key={path}
 							selected={isActive}
+							aria-disabled={locked || undefined}
 							onClick={() => {
 								setOpen(false);
+								if (locked) {
+									router.push(subscribeHrefForPath(path) ?? '/subscribe');
+									return;
+								}
 								router.push(path);
 							}}
 							sx={{
+								position: 'relative',
 								fontSize: { xs: 17, sm: 18 },
 								fontWeight: 600,
 								fontFamily: 'Poppins, sans-serif',
@@ -157,7 +164,9 @@ export default function KronaPageNavDropdown({
 								gap: 1.25,
 								py: 1,
 								px: 1.25,
+								pr: locked ? 3.25 : 1.25,
 								justifyContent: 'flex-start',
+								opacity: locked ? 0.48 : 1,
 								'&:hover': {
 									bgcolor: 'var(--krona-overlay-strong)',
 								},
@@ -177,12 +186,27 @@ export default function KronaPageNavDropdown({
 									justifyContent: 'center',
 									width: 24,
 									flexShrink: 0,
-									opacity: 0.92,
+									opacity: locked ? 0.7 : 0.92,
 								}}
 							>
 								<NavIcon size={20} strokeWidth={2} aria-hidden />
 							</Box>
 							{label}
+							{locked ? (
+								<Box
+									component="span"
+									sx={{
+										position: 'absolute',
+										top: 8,
+										right: 10,
+										display: 'inline-flex',
+										color: 'var(--krona-text-muted)',
+										pointerEvents: 'none',
+									}}
+								>
+									<Lock size={12} strokeWidth={2.25} aria-hidden />
+								</Box>
+							) : null}
 						</MenuItem>
 					);
 				})}

@@ -122,8 +122,6 @@ export function viewChallenge(
 const AI_NAV_PAGES = {
 	home: { href: '/', label: 'Home' },
 	projects: { href: '/projects', label: 'Projects' },
-	notes: { href: '/notes', label: 'Notes' },
-	routine: { href: '/routine', label: 'Routine' },
 	reminders: { href: '/reminders', label: 'Reminders' },
 	challenges: { href: '/challenges', label: 'Challenges' },
 	settings: { href: '/settings', label: 'Settings' },

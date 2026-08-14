@@ -38,8 +38,6 @@ import KronaSearchCreateToolbar from '@/components/krona/KronaSearchCreateToolba
 import KronaMoreMenuButton from '@/components/krona/KronaMoreMenuButton';
 import KronaTaskCheckbox from '@/components/krona/KronaTaskCheckbox';
 import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
-import DashboardNotesWidget from '@/components/dashboard/DashboardNotesWidget';
-import DashboardRoutineWidget from '@/components/dashboard/DashboardRoutineWidget';
 import DashboardPerformanceWidget from '@/components/dashboard/DashboardPerformanceWidget';
 import DashboardTodayProgressWidget from '@/components/dashboard/DashboardTodayProgressWidget';
 import Background from '@/components/Background';
@@ -98,7 +96,6 @@ import { useVacationMode } from '@/components/VacationModeContext';
 import { useDashboardTasksTimerEqualHeight } from '@/components/dashboard/useDashboardTasksTimerEqualHeight';
 import TaskFolderFilterButton from '@/components/tasks/TaskFolderFilterButton';
 import TaskSortToggleButton from '@/components/tasks/TaskSortToggleButton';
-import RepeatableTaskToggleButton from '@/components/tasks/RepeatableTaskToggleButton';
 import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import TaskDailyChallengeDeleteModal from '@/components/tasks/TaskDailyChallengeDeleteModal';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
@@ -119,6 +116,10 @@ import {
 } from '@/components/dashboard/DashboardWidgetChrome';
 import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 import { TaskListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
+import {
+	ensureUndefinedProject,
+	isUndefinedProjectName,
+} from '@/lib/undefinedProject';
 
 function greetingPrefixFromHour(hour: number) {
 	if (hour < 12) return 'Morning';
@@ -129,6 +130,7 @@ function greetingPrefixFromHour(hour: number) {
 const cardSx = kronaWidgetCardSx;
 
 const UNASSIGNED_FOLDER_ID = '__unassigned__';
+const UNDEFINED_PROJECT_OPTION = '__undefined_project__';
 
 const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const { running, mode } = usePomodoroTimer();
@@ -154,6 +156,10 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		setTaskRepeatable,
 		projects,
 	} = useDashboardTasks();
+	const undefinedProjectId = React.useMemo(
+		() => projects.find((project) => isUndefinedProjectName(project.name))?.id ?? null,
+		[projects],
+	);
 	const [taskSearch, setTaskSearch] = React.useState('');
 	const [taskListFilters, setTaskListFilters] = React.useState<TaskListFilters>(
 		DEFAULT_TASK_LIST_FILTERS,
@@ -701,7 +707,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const openEditTask = (task: (typeof visibleSortedTasks)[number]) => {
 		setEditingTaskId(task.id);
 		setNewTaskName(task.name);
-		setNewTaskProjectId(task.projectId);
+		setNewTaskProjectId(
+			task.projectId === undefinedProjectId ? null : task.projectId,
+		);
 		if (task.assignedSeconds && task.assignedSeconds > 0) {
 			setNewTaskHasTime(true);
 			setNewTaskHours(formatDecimalHours(task.assignedSeconds / 3600));
@@ -742,10 +750,28 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const handleSaveTask = async () => {
 		if (!validateTaskForm()) return;
 		setSavingTask(true);
+		let projectId = newTaskProjectId;
+
+		if (!showNewProjectInput && !projectId) {
+			const { data: userRes } = await supabase.auth.getUser();
+			const user = userRes.user;
+			if (!user) {
+				setSavingTask(false);
+				showKronaError('Could not create task. Please try again.');
+				return;
+			}
+			projectId = await ensureUndefinedProject(user.id);
+			if (!projectId) {
+				setSavingTask(false);
+				showKronaError('Could not create the Undefined project.');
+				return;
+			}
+		}
+
 		if (editingTaskId) {
 			const ok = await updateTask(editingTaskId, {
 				name: newTaskName,
-				projectId: newTaskProjectId,
+				projectId,
 				assignedHours:
 					newTaskHasTime && newTaskHours.trim()
 						? Number(newTaskHours) || 0
@@ -759,22 +785,30 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 			}
 			return;
 		}
-		let projectId = newTaskProjectId;
+
 		if (newProjectName.trim()) {
 			const { data: userRes } = await supabase.auth.getUser();
 			const user = userRes.user;
 			if (user) {
-				const { data: project } = await supabase
-					.from('projects')
-					.insert({
-						user_id: user.id,
-						name: newProjectName.trim(),
-						status: 'pending',
-					})
-					.select('id')
-					.single();
-				if (project?.id) projectId = project.id as string;
+				if (isUndefinedProjectName(newProjectName)) {
+					projectId = await ensureUndefinedProject(user.id);
+				} else {
+					const { data: project } = await supabase
+						.from('projects')
+						.insert({
+							user_id: user.id,
+							name: newProjectName.trim(),
+						})
+						.select('id')
+						.single();
+					if (project?.id) projectId = project.id as string;
+				}
 			}
+		}
+		if (!projectId) {
+			setSavingTask(false);
+			showKronaError('Could not create the selected project.');
+			return;
 		}
 		const deadline = newTaskDeadline
 			? new Date(`${newTaskDeadline}T23:59:59`)
@@ -1051,21 +1085,25 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					<FormControl sx={{ mb: 1.25 }}>
 						<FormLabel sx={{ color: 'var(--krona-text)' }}>Project</FormLabel>
 						<Select
-							value={newTaskProjectId ?? ''}
+							value={newTaskProjectId ?? UNDEFINED_PROJECT_OPTION}
 							onChange={(_, v) => {
-								setNewTaskProjectId(v ? String(v) : null);
+								setNewTaskProjectId(
+									v === UNDEFINED_PROJECT_OPTION ? null : String(v),
+								);
 								setShowNewProjectInput(false);
 								setNewProjectName('');
 							}}
-							placeholder="Unassigned"
+							placeholder="Undefined"
 							sx={kronaInputSx}
 						>
-							<Option value="">Unassigned</Option>
-							{projects.map((p) => (
-								<Option key={p.id} value={p.id}>
-									{p.name}
-								</Option>
-							))}
+							<Option value={UNDEFINED_PROJECT_OPTION}>Undefined</Option>
+							{projects
+								.filter((project) => !isUndefinedProjectName(project.name))
+								.map((project) => (
+									<Option key={project.id} value={project.id}>
+										{project.name}
+									</Option>
+								))}
 						</Select>
 						{!editingTaskId && !showNewProjectInput ? (
 							<Button
@@ -1205,16 +1243,15 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</Box>
 						</>
 					)}
-					<Box
-						sx={{
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'space-between',
-							gap: 1,
-							mb: 1.25,
-						}}
-					>
-						<Box>
+					<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.25 }}>
+						<Checkbox
+							checked={newTaskRepeatable}
+							onChange={(event) =>
+								setNewTaskRepeatable(event.target.checked)
+							}
+							sx={{ color: 'var(--krona-text)', mt: '-2px' }}
+						/>
+						<Box sx={{ minWidth: 0 }}>
 							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
 								Repeatable daily
 							</Typography>
@@ -1225,10 +1262,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								Resets to undone each new day after you complete it.
 							</Typography>
 						</Box>
-						<RepeatableTaskToggleButton
-							active={newTaskRepeatable}
-							onToggle={() => setNewTaskRepeatable((prev) => !prev)}
-						/>
 					</Box>
 					<Button
 						type="submit"
@@ -1347,7 +1380,7 @@ function DashboardHomeContent() {
 	}, [isDesktopDashboard]);
 
 	const gridColumns = isDesktopDashboard
-		? 'minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.95fr)'
+		? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)'
 		: isTabletDashboard
 			? 'repeat(2, minmax(0, 1fr))'
 			: '1fr';
@@ -1415,14 +1448,8 @@ function DashboardHomeContent() {
 					<DashboardLayoutProvider>
 						<DashboardMobileSecondaryWidgetHeightsProvider>
 							<DashboardTasksAndTimer />
-							<DashboardNotesWidget />
-
-							<DashboardRoutineWidget />
-
-							<DashboardTodayProgressWidget />
-
 							<DashboardRemindersWidget />
-
+							<DashboardTodayProgressWidget />
 							<DashboardPerformanceWidget />
 						</DashboardMobileSecondaryWidgetHeightsProvider>
 					</DashboardLayoutProvider>

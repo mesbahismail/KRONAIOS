@@ -2,12 +2,10 @@ import type { LucideIcon } from 'lucide-react';
 import {
 	BarChart3,
 	Bell,
-	FileText,
 	FolderKanban,
 	HelpCircle,
 	Home,
 	LayoutGrid,
-	Moon,
 	Settings,
 	Trophy,
 } from 'lucide-react';
@@ -17,10 +15,8 @@ import { isPremiumAppPath } from '@/lib/premiumFeatures';
 export const KRONA_APP_NAV_ITEMS = [
 	{ path: '/', label: 'Home' },
 	{ path: '/projects', label: 'Projects' },
-	{ path: '/notes', label: 'Notes' },
 	{ path: '/challenges', label: DAILY_CHALLENGES_NAME },
 	{ path: '/performance', label: 'Performance' },
-	{ path: '/routine', label: 'Routine' },
 	{ path: '/reminders', label: 'Reminders' },
 	{ path: '/settings', label: 'Settings' },
 	{ path: '/help', label: 'Help' },
@@ -30,20 +26,15 @@ export type KronaMobileTabItem = {
 	path: string;
 	label: string;
 	icon: LucideIcon;
+	/** True when free tier can see the destination but cannot open it. */
+	locked?: boolean;
 };
 
-/** Primary bottom tabs on mobile (signed-in Pro). */
+/** Primary bottom tabs on mobile. */
 export const KRONA_MOBILE_BOTTOM_TABS: KronaMobileTabItem[] = [
 	{ path: '/', label: 'Home', icon: Home },
 	{ path: '/projects', label: 'Projects', icon: FolderKanban },
-	{ path: '/notes', label: 'Notes', icon: FileText },
 	{ path: '/challenges', label: 'Challenges', icon: Trophy },
-];
-
-/** Free-tier bottom tabs — Pro destinations stay behind Upgrade / subscribe. */
-export const KRONA_MOBILE_FREE_BOTTOM_TABS: KronaMobileTabItem[] = [
-	{ path: '/', label: 'Home', icon: Home },
-	{ path: '/projects', label: 'Projects', icon: FolderKanban },
 	{ path: '/reminders', label: 'Reminders', icon: Bell },
 ];
 
@@ -53,26 +44,31 @@ export const KRONA_MOBILE_MORE_TAB = {
 	icon: LayoutGrid,
 } as const;
 
-/** Secondary destinations opened from the mobile “More” tab (Pro). */
+/** Secondary destinations opened from the mobile “More” tab. */
 export const KRONA_MOBILE_MORE_ITEMS: KronaMobileTabItem[] = [
 	{ path: '/performance', label: 'Performance', icon: BarChart3 },
-	{ path: '/routine', label: 'Routine', icon: Moon },
-	{ path: '/reminders', label: 'Reminders', icon: Bell },
 	{ path: '/settings', label: 'Settings', icon: Settings },
 	{ path: '/help', label: 'Help', icon: HelpCircle },
 ];
 
-export const KRONA_MOBILE_FREE_MORE_ITEMS: KronaMobileTabItem[] = [
-	{ path: '/settings', label: 'Settings', icon: Settings },
-	{ path: '/help', label: 'Help', icon: HelpCircle },
-];
-
-export function resolveMobileBottomTabs(hasProAccess: boolean): KronaMobileTabItem[] {
-	return hasProAccess ? KRONA_MOBILE_BOTTOM_TABS : KRONA_MOBILE_FREE_BOTTOM_TABS;
+function withLockedNavFlag<T extends { path: string }>(
+	items: T[],
+	hasProAccess: boolean,
+): Array<T & { locked?: boolean }> {
+	return items.map((item) => ({
+		...item,
+		locked: !hasProAccess && isPremiumAppPath(item.path) ? true : undefined,
+	}));
 }
 
+/** Full tab list; Pro paths are marked `locked` for free users. */
+export function resolveMobileBottomTabs(hasProAccess: boolean): KronaMobileTabItem[] {
+	return withLockedNavFlag(KRONA_MOBILE_BOTTOM_TABS, hasProAccess);
+}
+
+/** Full more list; Pro paths are marked `locked` for free users. */
 export function resolveMobileMoreItems(hasProAccess: boolean): KronaMobileTabItem[] {
-	return hasProAccess ? KRONA_MOBILE_MORE_ITEMS : KRONA_MOBILE_FREE_MORE_ITEMS;
+	return withLockedNavFlag(KRONA_MOBILE_MORE_ITEMS, hasProAccess);
 }
 
 export function isKronaMobileMorePath(
@@ -102,10 +98,8 @@ export function shouldShowMobileAppTabBar(pathname: string): boolean {
 
 const KRONA_PAGE_NAV_ICONS: Record<string, LucideIcon> = {
 	'/projects': FolderKanban,
-	'/notes': FileText,
 	'/challenges': Trophy,
 	'/performance': BarChart3,
-	'/routine': Moon,
 	'/reminders': Bell,
 };
 
@@ -113,6 +107,8 @@ export type KronaPageSwitcherItem = {
 	path: string;
 	label: string;
 	icon: LucideIcon;
+	/** True when free tier can see the destination but cannot open it. */
+	locked?: boolean;
 };
 
 /** Pages shown in the nav bar title switcher (excludes Home, Settings, Help). */
@@ -122,12 +118,12 @@ export const KRONA_PAGE_SWITCHER_ITEMS: KronaPageSwitcherItem[] =
 	).map(({ path, label }) => ({
 		path,
 		label,
-		icon: KRONA_PAGE_NAV_ICONS[path] ?? FileText,
+		icon: KRONA_PAGE_NAV_ICONS[path] ?? FolderKanban,
 	}));
 
+/** Full switcher list; Pro paths are marked `locked` for free users. */
 export function resolvePageSwitcherItems(
 	hasProAccess: boolean,
 ): KronaPageSwitcherItem[] {
-	if (hasProAccess) return KRONA_PAGE_SWITCHER_ITEMS;
-	return KRONA_PAGE_SWITCHER_ITEMS.filter(({ path }) => !isPremiumAppPath(path));
+	return withLockedNavFlag(KRONA_PAGE_SWITCHER_ITEMS, hasProAccess);
 }

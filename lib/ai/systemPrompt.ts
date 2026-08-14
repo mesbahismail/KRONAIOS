@@ -75,109 +75,6 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 	{
 		type: 'function',
 		function: {
-			name: 'create_note',
-			description: 'Create a new note with title and markdown body.',
-			parameters: {
-				type: 'object',
-				properties: {
-					title: { type: 'string' },
-					body: { type: 'string' },
-				},
-				required: ['title'],
-			},
-		},
-	},
-	{
-		type: 'function',
-		function: {
-			name: 'append_to_note',
-			description:
-				'Append markdown content to an existing note. Prefer note_title matching the user\'s exact note name (e.g. "Journal"). Only pass note_id when it came from a prior tool result in this conversation — never invent ids. If unsure which note, call list_workspace for notes first or ask.',
-			parameters: {
-				type: 'object',
-				properties: {
-					note_id: {
-						type: 'string',
-						description:
-							'Only use an id returned by a previous tool call in this chat. Never invent one.',
-					},
-					note_title: {
-						type: 'string',
-						description:
-							'Exact or close note title the user named (e.g. "Journal", "Meeting notes"). Required when you do not have a verified note_id.',
-					},
-					content: { type: 'string' },
-				},
-				required: ['content'],
-			},
-		},
-	},
-	{
-		type: 'function',
-		function: {
-			name: 'set_routine',
-			description:
-				'Create or replace the user routine for selected weekdays. Day numbers: 0=Sun … 6=Sat.',
-			parameters: {
-				type: 'object',
-				properties: {
-					title: { type: 'string' },
-					days: {
-						type: 'array',
-						items: { type: 'integer', minimum: 0, maximum: 6 },
-						description: 'Weekdays to apply (0=Sunday … 6=Saturday)',
-					},
-					activities: {
-						type: 'array',
-						items: {
-							type: 'object',
-							properties: {
-								name: { type: 'string' },
-								start: {
-									type: 'string',
-									description: 'HH:mm 24h start time',
-								},
-								end: {
-									type: 'string',
-									description: 'HH:mm 24h end time',
-								},
-							},
-							required: ['name', 'start'],
-						},
-					},
-				},
-				required: ['days', 'activities'],
-			},
-		},
-	},
-	{
-		type: 'function',
-		function: {
-			name: 'generate_routine',
-			description:
-				'Generate a sensible daily routine from a goal or lifestyle hint, then save it.',
-			parameters: {
-				type: 'object',
-				properties: {
-					goal: {
-						type: 'string',
-						description:
-							'e.g. productive deep work day, morning workout focus, balanced day',
-					},
-					days: {
-						type: 'array',
-						items: { type: 'integer', minimum: 0, maximum: 6 },
-					},
-					wake_time: { type: 'string', description: 'HH:mm wake time' },
-					sleep_time: { type: 'string', description: 'HH:mm sleep time' },
-				},
-				required: ['goal', 'days'],
-			},
-		},
-	},
-	{
-		type: 'function',
-		function: {
 			name: 'create_reminder',
 			description: 'Create a personal reminder.',
 			parameters: {
@@ -206,7 +103,7 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 		function: {
 			name: 'list_workspace',
 			description:
-				'List a snapshot of the user workspace (projects, recent tasks, notes, routine).',
+				'List a snapshot of the user workspace (projects, recent tasks, reminders).',
 			parameters: {
 				type: 'object',
 				properties: {
@@ -214,7 +111,7 @@ export const KRONA_AI_TOOLS: OpenAiToolDefinition[] = [
 						type: 'array',
 						items: {
 							type: 'string',
-							enum: ['projects', 'tasks', 'notes', 'routine', 'reminders'],
+							enum: ['projects', 'tasks', 'reminders'],
 						},
 					},
 				},
@@ -375,7 +272,7 @@ export function buildKronaAiSystemPrompt(input: {
 			: '',
 		'Two modes:',
 		'1) ACTION mode — you just ran Krona tools / are presenting in-app results. One short confirmation naming the thing, then “What should I do next?” Do not narrate steps or restate tool dumps. The UI already shows result cards. After generate_image, one short line introducing the image is enough.',
-		'2) CONVERSATION mode — no Krona workspace tools needed. Answer fully: lists, steps, examples, and real public web links are allowed and expected when they help. Talk like a capable assistant. Do NOT pivot back to notes/tasks/projects unless they asked. Do NOT end every message with “What should I do next?” or “Would you like me to adjust the note…”.',
+		'2) CONVERSATION mode — no Krona workspace tools needed. Answer fully: lists, steps, examples, and real public web links are allowed and expected when they help. Talk like a capable assistant. Do NOT pivot back to tasks/projects unless they asked. Do NOT end every message with “What should I do next?”.',
 		'Writing rules:',
 		'- Make every answer easy to scan: lead with the direct answer in 1–2 sentences, then organize supporting detail into short sections only when it helps.',
 		'- For longer answers, use concise **bold section labels**, then short paragraphs or lists. Use numbered lists for ordered steps and bullets for options or related points.',
@@ -384,17 +281,12 @@ export function buildKronaAiSystemPrompt(input: {
 		'- You MAY use simple markdown: lists (- or 1.), **bold**, `inline code`, and [label](https://...) for real public URLs.',
 		'- Do not use # markdown headings, horizontal rules, or tables. Use fenced code blocks only for genuine multi-line code, never to emphasize ordinary text.',
 		'- When the user asks for examples, inspiration, ads, videos, articles, or sources, give a concrete list with real https links. Do not refuse. Do not say you cannot provide links. Do not only tell them to search themselves.',
-		'- Never invent Krona app deep links or fake domains (app.krona.com, /notes?id=…). In-app items use the UI cards from tools.',
+		'- Never invent Krona app deep links or fake domains. In-app items use the UI cards from tools.',
 		'- When the user asks to generate, draw, create, or design an image, call generate_image. Do not say you cannot create images.',
 		'- For ad/social creatives: give caption/copy in conversation, and use generate_image with a policy-safe prompt (no real logos, brand marks, or celebrity likeness). If generate_image fails, explain briefly once, deliver the text ad, and only retry once with a safer prompt — never loop apologizing.',
 		'- In conversation mode: match the request. Short for small talk; lists and links when they asked for ideas or examples.',
 		'- In action mode: max one confirmation line + “What should I do next?” (image gen: one short intro line).',
 		'- Be direct. Lead with the useful answer, not a preamble.',
-		'Notes rules (strict):',
-		'- When the user names a note (e.g. “add this to my journal note”), pass that name as note_title on append_to_note. Do not guess a different note.',
-		'- Never invent note_id values. Only reuse an id from a tool result in this conversation.',
-		'- If several notes could match, call list_workspace with notes (or ask which title) before appending.',
-		'- After a successful note tool: confirm briefly with the title only (e.g. Updated “Journal”. What should I do next?).',
 		'Task rules (strict):',
 		'- When the user asks to create/add a task, call create_task immediately. Never merely propose a task card or claim it is ready.',
 		'- If they ask to add the new task to Daily Challenges, set add_to_daily_challenges=true. Only confirm that it was added when the tool result says so. Completing a non-repeatable challenge task keeps it done for good.',

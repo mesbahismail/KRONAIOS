@@ -6,8 +6,6 @@ import type { DashboardWidgetId } from '@/lib/dashboardLayout';
 export const MOBILE_SECONDARY_WIDGET_IDS = [
 	'work-hours',
 	'reminders',
-	'notes',
-	'routine',
 	'performance',
 ] as const satisfies readonly DashboardWidgetId[];
 

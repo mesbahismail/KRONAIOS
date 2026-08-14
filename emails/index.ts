@@ -19,3 +19,4 @@ export { ProInsightsEmail } from './pro-onboarding/ProInsightsEmail';
 export { ProAiAssistantEmail } from './pro-onboarding/ProAiAssistantEmail';
 export { ProSuccessEmail } from './pro-onboarding/ProSuccessEmail';
 export { ProductReleaseEmail } from './releases/ProductReleaseEmail';
+export { ReminderDueEmail } from './product/ReminderDueEmail';

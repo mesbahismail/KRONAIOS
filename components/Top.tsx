@@ -279,7 +279,11 @@ export default function Top({
 						{!aiOpen ? (
 							<Chip
 								component={NextLink}
-								href="/reminders"
+								href={
+									hasAccess === false
+										? '/subscribe?feature=reminders'
+										: '/reminders'
+								}
 								variant="soft"
 								color="neutral"
 								startDecorator={<CalendarDays size={16} aria-hidden />}

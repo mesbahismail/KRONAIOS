@@ -64,6 +64,7 @@ export const EMAIL_TEMPLATE_KEYS = [
 	'pro.ai',
 	'pro.success',
 	'release.product',
+	'reminders.due',
 ] as const;
 
 export type EmailTemplateKey = (typeof EMAIL_TEMPLATE_KEYS)[number];

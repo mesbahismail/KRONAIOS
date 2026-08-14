@@ -1,15 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { routineItemsToInsertRows, type RoutineDbRow } from '@/lib/routineDb';
-import type { RoutineItem } from '@/lib/routine';
 import type { AiChatMessageImage, AiClientEffect } from '@/lib/ai/types';
 import { createOpenAiImage } from '@/lib/ai/openaiImages';
 import {
 	resolveAiNavPage,
-	viewNote,
 	viewPage,
 	viewProject,
 	viewReminder,
-	viewRoutine,
 	viewTask,
 	viewChallenge,
 	type AiChatViewLink,
@@ -127,83 +123,6 @@ function asStringArray(value: unknown): string[] {
 		.filter(Boolean);
 }
 
-function asDayArray(value: unknown): number[] {
-	if (!Array.isArray(value)) return [];
-	return value
-		.map((item) => (typeof item === 'number' ? item : Number(item)))
-		.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
-}
-
-function parseHhmm(value: string): string | null {
-	const m = value.trim().match(/^(\d{1,2}):(\d{2})$/);
-	if (!m) return null;
-	const h = Number(m[1]);
-	const min = Number(m[2]);
-	if (h < 0 || h > 23 || min < 0 || min > 59) return null;
-	return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-}
-
-function addMinutes(hhmm: string, minutes: number): string {
-	const [h, m] = hhmm.split(':').map(Number);
-	const total = ((h ?? 0) * 60 + (m ?? 0) + minutes + 24 * 60) % (24 * 60);
-	const nh = Math.floor(total / 60);
-	const nm = total % 60;
-	return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
-}
-
-function generateRoutineActivities(input: {
-	goal: string;
-	wake: string;
-	sleep: string;
-}): RoutineItem[] {
-	const wake = input.wake;
-	const sleep = input.sleep;
-	const goal = input.goal.toLowerCase();
-	const deep = /deep|focus|work|code|study/.test(goal);
-	const fitness = /gym|workout|run|fit|sport/.test(goal);
-
-	const items: RoutineItem[] = [
-		{ time: wake, endTime: addMinutes(wake, 30), activity: 'Morning start' },
-	];
-	if (fitness) {
-		items.push({
-			time: addMinutes(wake, 30),
-			endTime: addMinutes(wake, 90),
-			activity: 'Workout',
-		});
-	}
-	items.push({
-		time: addMinutes(wake, fitness ? 100 : 45),
-		endTime: addMinutes(wake, fitness ? 160 : 105),
-		activity: 'Breakfast / prepare',
-	});
-	items.push({
-		time: addMinutes(wake, fitness ? 170 : 120),
-		endTime: addMinutes(wake, fitness ? 290 : 240),
-		activity: deep ? 'Deep work block' : 'Focus block',
-	});
-	items.push({
-		time: addMinutes(wake, fitness ? 300 : 250),
-		endTime: addMinutes(wake, fitness ? 360 : 310),
-		activity: 'Lunch / break',
-	});
-	items.push({
-		time: addMinutes(wake, fitness ? 370 : 320),
-		endTime: addMinutes(wake, fitness ? 490 : 440),
-		activity: deep ? 'Deep work block 2' : 'Afternoon work',
-	});
-	items.push({
-		time: addMinutes(sleep, -90),
-		endTime: addMinutes(sleep, -30),
-		activity: 'Wind down',
-	});
-	items.push({
-		time: addMinutes(sleep, -30),
-		endTime: sleep,
-		activity: 'Prepare for sleep',
-	});
-	return items;
-}
 
 async function findProject(
 	db: SupabaseClient,
@@ -235,184 +154,8 @@ async function findProject(
 	return match ? { id: match.id, name: match.name } : null;
 }
 
-function normalizeNoteQuery(value: string): string {
-	return value
-		.toLowerCase()
-		.normalize('NFKD')
-		.replace(/[^\p{L}\p{N}\s]/gu, ' ')
-		.replace(/\b(the|my|a|an|note|notes)\b/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
-}
 
-/** Higher is better. 0 = not a match. */
-function scoreNoteTitle(title: string, query: string): number {
-	const rawTitle = title.toLowerCase().trim();
-	const rawQuery = query.toLowerCase().trim();
-	const nTitle = normalizeNoteQuery(title);
-	const nQuery = normalizeNoteQuery(query);
-	if (!nQuery || !nTitle) return 0;
 
-	if (rawTitle === rawQuery) return 100;
-	if (nTitle === nQuery) return 95;
-	if (nTitle.startsWith(`${nQuery} `) || nTitle.startsWith(nQuery)) return 85;
-	if (rawTitle.startsWith(rawQuery)) return 80;
-
-	const titleTokens = nTitle.split(' ').filter(Boolean);
-	const queryTokens = nQuery.split(' ').filter(Boolean);
-	const titleSet = new Set(titleTokens);
-	if (queryTokens.length && queryTokens.every((tok) => titleSet.has(tok))) {
-		// Prefer tighter titles (e.g. "Journal" over "Travel journal scrapbook").
-		const extra = Math.max(0, titleTokens.length - queryTokens.length);
-		return Math.max(55, 75 - extra * 5);
-	}
-	if (nTitle.includes(nQuery)) {
-		const extra = Math.max(0, nTitle.length - nQuery.length);
-		return Math.max(35, 50 - Math.min(15, Math.floor(extra / 4)));
-	}
-	if (queryTokens.length && queryTokens.every((tok) => nTitle.includes(tok))) {
-		return 30;
-	}
-	return 0;
-}
-
-type NoteRow = { id: string; title: string; body: string };
-
-/**
- * Resolve a note by id and/or title. Never picks an arbitrary fuzzy hit:
- * requires a strong title score, and fails closed when multiple notes tie.
- */
-async function findNoteForAppend(
-	db: SupabaseClient,
-	userId: string,
-	noteId?: string,
-	noteTitle?: string,
-): Promise<{ note: NoteRow } | { error: string }> {
-	if (noteId) {
-		const { data } = await db
-			.from('notes')
-			.select('id, title, body')
-			.eq('user_id', userId)
-			.eq('id', noteId)
-			.maybeSingle();
-		if (data) {
-			// If a title was also given, reject id mismatches so a wrong/hallucinated
-			// id cannot silently append to the wrong note.
-			if (noteTitle) {
-				const score = scoreNoteTitle(data.title, noteTitle);
-				if (score < 55) {
-					// Fall through to title search instead of trusting the bad id.
-				} else {
-					return { note: data };
-				}
-			} else {
-				return { note: data };
-			}
-		} else if (!noteTitle) {
-			return {
-				error: 'That note id was not found. List notes and use an exact title.',
-			};
-		}
-	}
-
-	if (!noteTitle) {
-		return { error: 'Provide note_title (preferred) or a valid note_id.' };
-	}
-
-	const { data: notes } = await db
-		.from('notes')
-		.select('id, title, body')
-		.eq('user_id', userId)
-		.order('updated_at', { ascending: false })
-		.limit(80);
-
-	if (!notes?.length) {
-		return { error: 'You have no notes yet.' };
-	}
-
-	const ranked = notes
-		.map((note) => ({ note, score: scoreNoteTitle(note.title, noteTitle) }))
-		.filter((row) => row.score > 0)
-		.sort((a, b) => {
-			if (b.score !== a.score) return b.score - a.score;
-			return a.note.title.length - b.note.title.length;
-		});
-
-	if (!ranked.length || ranked[0].score < 55) {
-		const suggestions = notes
-			.slice(0, 8)
-			.map((n) => `"${n.title}"`)
-			.join(', ');
-		return {
-			error: `Could not confidently match note "${noteTitle}". Closest titles: ${suggestions || 'none'}. Ask which note, or call list_workspace for notes.`,
-		};
-	}
-
-	const best = ranked[0];
-	const runnerUp = ranked[1];
-	if (
-		runnerUp &&
-		runnerUp.score >= 55 &&
-		best.score - runnerUp.score < 15 &&
-		normalizeNoteQuery(best.note.title) !==
-			normalizeNoteQuery(runnerUp.note.title)
-	) {
-		return {
-			error: `Multiple notes match "${noteTitle}": "${best.note.title}" and "${runnerUp.note.title}". Ask which one.`,
-		};
-	}
-
-	return { note: best.note };
-}
-
-async function saveRoutineForDays(
-	db: SupabaseClient,
-	userId: string,
-	days: number[],
-	items: RoutineItem[],
-	title: string,
-): Promise<ToolResult> {
-	if (!days.length) {
-		return { ok: false, summary: 'Select at least one weekday.' };
-	}
-	if (!items.length) {
-		return { ok: false, summary: 'Routine needs at least one activity.' };
-	}
-
-	for (const day of days) {
-		const { error: delError } = await db
-			.from('routine')
-			.delete()
-			.eq('user_id', userId)
-			.eq('day_of_week', day);
-		if (delError) return { ok: false, summary: delError.message };
-
-		const inserts = routineItemsToInsertRows(items, userId, day);
-		if (inserts.length) {
-			const { error } = await db.from('routine').insert(inserts);
-			if (error) return { ok: false, summary: error.message };
-		}
-
-		const { error: scheduleError } = await db.from('routine_schedule').upsert(
-			{
-				user_id: userId,
-				day_of_week: day,
-				title: title.trim() || 'My routine',
-			},
-			{ onConflict: 'user_id,day_of_week' },
-		);
-		if (scheduleError) return { ok: false, summary: scheduleError.message };
-	}
-
-	const routineView = viewRoutine();
-	return {
-		ok: true,
-		summary: `Saved routine "${title || 'My routine'}" for ${days.length} day(s) with ${items.length} activities.`,
-		data: { days, activities: items },
-		view: routineView,
-		views: [routineView],
-	};
-}
 
 export async function executeKronaAiTool(input: {
 	db: SupabaseClient;
@@ -610,86 +353,28 @@ export async function executeKronaAiTool(input: {
 			};
 		}
 		case 'create_note': {
-			const title = asString(args.title) || 'Untitled';
-			const body = asString(args.body);
-			const { data, error } = await db
-				.from('notes')
-				.insert([{ user_id: userId, title, body }])
-				.select('id, title')
-				.single();
-			if (error || !data) {
-				return {
-					ok: false,
-					summary: error?.message ?? 'Could not create note.',
-				};
-			}
-			const noteView = viewNote(data.id, data.title);
 			return {
-				ok: true,
-				summary: `Created note "${data.title}".`,
-				data,
-				view: noteView,
-				views: [noteView],
+				ok: false,
+				summary: 'Notes are no longer available in Krona.',
 			};
 		}
 		case 'append_to_note': {
-			const content = asString(args.content);
-			if (!content) return { ok: false, summary: 'Content is required.' };
-			const noteId = asString(args.note_id);
-			const noteTitle = asString(args.note_title);
-			const resolved = await findNoteForAppend(
-				db,
-				userId,
-				noteId || undefined,
-				noteTitle || undefined,
-			);
-			if ('error' in resolved) {
-				return { ok: false, summary: resolved.error };
-			}
-			const note = resolved.note;
-			const nextBody = note.body?.trim()
-				? `${note.body.trimEnd()}\n\n${content}`
-				: content;
-			const { error } = await db
-				.from('notes')
-				.update({ body: nextBody })
-				.eq('id', note.id)
-				.eq('user_id', userId);
-			if (error) return { ok: false, summary: error.message };
-			const appendedNoteView = viewNote(note.id, note.title);
 			return {
-				ok: true,
-				summary: `Appended content to note "${note.title}".`,
-				data: { noteId: note.id, title: note.title },
-				view: appendedNoteView,
-				views: [appendedNoteView],
+				ok: false,
+				summary: 'Notes are no longer available in Krona.',
 			};
 		}
 		case 'set_routine': {
-			const days = asDayArray(args.days);
-			const title = asString(args.title) || 'My routine';
-			const rawActivities = Array.isArray(args.activities)
-				? args.activities
-				: [];
-			const items: RoutineItem[] = [];
-			for (const raw of rawActivities) {
-				if (!raw || typeof raw !== 'object') continue;
-				const row = raw as Record<string, unknown>;
-				const name = asString(row.name);
-				const start = parseHhmm(asString(row.start));
-				if (!name || !start) continue;
-				const end = parseHhmm(asString(row.end)) ?? addMinutes(start, 60);
-				items.push({ time: start, endTime: end, activity: name });
-			}
-			return saveRoutineForDays(db, userId, days, items, title);
+			return {
+				ok: false,
+				summary: 'Routines are no longer available in Krona.',
+			};
 		}
 		case 'generate_routine': {
-			const goal = asString(args.goal) || 'balanced productive day';
-			const days = asDayArray(args.days);
-			const wake = parseHhmm(asString(args.wake_time)) ?? '07:00';
-			const sleep = parseHhmm(asString(args.sleep_time)) ?? '23:00';
-			const items = generateRoutineActivities({ goal, wake, sleep });
-			return saveRoutineForDays(db, userId, days, items, `AI: ${goal}`);
+			return {
+				ok: false,
+				summary: 'Routines are no longer available in Krona.',
+			};
 		}
 		case 'create_reminder': {
 			const name = asString(args.name);
@@ -761,30 +446,6 @@ export async function executeKronaAiTool(input: {
 				for (const task of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
 					views.push(viewTask(task.id, task.project_id, task.name));
 				}
-			}
-			if (want('notes')) {
-				const { data } = await db
-					.from('notes')
-					.select('id, title, updated_at')
-					.eq('user_id', userId)
-					.order('updated_at', { ascending: false })
-					.limit(20);
-				snapshot.notes = data ?? [];
-				for (const note of (data ?? []).slice(0, MAX_VIEWS_PER_CATEGORY)) {
-					views.push(viewNote(note.id, note.title));
-				}
-			}
-			if (want('routine')) {
-				const { data } = await db
-					.from('routine')
-					.select(
-						'activity_name, activity_start_time, activity_end_time, day_of_week',
-					)
-					.eq('user_id', userId)
-					.order('activity_start_time', { ascending: true })
-					.limit(80);
-				snapshot.routine = (data ?? []) as RoutineDbRow[];
-				if (data?.length) views.push(viewRoutine());
 			}
 			if (want('reminders')) {
 				const { data } = await db

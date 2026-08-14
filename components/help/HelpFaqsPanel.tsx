@@ -19,17 +19,12 @@ const FAQS = [
 	},
 	{
 		question: 'What is included in Krona Pro?',
-		answer: `Free access covers Home, the focus timer, Projects & tasks, Reminders, and Settings. Krona Pro unlocks Notes, Routines, ${DAILY_CHALLENGES_NAME}, and Performance insights. Open Subscribe from your account menu when you are ready to upgrade, or use Help Request below if you have a billing question.`,
-	},
-	{
-		question: 'How do I set up a daily routine?',
-		answer:
-			'Open Routine from the page menu (Pro). Build morning, evening, or custom routines with the steps you want to follow. Once saved, you can run them day to day to plan your schedule and build habits. For a walkthrough, watch the Daily Routine Guide video on this page.',
+		answer: `Free access covers Home, the focus timer, Projects & tasks, and Settings. Krona Pro unlocks Reminders, ${DAILY_CHALLENGES_NAME}, Performance insights, and Krona AI. Open Subscribe from your account menu when you are ready to upgrade, or use Help Request below if you have a billing question.`,
 	},
 	{
 		question: 'How do I create and manage reminders?',
 		answer:
-			'Open Reminders from the page menu or click the date chip in the top bar. Add a reminder with a title and time, then Krona will surface it when it’s due. You can also turn on deadline reminders when you set a due date on a task or project. Sound and alert preferences live under Settings → Notifications.',
+			'Reminders are a Krona Pro feature. Open Reminders from the page menu or click the date chip in the top bar, then add a reminder with a title and time. Krona will surface it when it’s due. You can also turn on deadline reminders when you set a due date on a task or project. Sound and alert preferences live under Settings → Notifications.',
 	},
 	{
 		question: 'How do I update my profile or password?',

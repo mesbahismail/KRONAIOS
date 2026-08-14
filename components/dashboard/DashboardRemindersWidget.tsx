@@ -20,10 +20,16 @@ import {
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 import { useDashboardReminders } from '@/components/dashboard/useDashboardReminders';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 export default function DashboardRemindersWidget() {
 	const { isDesktopDashboard } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
+	const locked = hasAccess === false;
 	const { reminders, loading } = useDashboardReminders();
+	const remindersHref = locked
+		? '/subscribe?feature=reminders'
+		: '/reminders';
 
 	return (
 		<DashboardWidgetShell
@@ -38,22 +44,30 @@ export default function DashboardRemindersWidget() {
 			<DashboardWidgetHeader
 				widgetId="reminders"
 				title="Reminders"
-				href="/reminders"
+				href={remindersHref}
 				actions={
-					<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
-						<IconButton
-							component="span"
-							size="sm"
-							aria-label="Add reminder"
-							sx={kronaPrimaryIconButtonSx}
-						>
-							<Plus size={16} />
-						</IconButton>
-					</NextLink>
+					locked ? null : (
+						<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
+							<IconButton
+								component="span"
+								size="sm"
+								aria-label="Add reminder"
+								sx={kronaPrimaryIconButtonSx}
+							>
+								<Plus size={16} />
+							</IconButton>
+						</NextLink>
+					)
 				}
 			/>
 
-			{loading ? (
+			{locked ? (
+				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<DashboardWidgetEmpty icon={Bell}>
+						Stay on top of deadlines and events with reminders.
+					</DashboardWidgetEmpty>
+				</Box>
+			) : loading ? (
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<ReminderListSkeleton />
 				</Box>

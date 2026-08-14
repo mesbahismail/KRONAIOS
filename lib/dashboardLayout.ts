@@ -1,8 +1,6 @@
 export const DASHBOARD_WIDGET_IDS = [
 	'tasks',
 	'timer',
-	'notes',
-	'routine',
 	'work-hours',
 	'reminders',
 	'performance',
@@ -13,8 +11,6 @@ export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
 /** Hover label beside widget title when the header links to a full page. */
 export const DASHBOARD_WIDGET_NAV_HINTS: Partial<Record<DashboardWidgetId, string>> = {
 	tasks: 'All projects',
-	notes: 'All notes',
-	routine: 'View routine',
 	reminders: 'All reminders',
 	'work-hours': 'View challenges',
 	performance: 'All performance',
@@ -65,45 +61,39 @@ export function resolveDashboardPlacementForLayout(
 	};
 }
 
+/**
+ * Desktop web: 3 columns — Timer | Tasks | Reminders + Today’s Progress + Performance.
+ * Tall widgets span all three rows; the right column stacks the compact widgets.
+ */
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutState = {
-	tasks: {
-		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },
-		gridRow: { lg: '1 / 3' },
-		order: { xs: 1, tablet: 1, lg: 'unset' },
-	},
 	timer: {
-		gridColumn: { xs: '1', tablet: 'auto', lg: '2' },
-		gridRow: { lg: '1 / 3' },
+		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },
+		gridRow: { lg: '1 / 4' },
 		order: { xs: 2, tablet: 2, lg: 'unset' },
 	},
-	routine: {
-		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
-		gridRow: { lg: '1' },
-		order: { xs: 3, tablet: 3, lg: 'unset' },
-	},
-	notes: {
-		gridColumn: { xs: '1', tablet: 'auto', lg: '1' },
-		gridRow: { lg: '3' },
-		order: { xs: 4, tablet: 4, lg: 'unset' },
-	},
-	'work-hours': {
+	tasks: {
 		gridColumn: { xs: '1', tablet: 'auto', lg: '2' },
-		gridRow: { lg: '3' },
-		order: { xs: 5, tablet: 5, lg: 'unset' },
+		gridRow: { lg: '1 / 4' },
+		order: { xs: 1, tablet: 1, lg: 'unset' },
 	},
 	reminders: {
 		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
+		gridRow: { lg: '1' },
+		order: { xs: 4, tablet: 4, lg: 'unset' },
+	},
+	'work-hours': {
+		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
 		gridRow: { lg: '2' },
-		order: { xs: 6, tablet: 6, lg: 'unset' },
+		order: { xs: 3, tablet: 3, lg: 'unset' },
 	},
 	performance: {
 		gridColumn: { xs: '1', tablet: 'auto', lg: '3' },
 		gridRow: { lg: '3' },
-		order: { xs: 7, tablet: 7, lg: 'unset' },
+		order: { xs: 5, tablet: 5, lg: 'unset' },
 	},
 };
 
-const STORAGE_KEY = 'krona-dashboard-widget-layout';
+const STORAGE_KEY = 'krona-dashboard-widget-layout-v5';
 
 function isWidgetId(value: string): value is DashboardWidgetId {
 	return (DASHBOARD_WIDGET_IDS as readonly string[]).includes(value);
@@ -145,7 +135,7 @@ export function loadDashboardLayout(): DashboardLayoutState {
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return { ...DEFAULT_DASHBOARD_LAYOUT };
-		const parsed = JSON.parse(raw) as Partial<Record<DashboardWidgetId, LegacyPlacement>>;
+		const parsed = JSON.parse(raw) as Partial<Record<string, LegacyPlacement>>;
 		const next = { ...DEFAULT_DASHBOARD_LAYOUT };
 		for (const id of DASHBOARD_WIDGET_IDS) {
 			next[id] = normalizePlacement(parsed[id], DEFAULT_DASHBOARD_LAYOUT[id]);
@@ -188,8 +178,6 @@ export type DashboardWidgetSizeClass = 'tall' | 'compact';
 export const WIDGET_SIZE_CLASS: Record<DashboardWidgetId, DashboardWidgetSizeClass> = {
 	tasks: 'tall',
 	timer: 'tall',
-	notes: 'compact',
-	routine: 'compact',
 	'work-hours': 'compact',
 	reminders: 'compact',
 	performance: 'compact',
@@ -199,6 +187,5 @@ export function canSwapWidgets(
 	a: DashboardWidgetId,
 	b: DashboardWidgetId,
 ): boolean {
-	if (a === b) return false;
 	return WIDGET_SIZE_CLASS[a] === WIDGET_SIZE_CLASS[b];
 }

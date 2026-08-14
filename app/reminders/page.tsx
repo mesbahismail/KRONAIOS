@@ -33,6 +33,7 @@ import {
 	ExternalLink,
 	Info,
 	ListFilter,
+	Lock,
 } from 'lucide-react';
 import Top from '@/components/Top';
 import Background from '@/components/Background';
@@ -42,7 +43,9 @@ import KronaDatePickerButton, {
 	parseKronaDateValue,
 } from '@/components/krona/KronaDatePickerButton';
 import KronaSwitch from '@/components/krona/KronaSwitch';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import dayjs from 'dayjs';
+import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { notifyRemindersUpdated } from '@/lib/kronaDataEvents';
@@ -129,6 +132,7 @@ type Reminder = {
 	subscriptionValue?: number | null;
 	vacationEndDate?: string | null;
 	activateVacationMode?: boolean;
+	emailNotify?: boolean;
 	taskId?: string | null;
 	projectId?: string | null;
 	sortOrder?: number | null;
@@ -157,6 +161,7 @@ function mapReminderRow(row: {
 	subscription_value?: number | string | null;
 	vacation_end_date?: string | null;
 	activate_vacation_mode?: boolean | null;
+	email_notify?: boolean | null;
 	task_id?: string | null;
 	project_id?: string | null;
 	sort_order?: number | null;
@@ -185,6 +190,7 @@ function mapReminderRow(row: {
 		vacationEndDate: row.vacation_end_date ?? null,
 		activateVacationMode:
 			row.type === 'Vacation' ? row.activate_vacation_mode !== false : false,
+		emailNotify: Boolean(row.email_notify),
 		taskId: row.task_id ?? null,
 		projectId: row.project_id ?? taskProjectId ?? null,
 		sortOrder: row.sort_order ?? null,
@@ -299,11 +305,14 @@ function AddEditReminderModal({
 	onClose,
 	onSave,
 	initial,
+	emailAlertsAvailable,
 }: {
 	open: boolean;
 	onClose: () => void;
 	onSave: (reminder: Reminder) => void;
 	initial?: Reminder;
+	/** Pro users can opt into due reminder emails. */
+	emailAlertsAvailable: boolean;
 }) {
 	const [name, setName] = React.useState(initial?.name || '');
 	const [type, setType] = React.useState(normalizeReminderType(initial?.type));
@@ -321,6 +330,9 @@ function AddEditReminderModal({
 	);
 	const [activateVacationMode, setActivateVacationMode] = React.useState(
 		initial?.type === 'Vacation' ? initial.activateVacationMode !== false : true,
+	);
+	const [emailNotify, setEmailNotify] = React.useState(
+		Boolean(initial?.emailNotify) && emailAlertsAvailable,
 	);
 	const [formErrors, setFormErrors] = React.useState<{
 		name?: string;
@@ -345,8 +357,9 @@ function AddEditReminderModal({
 		setActivateVacationMode(
 			initial?.type === 'Vacation' ? initial.activateVacationMode !== false : true,
 		);
+		setEmailNotify(Boolean(initial?.emailNotify) && emailAlertsAvailable);
 		setFormErrors({});
-	}, [open, initial]);
+	}, [open, initial, emailAlertsAvailable]);
 
 	const occurrenceOptions = [
 		'One time',
@@ -429,6 +442,7 @@ function AddEditReminderModal({
 			vacationEndDate: nextType === 'Vacation' ? vacationEndDueDate : null,
 			activateVacationMode:
 				nextType === 'Vacation' ? activateVacationMode : false,
+			emailNotify: emailAlertsAvailable ? emailNotify : false,
 		});
 		onClose();
 	};
@@ -720,6 +734,65 @@ function AddEditReminderModal({
 						</Box>
 					</>
 				) : null}
+				<Box
+					sx={{
+						mb: 1.5,
+						display: 'flex',
+						alignItems: 'flex-start',
+						gap: 1,
+					}}
+				>
+					<KronaSwitch
+						checked={emailAlertsAvailable ? emailNotify : false}
+						onChange={(next) => {
+							if (!emailAlertsAvailable) return;
+							setEmailNotify(next);
+						}}
+						aria-label="Email me when this reminder is due"
+					/>
+					<Box sx={{ minWidth: 0, flex: 1 }}>
+						<Typography
+							level="body-xs"
+							sx={{
+								color: 'var(--krona-text)',
+								fontWeight: 500,
+								display: 'flex',
+								alignItems: 'center',
+								gap: 0.5,
+							}}
+						>
+							Email me when due
+							{!emailAlertsAvailable ? (
+								<Lock size={12} aria-hidden style={{ opacity: 0.7 }} />
+							) : null}
+						</Typography>
+						<Typography
+							level="body-xs"
+							sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+						>
+							{emailAlertsAvailable ? (
+								<>
+									Sends to the inbox for the account you signed up with.
+								</>
+							) : (
+								<>
+									Pro feature.{' '}
+									<Box
+										component={NextLink}
+										href="/subscribe?feature=reminders"
+										sx={{
+											color: 'var(--krona-accent)',
+											fontWeight: 600,
+											textDecoration: 'none',
+										}}
+									>
+										Upgrade to enable
+									</Box>
+								</>
+							)}
+						</Typography>
+					</Box>
+				</Box>
 				<Button onClick={handleSave} fullWidth sx={kronaPrimaryButtonSx}>
 					{initial ? 'Save changes' : 'Create reminder'}
 				</Button>
@@ -732,6 +805,8 @@ type RemindersViewTab = 'list' | 'calendar';
 
 export default function RemindersPage() {
 	const router = useRouter();
+	const { hasAccess } = useAiChat();
+	const emailAlertsAvailable = hasAccess === true;
 	const { days: vacationDays } = useVacationMode();
 	const [viewTab, setViewTab] = React.useState<RemindersViewTab>('list');
 	const [openAddModal, setOpenAddModal] = React.useState(false);
@@ -1097,6 +1172,7 @@ export default function RemindersPage() {
 						subscriptionValue: snapshot.subscriptionValue ?? null,
 						vacationEndDate: snapshot.vacationEndDate ?? null,
 						activateVacationMode: snapshot.activateVacationMode ?? false,
+						emailNotify: snapshot.emailNotify ?? false,
 						taskId: snapshot.taskId,
 						projectId: snapshot.projectId,
 					});
@@ -1135,14 +1211,37 @@ export default function RemindersPage() {
 								taskId: existing.taskId,
 								projectId: existing.projectId,
 							});
+							const dueDateChanged = existing.date !== reminder.date;
+							const emailPayload: Record<string, unknown> = {
+								email_notify: Boolean(reminder.emailNotify),
+							};
+							if (dueDateChanged && reminder.emailNotify) {
+								emailPayload.email_notified_at = null;
+							}
+							const { error: emailError } = await supabase
+								.from('reminders')
+								.update(emailPayload)
+								.eq('id', existing.id)
+								.eq('user_id', userId);
+							if (emailError && !isMissingReminderColumnError(emailError)) {
+								throw emailError;
+							}
+							if (emailError && Boolean(reminder.emailNotify)) {
+								showKronaError(REMINDER_SCHEMA_MIGRATION_HINT);
+							}
 						} else {
+							const dueDateChanged = existing.date !== reminder.date;
 							const payload: Record<string, unknown> = {
 								name: reminder.name,
 								type: reminder.type,
 								date_created: reminder.created.slice(0, 10),
 								due_date: reminder.date,
 								occurrence: toDbOccurrence(reminder.occurrence),
+								email_notify: Boolean(reminder.emailNotify),
 							};
+							if (dueDateChanged && reminder.emailNotify) {
+								payload.email_notified_at = null;
+							}
 							if (reminder.type === 'Subscription') {
 								payload.subscription_value = reminder.subscriptionValue ?? null;
 							}
@@ -1159,11 +1258,14 @@ export default function RemindersPage() {
 							if (error && isMissingReminderColumnError(error)) {
 								const needsExtended =
 									reminder.type === 'Subscription' ||
-									reminder.type === 'Vacation';
+									reminder.type === 'Vacation' ||
+									Boolean(reminder.emailNotify);
 								const basePayload = { ...payload };
 								delete basePayload.subscription_value;
 								delete basePayload.vacation_end_date;
 								delete basePayload.activate_vacation_mode;
+								delete basePayload.email_notify;
+								delete basePayload.email_notified_at;
 								({ error } = await supabase
 									.from('reminders')
 									.update(basePayload)
@@ -1219,6 +1321,7 @@ export default function RemindersPage() {
 							due_date: created.date,
 							occurrence: toDbOccurrence(created.occurrence),
 							sort_order: created.sortOrder ?? withTimes.length - 1,
+							email_notify: Boolean(created.emailNotify),
 						};
 						if (created.type === 'Subscription') {
 							payload.subscription_value = created.subscriptionValue ?? null;
@@ -1229,7 +1332,9 @@ export default function RemindersPage() {
 								created.activateVacationMode !== false;
 						}
 						const needsExtended =
-							created.type === 'Subscription' || created.type === 'Vacation';
+							created.type === 'Subscription' ||
+							created.type === 'Vacation' ||
+							Boolean(created.emailNotify);
 						let { data, error } = await supabase
 							.from('reminders')
 							.insert([payload])
@@ -1240,6 +1345,7 @@ export default function RemindersPage() {
 							delete basePayload.subscription_value;
 							delete basePayload.vacation_end_date;
 							delete basePayload.activate_vacation_mode;
+							delete basePayload.email_notify;
 							({ data, error } = await supabase
 								.from('reminders')
 								.insert([basePayload])
@@ -1979,6 +2085,7 @@ export default function RemindersPage() {
 						}}
 						onSave={handleSaveReminder}
 						initial={editIdx !== null ? displayReminders[editIdx] : undefined}
+						emailAlertsAvailable={emailAlertsAvailable}
 					/>
 					<Snackbar
 						open={showUndo}

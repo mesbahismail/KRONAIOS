@@ -3,6 +3,7 @@ import {
 	enrollEligibleFreeToProUsers,
 	processDueSequenceSteps,
 } from '@/lib/email/sequences';
+import { processDueReminderEmails } from '@/lib/email/reminderDue';
 import { processPendingSignupAdminNotifications } from '@/lib/signupAdminNotify';
 
 export const runtime = 'nodejs';
@@ -29,11 +30,13 @@ export async function GET(request: NextRequest) {
 	const due = await processDueSequenceSteps({ limit: 100 });
 	const freeToPro = await enrollEligibleFreeToProUsers(25);
 	const signupNotify = await processPendingSignupAdminNotifications(50);
+	const reminderEmails = await processDueReminderEmails(100);
 
 	return NextResponse.json({
 		ok: true,
 		due,
 		freeToProEnrolled: freeToPro,
 		signupNotify,
+		reminderEmails,
 	});
 }

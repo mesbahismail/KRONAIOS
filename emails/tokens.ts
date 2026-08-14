@@ -135,6 +135,7 @@ export const emailHeaderByTemplate = {
 	'pro.ai': 'aiAssistant',
 	'pro.success': 'challenges',
 	'release.product': 'responsive02',
+	'reminders.due': 'reminders',
 } as const satisfies Record<string, EmailMediaKey>;
 
 export function emailHeaderUrl(

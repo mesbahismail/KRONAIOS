@@ -373,13 +373,13 @@ export default function SubscriptionPanel() {
 					>
 						{isCancelled
 							? cancelledDuringTrial
-								? 'Your free trial was cancelled. Premium access has ended. Resubscribe to unlock routines, challenges, performance, and notes again.'
+								? 'Your free trial was cancelled. Premium access has ended. Resubscribe to unlock reminders, challenges, performance, and Krona AI again.'
 								: details.nextPaymentDateFormatted !== '—'
 									? `Your subscription is cancelled. You still have access until ${details.nextPaymentDateFormatted}. Resubscribe to keep premium features after that.`
 									: 'Your subscription is cancelled. Resubscribe to restore premium access.'
 							: isExpired
 								? 'Your subscription has ended. Resubscribe to unlock premium features again.'
-								: 'Start your free trial to unlock routines, challenges, performance, and notes.'}
+								: 'Start your free trial to unlock reminders, challenges, performance, and Krona AI.'}
 					</Typography>
 					<BillingIntervalToggle
 						value={billingInterval}
