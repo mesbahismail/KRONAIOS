@@ -12,6 +12,7 @@ import {
 	Trophy,
 } from 'lucide-react';
 import { DAILY_CHALLENGES_NAME } from '@/lib/challenges';
+import { isPremiumAppPath } from '@/lib/premiumFeatures';
 
 export const KRONA_APP_NAV_ITEMS = [
 	{ path: '/', label: 'Home' },
@@ -31,12 +32,19 @@ export type KronaMobileTabItem = {
 	icon: LucideIcon;
 };
 
-/** Primary bottom tabs on mobile (signed-in app). */
+/** Primary bottom tabs on mobile (signed-in Pro). */
 export const KRONA_MOBILE_BOTTOM_TABS: KronaMobileTabItem[] = [
 	{ path: '/', label: 'Home', icon: Home },
 	{ path: '/projects', label: 'Projects', icon: FolderKanban },
 	{ path: '/notes', label: 'Notes', icon: FileText },
 	{ path: '/challenges', label: 'Challenges', icon: Trophy },
+];
+
+/** Free-tier bottom tabs — Pro destinations stay behind Upgrade / subscribe. */
+export const KRONA_MOBILE_FREE_BOTTOM_TABS: KronaMobileTabItem[] = [
+	{ path: '/', label: 'Home', icon: Home },
+	{ path: '/projects', label: 'Projects', icon: FolderKanban },
+	{ path: '/reminders', label: 'Reminders', icon: Bell },
 ];
 
 export const KRONA_MOBILE_MORE_TAB = {
@@ -45,7 +53,7 @@ export const KRONA_MOBILE_MORE_TAB = {
 	icon: LayoutGrid,
 } as const;
 
-/** Secondary destinations opened from the mobile “More” tab. */
+/** Secondary destinations opened from the mobile “More” tab (Pro). */
 export const KRONA_MOBILE_MORE_ITEMS: KronaMobileTabItem[] = [
 	{ path: '/performance', label: 'Performance', icon: BarChart3 },
 	{ path: '/routine', label: 'Routine', icon: Moon },
@@ -54,12 +62,26 @@ export const KRONA_MOBILE_MORE_ITEMS: KronaMobileTabItem[] = [
 	{ path: '/help', label: 'Help', icon: HelpCircle },
 ];
 
-const KRONA_MOBILE_MORE_PATHS = new Set(
-	KRONA_MOBILE_MORE_ITEMS.map((item) => item.path),
-);
+export const KRONA_MOBILE_FREE_MORE_ITEMS: KronaMobileTabItem[] = [
+	{ path: '/settings', label: 'Settings', icon: Settings },
+	{ path: '/help', label: 'Help', icon: HelpCircle },
+];
 
-export function isKronaMobileMorePath(pathname: string): boolean {
-	return KRONA_MOBILE_MORE_PATHS.has(pathname);
+export function resolveMobileBottomTabs(hasProAccess: boolean): KronaMobileTabItem[] {
+	return hasProAccess ? KRONA_MOBILE_BOTTOM_TABS : KRONA_MOBILE_FREE_BOTTOM_TABS;
+}
+
+export function resolveMobileMoreItems(hasProAccess: boolean): KronaMobileTabItem[] {
+	return hasProAccess ? KRONA_MOBILE_MORE_ITEMS : KRONA_MOBILE_FREE_MORE_ITEMS;
+}
+
+export function isKronaMobileMorePath(
+	pathname: string,
+	hasProAccess = true,
+): boolean {
+	return resolveMobileMoreItems(hasProAccess).some(
+		(item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
+	);
 }
 
 const HIDE_MOBILE_TAB_BAR_PREFIXES = [
@@ -102,3 +124,10 @@ export const KRONA_PAGE_SWITCHER_ITEMS: KronaPageSwitcherItem[] =
 		label,
 		icon: KRONA_PAGE_NAV_ICONS[path] ?? FileText,
 	}));
+
+export function resolvePageSwitcherItems(
+	hasProAccess: boolean,
+): KronaPageSwitcherItem[] {
+	if (hasProAccess) return KRONA_PAGE_SWITCHER_ITEMS;
+	return KRONA_PAGE_SWITCHER_ITEMS.filter(({ path }) => !isPremiumAppPath(path));
+}

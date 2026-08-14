@@ -91,10 +91,14 @@ export default function DocumentTitleTimer() {
 		} else {
 			document.title = pageTitle;
 		}
-		return () => {
-			document.title = pageTitle;
-		};
 	}, [pathname, displayRemaining, running, format, mode, timerStyle]);
+
+	React.useEffect(() => {
+		return () => {
+			// Runtime unmount (logout / leaving app shell) — never leave a live timer title.
+			document.title = 'Krona';
+		};
+	}, []);
 
 	return null;
 }

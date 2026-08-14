@@ -40,6 +40,11 @@ export async function getAiUsageForUser(
 			return snapshotFromDetail(rows[0], monthKey);
 		}
 
+		console.warn(
+			'[ai/usage] get_ai_usage_month_detail unavailable; token meter will stay at 0 until migration 20260805190000_ai_usage_tokens.sql is applied:',
+			detail.error.message,
+		);
+
 		// Token columns not deployed yet — fall back to spend-only accounting.
 		const { data, error } = await admin.rpc('get_ai_usage_month', {
 			p_user_id: userId,
@@ -94,6 +99,11 @@ export async function recordAiSpendForUser(
 			return snapshotFromDetail(rows[0], monthKey);
 		}
 
+		console.warn(
+			'[ai/usage] record_ai_usage unavailable; tokens are not persisted until migration 20260805190000_ai_usage_tokens.sql is applied:',
+			recorded.error.message,
+		);
+
 		// Token columns not deployed yet — fall back to spend-only accounting.
 		const { data, error } = await admin.rpc('record_ai_spend', {
 			p_user_id: userId,
@@ -104,7 +114,13 @@ export async function recordAiSpendForUser(
 			console.warn('[ai/usage] record_ai_spend failed:', error.message);
 			return getAiUsageForUser(userId, monthKey);
 		}
-		return buildAiUsageSnapshot(Number(data ?? 0), { monthKey });
+		// Include this request's tokens in the response even when the DB cannot
+		// store them yet (page reload still shows 0 until the migration runs).
+		return buildAiUsageSnapshot(Number(data ?? 0), {
+			monthKey,
+			promptTokens,
+			completionTokens,
+		});
 	} catch (err) {
 		console.warn('[ai/usage] record_ai_spend skipped:', err);
 		return getAiUsageForUser(userId, monthKey);

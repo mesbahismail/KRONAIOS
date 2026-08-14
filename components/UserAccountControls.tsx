@@ -30,6 +30,7 @@ import { isKronaOfficeOwner } from '@/lib/kronaOffice';
 import { kronaMenuItemSx, kronaMenuSx } from '@/lib/kronaStyles';
 import { LEMON_AFFILIATE_URL } from '@/lib/lemonsqueezyConfig';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { ONBOARDING_ACCOUNT_MENU_EVENT } from '@/lib/onboarding';
 
 const LOGOUT_RED = '#f87171';
 
@@ -73,7 +74,22 @@ export default function UserAccountControls({
 	const [label, setLabel] = React.useState('');
 	const [avatarUrl, setAvatarUrl] = React.useState<string | undefined>();
 	const [showOffice, setShowOffice] = React.useState(false);
+	const buttonRef = React.useRef<HTMLButtonElement>(null);
 	const close = React.useCallback(() => setAnchorEl(null), []);
+
+	React.useEffect(() => {
+		const onTourMenu = (event: Event) => {
+			const detail = (event as CustomEvent<{ open?: boolean }>).detail;
+			if (detail?.open) {
+				if (buttonRef.current) setAnchorEl(buttonRef.current);
+			} else {
+				close();
+			}
+		};
+		window.addEventListener(ONBOARDING_ACCOUNT_MENU_EVENT, onTourMenu);
+		return () =>
+			window.removeEventListener(ONBOARDING_ACCOUNT_MENU_EVENT, onTourMenu);
+	}, [close]);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -82,6 +98,8 @@ export default function UserAccountControls({
 			if (!target) return;
 			if (anchorEl?.contains(target)) return;
 			if (target.closest('[role="menu"]')) return;
+			/* Keep menu open while the onboarding spotlight is active. */
+			if (document.documentElement.dataset.kronaOnboarding === 'true') return;
 			close();
 		};
 		document.addEventListener('pointerdown', onPointerDown, true);
@@ -128,6 +146,9 @@ export default function UserAccountControls({
 
 	const handleLogout = async () => {
 		close();
+		if (typeof document !== 'undefined') {
+			document.title = 'Krona';
+		}
 		await supabase.auth.signOut();
 		router.push('/');
 		router.refresh();
@@ -140,6 +161,8 @@ export default function UserAccountControls({
 			sx={{ display: 'inline-flex', flexShrink: 0 }}
 		>
 				<IconButton
+					ref={buttonRef}
+					data-tour="dashboard-profile-thumbnail"
 					variant="plain"
 					size="sm"
 					aria-haspopup="true"

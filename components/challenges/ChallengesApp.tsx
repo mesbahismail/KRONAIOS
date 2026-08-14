@@ -1389,7 +1389,7 @@ export default function ChallengesApp() {
 							display: 'grid',
 							gridTemplateColumns: {
 								xs: '1fr',
-								lg: 'minmax(0, 40%) minmax(0, 1fr)',
+								lg: 'minmax(0, 48%) minmax(0, 1fr)',
 							},
 							gap: { xs: 3, lg: 4 },
 							alignItems: { xs: 'start', lg: 'stretch' },

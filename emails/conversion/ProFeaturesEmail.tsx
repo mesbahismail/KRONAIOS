@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProFeaturesEmailProps = {
@@ -25,33 +25,67 @@ export function ProFeaturesEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Krona Pro checklist: Notes, Routines, Challenges, Performance, AI — yearly saves 30%."
+			preview="Everything Krona Pro includes, and what it costs."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('conversion.pro_features')}
 			headerImageAlt="Challenges in Krona"
+			title="What Krona Pro includes"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						So you can judge it properly, here is the complete list of what Pro
+						adds to the workspace you already use.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Everything locked behind Pro</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				Here’s exactly what you get the moment you upgrade — no fluff, just the tools that make Krona pay for itself.
-			</Text>
+			<FeatureRow
+				title="Projects and tasks"
+				description="Structure for real workloads, not just a to-do list."
+				emoji="📁"
+			/>
+			<FeatureRow
+				title="Focus timer"
+				description="Pomodoro or Work Free, with sessions tied to the task you’re on."
+				emoji="⏱️"
+			/>
+			<FeatureRow
+				title="Notes"
+				description="Write and keep context beside the work it belongs to."
+				emoji="📝"
+			/>
+			<FeatureRow
+				title="Routines and reminders"
+				description="Set the shape of your day once and let it repeat."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Daily Challenges"
+				description="Targets for work, rest, and tasks you can measure against."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="Performance"
+				description="An honest weekly view of where your focus went."
+				emoji="📊"
+			/>
+			<FeatureRow
+				title="Krona AI"
+				description="Draft tasks, refine notes, and plan the next step in context."
+				emoji="✨"
+			/>
 
-			<FeatureRow title="Projects + tasks that scale" description="Organize real workloads without losing track." emoji="📁" />
-			<FeatureRow title="Focus timer" description="Pomodoro or Work Free — sessions that count toward progress." emoji="⏱️" />
-			<FeatureRow title="Notes" description="Write and keep context next to the work." emoji="📝" />
-			<FeatureRow title="Routines & reminders" description="Automate consistency instead of relying on willpower." emoji="🔁" />
-			<FeatureRow title="Daily Challenges" description="Hit work, rest, and task targets every day." emoji="🎯" />
-			<FeatureRow title="Performance" description="Weekly truth about focus time and follow-through." emoji="📊" />
-			<FeatureRow title="Krona AI" description="Create tasks, refine notes, plan the next move faster." emoji="✨" />
-
-			<EmailCard title="Price that makes sense">
-				Monthly: {emailTokens.pricing.monthly}. Yearly: {emailTokens.pricing.yearly} ({emailTokens.pricing.yearlyBadge}) —{' '}
-				{emailTokens.pricing.yearlyPerMonth}. Most people who use Krona daily pick yearly.
+			<EmailButton href={href}>See plans</EmailButton>
+			<EmailCard title="Pricing">
+				Monthly is {emailTokens.pricing.monthly}. Yearly is{' '}
+				{emailTokens.pricing.yearly}, which comes to{' '}
+				{emailTokens.pricing.yearlyPerMonth}. Both plans include every feature
+				above, and you can change or cancel your plan at any time.
 			</EmailCard>
 
-			<EmailButton href={href}>⚡ Get Krona Pro — pick Yearly</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

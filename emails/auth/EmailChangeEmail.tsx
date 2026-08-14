@@ -4,7 +4,6 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailHeaderUrl } from '../tokens';
 
 export type EmailChangeEmailProps = {
 	firstName?: string;
@@ -18,11 +17,7 @@ export function EmailChangeEmail({
 	expiresIn = '1 hour',
 }: EmailChangeEmailProps) {
 	return (
-		<EmailLayout
-			preview="Confirm your new email address for Krona."
-			headerImageUrl={emailHeaderUrl('auth.email_change')}
-			headerImageAlt="Calm focus with Krona"
-		>
+		<EmailLayout preview="Confirm your new email address for Krona.">
 			<Text style={headingStyle}>Confirm your new email</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
 			<Text style={bodyStyle}>You asked to update the email address on your Krona account.</Text>

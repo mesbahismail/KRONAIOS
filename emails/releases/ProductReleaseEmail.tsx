@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { Img, Link, Text } from '@react-email/components';
-import { EmailLayout } from '../components/EmailLayout';
+import { EmailLayout, emailContentWidth } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProductReleaseEmailProps = {
@@ -54,18 +54,22 @@ export function ProductReleaseEmail({
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('release.product')}
 			headerImageAlt="What’s new in Krona"
+			title={releaseTitle}
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>{introduction}</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>{releaseTitle}</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>{introduction}</Text>
 			{featureImageUrl ? (
 				<Img
 					src={featureImageUrl}
 					alt={featureName}
-					width={536}
+					width={emailContentWidth}
 					style={{
 						width: '100%',
-						maxWidth: 536,
+						maxWidth: emailContentWidth,
 						borderRadius: 12,
 						margin: '8px 0 16px',
 						border: `1px solid ${emailTokens.colors.border}`,

@@ -17,8 +17,6 @@ import {
 	kronaTimerSecondaryControlSx,
 } from '@/lib/kronaStyles';
 
-const TIMER_STACK_GAP = 3; // 24px
-
 export default function DashboardTimerWidget({
 	selectedTaskLabel,
 }: {
@@ -93,9 +91,8 @@ export default function DashboardTimerWidget({
 	};
 
 	const showTaskChip = Boolean(selectedTaskLabel && viewMode === 'work');
-	/** Task chip adds a row — tighten vertical rhythm so the play button stays inside the card. */
+	/** Task chip adds a row — slightly smaller counter so the stack still fits. */
 	const compactStack = showTaskChip;
-	const stackGap = compactStack ? 1.25 : TIMER_STACK_GAP;
 
 	return (
 		<Box
@@ -137,44 +134,43 @@ export default function DashboardTimerWidget({
 					flexDirection: 'column',
 					alignItems: 'center',
 					justifyContent: 'center',
-					gap: stackGap,
+					// 8px–16px between status / clock / chip / controls.
+					gap: 'clamp(8px, 1.6vh, 16px)',
 					width: '100%',
 					minHeight: 0,
-					pt: compactStack ? 0.5 : workFree ? 1.5 : 1,
-					pb: compactStack ? 0.5 : 1,
+					py: 1,
 				}}
 			>
-				<Box sx={{ textAlign: 'center', width: '100%' }}>
-					<Typography
-						sx={{
-							fontSize: { xs: '1.1rem', sm: '1.2rem' },
-							display: 'flex',
-							alignItems: 'center',
-							justifyContent: 'center',
-							gap: 1,
-							color: 'var(--krona-text)',
-							opacity: 0.92,
-							mb: compactStack ? 0.25 : 0.5,
-							fontWeight: 500,
-						}}
-					>
-						{statusLine}
-					</Typography>
-					<Typography
-						level="h1"
-						sx={{
-							...kronaTimerCounterSx,
-							...(compactStack
-								? {
-										fontSize: { xs: '48px', sm: '56px', md: '64px' },
-										lineHeight: 1.05,
-									}
-								: null),
-						}}
-					>
-						{format(displayRemaining)}
-					</Typography>
-				</Box>
+				<Typography
+					sx={{
+						fontSize: { xs: '1.1rem', sm: '1.2rem' },
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						gap: 1,
+						color: 'var(--krona-text)',
+						opacity: 0.92,
+						fontWeight: 500,
+						flexShrink: 0,
+					}}
+				>
+					{statusLine}
+				</Typography>
+				<Typography
+					level="h1"
+					sx={{
+						...kronaTimerCounterSx,
+						flexShrink: 0,
+						...(compactStack
+							? {
+									fontSize: { xs: '48px', sm: '56px', md: '64px' },
+									lineHeight: 1.05,
+								}
+							: null),
+					}}
+				>
+					{format(displayRemaining)}
+				</Typography>
 
 				{workFree ? (
 					<Box
@@ -184,6 +180,7 @@ export default function DashboardTimerWidget({
 							justifyContent: 'center',
 							flexWrap: 'wrap',
 							width: '100%',
+							flexShrink: 0,
 						}}
 					>
 						<Typography
@@ -223,6 +220,7 @@ export default function DashboardTimerWidget({
 							opacity: 1,
 							py: 0.5,
 							px: 1,
+							flexShrink: 0,
 						}}
 						title={selectedTaskLabel ?? undefined}
 					>
@@ -251,7 +249,6 @@ export default function DashboardTimerWidget({
 						gap: 2,
 						alignItems: 'center',
 						flexShrink: 0,
-						mt: compactStack ? 0.25 : 0,
 					}}
 				>
 					{!workFree ? (

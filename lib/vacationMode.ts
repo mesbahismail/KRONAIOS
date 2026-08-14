@@ -30,6 +30,7 @@ export function normalizeVacationSettings(
 		startedAt: typeof raw?.startedAt === 'string' ? raw.startedAt : undefined,
 		scheduledDays,
 		activatedBySchedule: Boolean(raw?.activatedBySchedule),
+		suppressScheduledActivation: Boolean(raw?.suppressScheduledActivation),
 	};
 }
 
@@ -84,14 +85,17 @@ export function buildVacationSettingsForToggle(
 	active: boolean,
 ): VacationSettings {
 	const today = localDateKey();
+	const scheduledDays = current.scheduledDays ?? [];
 	if (active) {
 		const days = [...new Set([...current.days, today])].sort();
 		return {
 			active: true,
 			days,
 			startedAt: current.startedAt ?? today,
-			scheduledDays: current.scheduledDays,
+			scheduledDays,
 			activatedBySchedule: false,
+			// Manual on clears any prior “Back to work” suppression.
+			suppressScheduledActivation: false,
 		};
 	}
 	return {
@@ -99,5 +103,10 @@ export function buildVacationSettingsForToggle(
 		active: false,
 		startedAt: undefined,
 		activatedBySchedule: false,
+		scheduledDays,
+		// Always suppress so a scheduled Vacation reminder cannot immediately
+		// re-enable mode after “Back to work”. Cleared once the reminder range
+		// no longer covers today.
+		suppressScheduledActivation: true,
 	};
 }

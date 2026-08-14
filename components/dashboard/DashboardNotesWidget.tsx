@@ -21,19 +21,22 @@ import {
 } from '@/components/dashboard/DashboardWidgetChrome';
 import KronaHorizontalScrollStrip from '@/components/krona/KronaHorizontalScrollStrip';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 const NOTES_FETCH_LIMIT = 8;
 
 export default function DashboardNotesWidget() {
 	const { isDesktopDashboard } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
 	const dashboard = useDashboardDataOptional();
 	const [localNotes, setLocalNotes] = React.useState<NoteRow[]>([]);
 	const [localLoading, setLocalLoading] = React.useState(true);
 	const notes = dashboard ? dashboard.notes : localNotes;
 	const loading = dashboard ? dashboard.loading : localLoading;
+	const locked = hasAccess === false;
 
 	React.useEffect(() => {
-		if (dashboard) return;
+		if (dashboard || locked) return;
 
 		let cancelled = false;
 
@@ -66,7 +69,7 @@ export default function DashboardNotesWidget() {
 			window.removeEventListener('focus', onRefresh);
 			window.removeEventListener('krona:notes-updated', onRefresh);
 		};
-	}, [dashboard]);
+	}, [dashboard, locked]);
 
 	return (
 		<DashboardWidgetShell
@@ -81,18 +84,23 @@ export default function DashboardNotesWidget() {
 			<DashboardWidgetHeader
 				widgetId="notes"
 				title="Notes"
-				href="/notes"
-				mb={1.5}
+				href={locked ? '/subscribe?feature=notes' : '/notes'}
 				actions={
-					<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
-						<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
-							<Plus size={16} />
-						</IconButton>
-					</NextLink>
+					locked ? null : (
+						<NextLink href="/notes?new=1" style={{ display: 'inline-flex' }}>
+							<IconButton size="sm" aria-label="New note" sx={kronaPrimaryIconButtonSx}>
+								<Plus size={16} />
+							</IconButton>
+						</NextLink>
+					)
 				}
 			/>
 
-			{loading ? (
+			{locked ? (
+				<DashboardWidgetEmpty icon={FileText}>
+					Capture ideas, specs, and meeting notes in one place.
+				</DashboardWidgetEmpty>
+			) : loading ? (
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<NotesListSkeleton />
 				</Box>
@@ -156,7 +164,7 @@ export default function DashboardNotesWidget() {
 					<NextLink href="/notes" style={kronaWidgetHorizontalStripLinkStyle}>
 						<Box sx={kronaWidgetViewAllCardSx}>
 							<Typography level="body-sm" sx={{ fontWeight: 600, color: 'inherit' }}>
-								All notes
+								View all
 							</Typography>
 							<ArrowRight size={18} aria-hidden />
 						</Box>

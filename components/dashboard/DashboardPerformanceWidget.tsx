@@ -15,19 +15,19 @@ import {
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueSx,
 } from '@/lib/kronaStyles';
-import {
-	computeAvgDailyWorkHours,
-	computeWorkTrendVsPreviousDay,
-} from '@/lib/performanceMetrics';
+import { computeWorkTrendVsPreviousDay } from '@/lib/performanceMetrics';
 import { formatDecimalHours } from '@/lib/taskTime';
 import { readInProgressWorkSeconds } from '@/lib/sessionSync';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 const TREND_UP_COLOR = 'rgba(144, 238, 144, 0.95)';
 const TREND_DOWN_COLOR = 'rgba(255, 120, 120, 0.95)';
 
 export default function DashboardPerformanceWidget() {
 	const { isDesktopDashboard } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
+	const locked = hasAccess === false;
 	const { active: vacationActive } = useVacationMode();
 	const { last7Days } = usePomodoroStats();
 
@@ -66,8 +66,7 @@ export default function DashboardPerformanceWidget() {
 			<DashboardWidgetHeader
 				widgetId="performance"
 				title="My performance"
-				href="/performance"
-				mb={0}
+				href={locked ? '/subscribe?feature=performance' : '/performance'}
 			/>
 			<Box
 				sx={{
@@ -80,8 +79,14 @@ export default function DashboardPerformanceWidget() {
 					textAlign: 'center',
 				}}
 			>
-				{vacationActive ? (
-					<DashboardWidgetEmpty icon={Palmtree}>{VACATION_MODE_EMPTY_MESSAGE}</DashboardWidgetEmpty>
+				{locked ? (
+					<DashboardWidgetEmpty icon={BarChart3}>
+						Track focus time with the timer to see your performance trends here.
+					</DashboardWidgetEmpty>
+				) : vacationActive ? (
+					<DashboardWidgetEmpty icon={Palmtree}>
+						{VACATION_MODE_EMPTY_MESSAGE}
+					</DashboardWidgetEmpty>
 				) : hasData ? (
 					<Box
 						sx={{

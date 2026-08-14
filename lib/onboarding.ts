@@ -13,6 +13,9 @@ export const X_LEAD_PENDING_COOKIE = 'krona_pending_x_lead';
 /** Cookie lifetime for pending get-started guide (7 days). */
 export const ONBOARDING_PENDING_MAX_AGE_SEC = 60 * 60 * 24 * 7;
 
+/** Opens the account menu during the themes onboarding step. */
+export const ONBOARDING_ACCOUNT_MENU_EVENT = 'krona:onboarding-account-menu';
+
 export const GA_SIGNUP_PENDING_COOKIE_OPTIONS = {
 	path: '/',
 	maxAge: 60 * 60,
@@ -27,13 +30,25 @@ export type OnboardingStepIcon =
 	| 'sparkles'
 	| 'folderKanban'
 	| 'timer'
-	| 'trendingUp';
+	| 'calendar'
+	| 'barChart'
+	| 'trophy'
+	| 'menu'
+	| 'user'
+	| 'palette';
+
+export type OnboardingPlacement = 'top' | 'bottom' | 'left' | 'right' | 'center';
 
 export type OnboardingStep = {
 	id: string;
 	title: string;
 	body: string;
 	icon: OnboardingStepIcon;
+	/** CSS selector for spotlight target. Omit for centered welcome card. */
+	target?: string;
+	placement?: OnboardingPlacement;
+	/** Open the profile menu so nested targets (themes) are visible. */
+	openAccountMenu?: boolean;
 };
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
@@ -41,25 +56,73 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 		id: 'welcome',
 		icon: 'sparkles',
 		title: 'Welcome to Krona',
-		body: 'Your all-in-one productivity workspace for organizing work, staying focused, and getting more done.',
+		body: 'Your all-in-one productivity workspace. Let’s take a quick tour of the home screen.',
+		placement: 'center',
 	},
 	{
-		id: 'organize',
+		id: 'projects',
 		icon: 'folderKanban',
-		title: 'Organize Your Work',
-		body: 'Create projects, add tasks, and plan your work with deadlines and reminders.',
+		title: 'Projects & tasks',
+		body: 'Organize work into projects, add tasks, set priorities, and check things off as you go.',
+		target: '[data-tour="widget-tasks"]',
+		placement: 'right',
 	},
 	{
-		id: 'focus',
+		id: 'timer',
 		icon: 'timer',
-		title: 'Stay Focused',
-		body: 'Track every work session with the built-in Pomodoro timer and make every hour count.',
+		title: 'Focus timer',
+		body: 'Run Pomodoro sessions here — start, pause, and skip. The same timer stays available in the top bar on every page.',
+		target: '[data-tour="widget-timer"]',
+		placement: 'left',
 	},
 	{
-		id: 'habits',
-		icon: 'trendingUp',
-		title: 'Build Better Habits',
-		body: 'Use routines, daily challenges, notes, and productivity insights to stay consistent and improve over time.',
+		id: 'routines',
+		icon: 'calendar',
+		title: 'Routines',
+		body: 'Build a daily schedule of habits and activities so your day has a clear rhythm.',
+		target: '[data-tour="widget-routine"]',
+		placement: 'left',
+	},
+	{
+		id: 'performance',
+		icon: 'barChart',
+		title: 'Performance',
+		body: 'See how your focus time is trending so you can improve week over week.',
+		target: '[data-tour="widget-performance"]',
+		placement: 'left',
+	},
+	{
+		id: 'challenges',
+		icon: 'trophy',
+		title: 'Daily challenges',
+		body: 'Hit today’s challenge from the trophy progress in the top bar — earn momentum and rewards.',
+		target: '[data-tour="dashboard-challenges"]',
+		placement: 'bottom',
+	},
+	{
+		id: 'menu',
+		icon: 'menu',
+		title: 'Page menu',
+		body: 'Open the menu next to your greeting to jump between Projects, Notes, Routines, Challenges, and more.',
+		target: '[data-tour="dashboard-page-menu"]',
+		placement: 'bottom',
+	},
+	{
+		id: 'profile',
+		icon: 'user',
+		title: 'Your profile',
+		body: 'Open your avatar for account settings, vacation mode, feedback, and sign out.',
+		target: '[data-tour="dashboard-profile-thumbnail"]',
+		placement: 'bottom',
+	},
+	{
+		id: 'themes',
+		icon: 'palette',
+		title: 'Themes',
+		body: 'Pick a season theme anytime from your profile menu to change Krona’s look and feel.',
+		target: '[data-tour="dashboard-themes"]',
+		placement: 'left',
+		openAccountMenu: true,
 	},
 ];
 
@@ -135,3 +198,10 @@ export const ONBOARDING_PENDING_COOKIE_OPTIONS = {
 	httpOnly: false,
 	...(kronaServerCookieDomain() ? { domain: kronaServerCookieDomain() } : {}),
 };
+
+export function requestOnboardingAccountMenu(open: boolean) {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(
+		new CustomEvent(ONBOARDING_ACCOUNT_MENU_EVENT, { detail: { open } }),
+	);
+}

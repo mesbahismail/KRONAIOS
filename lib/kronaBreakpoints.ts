@@ -24,7 +24,7 @@ export type KronaContentLayout = {
 	mode: KronaLayoutMode;
 	/**
 	 * Compact top bar + bottom tab bar.
-	 * Always below phone max; also when the AI dock leaves less than full desktop width.
+	 * Full desktop chrome (greeting, page menu, task chip, date) needs >= 1200px.
 	 */
 	isMobileNav: boolean;
 	/** 2-column dashboard (`800–1199`). */
@@ -35,7 +35,7 @@ export type KronaContentLayout = {
 
 export function kronaContentLayoutFromWidth(
 	widthPx: number,
-	options?: { aiDockOpen?: boolean },
+	_options?: { aiDockOpen?: boolean },
 ): KronaContentLayout {
 	const contentWidth = Math.max(0, Math.round(widthPx));
 	const isDesktopDashboard = contentWidth >= KRONA_DESKTOP_MIN_PX;
@@ -46,10 +46,8 @@ export function kronaContentLayoutFromWidth(
 		: isTabletDashboard
 			? 'tablet'
 			: 'mobile';
-	/* Full desktop chrome needs ~1200px; with AI docked, drop to compact nav sooner. */
-	const isMobileNav =
-		contentWidth <= KRONA_MOBILE_MAX_PX ||
-		(Boolean(options?.aiDockOpen) && !isDesktopDashboard);
+	/* Below full desktop width: bottom tabs + compact top (no greeting / task chip). */
+	const isMobileNav = !isDesktopDashboard;
 	return {
 		contentWidth,
 		mode,

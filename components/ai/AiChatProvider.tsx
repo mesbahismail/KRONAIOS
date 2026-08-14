@@ -603,12 +603,15 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 			window.removeEventListener('krona:ai-settings-updated', onUpdate);
 	}, []);
 
-	React.useEffect(() => {
+	/* Layout effect: the panel measures `--krona-ai-panel-width` for its own
+	   width, so it must be final before the first painted frame — otherwise the
+	   slide-in (a % of that width) starts from the wrong offset and snaps. */
+	React.useLayoutEffect(() => {
 		const root = document.documentElement;
 		panelWidthPctRef.current = loadPanelWidthPct();
 		const syncWidth = () => {
 			if (!open) {
-			root.style.setProperty('--krona-ai-panel-width', '0px');
+				root.style.setProperty('--krona-ai-panel-width', '0px');
 				delete root.dataset.aiChatOpen;
 				return;
 			}
@@ -715,6 +718,27 @@ function AiChatSidebar() {
 		composerSeed,
 		clearComposerSeed,
 	} = useAiChat();
+	/**
+	 * Opening mounts the whole panel tree; painting that first frame offscreen
+	 * and only then starting the transform keeps the slide-in on the compositor
+	 * instead of dropping frames while React renders.
+	 */
+	const [entered, setEntered] = React.useState(false);
+	React.useEffect(() => {
+		if (!open) {
+			setEntered(false);
+			return;
+		}
+		if (
+			typeof window !== 'undefined' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			setEntered(true);
+			return;
+		}
+		const frame = requestAnimationFrame(() => setEntered(true));
+		return () => cancelAnimationFrame(frame);
+	}, [open]);
 	const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
 	const [conversations, setConversations] = React.useState<AiChatConversation[]>(
 		[],
@@ -2288,14 +2312,19 @@ function AiChatSidebar() {
 				zIndex: 1400,
 				display: 'flex',
 				flexDirection: 'column',
-				// Match Krona app background (same gradient as Background)
-				background: 'var(--krona-bg-gradient)',
-				backgroundAttachment: 'fixed',
+				/* Match the app background: a viewport-sized gradient pinned to the
+				   right edge renders the same slice as `attachment: fixed`, without
+				   the per-frame repaint that stutters the slide-in. */
+				backgroundImage: 'var(--krona-bg-gradient)',
+				backgroundSize: '100vw 100vh',
+				backgroundPosition: 'right top',
+				backgroundRepeat: 'no-repeat',
 				borderLeft: '1px solid var(--krona-surface-border)',
-				animation: 'kronaAiPanelIn 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
-				'@keyframes kronaAiPanelIn': {
-					from: { transform: 'translateX(100%)' },
-					to: { transform: 'translateX(0)' },
+				transform: entered ? 'none' : 'translateX(100%)',
+				transition: 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+				willChange: 'transform',
+				'@media (prefers-reduced-motion: reduce)': {
+					transition: 'none',
 				},
 				/* Older browsers without dvh / visualViewport */
 				'@supports not (height: 100dvh)': {

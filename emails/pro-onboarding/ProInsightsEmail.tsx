@@ -3,7 +3,7 @@ import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProInsightsEmailProps = {
@@ -30,17 +30,37 @@ export function ProInsightsEmail({
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('pro.insights')}
 			headerImageAlt="Performance insights in Krona"
+			title="Open Performance. Adjust the week."
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						You’re paying for clarity — use it. Performance turns sessions into
+						decisions.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Open Performance. Adjust the week.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				You’re paying for clarity — use it. Performance turns sessions into decisions.
-			</Text>
-
-			<FeatureRow title="Focus totals" description="See how many hours actually went to deep work." emoji="⏱️" />
-			<FeatureRow title="Project breakdown" description="Spot which work ate the week." emoji="📁" />
-			<FeatureRow title="Challenge streaks" description="Work / rest / tasks — keep the streak honest." emoji="🎯" />
-			<FeatureRow title="One change rule" description="Pick one project or routine to fix tomorrow." emoji="🔧" />
+			<FeatureRow
+				title="Focus totals"
+				description="See how many hours actually went to deep work."
+				emoji="⏱️"
+			/>
+			<FeatureRow
+				title="Project breakdown"
+				description="Spot which work ate the week."
+				emoji="📁"
+			/>
+			<FeatureRow
+				title="Challenge streaks"
+				description="Work / rest / tasks — keep the streak honest."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="One change rule"
+				description="Pick one project or routine to fix tomorrow."
+				emoji="🔧"
+			/>
 
 			<EmailButton href={href}>View your insights</EmailButton>
 			<Text style={mutedStyle}>

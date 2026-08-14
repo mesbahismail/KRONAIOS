@@ -18,6 +18,7 @@ import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import { Palmtree } from 'lucide-react';
 import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 function TodayProgressStat({
 	label,
@@ -37,23 +38,10 @@ function TodayProgressStat({
 				flexDirection: 'column',
 				alignItems: 'center',
 				justifyContent: 'center',
-				gap: 0.75,
+				gap: 1,
 				textAlign: 'center',
 			}}
 		>
-			<Typography
-				level="body-xs"
-				sx={{
-					color: 'var(--krona-text-muted)',
-					textTransform: 'uppercase',
-					letterSpacing: '0.06em',
-					fontWeight: 600,
-					fontSize: 10,
-					lineHeight: 1.3,
-				}}
-			>
-				{label}
-			</Typography>
 			<Typography
 				level="h2"
 				sx={{
@@ -68,6 +56,9 @@ function TodayProgressStat({
 						{unit}
 					</Typography>
 				) : null}
+			</Typography>
+			<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)' }}>
+				{label}
 			</Typography>
 		</Box>
 	);
@@ -89,9 +80,11 @@ function TodayProgressDivider() {
 
 export default function DashboardTodayProgressWidget() {
 	const { isDesktopDashboard } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
 	const { active: vacationActive } = useVacationMode();
 	const { todayTotal } = usePomodoroStats();
 	const tasksFinished = useTodayTasksFinished();
+	const challengesLocked = hasAccess === false;
 
 	const safeToday =
 		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
@@ -116,9 +109,10 @@ export default function DashboardTodayProgressWidget() {
 			<DashboardWidgetHeader
 				widgetId="work-hours"
 				title="Today's Progress"
-				href="/challenges"
+				href={
+					challengesLocked ? '/subscribe?feature=challenges' : '/challenges'
+				}
 				navHint="View challenges"
-				mb={1.5}
 			/>
 
 			{vacationActive ? (

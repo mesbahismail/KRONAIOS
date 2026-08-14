@@ -1223,7 +1223,7 @@ export const kronaWidgetMetricValueSx: SxProps = {
 /** Compact metric in a multi-column widget (e.g. today's progress). */
 export const kronaWidgetMetricValueCompactSx: SxProps = {
 	...kronaMetricGradientTextSx,
-	fontSize: { xs: '28px', md: '34px' },
+	fontSize: { xs: '30px', md: '36px' },
 	letterSpacing: '-0.5px',
 };
 

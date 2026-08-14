@@ -125,11 +125,21 @@ export async function updateSession(request: NextRequest) {
 		console.error(
 			'[middleware] Missing NEXT_PUBLIC_SUPABASE_URL or publishable/anon key — set them in Vercel env.',
 		);
-		return NextResponse.next({ request });
+		return NextResponse.next({
+			request: { headers: request.headers },
+		});
 	}
 
+	const forwardRequestHeaders = () => {
+		const requestHeaders = new Headers(request.headers);
+		if (!requestHeaders.has('x-krona-pathname')) {
+			requestHeaders.set('x-krona-pathname', request.nextUrl.pathname);
+		}
+		return requestHeaders;
+	};
+
 	let supabaseResponse = NextResponse.next({
-		request,
+		request: { headers: forwardRequestHeaders() },
 	});
 
 	try {
@@ -142,7 +152,9 @@ export async function updateSession(request: NextRequest) {
 					cookiesToSet.forEach(({ name, value }) => {
 						request.cookies.set(name, value);
 					});
-					supabaseResponse = NextResponse.next({ request });
+					supabaseResponse = NextResponse.next({
+						request: { headers: forwardRequestHeaders() },
+					});
 					cookiesToSet.forEach(({ name, value, options }) => {
 						supabaseResponse.cookies.set(name, value, options);
 					});
@@ -236,8 +248,9 @@ export async function updateSession(request: NextRequest) {
 				}
 			}
 
-			const requestHeaders = new Headers(request.headers);
+			const requestHeaders = forwardRequestHeaders();
 			setAccessHeaders(requestHeaders, { hasAccess, isAdmin, profileComplete });
+			requestHeaders.set('x-krona-authed', '1');
 			const nextWithHeaders = NextResponse.next({
 				request: { headers: requestHeaders },
 			});
@@ -425,6 +438,8 @@ export async function updateSession(request: NextRequest) {
 				new URL('/signin', request.nextUrl.origin),
 			);
 		}
-		return NextResponse.next({ request });
+		return NextResponse.next({
+			request: { headers: forwardRequestHeaders() },
+		});
 	}
 }

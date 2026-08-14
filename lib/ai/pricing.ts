@@ -115,13 +115,26 @@ export function buildAiUsageSnapshot(
 	const monthKey = options.monthKey ?? aiUsageMonthKey();
 	const safeSpent = Math.max(0, spentUsd || 0);
 	const remainingUsd = Math.max(0, Math.round((capUsd - safeSpent) * 1e6) / 1e6);
-	const percentUsed =
-		capUsd > 0 ? Math.min(100, Math.round((safeSpent / capUsd) * 1000) / 10) : 0;
 	const promptTokens = Math.max(0, Math.round(options.promptTokens ?? 0));
 	const completionTokens = Math.max(
 		0,
 		Math.round(options.completionTokens ?? 0),
 	);
+	const totalTokens = promptTokens + completionTokens;
+	const capTokens = estimateTokensForBudgetUsd(capUsd);
+	const remainingTokensFromSpend = estimateTokensForBudgetUsd(remainingUsd);
+	// Prefer real token burn for the meter when we have counts; otherwise fall
+	// back to the USD→token budget conversion.
+	const remainingTokens =
+		totalTokens > 0
+			? Math.max(0, capTokens - totalTokens)
+			: remainingTokensFromSpend;
+	const percentUsed =
+		totalTokens > 0 && capTokens > 0
+			? Math.min(100, Math.round((totalTokens / capTokens) * 1000) / 10)
+			: capUsd > 0
+				? Math.min(100, Math.round((safeSpent / capUsd) * 1000) / 10)
+				: 0;
 
 	return {
 		monthKey,
@@ -129,11 +142,12 @@ export function buildAiUsageSnapshot(
 		capUsd,
 		remainingUsd,
 		percentUsed,
+		// Hard gate stays USD-based (matches API spend cap checks).
 		limitReached: safeSpent >= capUsd,
 		promptTokens,
 		completionTokens,
-		totalTokens: promptTokens + completionTokens,
-		capTokens: estimateTokensForBudgetUsd(capUsd),
-		remainingTokens: estimateTokensForBudgetUsd(remainingUsd),
+		totalTokens,
+		capTokens,
+		remainingTokens,
 	};
 }

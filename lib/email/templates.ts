@@ -79,9 +79,9 @@ export function getTemplateSubject(emailKey: string, vars: CommonEmailVars = {})
 		case 'onboarding.progress':
 			return 'See your progress in Krona';
 		case 'conversion.upgrade_value':
-			return 'What Krona Pro unlocks for you';
+			return 'What Krona Pro adds';
 		case 'conversion.pro_features':
-			return 'Pro features that deepen your focus';
+			return 'Everything included in Krona Pro';
 		case 'conversion.free_reminder':
 			return 'Krona Pro is ready when you are';
 		case 'conversion.upgrade_final':
@@ -89,13 +89,13 @@ export function getTemplateSubject(emailKey: string, vars: CommonEmailVars = {})
 		case 'pro.welcome':
 			return 'Welcome to Krona Pro';
 		case 'pro.productivity':
-			return 'Your highest-leverage Pro tools';
+			return 'Where to start with Krona Pro';
 		case 'pro.insights':
 			return 'Read the story in your hours';
 		case 'pro.ai':
 			return 'Meet Krona AI';
 		case 'pro.success':
-			return 'Make Pro your default rhythm';
+			return 'A week that runs well in Krona';
 		case 'release.product':
 			return vars.release?.releaseTitle || 'What’s new in Krona';
 		default:

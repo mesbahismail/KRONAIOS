@@ -34,6 +34,7 @@ export default function KronaThemePicker() {
 
 	return (
 		<Box
+			data-tour="dashboard-themes"
 			sx={{
 				px: 2,
 				py: 1.25,

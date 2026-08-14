@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { Box, Skeleton } from '@mui/joy';
+import { DASHBOARD_WIDGET_HEADER_GAP } from '@/components/dashboard/DashboardWidgetChrome';
 import {
 	kronaShadowBleedSx,
 	kronaSkeletonSx,
@@ -101,11 +102,11 @@ export function SearchToolbarSkeleton({
 
 export function WidgetHeaderSkeleton({
 	actionCount = 1,
-	mb = 1.5,
+	mb = DASHBOARD_WIDGET_HEADER_GAP,
 	titleWidth = 120,
 }: {
 	actionCount?: number;
-	mb?: number;
+	mb?: number | string;
 	titleWidth?: number | string;
 }) {
 	return (
@@ -119,7 +120,7 @@ export function WidgetHeaderSkeleton({
 				flexShrink: 0,
 			}}
 		>
-			<LineSkeleton width={titleWidth} height={18} sx={{ borderRadius: 10 }} />
+			<LineSkeleton width={titleWidth} height={16} sx={{ borderRadius: 10 }} />
 			{actionCount > 0 ? (
 				<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
 					{Array.from({ length: actionCount }, (_, i) => (

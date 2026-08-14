@@ -44,73 +44,78 @@ export function KronaLayoutModeProvider({
 	const aiDockOpenRef = React.useRef(aiDockOpen);
 	aiDockOpenRef.current = aiDockOpen;
 
+	/**
+	 * Re-render only when a tier flips. The AI dock animates the content width
+	 * for ~360ms, so comparing raw `contentWidth` here would re-render the whole
+	 * app on every animation frame.
+	 */
+	const sameTier = (a: KronaContentLayout, b: KronaContentLayout) =>
+		a.mode === b.mode &&
+		a.isMobileNav === b.isMobileNav &&
+		a.isTabletDashboard === b.isTabletDashboard &&
+		a.isDesktopDashboard === b.isDesktopDashboard;
+
+	const publish = React.useCallback((next: KronaContentLayout) => {
+		setLayout((prev) => (sameTier(prev, next) ? prev : next));
+		const root = document.documentElement;
+		if (root.dataset.kronaLayout !== next.mode) {
+			root.dataset.kronaLayout = next.mode;
+		}
+		if (next.isMobileNav) {
+			if (root.dataset.kronaMobileNav !== 'true') {
+				root.dataset.kronaMobileNav = 'true';
+			}
+		} else if (root.dataset.kronaMobileNav) {
+			delete root.dataset.kronaMobileNav;
+		}
+	}, []);
+
 	React.useEffect(() => {
 		const el = contentRef.current;
 		if (!el) return;
 
-		const apply = (widthPx: number) => {
-			const next = kronaContentLayoutFromWidth(widthPx, {
+		publish(
+			kronaContentLayoutFromWidth(el.getBoundingClientRect().width, {
 				aiDockOpen: aiDockOpenRef.current,
-			});
-			setLayout((prev) =>
-				prev.contentWidth === next.contentWidth &&
-				prev.mode === next.mode &&
-				prev.isMobileNav === next.isMobileNav &&
-				prev.isDesktopDashboard === next.isDesktopDashboard
-					? prev
-					: next,
-			);
-			const root = document.documentElement;
-			root.dataset.kronaLayout = next.mode;
-			if (next.isMobileNav) {
-				root.dataset.kronaMobileNav = 'true';
-			} else {
-				delete root.dataset.kronaMobileNav;
-			}
-		};
+			}),
+		);
 
-		const measure = () => {
-			apply(el.getBoundingClientRect().width);
-		};
-
-		measure();
+		let frame = 0;
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[0];
 			if (!entry) return;
-			apply(entry.contentRect.width);
+			const width = entry.contentRect.width;
+			// Coalesce to one measurement per frame during dock/resize animations.
+			if (frame) cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				publish(
+					kronaContentLayoutFromWidth(width, {
+						aiDockOpen: aiDockOpenRef.current,
+					}),
+				);
+			});
 		});
 		observer.observe(el);
 
 		return () => {
+			if (frame) cancelAnimationFrame(frame);
 			observer.disconnect();
 			delete document.documentElement.dataset.kronaLayout;
 			delete document.documentElement.dataset.kronaMobileNav;
 		};
-	}, [contentRef]);
+	}, [contentRef, publish]);
 
 	/* Recompute when AI dock opens/closes without waiting for a resize. */
 	React.useEffect(() => {
 		const el = contentRef.current;
 		if (!el) return;
-		const next = kronaContentLayoutFromWidth(el.getBoundingClientRect().width, {
-			aiDockOpen,
-		});
-		setLayout((prev) =>
-			prev.contentWidth === next.contentWidth &&
-			prev.mode === next.mode &&
-			prev.isMobileNav === next.isMobileNav &&
-			prev.isDesktopDashboard === next.isDesktopDashboard
-				? prev
-				: next,
+		publish(
+			kronaContentLayoutFromWidth(el.getBoundingClientRect().width, {
+				aiDockOpen,
+			}),
 		);
-		const root = document.documentElement;
-		root.dataset.kronaLayout = next.mode;
-		if (next.isMobileNav) {
-			root.dataset.kronaMobileNav = 'true';
-		} else {
-			delete root.dataset.kronaMobileNav;
-		}
-	}, [aiDockOpen, contentRef]);
+	}, [aiDockOpen, contentRef, publish]);
 
 	return (
 		<KronaLayoutModeContext.Provider value={layout}>

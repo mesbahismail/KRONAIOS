@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type TrialOrFreeReminderEmailProps = {
@@ -25,29 +25,52 @@ export function TrialOrFreeReminderEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview={`Still on free? Unlock Pro — yearly ${emailTokens.pricing.yearly} (30% off).`}
+			preview="A few parts of Krona you haven’t opened yet."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('conversion.free_reminder')}
 			headerImageAlt="Time management with Krona"
+			title="The parts of Krona you haven’t used yet"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						You’ve been working in Krona on the free plan. A few of the features
+						designed to hold a week together are on Pro, so here’s a short look
+						at them.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>You’re using Krona. Finish the setup.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				Free is a taste. Pro is the product — Notes, Routines, Challenges, Performance, and AI, all in the workspace you already opened.
-			</Text>
+			<FeatureRow
+				title="Notes"
+				description="Write in the same place you plan, instead of a second app."
+				emoji="📝"
+			/>
+			<FeatureRow
+				title="Routines and reminders"
+				description="A day that runs on structure rather than memory."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Daily Challenges"
+				description="Clear targets for work, rest, and tasks."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="Performance and AI"
+				description="Understand your hours, then plan the next ones."
+				emoji="📈"
+			/>
 
-			<FeatureRow title="Notes" description="Stop jumping to other apps to write things down." emoji="📝" />
-			<FeatureRow title="Routines + reminders" description="Build a day that runs without constant willpower." emoji="🔁" />
-			<FeatureRow title="Daily Challenges" description="Clear targets for work, rest, and tasks." emoji="🎯" />
-			<FeatureRow title="Performance + AI" description="See the truth in your hours, then move faster with AI." emoji="📈" />
-
-			<EmailCard title={`Yearly Pro = ${emailTokens.pricing.yearlyBadge}`}>
-				{emailTokens.pricing.yearlyPitch} Keep your data. Cancel anytime. Upgrade once and use the whole app.
+			<EmailButton href={href}>Explore Krona Pro</EmailButton>
+			<EmailCard title="If you decide to upgrade">
+				{emailTokens.pricing.yearlyPitch} Monthly is{' '}
+				{emailTokens.pricing.monthly}. Your data stays exactly as it is, and you
+				can cancel at any point.
 			</EmailCard>
 
-			<EmailButton href={href}>⚡ Upgrade now — choose Yearly</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

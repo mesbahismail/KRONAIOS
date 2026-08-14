@@ -88,18 +88,26 @@ async function applyScheduledVacationReminders(
 	const days = [...new Set([...manualDays, ...scheduledDays])].sort();
 	const today = localDateKey();
 	const scheduledActive = nextScheduledDays.has(today);
+	const suppress = Boolean(current.suppressScheduledActivation);
 
-	if (scheduledActive && !current.active) {
-		return {
-			...current,
-			active: true,
-			days,
-			scheduledDays,
-			startedAt: today,
-			activatedBySchedule: true,
-		};
+	// Schedule no longer covers today — clear suppression so a future trip can auto-on.
+	if (!scheduledActive) {
+		if (current.activatedBySchedule || suppress) {
+			return {
+				...current,
+				active: current.activatedBySchedule ? false : current.active,
+				days,
+				scheduledDays,
+				startedAt: current.activatedBySchedule ? undefined : current.startedAt,
+				activatedBySchedule: false,
+				suppressScheduledActivation: false,
+			};
+		}
+		return { ...current, days, scheduledDays, suppressScheduledActivation: false };
 	}
-	if (!scheduledActive && current.activatedBySchedule) {
+
+	// Reminder covers today, but user already chose “Back to work”.
+	if (suppress) {
 		return {
 			...current,
 			active: false,
@@ -107,8 +115,22 @@ async function applyScheduledVacationReminders(
 			scheduledDays,
 			startedAt: undefined,
 			activatedBySchedule: false,
+			suppressScheduledActivation: true,
 		};
 	}
+
+	if (!current.active) {
+		return {
+			...current,
+			active: true,
+			days,
+			scheduledDays,
+			startedAt: today,
+			activatedBySchedule: true,
+			suppressScheduledActivation: false,
+		};
+	}
+
 	return { ...current, days, scheduledDays };
 }
 
@@ -121,25 +143,29 @@ export function useVacationMode(): VacationModeState {
 }
 
 export function VacationModeProvider({ children }: { children: React.ReactNode }) {
-	const [active, setActiveState] = React.useState(() => isVacationModeActive());
-	const [days, setDays] = React.useState<string[]>(() => readVacationDays());
+	// Always start inactive so SSR HTML matches the first client render.
+	// localStorage is applied after mount, then remote settings via hydrate().
+	const [active, setActiveState] = React.useState(false);
+	const [days, setDays] = React.useState<string[]>([]);
 	const [loading, setLoading] = React.useState(true);
 	const userIdRef = React.useRef<string | null>(null);
-	const activeRef = React.useRef(active);
+	const vacationRef = React.useRef<VacationSettings>({
+		active: false,
+		days: [],
+	});
 	const daysRef = React.useRef(days);
 	const savingRef = React.useRef(false);
 
-	React.useEffect(() => {
-		activeRef.current = active;
-	}, [active]);
 	React.useEffect(() => {
 		daysRef.current = days;
 	}, [days]);
 
 	const applyVacation = React.useCallback((vacation: VacationSettings) => {
-		setActiveState(vacation.active);
-		setDays(vacation.days);
-		syncVacationModeCache(vacation.active, vacation.days);
+		const normalized = normalizeVacationSettings(vacation);
+		vacationRef.current = normalized;
+		setActiveState(normalized.active);
+		setDays(normalized.days);
+		syncVacationModeCache(normalized.active, normalized.days);
 	}, []);
 
 	const resolveUserId = React.useCallback(async (): Promise<string | null> => {
@@ -165,6 +191,21 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 			let vacation = normalizeVacationSettings(settings.vacation);
 			const beforeSchedule = JSON.stringify(vacation);
 			vacation = await applyScheduledVacationReminders(userId, vacation);
+			// A concurrent “Back to work” may have landed while reminders resolved.
+			if (!savingRef.current) {
+				const latest = normalizeVacationSettings(
+					(await loadUserAppSettings(userId)).vacation,
+				);
+				if (latest.suppressScheduledActivation) {
+					vacation = {
+						...vacation,
+						active: false,
+						startedAt: undefined,
+						activatedBySchedule: false,
+						suppressScheduledActivation: true,
+					};
+				}
+			}
 			let shouldSave = JSON.stringify(vacation) !== beforeSchedule;
 			if (vacation.active) {
 				const withToday = markTodayVacationIfActive(vacation);
@@ -174,6 +215,7 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 				}
 			}
 			if (shouldSave) {
+				if (savingRef.current) return;
 				await saveUserAppSettings(userId, { vacation });
 				notifyVacationModeUpdated();
 			}
@@ -191,8 +233,16 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 	}, [applyVacation, resolveUserId]);
 
 	React.useEffect(() => {
+		// Restore cached vacation after mount (never in useState — localStorage
+		// differs from the SSR default and would hydrate-mismatch the banner).
+		if (!savingRef.current) {
+			applyVacation({
+				active: isVacationModeActive(),
+				days: readVacationDays(),
+			});
+		}
 		void hydrate();
-	}, [hydrate]);
+	}, [applyVacation, hydrate]);
 
 	React.useEffect(() => {
 		const onRefresh = () => {
@@ -240,11 +290,7 @@ export function VacationModeProvider({ children }: { children: React.ReactNode }
 			if (savingRef.current) return;
 			savingRef.current = true;
 
-			const previous: VacationSettings = {
-				active: activeRef.current,
-				days: daysRef.current,
-			};
-
+			const previous = normalizeVacationSettings(vacationRef.current);
 			const optimistic = buildVacationSettingsForToggle(previous, next);
 			applyVacation(optimistic);
 

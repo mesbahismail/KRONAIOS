@@ -11,8 +11,8 @@ type NavBarTimerCenterProps = {
 };
 
 /**
- * Pins the timer cluster to the horizontal center of the web top bar —
- * visually between the left menu/greeting and the date/actions on the right.
+ * Centers the timer cluster in the flex span between the left menu and the
+ * date / trailing actions.
  */
 export default function NavBarTimerCenter({
 	children,
@@ -23,15 +23,9 @@ export default function NavBarTimerCenter({
 		<Box
 			data-tour={dataTour}
 			sx={{
-				position: 'absolute',
-				left: '50%',
-				top: '50%',
-				transform: 'translate(-50%, -50%)',
 				display: 'flex',
 				alignItems: 'center',
 				justifyContent: 'center',
-				width: 'max-content',
-				maxWidth: 'min(560px, calc(var(--krona-top-width, 100vw) * 0.48))',
 				minWidth: 0,
 				pointerEvents: 'auto',
 				zIndex: 2,

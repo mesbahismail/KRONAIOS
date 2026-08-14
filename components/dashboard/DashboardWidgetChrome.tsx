@@ -227,12 +227,12 @@ function DashboardWidgetTitle({
 }) {
 	const inner = (
 		<Typography
-			level="title-lg"
+			level="title-md"
 			component={href ? 'span' : 'div'}
 			sx={{
 				...kronaTitleSx,
-				/* Locked home widget headline — Joy title-lg default (1.125rem / 18px). */
-				fontSize: '1.125rem',
+				/* Locked home widget headline — 16px. */
+				fontSize: '16px',
 				color: 'var(--krona-text)',
 				fontFamily: 'Poppins, sans-serif',
 				lineHeight: 1.2,
@@ -291,6 +291,16 @@ function DashboardWidgetTitle({
 	);
 }
 
+/** Headline line box: 16px title at 1.2 line-height. */
+const WIDGET_TITLE_LINE_BOX = '19.2px';
+
+/**
+ * 20px of visible space under the headline text. The header row is as tall as
+ * its icon buttons, so subtract that extra leading — otherwise the gap reads
+ * ~25px even though the margin says 20px.
+ */
+export const DASHBOARD_WIDGET_HEADER_GAP = `calc(20px - (var(--krona-control-height, 32px) - ${WIDGET_TITLE_LINE_BOX}) / 2)`;
+
 export function DashboardWidgetHeader({
 	widgetId,
 	title,
@@ -298,7 +308,7 @@ export function DashboardWidgetHeader({
 	navHint,
 	leading,
 	actions,
-	mb = 1.5,
+	mb = DASHBOARD_WIDGET_HEADER_GAP,
 }: {
 	widgetId: DashboardWidgetId;
 	title: React.ReactNode;
@@ -306,7 +316,8 @@ export function DashboardWidgetHeader({
 	navHint?: string;
 	leading?: React.ReactNode;
 	actions?: React.ReactNode;
-	mb?: number;
+	/** Space below the headline before the next control/content. Default 20px. */
+	mb?: number | string;
 }) {
 	const resolvedNavHint = resolveDashboardWidgetNavHint(widgetId, href, navHint);
 
@@ -320,6 +331,10 @@ export function DashboardWidgetHeader({
 				gap: 1,
 				flexShrink: 0,
 				minWidth: 0,
+				// Scroll areas reserve 16px of top padding for card shadows and pull
+				// back only 8px, which would add hidden space under the headline.
+				// Absorb the rest so the gap stays exactly `mb`.
+				'& + .krona-widget-scroll': { marginTop: '-16px' },
 			}}
 		>
 			<Box

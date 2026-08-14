@@ -14,6 +14,7 @@ import {
 	type DailyChallenge,
 } from '@/lib/challenges';
 import { useChallengesSync } from '@/components/challenges/ChallengesSyncContext';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaMenuSx, kronaPrimaryButtonSx } from '@/lib/kronaStyles';
 
 const MENU_OFFSET_PX = 12;
@@ -21,6 +22,7 @@ const NAV_CHALLENGE_WIDTH_PX = 120;
 
 export default function KronaChallengeNavProgress() {
 	const router = useRouter();
+	const { hasAccess } = useAiChat();
 	const anchorRef = React.useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = React.useState(false);
 	const [tooltipOpen, setTooltipOpen] = React.useState(false);
@@ -46,8 +48,12 @@ export default function KronaChallengeNavProgress() {
 
 	const goToChallenges = () => {
 		setOpen(false);
-		router.push('/challenges');
+		router.push(hasAccess === false ? '/subscribe?feature=challenges' : '/challenges');
 	};
+
+	if (hasAccess === false) {
+		return null;
+	}
 
 	return (
 		<>
@@ -66,6 +72,7 @@ export default function KronaChallengeNavProgress() {
 					component="button"
 					type="button"
 					ref={anchorRef}
+					data-tour="dashboard-challenges"
 					aria-label={DAILY_CHALLENGE_TITLE}
 					aria-expanded={open}
 					aria-haspopup="menu"

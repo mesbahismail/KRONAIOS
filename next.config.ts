@@ -33,6 +33,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+	images: {
+		qualities: [75, 88],
+	},
 	async headers() {
 		return [
 			{

@@ -198,38 +198,49 @@
 	--sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
-/* Summer — dark amber night, gold primary. */
+/* Summer — warm sunset night with a low sun glow, honey-gold primary. */
 html.dark[data-krona-season='summer'] {
-	--krona-bg-gradient: linear-gradient(
-		135deg,
-		#140f06 0%,
-		#201508 48%,
-		#0c0906 100%
-	);
-	--krona-dropdown-bg: #14100a;
+	--krona-bg-gradient: radial-gradient(
+			120% 90% at 82% -10%,
+			rgba(255, 156, 46, 0.14) 0%,
+			rgba(255, 122, 26, 0.05) 38%,
+			transparent 68%
+		),
+		linear-gradient(135deg, #181005 0%, #241607 48%, #0d0805 100%);
+	--krona-dropdown-bg: #17110a;
 	--krona-dropdown-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
-	--krona-modal-bg: rgba(0, 0, 0, 0.28);
-	--background: #0c0906;
-	--foreground: #ffffff;
-	--card: #181410;
-	--card-foreground: #ffffff;
-	--popover: #181410;
-	--popover-foreground: #ffffff;
-	--krona-accent: #d4af37;
-	--krona-accent-stop-0: #6b4708;
-	--krona-accent-stop-34: #a67c12;
-	--krona-accent-stop-68: #c4921a;
-	--krona-accent-stop-100: #d4af37;
+	--krona-modal-bg: rgba(20, 8, 0, 0.3);
+	--background: #0d0805;
+	--foreground: #fff8ee;
+	--card: #1b140d;
+	--card-foreground: #fff8ee;
+	--popover: #1b140d;
+	--popover-foreground: #fff8ee;
+	/* Warm off-white keeps the whole UI (text, overlays, hovers) sun-lit. */
+	--krona-text: #fff7ea;
+	--krona-text-muted: rgba(255, 232, 200, 0.52);
+	--krona-placeholder-color: rgba(255, 232, 200, 0.44);
+	--krona-surface-bg: rgba(32, 21, 11, 0.6);
+	--krona-surface-border: rgba(255, 199, 122, 0.16);
+	--krona-widget-border-hover: rgba(255, 199, 122, 0.3);
+	--krona-widget-bg: rgba(255, 190, 110, 0.035);
+	--krona-widget-list-item-hover: rgba(255, 190, 110, 0.07);
+	--krona-progress-track: rgba(255, 199, 122, 0.12);
+	--krona-accent: #f2b134;
+	--krona-accent-stop-0: #8a3f06;
+	--krona-accent-stop-34: #c9700c;
+	--krona-accent-stop-68: #e59a17;
+	--krona-accent-stop-100: #f0bb32;
 	--krona-accent-gradient-hover: linear-gradient(
 		45deg,
-		#7a520a 0%,
-		#b88914 34%,
-		#d4a31c 68%,
-		#e0b429 100%
+		#a04b09 0%,
+		#e08010 34%,
+		#f5aa1e 68%,
+		#ffcb46 100%
 	);
-	--krona-accent-shadow: 0 8px 24px rgba(196, 146, 26, 0.28);
+	--krona-accent-shadow: 0 8px 24px rgba(240, 150, 30, 0.34);
 	--krona-control-inset-stroke: inset 0 0 0 1px
-		color-mix(in srgb, #d4af37 64%, transparent);
+		color-mix(in srgb, #f2b134 64%, transparent);
 }
 
 /* Spring — dark forest night, nature-green primary. */
@@ -373,21 +384,21 @@ html.dark[data-krona-season='winter'] {
 	--card-foreground: #ffffff;
 	--popover: #141414;
 	--popover-foreground: #ffffff;
-	--krona-accent: #8b939e;
-	--krona-accent-stop-0: #3b4452;
-	--krona-accent-stop-34: #4e5968;
-	--krona-accent-stop-68: #636e7d;
-	--krona-accent-stop-100: #7a8492;
+	--krona-accent: #7e7e7e;
+	--krona-accent-stop-0: #2c2c2c;
+	--krona-accent-stop-34: #3b3b3b;
+	--krona-accent-stop-68: #4b4b4b;
+	--krona-accent-stop-100: #5c5c5c;
 	--krona-accent-gradient-hover: linear-gradient(
 		45deg,
-		#45505e 0%,
-		#5a6574 34%,
-		#707b8a 68%,
-		#8b949f 100%
+		#373737 0%,
+		#464646 34%,
+		#565656 68%,
+		#686868 100%
 	);
-	--krona-accent-shadow: 0 8px 24px rgba(90, 100, 115, 0.28);
+	--krona-accent-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 	--krona-control-inset-stroke: inset 0 0 0 1px
-		color-mix(in srgb, #8b939e 64%, transparent);
+		color-mix(in srgb, #7e7e7e 64%, transparent);
 }
 
 .krona-main-content {
@@ -975,9 +986,14 @@ html.krona-theme-settle body {
 	}
 
 	/* Filter / sort menus mark the active choice with the accent gradient, so
-	   the label stays white in both themes. */
+	   the label stays white in both themes. The item keeps a 1px border, so the
+	   gradient must originate from the border box — otherwise it tiles and the
+	   left edge paints the opposite end of the ramp as a 1px seam. */
 	[class*='MuiMenuItem-root'].krona-menu-item-selected {
 		background: var(--krona-accent-gradient) !important;
+		background-origin: border-box !important;
+		background-repeat: no-repeat !important;
+		border-color: transparent !important;
 		color: #fff !important;
 	}
 
@@ -985,6 +1001,9 @@ html.krona-theme-settle body {
 			[aria-disabled='true']
 		):hover {
 		background: var(--krona-accent-gradient-hover) !important;
+		background-origin: border-box !important;
+		background-repeat: no-repeat !important;
+		border-color: transparent !important;
 		color: #fff !important;
 	}
 

@@ -179,7 +179,7 @@ export default function SignUp(props: SignUpProps) {
 								onCheckedChange={(checked) =>
 									setMarketingEmails(checked === true)
 								}
-								className="mt-0.5 border-[var(--km-border)] data-[state=checked]:border-[var(--km-accent)] data-[state=checked]:bg-[var(--km-accent)]"
+								className="krona-consent-checkbox mt-0.5"
 							/>
 							<label
 								htmlFor="marketing_emails"

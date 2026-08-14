@@ -907,7 +907,14 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					}
 					searchValue={taskSearch}
 					onSearchChange={setTaskSearch}
-					sx={{ mb: 3, gap: 2, flexShrink: 0 }}
+					sx={{
+						mb: '16px',
+						gap: 2,
+						flexShrink: 0,
+						// Scroll list reserves 16px top padding for row shadows — pull it
+						// back fully so the visible search→task gap stays 16px.
+						'& + .krona-widget-scroll': { marginTop: '-16px' },
+					}}
 				/>
 				<DashboardWidgetScrollArea
 					sx={{

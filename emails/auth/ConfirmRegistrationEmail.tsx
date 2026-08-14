@@ -4,7 +4,6 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailHeaderUrl } from '../tokens';
 
 export type ConfirmRegistrationEmailProps = {
 	firstName?: string;
@@ -18,11 +17,7 @@ export function ConfirmRegistrationEmail({
 	expiresIn = '1 hour',
 }: ConfirmRegistrationEmailProps) {
 	return (
-		<EmailLayout
-			preview="Confirm your Krona account to get started."
-			headerImageUrl={emailHeaderUrl('auth.confirm_registration')}
-			headerImageAlt="Krona on desktop and mobile"
-		>
+		<EmailLayout preview="Confirm your Krona account to get started.">
 			<Text style={headingStyle}>Confirm your email</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
 			<Text style={bodyStyle}>Welcome to Krona — your workspace for staying organized, focused, and getting more done.</Text>

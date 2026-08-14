@@ -59,9 +59,10 @@ export const emailTokens = {
 	pricing: {
 		monthly: '$16/month',
 		yearly: '$134/year',
-		yearlyBadge: 'Save 30%',
-		yearlyPitch: 'Yearly Pro is $134 — save 30% vs paying monthly.',
-		yearlyPerMonth: 'About $11.17/month when billed yearly — $4.83 less than monthly',
+		yearlyBadge: '30% less than monthly',
+		yearlyPitch:
+			'Yearly is $134, which works out to $11.17 a month — about 30% less than paying monthly.',
+		yearlyPerMonth: '$11.17/month billed yearly',
 	},
 	fonts: {
 		sans: "Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",

@@ -1,24 +1,22 @@
 'use client';
 
 import * as React from 'react';
-
-/** Bump when replacing files in /public/app-screens so browsers skip stale caches. */
-const SCREEN_ASSET_VERSION = '20260808a';
+import Image from 'next/image';
 
 const APP_SCREENS = {
-	hero: '/app-screens/Hero.png',
-	heroMobile: '/app-screens/hero-mobile.png',
-	dashboard: '/app-screens/Dashboard.png',
-	projects: '/app-screens/Projects.png',
-	routine: '/app-screens/Routine.png',
-	kronaAi: '/app-screens/Krona-ai.png',
-	performance: '/app-screens/Performance.png',
-	reminders: '/app-screens/Reminders.png',
-	challenges: '/app-screens/Daily-challenges.png',
+	hero: '/app-screens/Hero.webp',
+	heroMobile: '/app-screens/hero-mobile.webp',
+	dashboard: '/app-screens/Dashboard.webp',
+	projects: '/app-screens/Projects.webp',
+	routine: '/app-screens/Routine.webp',
+	kronaAi: '/app-screens/Krona-ai.webp',
+	performance: '/app-screens/Performance.webp',
+	reminders: '/app-screens/Reminders.webp',
+	challenges: '/app-screens/Daily-challenges.webp',
 } as const;
 
 function screenSrc(path: string): string {
-	return `${path}?v=${SCREEN_ASSET_VERSION}`;
+	return path;
 }
 
 function AppScreenMockup({
@@ -27,25 +25,31 @@ function AppScreenMockup({
 	eager = false,
 	frameClassName = '',
 	imageClassName = 'h-auto w-full object-contain object-center',
+	width = 1400,
+	height = 1400,
+	sizes = '(max-width: 1023px) 100vw, 50vw',
 }: {
 	src: string;
 	alt: string;
 	eager?: boolean;
 	frameClassName?: string;
 	imageClassName?: string;
+	width?: number;
+	height?: number;
+	sizes?: string;
 }) {
 	return (
 		<div
 			className={`krona-web-mockup relative w-full min-w-0 ${frameClassName}`.trim()}
 		>
-			{/* Native img avoids stale Next.js optimizer cache when public screenshots are replaced. */}
-			{/* eslint-disable-next-line @next/next/no-img-element */}
-			<img
+			<Image
 				src={screenSrc(src)}
 				alt={alt}
-				loading={eager ? 'eager' : 'lazy'}
-				decoding="async"
-				fetchPriority={eager ? 'high' : 'auto'}
+				width={width}
+				height={height}
+				sizes={sizes}
+				quality={88}
+				priority={eager}
 				className={imageClassName}
 			/>
 		</div>
@@ -71,6 +75,9 @@ export function HeroDashboardMockup({
 					: 'krona-web-mockup--hero'
 			}
 			imageClassName="block h-auto w-full object-contain object-center"
+			width={isMobile ? 1032 : 1400}
+			height={isMobile ? 788 : 1400}
+			sizes={isMobile ? '100vw' : '(max-width: 1279px) 50vw, 700px'}
 		/>
 	);
 }

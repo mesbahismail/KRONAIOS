@@ -154,6 +154,18 @@ type OpenAiStreamChunk = {
 	};
 };
 
+function parseOpenAiSseLine(line: string): OpenAiStreamChunk | null {
+	const trimmed = line.trim();
+	if (!trimmed.startsWith('data:')) return null;
+	const data = trimmed.slice(5).trim();
+	if (!data || data === '[DONE]') return null;
+	try {
+		return JSON.parse(data) as OpenAiStreamChunk;
+	} catch {
+		return null;
+	}
+}
+
 async function* readOpenAiSse(
 	body: ReadableStream<Uint8Array>,
 	signal?: AbortSignal,
@@ -161,31 +173,64 @@ async function* readOpenAiSse(
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
 	let buffer = '';
+	const flushLines = function* (chunk: string, isFinal: boolean) {
+		buffer += chunk;
+		const lines = buffer.split('\n');
+		if (!isFinal) {
+			buffer = lines.pop() ?? '';
+		} else {
+			buffer = '';
+		}
+		for (const line of lines) {
+			const parsed = parseOpenAiSseLine(line);
+			if (parsed) yield parsed;
+		}
+	};
 	try {
 		while (true) {
 			if (signal?.aborted) {
 				throw new DOMException('Aborted', 'AbortError');
 			}
 			const { done, value } = await reader.read();
-			if (done) break;
-			buffer += decoder.decode(value, { stream: true });
-			const lines = buffer.split('\n');
-			buffer = lines.pop() ?? '';
-			for (const line of lines) {
-				const trimmed = line.trim();
-				if (!trimmed.startsWith('data:')) continue;
-				const data = trimmed.slice(5).trim();
-				if (!data || data === '[DONE]') continue;
-				try {
-					yield JSON.parse(data) as OpenAiStreamChunk;
-				} catch {
-					/* ignore partial JSON */
-				}
+			if (done) {
+				// OpenAI sends usage on the final SSE event — flush any trailing
+				// buffer so that chunk is not dropped when the stream ends
+				// without a trailing newline.
+				yield* flushLines(decoder.decode(), true);
+				break;
 			}
+			yield* flushLines(decoder.decode(value, { stream: true }), false);
 		}
 	} finally {
 		reader.releaseLock();
 	}
+}
+
+/** Rough token estimate when a stream omits usage (chars ≈ 4 tokens). */
+function estimateTokensFromText(text: string): number {
+	const trimmed = text.trim();
+	if (!trimmed) return 0;
+	return Math.max(1, Math.ceil(trimmed.length / 4));
+}
+
+function estimatePromptTokensFromMessages(messages: OpenAiChatMessage[]): number {
+	let chars = 0;
+	for (const message of messages) {
+		if (typeof message.content === 'string') {
+			chars += message.content.length;
+		} else if (Array.isArray(message.content)) {
+			for (const part of message.content) {
+				if (part.type === 'text') chars += part.text.length;
+				else chars += 1_000;
+			}
+		}
+		if ('tool_calls' in message && Array.isArray(message.tool_calls)) {
+			for (const call of message.tool_calls) {
+				chars += call.function.name.length + call.function.arguments.length;
+			}
+		}
+	}
+	return Math.max(1, Math.ceil(chars / 4));
 }
 
 /** Stream a chat completion. Yields text deltas, then a final done event. */
@@ -284,6 +329,33 @@ export async function* streamOpenAiChatCompletion(
 			type: 'function',
 			function: { name: call.name, arguments: call.arguments },
 		}));
+
+	// stream_options.include_usage should always populate this; if the final
+	// usage chunk was lost, estimate so monthly metering still moves.
+	if (
+		usage.totalTokens <= 0 &&
+		(content.trim() || tool_calls.length > 0)
+	) {
+		const promptTokens = estimatePromptTokensFromMessages(input.messages);
+		const toolChars = tool_calls.reduce(
+			(sum, call) =>
+				sum + call.function.name.length + call.function.arguments.length,
+			0,
+		);
+		const completionTokens = Math.max(
+			1,
+			estimateTokensFromText(content) + Math.ceil(toolChars / 4),
+		);
+		usage = {
+			promptTokens,
+			completionTokens,
+			totalTokens: promptTokens + completionTokens,
+		};
+		console.warn(
+			'[ai/openai] stream finished without usage; estimated tokens',
+			usage,
+		);
+	}
 
 	yield {
 		type: 'done',

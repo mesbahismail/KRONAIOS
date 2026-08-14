@@ -117,7 +117,11 @@ export async function POST(request: Request) {
 			completionTokens: roundUsage.completionTokens,
 		});
 		let nextUsage = usage;
-		if (costUsd > 0) {
+		if (
+			costUsd > 0 ||
+			roundUsage.promptTokens > 0 ||
+			roundUsage.completionTokens > 0
+		) {
 			nextUsage = await recordAiSpendForUser(user.id, costUsd, {
 				promptTokens: roundUsage.promptTokens,
 				completionTokens: roundUsage.completionTokens,

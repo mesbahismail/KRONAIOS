@@ -7,19 +7,28 @@ import {
 	Img,
 	Preview,
 	Section,
+	Text,
 } from '@react-email/components';
+import { headingStyle } from '../styles';
 import { emailTokens } from '../tokens';
 import { EmailFooter } from './EmailFooter';
 import { EmailHeader } from './EmailHeader';
 
+/** Content column width inside the white card (`32px` horizontal padding each side). */
+export const emailContentWidth = emailTokens.width - 64;
+
 export type EmailLayoutProps = {
 	preview: string;
 	children: React.ReactNode;
+	/** Renders at the top of the content card. */
+	title?: string;
+	/** Intro copy (and optional CTA) rendered after the title and before the header image. */
+	beforeHeaderImage?: React.ReactNode;
 	/** Marketing emails include unsubscribe / preferences. */
 	marketing?: boolean;
 	unsubscribeUrl?: string;
 	preferencesUrl?: string;
-	/** Full-width image at the top of the white card (`public/email/media`). */
+	/** Image under the title/body, matching the content column width. */
 	headerImageUrl?: string;
 	headerImageAlt?: string;
 };
@@ -27,6 +36,8 @@ export type EmailLayoutProps = {
 export function EmailLayout({
 	preview,
 	children,
+	title,
+	beforeHeaderImage,
 	marketing = false,
 	unsubscribeUrl,
 	preferencesUrl,
@@ -64,22 +75,29 @@ export function EmailLayout({
 							overflow: 'hidden',
 						}}
 					>
-						{headerImageUrl ? (
-							<Img
-								src={headerImageUrl}
-								alt={headerImageAlt}
-								width={emailTokens.width}
-								style={{
-									display: 'block',
-									width: '100%',
-									maxWidth: emailTokens.width,
-									height: 'auto',
-									border: 0,
-									outline: 'none',
-								}}
-							/>
-						) : null}
-						<Section style={{ padding: '28px 32px' }}>{children}</Section>
+						<Section style={{ padding: '28px 32px' }}>
+							{title ? <Text style={headingStyle}>{title}</Text> : null}
+							{beforeHeaderImage}
+							{headerImageUrl ? (
+								<Img
+									src={headerImageUrl}
+									alt={headerImageAlt}
+									width={emailContentWidth}
+									style={{
+										display: 'block',
+										width: '100%',
+										maxWidth: emailContentWidth,
+										height: 'auto',
+										borderRadius: 12,
+										margin:
+											beforeHeaderImage || title ? '4px 0 16px' : '0 0 16px',
+										border: 0,
+										outline: 'none',
+									}}
+								/>
+							) : null}
+							{children}
+						</Section>
 					</Section>
 
 					{/* Social / unsubscribe / legal sit below the white card */}

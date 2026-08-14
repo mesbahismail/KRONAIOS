@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Box, IconButton, Sheet, Typography } from '@mui/joy';
 import {
-	isKronaMobileMorePath,
-	KRONA_MOBILE_BOTTOM_TABS,
-	KRONA_MOBILE_MORE_ITEMS,
 	KRONA_MOBILE_MORE_TAB,
+	resolveMobileBottomTabs,
+	resolveMobileMoreItems,
 	shouldShowMobileAppTabBar,
 } from '@/lib/kronaAppNav';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaActionDrawerSx, kronaNavBarSx } from '@/lib/kronaStyles';
 
 function isTabActive(pathname: string, path: string): boolean {
@@ -43,25 +43,77 @@ const mobileTabItemSx = (active: boolean) => ({
 	transition: 'background-color 0.15s ease, color 0.15s ease',
 });
 
+const MIN_EXPANDED_TAB_WIDTH_PX = 108;
+
 export default function MobileAppTabBar() {
 	const pathname = usePathname();
 	const router = useRouter();
 	const { isMobileNav } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
+	const hasProAccess = hasAccess !== false;
+	const bottomTabs = resolveMobileBottomTabs(hasProAccess);
+	const moreItems = resolveMobileMoreItems(hasProAccess);
+	const baseTabSlots = bottomTabs.length + 1;
 	const [moreOpen, setMoreOpen] = React.useState(false);
+	const [navElement, setNavElement] = React.useState<HTMLElement | null>(null);
+	const [availableTabSlots, setAvailableTabSlots] = React.useState(baseTabSlots);
+	const navRef = React.useCallback((node: HTMLElement | null) => {
+		setNavElement(node);
+	}, []);
 
 	React.useEffect(() => {
 		setMoreOpen(false);
 	}, [pathname]);
 
+	React.useEffect(() => {
+		setAvailableTabSlots((previous) =>
+			Math.max(previous, baseTabSlots) === previous
+				? previous
+				: Math.max(previous, baseTabSlots),
+		);
+	}, [baseTabSlots]);
+
+	React.useEffect(() => {
+		if (!navElement) return;
+		const updateCapacity = () => {
+			const innerWidth = Math.max(0, navElement.clientWidth - 32);
+			const slots = Math.max(
+				baseTabSlots,
+				Math.floor(innerWidth / MIN_EXPANDED_TAB_WIDTH_PX),
+			);
+			setAvailableTabSlots((previous) => (previous === slots ? previous : slots));
+		};
+		updateCapacity();
+		const observer = new ResizeObserver(updateCapacity);
+		observer.observe(navElement);
+		return () => observer.disconnect();
+	}, [navElement, baseTabSlots]);
+
+	const totalDestinationCount = bottomTabs.length + moreItems.length;
+	const needsMoreTab = availableTabSlots < totalDestinationCount;
+	const promotedCount = Math.max(
+		0,
+		Math.min(
+			moreItems.length,
+			availableTabSlots - bottomTabs.length - (needsMoreTab ? 1 : 0),
+		),
+	);
+	const visibleTabs = [
+		...bottomTabs,
+		...moreItems.slice(0, promotedCount),
+	];
+	const hiddenMoreItems = moreItems.slice(promotedCount);
+	const moreActive = hiddenMoreItems.some(({ path }) => isTabActive(pathname, path));
+	const drawerOpen = needsMoreTab && moreOpen;
+
 	if (!shouldShowMobileAppTabBar(pathname) || !isMobileNav) {
 		return null;
 	}
 
-	const moreActive = isKronaMobileMorePath(pathname);
-
 	return (
 		<>
 			<Box
+				ref={navRef}
 				component="nav"
 				aria-label="App navigation"
 				sx={{
@@ -88,12 +140,12 @@ export default function MobileAppTabBar() {
 				<Box
 					sx={{
 						display: 'grid',
-						gridTemplateColumns: `repeat(${KRONA_MOBILE_BOTTOM_TABS.length + 1}, minmax(0, 1fr))`,
+						gridTemplateColumns: `repeat(${visibleTabs.length + (needsMoreTab ? 1 : 0)}, minmax(0, 1fr))`,
 						gap: 0.25,
 						width: '100%',
 					}}
 				>
-					{KRONA_MOBILE_BOTTOM_TABS.map(({ path, label, icon: Icon }) => {
+					{visibleTabs.map(({ path, label, icon: Icon }) => {
 						const active = isTabActive(pathname, path);
 						return (
 							<Box
@@ -111,35 +163,37 @@ export default function MobileAppTabBar() {
 						);
 					})}
 
-					<Box
-						component="button"
-						type="button"
-						aria-expanded={moreOpen}
-						aria-haspopup="dialog"
-						onClick={() => setMoreOpen(true)}
-						sx={{
-							...mobileTabItemSx(moreActive || moreOpen),
-							border: 'none',
-							cursor: 'pointer',
-							fontFamily: 'inherit',
-						}}
-					>
-						<KRONA_MOBILE_MORE_TAB.icon
-							size={22}
-							strokeWidth={moreActive || moreOpen ? 2.25 : 2}
-							aria-hidden
-						/>
-						<Typography
-							level="body-xs"
-							sx={mobileTabLabelSx(moreActive || moreOpen)}
+					{needsMoreTab ? (
+						<Box
+							component="button"
+							type="button"
+							aria-expanded={moreOpen}
+							aria-haspopup="dialog"
+							onClick={() => setMoreOpen(true)}
+							sx={{
+								...mobileTabItemSx(moreActive || moreOpen),
+								border: 'none',
+								cursor: 'pointer',
+								fontFamily: 'inherit',
+							}}
 						>
-							{KRONA_MOBILE_MORE_TAB.label}
-						</Typography>
-					</Box>
+							<KRONA_MOBILE_MORE_TAB.icon
+								size={22}
+								strokeWidth={moreActive || moreOpen ? 2.25 : 2}
+								aria-hidden
+							/>
+							<Typography
+								level="body-xs"
+								sx={mobileTabLabelSx(moreActive || moreOpen)}
+							>
+								{KRONA_MOBILE_MORE_TAB.label}
+							</Typography>
+						</Box>
+					) : null}
 				</Box>
 			</Box>
 
-			{moreOpen ? (
+			{drawerOpen ? (
 				<Box
 					role="presentation"
 					onClick={() => setMoreOpen(false)}
@@ -158,7 +212,7 @@ export default function MobileAppTabBar() {
 			<Sheet
 				role="dialog"
 				aria-label="More navigation"
-				aria-hidden={!moreOpen}
+				aria-hidden={!drawerOpen}
 				sx={{
 					position: 'fixed',
 					left: 0,
@@ -169,7 +223,7 @@ export default function MobileAppTabBar() {
 					pb: 'calc(16px + env(safe-area-inset-bottom, 0px))',
 					pt: 1.5,
 					px: 2,
-					transform: moreOpen ? 'translateY(0)' : 'translateY(100%)',
+					transform: drawerOpen ? 'translateY(0)' : 'translateY(100%)',
 					transition: 'transform 0.28s ease',
 					...kronaActionDrawerSx,
 				}}
@@ -188,7 +242,7 @@ export default function MobileAppTabBar() {
 					More
 				</Typography>
 				<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-					{KRONA_MOBILE_MORE_ITEMS.map(({ path, label, icon: Icon }) => {
+					{hiddenMoreItems.map(({ path, label, icon: Icon }) => {
 						const active = isTabActive(pathname, path);
 						return (
 							<Box

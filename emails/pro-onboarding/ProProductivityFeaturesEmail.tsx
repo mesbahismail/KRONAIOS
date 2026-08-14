@@ -3,7 +3,7 @@ import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProProductivityFeaturesEmailProps = {
@@ -24,24 +24,49 @@ export function ProProductivityFeaturesEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Pro checklist: Notes, Routines, Challenges, timer — the features that compound fastest."
+			preview="Three Pro features worth setting up first."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('pro.productivity')}
 			headerImageAlt="Focus timer in Krona"
+			title="Where to start with Pro"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						There’s a lot in Pro, so rather than setting all of it up at once,
+						these are the features that tend to make the biggest difference in
+						the first week.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Your Pro power trio</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				If you only turn on three Pro habits this week, make it these — they pay back every day.
-			</Text>
-
-			<FeatureRow title="Notes" description="Dump ideas, meeting notes, and plans without leaving Krona." emoji="🗒️" />
-			<FeatureRow title="Routines" description="Morning and evening sequences you can actually keep." emoji="🔁" />
-			<FeatureRow title="Daily Challenges" description="Work, rest, and task goals with a clear finish line." emoji="🎯" />
-			<FeatureRow title="Focus timer" description="Attach sessions to tasks so Progress means something." emoji="⏱️" />
-			<FeatureRow title="Reminders" description="Protect the commitments that slip when you’re busy." emoji="⏰" />
+			<FeatureRow
+				title="Notes"
+				description="Ideas, meeting notes, and plans without leaving Krona."
+				emoji="🗒️"
+			/>
+			<FeatureRow
+				title="Routines"
+				description="Morning and evening sequences you can keep to."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Daily Challenges"
+				description="Work, rest, and task goals with a clear finish line."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="Focus timer"
+				description="Sessions attached to tasks, so progress reflects real work."
+				emoji="⏱️"
+			/>
+			<FeatureRow
+				title="Reminders"
+				description="For the commitments that slip on busy days."
+				emoji="⏰"
+			/>
 
 			<EmailButton href={href}>Use your Pro features</EmailButton>
 			<Text style={mutedStyle}>

@@ -60,7 +60,11 @@ async function maybePolishHint(
 			promptTokens: usage.promptTokens,
 			completionTokens: usage.completionTokens,
 		});
-		if (costUsd > 0) {
+		if (
+			costUsd > 0 ||
+			usage.promptTokens > 0 ||
+			usage.completionTokens > 0
+		) {
 			void recordAiSpendForUser(userId, costUsd, {
 				promptTokens: usage.promptTokens,
 				completionTokens: usage.completionTokens,

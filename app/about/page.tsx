@@ -51,10 +51,12 @@ export default function AboutPage() {
 							</div>
 							<div className="overflow-hidden rounded-[var(--km-radius-xl)] border border-[var(--km-border)] bg-[var(--km-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
 								<Image
-									src="/app-screens/Dashboard.png"
+									src="/app-screens/Dashboard.webp"
 									alt="Krona dashboard with focus timer, tasks, and daily progress"
-									width={1280}
-									height={800}
+									width={1400}
+									height={1400}
+									sizes="(max-width: 1023px) 100vw, 50vw"
+									quality={88}
 									className="h-auto w-full"
 									priority
 								/>

@@ -3,7 +3,7 @@ import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type WelcomeToProEmailProps = {
@@ -24,24 +24,49 @@ export function WelcomeToProEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Welcome to Krona Pro — Notes, Routines, Challenges, Performance, and AI are unlocked. Use them today."
+			preview="Your Krona Pro features are active — here’s what’s now available."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('pro.welcome')}
 			headerImageAlt="Krona Pro workspace"
+			title="Welcome to Krona Pro"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						Thank you for upgrading. Everything below is now available in your
+						workspace. Picking one to set up today is usually the easiest way
+						in.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>You’re Pro. Use the whole stack.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				Everything’s unlocked. Don’t leave value on the table — hit at least one Pro feature in the next 10 minutes.
-			</Text>
-
-			<FeatureRow title="Notes" description="Capture the plan next to the work." emoji="📝" />
-			<FeatureRow title="Routines & reminders" description="Build a day that repeats." emoji="🔁" />
-			<FeatureRow title="Daily Challenges" description="Set today’s work / rest / task targets." emoji="🎯" />
-			<FeatureRow title="Performance" description="Open insights and see your real hours." emoji="📊" />
-			<FeatureRow title="Krona AI" description="Ask for a plan, a rewrite, or the next three tasks." emoji="✨" />
+			<FeatureRow
+				title="Notes"
+				description="Keep the plan next to the work."
+				emoji="📝"
+			/>
+			<FeatureRow
+				title="Routines and reminders"
+				description="Give your day a shape that repeats."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Daily Challenges"
+				description="Set today’s work / rest / task targets."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="Performance"
+				description="Open insights and see your real hours."
+				emoji="📊"
+			/>
+			<FeatureRow
+				title="Krona AI"
+				description="Ask for a plan, a rewrite, or the next three tasks."
+				emoji="✨"
+			/>
 
 			<EmailButton href={href}>Open Krona Pro</EmailButton>
 			<Text style={mutedStyle}>

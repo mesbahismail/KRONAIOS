@@ -20,6 +20,7 @@ import {
 } from '@/components/dashboard/DashboardWidgetChrome';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useDashboardRoutine } from '@/components/dashboard/useDashboardRoutine';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 
 function RoutineEmoji({ activity, size = 28 }: { activity: string; size?: number }) {
 	return (
@@ -160,6 +161,8 @@ function RoutineCurrentBlock({
 
 export default function DashboardRoutineWidget() {
 	const { isDesktopDashboard } = useKronaLayoutMode();
+	const { hasAccess } = useAiChat();
+	const locked = hasAccess === false;
 	const { routine, loading } = useDashboardRoutine();
 	const [now, setNow] = React.useState<Date | null>(null);
 
@@ -192,19 +195,20 @@ export default function DashboardRoutineWidget() {
 			<DashboardWidgetHeader
 				widgetId="routine"
 				title="Routine"
-				href="/routine"
-				mb={1.5}
+				href={locked ? '/subscribe?feature=routine' : '/routine'}
 				actions={
-					<NextLink href="/routine/edit" style={{ display: 'inline-flex' }}>
-						<IconButton
-							component="span"
-							size="sm"
-							aria-label="Routine settings"
-							sx={kronaSecondaryIconButtonSx}
-						>
-							<Settings size={18} />
-						</IconButton>
-					</NextLink>
+					locked ? null : (
+						<NextLink href="/routine/edit" style={{ display: 'inline-flex' }}>
+							<IconButton
+								component="span"
+								size="sm"
+								aria-label="Routine settings"
+								sx={kronaSecondaryIconButtonSx}
+							>
+								<Settings size={18} />
+							</IconButton>
+						</NextLink>
+					)
 				}
 			/>
 
@@ -218,7 +222,9 @@ export default function DashboardRoutineWidget() {
 					pb: 1.5,
 				}}
 			>
-				{loading || !timeState ? (
+				{locked ? (
+					<DashboardWidgetEmpty icon={Moon}>No routine yet</DashboardWidgetEmpty>
+				) : loading || !timeState ? (
 					<RoutineCurrentSkeleton />
 				) : routine.length === 0 ? (
 					<DashboardWidgetEmpty icon={Moon}>No routine yet</DashboardWidgetEmpty>

@@ -3,7 +3,7 @@ import { Link, Text } from '@react-email/components';
 import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type WelcomeEmailProps = {
@@ -30,18 +30,35 @@ export function WelcomeEmail({
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('onboarding.welcome')}
 			headerImageAlt="Krona on desktop and mobile"
+			title="Welcome to Krona"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						Krona is a workspace for projects, focus time, and following through
+						on them. The setup below takes a few minutes and is enough to see
+						how it works with your own work in it.
+					</Text>
+					<EmailButton href={href}>Open Krona</EmailButton>
+				</>
+			}
 		>
-			<Text style={headingStyle}>You’re in. Start building today.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				Krona is your workspace for projects, focus time, and follow-through. Open it and do one real thing in the next 5 minutes.
-			</Text>
+			<FeatureRow
+				title="Create a project"
+				description="Give this week’s work a clear home."
+				emoji="📁"
+			/>
+			<FeatureRow
+				title="Add tasks"
+				description="Break the project into steps you can finish."
+				emoji="✅"
+			/>
+			<FeatureRow
+				title="Start the timer"
+				description="Pomodoro or Work Free, whichever suits the task."
+				emoji="⏱️"
+			/>
 
-			<FeatureRow title="Create a project" description="Give this week’s work a clear home." emoji="📁" />
-			<FeatureRow title="Add tasks" description="Break the project into moves you can finish." emoji="✅" />
-			<FeatureRow title="Start the timer" description="Pomodoro or Work Free — make the first session count." emoji="⏱️" />
-
-			<EmailButton href={href}>Open Krona</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

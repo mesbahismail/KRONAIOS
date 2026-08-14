@@ -26,6 +26,12 @@ export type VacationSettings = {
 	scheduledDays?: string[];
 	/** True when Vacation Mode was automatically enabled by a reminder range. */
 	activatedBySchedule?: boolean;
+	/**
+	 * User chose “Back to work” (or toggled off) while a vacation reminder still
+	 * covers today. Prevents hydrate from immediately turning mode back on.
+	 * Cleared once today is no longer in the scheduled range.
+	 */
+	suppressScheduledActivation?: boolean;
 };
 
 export type AiAssistantSettings = {

@@ -46,13 +46,6 @@ type TopProps = {
 	backAriaLabel?: string;
 };
 
-const navSideSx = {
-	flex: '1 1 0',
-	minWidth: 0,
-	display: 'flex',
-	alignItems: 'center',
-} as const;
-
 const topBarShellSx = {
 	position: 'fixed',
 	top: 0,
@@ -84,6 +77,7 @@ export default function Top({
 
 	const isHome = pathname === '/';
 	const showBack = !isHome;
+	const pageTitle = greetingLabel || title || '';
 
 	React.useEffect(() => {
 		const update = () => {
@@ -141,7 +135,7 @@ export default function Top({
 	return (
 		<>
 			<Box ref={navRef} sx={topBarShellSx}>
-				{/* Mobile top bar — timer centered between logo and AI */}
+				{/* Compact top bar — bottom tabs own page nav; no title/menu here. */}
 				<Box
 					component="header"
 					sx={{
@@ -182,29 +176,37 @@ export default function Top({
 						<NavBarTimer compact />
 					</Box>
 
-					<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
-						<IconButton
-							size="sm"
-							variant="plain"
-							aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
-							aria-pressed={aiOpen}
-							onClick={toggleAiChat}
-							sx={{ ...kronaNavTimerControlSx, flexShrink: 0 }}
-						>
-							<KronaAiNavIcon size={18} />
-						</IconButton>
-					</Tooltip>
-					{upgradeButton}
-					<UserAccountControls />
+					<Box
+						sx={{
+							display: 'flex',
+							alignItems: 'center',
+							gap: 0.75,
+							flexShrink: 0,
+						}}
+					>
+						<Tooltip title={aiOpen ? 'Close Krona AI' : 'Krona AI'}>
+							<IconButton
+								size="sm"
+								variant="plain"
+								aria-label={aiOpen ? 'Close Krona AI' : 'Open Krona AI'}
+								aria-pressed={aiOpen}
+								onClick={toggleAiChat}
+								sx={{ ...kronaNavTimerControlSx, flexShrink: 0 }}
+							>
+								<KronaAiNavIcon size={18} />
+							</IconButton>
+						</Tooltip>
+						{upgradeButton}
+						<UserAccountControls />
+					</Box>
 				</Box>
 
-				{/* Web top bar — space-between sides + absolutely centered timer */}
+				{/* Desktop top bar — page title menu only when bottom tabs are off. */}
 				<Sheet
 					component="header"
 					sx={{
 						display: isMobileNav ? 'none' : 'flex',
 						alignItems: 'center',
-						justifyContent: 'space-between',
 						gap: 1,
 						px: { md: '24px', lg: '36px' },
 						py: 0,
@@ -217,10 +219,13 @@ export default function Top({
 				>
 					<Box
 						sx={{
-							...navSideSx,
+							display: 'flex',
+							alignItems: 'center',
 							gap: 2,
 							justifyContent: 'flex-start',
-							maxWidth: '38%',
+							flexShrink: 0,
+							minWidth: 0,
+							maxWidth: '32%',
 							pr: 0.5,
 						}}
 					>
@@ -228,27 +233,38 @@ export default function Top({
 						{showLogo ? (
 							<Logo width={32} height={32} variant="app" />
 						) : null}
-						{greetingLabel ? (
-							<KronaPageNavDropdown title={greetingLabel} />
-						) : title ? (
-							<KronaPageNavDropdown title={title} />
+						{pageTitle ? (
+							<KronaPageNavDropdown title={pageTitle} />
 						) : null}
 					</Box>
 
+					{/* Grows between menu and date; timer sits in the true middle of that span */}
 					<NavBarTimerCenter
 						data-tour={isHome ? 'dashboard-header' : undefined}
+						sx={{
+							position: 'relative',
+							left: 'auto',
+							top: 'auto',
+							transform: 'none',
+							flex: '1 1 0',
+							width: 'auto',
+							maxWidth: 'none',
+							minWidth: 0,
+							px: 1,
+						}}
 					>
 						<NavBarTimer />
 					</NavBarTimerCenter>
 
 					<Box
 						sx={{
-							...navSideSx,
 							...kronaHeaderActionsSx,
+							display: 'flex',
+							alignItems: 'center',
 							justifyContent: 'flex-end',
-							maxWidth: '38%',
-							pl: 0.5,
 							flexShrink: 0,
+							minWidth: 0,
+							pl: 0.5,
 						}}
 					>
 						{!aiOpen ? (
@@ -259,6 +275,7 @@ export default function Top({
 								color="neutral"
 								startDecorator={<CalendarDays size={16} aria-hidden />}
 								aria-label={`Reminders — ${dateLabel || 'today'}`}
+								aria-current={pathname === '/reminders' ? 'page' : undefined}
 								sx={{
 									...kronaDateChipSx,
 									background: 'none',
@@ -267,6 +284,14 @@ export default function Top({
 									flexShrink: 0,
 									textDecoration: 'none',
 									cursor: 'pointer',
+									color:
+										pathname === '/reminders'
+											? 'var(--krona-text)'
+											: 'color-mix(in srgb, var(--krona-text) 64%, transparent)',
+									transition: 'color 0.15s ease, background-color 0.15s ease',
+									'& .MuiChip-label, & .MuiChip-startDecorator': {
+										color: 'inherit',
+									},
 									'&:hover': {
 										background: 'var(--krona-overlay-hover)',
 										color: 'var(--krona-text)',

@@ -142,11 +142,20 @@ export default function NavBarTimer({
 		viewMode,
 		displayRemaining,
 		timerStyle,
+		durations,
 	} = usePomodoroTimer();
 	const workFree = timerStyle === 'workFree';
 	const activeMode = workFree ? viewMode : mode;
 	const { taskId, taskName, projectId } = useSelectedTimerTask();
 	const showTaskBadge = Boolean(taskId && taskName) && activeMode === 'work';
+	const startSeconds =
+		activeMode === 'work'
+			? durations.workMinutes * 60
+			: activeMode === 'break'
+				? durations.breakMinutes * 60
+				: durations.longBreakMinutes * 60;
+	/** Idle at full duration — nothing to restart. */
+	const showReset = !workFree && (running || displayRemaining < startSeconds);
 
 	if (compact) {
 		return (
@@ -235,17 +244,19 @@ export default function NavBarTimer({
 							<SkipForward size={16} />
 						</IconButton>
 					</Tooltip>
-					{!workFree ? <Tooltip title="Replay">
-						<IconButton
-							size="sm"
-							variant="plain"
-							onClick={reset}
-							sx={kronaNavTimerControlSx}
-							aria-label="Replay"
-						>
-							<Repeat2 size={16} />
-						</IconButton>
-					</Tooltip> : null}
+					{showReset ? (
+						<Tooltip title="Replay">
+							<IconButton
+								size="sm"
+								variant="plain"
+								onClick={reset}
+								sx={kronaNavTimerControlSx}
+								aria-label="Replay"
+							>
+								<Repeat2 size={16} />
+							</IconButton>
+						</Tooltip>
+					) : null}
 				</Box>
 			</Box>
 		);
@@ -332,7 +343,7 @@ export default function NavBarTimer({
 					<SkipForward size={18} />
 				</IconButton>
 			</Tooltip>
-			{!workFree ? (
+			{showReset ? (
 				<Tooltip title="Reset">
 					<IconButton size="sm" variant="plain" onClick={reset} sx={kronaNavTimerControlSx}>
 						<RotateCcw size={18} />

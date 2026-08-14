@@ -1,8 +1,14 @@
-import { type NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
 import { updateSession } from '@/utils/supabase/middleware';
 
 export async function proxy(request: NextRequest) {
-	return await updateSession(request);
+	const requestHeaders = new Headers(request.headers);
+	requestHeaders.set('x-krona-pathname', request.nextUrl.pathname);
+	// Next only forwards mutated request headers when passed this way.
+	const requestWithPath = new NextRequest(request, {
+		headers: requestHeaders,
+	});
+	return await updateSession(requestWithPath);
 }
 
 export const config = {

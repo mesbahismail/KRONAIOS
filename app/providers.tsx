@@ -1,37 +1,16 @@
 'use client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
-import { PomodoroProvider } from '@/components/PomodoroContext';
-import { VacationModeProvider } from '@/components/VacationModeContext';
-import { AiChatProvider } from '@/components/ai/AiChatProvider';
-import AiHintsAlerts from '@/components/ai/AiHintsAlerts';
-import MotivationalWins from '@/components/MotivationalWins';
-import DocumentTitleTimer from '@/components/DocumentTitleTimer';
-import NotificationAlerts from '@/components/NotificationAlerts';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
-import KronaThemeSync from '@/components/KronaThemeSync';
-import { ChallengesSyncProvider } from '@/components/challenges/ChallengesSyncContext';
 
 const queryClient = new QueryClient();
 
+/** Lightweight UI providers shared by marketing, auth, and app routes. */
 export default function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<QueryClientProvider client={queryClient}>
-			<VacationModeProvider>
-				<PomodoroProvider>
-					<DocumentTitleTimer />
-					<NotificationAlerts />
-					<ThemeRegistry options={{ key: 'joy' }}>
-						<KronaThemeSync />
-						<ChallengesSyncProvider>
-							<AiChatProvider>
-								{children}
-								<AiHintsAlerts />
-								<MotivationalWins />
-							</AiChatProvider>
-						</ChallengesSyncProvider>
-					</ThemeRegistry>
-				</PomodoroProvider>
+			<ThemeRegistry options={{ key: 'joy' }}>
+				{children}
 				<Toaster
 					position="bottom-center"
 					reverseOrder={false}
@@ -58,7 +37,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 						},
 					}}
 				/>
-			</VacationModeProvider>
+			</ThemeRegistry>
 		</QueryClientProvider>
 	);
 }

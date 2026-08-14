@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type UpgradeFinalEmailProps = {
@@ -25,32 +25,57 @@ export function UpgradeFinalEmail({
 	const href = ctaUrl || emailTokens.subscribeUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview={`Last call: Krona Pro + Yearly ${emailTokens.pricing.yearly} (save 30%). Unlock everything.`}
+			preview="The last email in this series about Krona Pro."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('conversion.upgrade_final')}
 			headerImageAlt="Calm focus with Krona"
+			title="Last note about Krona Pro"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						This is the final email in this series, so I’ll keep it brief. If
+						the free plan is serving you well, keep using it — nothing changes.
+						If you want the full workspace, this is what Pro covers.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Last email. Clear offer.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				This is the last Pro nudge in this series. If Krona already helps you focus, Pro is the upgrade that removes the ceiling.
-			</Text>
+			<FeatureRow
+				title="Notes"
+				description="Writing kept beside the work it belongs to."
+				emoji="📝"
+			/>
+			<FeatureRow
+				title="Routines and reminders"
+				description="Structure for how each day starts and ends."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Daily Challenges"
+				description="Targets you can measure day to day."
+				emoji="🎯"
+			/>
+			<FeatureRow
+				title="Performance"
+				description="Your real focus patterns over time."
+				emoji="📊"
+			/>
+			<FeatureRow
+				title="Krona AI"
+				description="Help with planning and writing, in context."
+				emoji="✨"
+			/>
 
-			<Text style={bodyStyle}>Unlock all of this today:</Text>
-			<FeatureRow title="Notes" description="Write where you work." emoji="📝" />
-			<FeatureRow title="Routines & reminders" description="Consistency on autopilot." emoji="🔁" />
-			<FeatureRow title="Daily Challenges" description="Daily wins you can measure." emoji="🎯" />
-			<FeatureRow title="Performance" description="See your real focus patterns." emoji="📊" />
-			<FeatureRow title="Krona AI" description="Plan and execute faster." emoji="✨" />
-
-			<EmailCard title="Do this: pick Yearly Pro">
-				{emailTokens.pricing.yearly} ({emailTokens.pricing.yearlyBadge}) — {emailTokens.pricing.yearlyPerMonth}. Monthly is{' '}
-				{emailTokens.pricing.monthly} if you want flexibility. Either way: one upgrade, full Krona.
+			<EmailButton href={href}>View plans</EmailButton>
+			<EmailCard title="Pricing">
+				{emailTokens.pricing.yearly} paid yearly, or{' '}
+				{emailTokens.pricing.monthly} month to month. Both give you the same
+				Krona, and you can switch or cancel whenever it suits you.
 			</EmailCard>
 
-			<EmailButton href={href}>⚡ Unlock Krona Pro</EmailButton>
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

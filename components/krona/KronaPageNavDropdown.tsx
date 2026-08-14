@@ -4,7 +4,8 @@ import * as React from 'react';
 import { Box, IconButton, Menu, MenuItem, Typography } from '@mui/joy';
 import { Menu as MenuIcon } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
-import { KRONA_PAGE_SWITCHER_ITEMS } from '@/lib/kronaAppNav';
+import { resolvePageSwitcherItems } from '@/lib/kronaAppNav';
+import { useAiChat } from '@/components/ai/AiChatProvider';
 import { kronaMenuSx } from '@/lib/kronaStyles';
 
 const MENU_OFFSET_PX = 16;
@@ -19,6 +20,8 @@ export default function KronaPageNavDropdown({
 }: KronaPageNavDropdownProps) {
 	const router = useRouter();
 	const pathname = usePathname();
+	const { hasAccess } = useAiChat();
+	const switcherItems = resolvePageSwitcherItems(hasAccess !== false);
 	const anchorRef = React.useRef<HTMLDivElement>(null);
 	const [open, setOpen] = React.useState(false);
 	const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -61,6 +64,7 @@ export default function KronaPageNavDropdown({
 		<>
 			<Box
 				ref={anchorRef}
+				data-tour="dashboard-page-menu"
 				onMouseEnter={openMenu}
 				onMouseLeave={scheduleClose}
 				sx={{
@@ -101,7 +105,7 @@ export default function KronaPageNavDropdown({
 						p: 0,
 						border: 'none',
 						bgcolor: 'transparent',
-						color: 'color-mix(in srgb, var(--krona-text) 48%, transparent)',
+						color: 'color-mix(in srgb, var(--krona-text) 64%, transparent)',
 						'&:hover': { bgcolor: 'var(--krona-overlay-hover)' },
 					}}
 				>
@@ -134,7 +138,7 @@ export default function KronaPageNavDropdown({
 					},
 				}}
 			>
-				{KRONA_PAGE_SWITCHER_ITEMS.map(({ path, label, icon: NavIcon }) => {
+				{switcherItems.map(({ path, label, icon: NavIcon }) => {
 					const isActive = pathname === path;
 					return (
 						<MenuItem
@@ -171,12 +175,12 @@ export default function KronaPageNavDropdown({
 									display: 'inline-flex',
 									alignItems: 'center',
 									justifyContent: 'center',
-									width: 22,
+									width: 24,
 									flexShrink: 0,
 									opacity: 0.92,
 								}}
 							>
-								<NavIcon size={18} strokeWidth={2} aria-hidden />
+								<NavIcon size={20} strokeWidth={2} aria-hidden />
 							</Box>
 							{label}
 						</MenuItem>

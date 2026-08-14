@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type ProSuccessEmailProps = {
@@ -25,30 +25,57 @@ export function ProSuccessEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Make Pro your default week — projects, timer, routines, insights, AI. Reply if you need help."
+			preview="A simple weekly loop in Krona Pro — and how to get help."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('pro.success')}
 			headerImageAlt="Challenges in Krona"
+			title="A week that runs well in Krona"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						After watching how people use Pro, the weeks that go best tend to
+						follow the same simple loop. It’s worth trying once before shaping
+						it around your own routine.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Make Pro your default week</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				A strong Pro week is simple and repeatable. Run this loop and Krona pays for itself.
-			</Text>
-
-			<FeatureRow title="Projects + tasks" description="One clear home for the work that matters." emoji="📁" />
-			<FeatureRow title="Focus timer" description="Sessions attached to real tasks." emoji="⏱️" />
-			<FeatureRow title="Routines + Challenges" description="Daily rhythm with measurable wins." emoji="🔁" />
-			<FeatureRow title="Performance" description="Review the week, then adjust one thing." emoji="📊" />
-			<FeatureRow title="Krona AI" description="Speed up planning and writing when you’re stuck." emoji="✨" />
-
-			<EmailCard title="On monthly billing?">
-				Switching to Yearly saves 30% ({emailTokens.pricing.yearly}). Manage billing anytime in Settings — or reply here if you want help.
-			</EmailCard>
+			<FeatureRow
+				title="Projects and tasks"
+				description="One clear home for the work that matters."
+				emoji="📁"
+			/>
+			<FeatureRow
+				title="Focus timer"
+				description="Sessions attached to real tasks."
+				emoji="⏱️"
+			/>
+			<FeatureRow
+				title="Routines and Challenges"
+				description="A daily rhythm you can measure."
+				emoji="🔁"
+			/>
+			<FeatureRow
+				title="Performance"
+				description="Review the week, then change one thing."
+				emoji="📊"
+			/>
+			<FeatureRow
+				title="Krona AI"
+				description="Help with planning and writing when you’re stuck."
+				emoji="✨"
+			/>
 
 			<EmailButton href={href}>Continue in Krona</EmailButton>
+			<EmailCard title="If you’re on monthly billing">
+				Yearly is {emailTokens.pricing.yearly}, around 30% less over the year.
+				You can switch in Settings whenever you like, and you’re welcome to
+				reply here if anything needs sorting.
+			</EmailCard>
+
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

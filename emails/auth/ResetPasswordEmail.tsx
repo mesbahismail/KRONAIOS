@@ -4,7 +4,6 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
-import { emailHeaderUrl } from '../tokens';
 
 export type ResetPasswordEmailProps = {
 	firstName?: string;
@@ -18,11 +17,7 @@ export function ResetPasswordEmail({
 	expiresIn = '1 hour',
 }: ResetPasswordEmailProps) {
 	return (
-		<EmailLayout
-			preview="Reset your Krona password."
-			headerImageUrl={emailHeaderUrl('auth.reset_password')}
-			headerImageAlt="Calm focus with Krona"
-		>
+		<EmailLayout preview="Reset your Krona password.">
 			<Text style={headingStyle}>Reset your password</Text>
 			<Text style={bodyStyle}>Hi {firstName},</Text>
 			<Text style={bodyStyle}>We received a request to reset the password for your Krona account.</Text>

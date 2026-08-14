@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { FeatureRow } from '../components/FeatureRow';
-import { bodyStyle, headingStyle, linkStyle, mutedStyle } from '../styles';
+import { bodyStyle, linkStyle, mutedStyle } from '../styles';
 import { emailHeaderUrl, emailTokens } from '../tokens';
 
 export type FirstFocusSessionEmailProps = {
@@ -25,30 +25,52 @@ export function FirstFocusSessionEmail({
 	const href = ctaUrl || workspaceUrl;
 	return (
 		<EmailLayout
-			preview="Start a Krona focus session — Pomodoro or Work Free. Make today’s hours count."
+			preview="Your first focus session in Krona — Pomodoro or Work Free."
 			marketing
 			unsubscribeUrl={unsubscribeUrl}
 			preferencesUrl={preferencesUrl}
 			headerImageUrl={emailHeaderUrl('onboarding.first_focus')}
 			headerImageAlt="Focus timer in Krona"
+			title="Your first focus session"
+			beforeHeaderImage={
+				<>
+					<Text style={bodyStyle}>Hi {firstName},</Text>
+					<Text style={bodyStyle}>
+						The timer is the simplest place to start. Open Krona, choose a task,
+						and start a session — the time is recorded against that task so you
+						can see it later.
+					</Text>
+				</>
+			}
 		>
-			<Text style={headingStyle}>Start a focus session. Now.</Text>
-			<Text style={bodyStyle}>Hi {firstName},</Text>
-			<Text style={bodyStyle}>
-				Open Krona, pick a task, hit start. That’s how progress actually happens — not later, today.
-			</Text>
-
-			<FeatureRow title="Pomodoro" description="Short sprints with breaks built in." emoji="🍅" />
-			<FeatureRow title="Work Free" description="Longer deep work when you need flow." emoji="🌊" />
-			<FeatureRow title="Task-linked time" description="Attach sessions to real work, not vague “busy.”" emoji="🔗" />
-			<FeatureRow title="Daily totals" description="Watch today’s focus minutes stack up." emoji="📊" />
-
-			<EmailCard title="Want the full loop?">
-				Pro adds Daily Challenges, Performance insights, and Krona AI on top of your timer. Yearly Pro:{' '}
-				{emailTokens.pricing.yearly} ({emailTokens.pricing.yearlyBadge}).
-			</EmailCard>
+			<FeatureRow
+				title="Pomodoro"
+				description="Short sprints with breaks built in."
+				emoji="🍅"
+			/>
+			<FeatureRow
+				title="Work Free"
+				description="Longer, open-ended sessions for deep work."
+				emoji="🌊"
+			/>
+			<FeatureRow
+				title="Time linked to tasks"
+				description="Sessions attach to real work, not a vague sense of busy."
+				emoji="🔗"
+			/>
+			<FeatureRow
+				title="Daily totals"
+				description="See today’s focus minutes as they add up."
+				emoji="📊"
+			/>
 
 			<EmailButton href={href}>Start a focus session</EmailButton>
+			<EmailCard title="Later on">
+				Krona Pro builds on the timer with Daily Challenges, Performance
+				insights, and Krona AI. It’s {emailTokens.pricing.yearly} yearly or{' '}
+				{emailTokens.pricing.monthly} monthly, whenever you’re ready to look.
+			</EmailCard>
+
 			<Text style={mutedStyle}>
 				Or open{' '}
 				<Link href={href} style={linkStyle}>

@@ -25,7 +25,7 @@ export const KRONA_THEME_PREVIEWS: Record<KronaThemeSeason, string> = {
 	winter: 'linear-gradient(145deg, #121212 0%, #060606 100%)',
 	autumn: 'linear-gradient(145deg, #15103c 0%, #0f1532 52%, #090e21 100%)',
 	spring: 'linear-gradient(145deg, #0b170f 0%, #08100c 52%, #050e09 100%)',
-	summer: 'linear-gradient(145deg, #201508 0%, #140f06 52%, #0c0906 100%)',
+	summer: 'linear-gradient(145deg, #2b1a08 0%, #181005 52%, #0d0805 100%)',
 };
 
 /** Full-page backgrounds — keep in sync with `app/globals.css` season tokens. */
@@ -36,7 +36,7 @@ export const KRONA_THEME_BACKGROUNDS: Record<KronaThemeSeason, string> = {
 	spring:
 		'linear-gradient(135deg, #08100c 0%, #0b170f 50%, #050e09 100%)',
 	summer:
-		'linear-gradient(135deg, #140f06 0%, #201508 48%, #0c0906 100%)',
+		'radial-gradient(120% 90% at 82% -10%, rgba(255, 156, 46, 0.14) 0%, rgba(255, 122, 26, 0.05) 38%, transparent 68%), linear-gradient(135deg, #181005 0%, #241607 48%, #0d0805 100%)',
 };
 
 export const KRONA_THEME_TRANSITION_MS = 400;
@@ -46,13 +46,13 @@ let themeSettleTimer = 0;
 /** Disc primary chip — matches each season’s accent gradient. */
 export const KRONA_THEME_PRIMARIES: Record<KronaThemeSeason, string> = {
 	winter:
-		'linear-gradient(45deg, #3b4452 0%, #4e5968 34%, #636e7d 68%, #7a8492 100%)',
+		'linear-gradient(45deg, #2c2c2c 0%, #3b3b3b 34%, #4b4b4b 68%, #5c5c5c 100%)',
 	autumn:
 		'linear-gradient(45deg, #6320de 0%, #534fff 34%, #15a1f1 68%, #00bdd3 100%)',
 	spring:
 		'linear-gradient(45deg, #14532d 0%, #1b7a42 34%, #2d8a4e 68%, #4caf70 100%)',
 	summer:
-		'linear-gradient(45deg, #6b4708 0%, #a67c12 34%, #c4921a 68%, #d4af37 100%)',
+		'linear-gradient(45deg, #8a3f06 0%, #c9700c 34%, #e59a17 68%, #f0bb32 100%)',
 };
 
 /**

@@ -231,6 +231,36 @@
 	color: transparent;
 }
 
+/* Auth consent checkbox — Krona gradient fill with a white check. */
+.krona-marketing .krona-consent-checkbox {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	border-radius: 7px;
+	border: 1.5px solid color-mix(in srgb, var(--km-text) 28%, transparent);
+	background: transparent;
+	box-shadow: none;
+	transition:
+		background 0.18s ease,
+		border-color 0.18s ease;
+}
+
+.krona-marketing .krona-consent-checkbox:hover {
+	border-color: color-mix(in srgb, var(--km-text) 44%, transparent);
+}
+
+.krona-marketing .krona-consent-checkbox[data-state='checked'] {
+	background: var(--km-gradient);
+	border-color: transparent;
+}
+
+.krona-marketing .krona-consent-checkbox svg {
+	width: 13px;
+	height: 13px;
+	stroke-width: 3;
+	color: #fff;
+}
+
 .krona-btn-gradient {
 	display: inline-flex;
 	align-items: center;

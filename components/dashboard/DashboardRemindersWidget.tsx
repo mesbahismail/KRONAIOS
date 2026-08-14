@@ -39,7 +39,6 @@ export default function DashboardRemindersWidget() {
 				widgetId="reminders"
 				title="Reminders"
 				href="/reminders"
-				mb={1}
 				actions={
 					<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
 						<IconButton
