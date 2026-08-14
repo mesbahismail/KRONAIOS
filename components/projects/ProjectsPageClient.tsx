@@ -117,6 +117,7 @@ import {
 	sortTasksWithPriorityFirst,
 } from '@/lib/taskPriority';
 import { showKronaError, showKronaSuccess } from '@/lib/kronaToast';
+import { compareUndefinedProjectLast } from '@/lib/undefinedProject';
 import {
 	addTaskToTodayDailyChallenges,
 	fetchDailyChallenges,
@@ -244,7 +245,11 @@ function compareProjectsPageItemsBySortKey(
 }
 
 function sortProjectsForDisplay(projects: Project[], sortBy: DashboardTaskSortKey): Project[] {
-	return [...projects].sort((a, b) => compareProjectsPageItemsBySortKey(a, b, sortBy));
+	return [...projects].sort((a, b) => {
+		const undefinedOrder = compareUndefinedProjectLast(a.name, b.name);
+		if (undefinedOrder !== 0) return undefinedOrder;
+		return compareProjectsPageItemsBySortKey(a, b, sortBy);
+	});
 }
 
 function sortPendingTasksForDisplay(tasks: Task[], sortBy: DashboardTaskSortKey): Task[] {

@@ -106,13 +106,20 @@ export const DashboardWidgetShell = React.forwardRef(function DashboardWidgetShe
 	const { mode, isTabletDashboard, isDesktopDashboard } = useKronaLayoutMode();
 	const resolvedPlacement = resolveDashboardPlacementForLayout(placement, mode);
 	const mobileSecondaryHeights = useDashboardMobileSecondaryWidgetHeightsOptional();
+	const registerSecondaryWidget = mobileSecondaryHeights?.registerWidget;
 	const { draggingId, commitDrag, setHoverTargetId, hoverTargetId } =
 		useDashboardLayout();
 	const [dropActive, setDropActive] = React.useState(false);
 	const dragEnterCountRef = React.useRef(0);
-	const mergedRef = mergeDashboardWidgetShellRefs(ref, (node) => {
-		mobileSecondaryHeights?.registerWidget(id, node);
-	});
+	// Must stay identity-stable: a new ref callback detaches and re-registers the
+	// widget on every render, and these widgets re-render on every timer tick.
+	const mergedRef = React.useMemo(
+		() =>
+			mergeDashboardWidgetShellRefs(ref, (node) => {
+				registerSecondaryWidget?.(id, node);
+			}),
+		[ref, registerSecondaryWidget, id],
+	);
 
 	const isDragging = draggingId === id;
 	const isValidDropTarget =

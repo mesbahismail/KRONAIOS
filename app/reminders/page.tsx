@@ -280,6 +280,28 @@ function normalizeReminderType(value: string | null | undefined): string {
 	return 'Personal';
 }
 
+const REMINDER_TYPE_TAG_BASE = {
+	Subscription: '#76a8d2',
+	Personal: '#83ad96',
+	Work: '#c2a86f',
+	Vacation: '#c58a91',
+} as const;
+
+/**
+ * Muted category colors: visually distinct tags without using semantic
+ * success/warning/error styling.
+ */
+function reminderTypeTagSx(type: string | null | undefined) {
+	const normalized = normalizeReminderType(type) as keyof typeof REMINDER_TYPE_TAG_BASE;
+	const base = REMINDER_TYPE_TAG_BASE[normalized];
+	return {
+		bgcolor: `color-mix(in srgb, ${base} 18%, transparent)`,
+		border: `1px solid color-mix(in srgb, ${base} 42%, transparent)`,
+		color: `color-mix(in srgb, ${base} 68%, var(--krona-text))`,
+		'& svg': { color: 'currentColor' },
+	};
+}
+
 function formatSubscriptionValue(
 	value: number | null | undefined,
 ): string | null {
@@ -551,7 +573,18 @@ function AddEditReminderModal({
 													? 'none'
 														: 'inset 0 0 0 1px var(--krona-surface-border)',
 											overflow: 'hidden',
-												fontSize: '12px',
+											fontSize: '12px',
+											...(type === option
+												? {
+														...reminderTypeTagSx(option),
+														background: 'none',
+														'&:hover': {
+															...reminderTypeTagSx(option),
+															background: 'none',
+															filter: 'brightness(1.06)',
+														},
+													}
+												: {}),
 										}}
 									>
 										{option}
@@ -1632,15 +1665,15 @@ export default function RemindersPage() {
 													px: 0.5,
 													py: 0.25,
 													borderRadius: 1,
-													bgcolor: 'var(--krona-accent-soft-bg)',
-													border:
-														'1px solid var(--krona-accent-soft-border)',
-													color: 'var(--krona-text)',
+													...reminderTypeTagSx(rem.type),
 													fontSize: 10,
 													lineHeight: 1.2,
 													whiteSpace: 'nowrap',
 													overflow: 'hidden',
 													textOverflow: 'ellipsis',
+													display: 'flex',
+													alignItems: 'center',
+													gap: 0.4,
 												}}
 												title={rem.name}
 											>
@@ -1762,7 +1795,21 @@ export default function RemindersPage() {
 										: null),
 								}}
 							>
-								<ReminderTypeIcon type={rem.type} size={18} />
+								<Box
+									aria-label={`${normalizeReminderType(rem.type)} reminder`}
+									sx={{
+										...reminderTypeTagSx(rem.type),
+										width: 32,
+										height: 32,
+										borderRadius: '10px',
+										display: 'inline-flex',
+										alignItems: 'center',
+										justifyContent: 'center',
+										flexShrink: 0,
+									}}
+								>
+									<ReminderTypeIcon type={rem.type} size={17} />
+								</Box>
 								<Box sx={{ flex: 1, minWidth: 0 }}>
 									<Typography
 										level="title-sm"

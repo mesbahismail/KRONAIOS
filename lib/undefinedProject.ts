@@ -6,6 +6,17 @@ export function isUndefinedProjectName(name: string | null | undefined): boolean
 	return String(name ?? '').trim().toLocaleLowerCase() === 'undefined';
 }
 
+/** Keep Undefined after every other project, preserving the relative order of the rest. */
+export function compareUndefinedProjectLast(
+	aName: string | null | undefined,
+	bName: string | null | undefined,
+): number {
+	const aUndefined = isUndefinedProjectName(aName);
+	const bUndefined = isUndefinedProjectName(bName);
+	if (aUndefined === bUndefined) return 0;
+	return aUndefined ? 1 : -1;
+}
+
 async function findUndefinedProjectId(userId: string): Promise<string | null> {
 	const { data, error } = await supabase
 		.from('projects')

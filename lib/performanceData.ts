@@ -21,6 +21,12 @@ export type PerformanceChartDay = {
 	restHours: number;
 };
 
+export type PerformanceActivityBucket = {
+	label: string;
+	workHours: number;
+	restHours: number;
+};
+
 export type PerformanceMetrics = {
 	totalWorkHours: number;
 	totalRestHours: number;
@@ -33,6 +39,7 @@ export type PerformanceMetrics = {
 	trendAvgDaily: number | null;
 	trendAvgDailyRest: number | null;
 	chartDays: PerformanceChartDay[];
+	activityByHour: PerformanceActivityBucket[];
 	taskBreakdown: Array<{ taskId: string; name: string; hours: number }> | null;
 	/** False while tasks finished / focus / top tasks are still loading. */
 	extendedReady: boolean;
@@ -48,7 +55,7 @@ export type PomodoroDaySnapshot = {
 export const PERFORMANCE_DATA_STALE_MS = 15 * 60 * 1000;
 
 /** Bump when trend/period math changes so stale in-memory cache is dropped. */
-const PERFORMANCE_CACHE_VERSION = 8;
+const PERFORMANCE_CACHE_VERSION = 9;
 
 type PerformanceCacheEntry = {
 	userId: string;
@@ -523,6 +530,7 @@ function buildMetricsFromDayTotals(
 			previousAvgDailyRestHours,
 		),
 		chartDays: buildChartDaysFromTotals(period, currentByDate, now),
+		activityByHour: partial?.activityByHour ?? [],
 		taskBreakdown: partial?.taskBreakdown ?? null,
 		extendedReady: partial?.extendedReady ?? false,
 	};
@@ -541,6 +549,7 @@ export function emptyMetricsForPeriod(period: PerformancePeriodKey): Performance
 		trendAvgDaily: 0,
 		trendAvgDailyRest: 0,
 		chartDays: buildChartDaysFromTotals(period, new Map(), dayjs()),
+		activityByHour: [],
 		taskBreakdown: [],
 		extendedReady: true,
 	};
@@ -613,6 +622,63 @@ function bestFocusPeriodFromSessions(sessionRows: SessionRow[]): string {
 	return `${String(bestStartHour).padStart(2, '0')}:00 to ${String(
 		(bestStartHour + windowHours) % 24,
 	).padStart(2, '0')}:00`;
+}
+
+function activityByHourFromSessions(
+	sessionRows: SessionRow[],
+	dayCount: number,
+): PerformanceActivityBucket[] {
+	const bucketHours = 2;
+	const bucketCount = 24 / bucketHours;
+	const workSeconds = Array.from({ length: bucketCount }, () => 0);
+	const restSeconds = Array.from({ length: bucketCount }, () => 0);
+
+	const addInterval = (
+		kind: SessionRow['session_kind'],
+		startMs: number,
+		endMs: number,
+	) => {
+		let cursorMs = startMs;
+		while (cursorMs < endMs) {
+			const cursor = dayjs(cursorMs);
+			const bucketIndex = Math.floor(cursor.hour() / bucketHours);
+			const nextBucketMs = cursor
+				.startOf('day')
+				.add((bucketIndex + 1) * bucketHours, 'hour')
+				.valueOf();
+			const segmentEndMs = Math.min(endMs, nextBucketMs);
+			const target = kind === 'work' ? workSeconds : restSeconds;
+			target[bucketIndex] += (segmentEndMs - cursorMs) / 1000;
+			cursorMs = segmentEndMs;
+		}
+	};
+
+	for (const row of sessionRows) {
+		const startedAtMs = dayjs(row.started_at).valueOf();
+		const durationSeconds = Number(row.duration_seconds || 0);
+		if (!Number.isFinite(startedAtMs) || durationSeconds <= 0) continue;
+		addInterval(
+			row.session_kind,
+			startedAtMs,
+			startedAtMs + durationSeconds * 1000,
+		);
+	}
+
+	const inProgressWork = readInProgressWorkSeconds();
+	if (inProgressWork > 0) {
+		const nowMs = Date.now();
+		addInterval('work', nowMs - inProgressWork * 1000, nowMs);
+	}
+
+	const divisor = Math.max(1, dayCount) * 3600;
+	return Array.from({ length: bucketCount }, (_, index) => {
+		const startHour = index * bucketHours;
+		return {
+			label: `${String(startHour).padStart(2, '0')}:00`,
+			workHours: workSeconds[index] / divisor,
+			restHours: restSeconds[index] / divisor,
+		};
+	});
 }
 
 /** Fast path: daily aggregates + trends. */
@@ -708,14 +774,20 @@ export async function fetchPerformanceExtendedMetrics(
 	userId: string,
 ): Promise<Pick<
 	PerformanceMetrics,
-	'tasksFinished' | 'bestFocusPeriod' | 'taskBreakdown' | 'extendedReady'
+	| 'tasksFinished'
+	| 'bestFocusPeriod'
+	| 'activityByHour'
+	| 'taskBreakdown'
+	| 'extendedReady'
 >> {
 	const now = dayjs();
 	const start = periodStart(now, period);
+	const dayCount =
+		period === 'week' ? 7 : Math.max(1, Math.round(periodDayCount(start, now)));
 	const startMs = start.valueOf();
 	const endMs = now.valueOf();
 
-	const [taskRes, workSessions] = await Promise.all([
+	const [taskRes, sessions] = await Promise.all([
 		supabase
 			.from('tasks')
 			.select('status, time_assigned_minutes, total_time_worked_minutes, updated_at')
@@ -727,16 +799,16 @@ export async function fetchPerformanceExtendedMetrics(
 			endIso: now.toISOString(),
 			includeLocal: true,
 			prefetchHours: 24,
-			sessionKind: 'work',
 			skipBackfill: true,
 		}),
 	]);
 
-	const topTasks = await buildTopTasksFromSessionRows(userId, workSessions);
+	const topTasks = await buildTopTasksFromSessionRows(userId, sessions);
 
 	return {
 		tasksFinished: countTasksFinishedInRange(taskRes.data ?? [], startMs, endMs),
-		bestFocusPeriod: bestFocusPeriodFromSessions(workSessions),
+		bestFocusPeriod: bestFocusPeriodFromSessions(sessions),
+		activityByHour: activityByHourFromSessions(sessions, dayCount),
 		taskBreakdown: topTasks.map((entry) => ({
 			taskId: entry.taskId,
 			name: entry.name,
@@ -750,7 +822,11 @@ export function mergePerformanceMetrics(
 	core: PerformanceMetrics,
 	extended: Pick<
 		PerformanceMetrics,
-		'tasksFinished' | 'bestFocusPeriod' | 'taskBreakdown' | 'extendedReady'
+		| 'tasksFinished'
+		| 'bestFocusPeriod'
+		| 'activityByHour'
+		| 'taskBreakdown'
+		| 'extendedReady'
 	>,
 ): PerformanceMetrics {
 	return { ...core, ...extended };

@@ -64,7 +64,7 @@ export default function DashboardRemindersWidget() {
 			{locked ? (
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<DashboardWidgetEmpty icon={Bell}>
-						Stay on top of deadlines and events with reminders.
+						Never miss a deadline.
 					</DashboardWidgetEmpty>
 				</Box>
 			) : loading ? (
@@ -169,7 +169,7 @@ export default function DashboardRemindersWidget() {
 			) : (
 				<Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 					<DashboardWidgetEmpty icon={Bell}>
-						Stay on top of deadlines and events with reminders.
+						Never miss a deadline.
 					</DashboardWidgetEmpty>
 				</Box>
 			)}

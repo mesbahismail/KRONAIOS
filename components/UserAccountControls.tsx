@@ -43,16 +43,18 @@ const kronaMobileAccountMenuModifier: Modifier<
 	phase: 'beforeWrite',
 	fn({ state }: ModifierArguments<Record<string, unknown>>) {
 		const popper = state.styles.popper;
+		const rootStyles = getComputedStyle(document.documentElement);
 		const topHeight = parseInt(
-			getComputedStyle(document.documentElement).getPropertyValue(
-				'--krona-top-height',
-			) || '60',
+			rootStyles.getPropertyValue('--krona-top-height') || '60',
 			10,
 		);
+		const aiPanelWidth =
+			rootStyles.getPropertyValue('--krona-ai-panel-width').trim() || '0px';
 		popper.position = 'fixed';
 		popper.left = '16px';
-		popper.right = '16px';
-		popper.width = 'calc(100vw - 32px)';
+		// Stay within the content column — never cover the AI sidebar.
+		popper.right = `calc(${aiPanelWidth} + 16px)`;
+		popper.width = 'auto';
 		popper.maxWidth = 'none';
 		popper.top = `${topHeight + 8}px`;
 		popper.transform = 'none';
@@ -226,12 +228,13 @@ export default function UserAccountControls({
 					sx={{
 						...kronaMenuSx,
 						minWidth: isMobileNav
-							? 'calc(var(--krona-top-width, 100vw) - 32px)'
+							? 'calc(100vw - var(--krona-ai-panel-width, 0px) - 32px)'
 							: 264,
 						...(isMobileNav
 							? {
-									width: 'calc(var(--krona-top-width, 100vw) - 32px)',
-									maxWidth: 'calc(var(--krona-top-width, 100vw) - 32px)',
+									width: 'calc(100vw - var(--krona-ai-panel-width, 0px) - 32px)',
+									maxWidth:
+										'calc(100vw - var(--krona-ai-panel-width, 0px) - 32px)',
 								}
 							: {}),
 						'--List-padding': '8px',

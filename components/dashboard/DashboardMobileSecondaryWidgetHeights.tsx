@@ -42,17 +42,44 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 	const registryRef = React.useRef(new Map<DashboardWidgetId, HTMLElement>());
 	const observerRef = React.useRef<ResizeObserver | null>(null);
 	const [height, setHeight] = React.useState<number | null>(null);
+	const heightRef = React.useRef<number | null>(null);
+	const appliedHeightsRef = React.useRef<number[]>([]);
 	const measureRafRef = React.useRef<number | null>(null);
 	const isScrollingRef = React.useRef(false);
+	const isMeasuringRef = React.useRef(false);
 	const scrollIdleTimerRef = React.useRef<number | null>(null);
 	const mutationObserversRef = React.useRef(
 		new Map<DashboardWidgetId, MutationObserver>(),
 	);
 
+	/**
+	 * Applying an equal height can change a widget's own natural height, which
+	 * measures back as a different max and flips the row between two values on
+	 * every frame. Settle on the taller of the two instead of ping-ponging.
+	 */
+	const applyHeight = React.useCallback((next: number) => {
+		const prev = heightRef.current;
+		if (prev != null && Math.abs(prev - next) <= HEIGHT_EPSILON_PX) return;
+
+		const history = appliedHeightsRef.current;
+		const bouncingBack = history.some(
+			(applied) => Math.abs(applied - next) <= HEIGHT_EPSILON_PX,
+		);
+		const settled = bouncingBack && prev != null ? Math.max(prev, next) : next;
+		if (prev != null && Math.abs(prev - settled) <= HEIGHT_EPSILON_PX) return;
+
+		history.push(settled);
+		if (history.length > 4) history.shift();
+		heightRef.current = settled;
+		setHeight(settled);
+	}, []);
+
 	const measure = React.useCallback(() => {
 		if (typeof window === 'undefined') return;
-		if (isScrollingRef.current) return;
+		if (isScrollingRef.current || isMeasuringRef.current) return;
 		if (!isTabletContentLayout()) {
+			appliedHeightsRef.current = [];
+			heightRef.current = null;
 			setHeight(null);
 			return;
 		}
@@ -65,28 +92,32 @@ export function DashboardMobileSecondaryWidgetHeightsProvider({
 		let max = 0;
 		const restores: Array<() => void> = [];
 
-		for (const node of nodes) {
-			const prevHeight = node.style.height;
-			const prevMinHeight = node.style.minHeight;
-			node.style.height = 'auto';
-			node.style.minHeight = '0';
-			restores.push(() => {
-				node.style.height = prevHeight;
-				node.style.minHeight = prevMinHeight;
+		// Unset heights to read natural size; observers must ignore the churn.
+		isMeasuringRef.current = true;
+		try {
+			for (const node of nodes) {
+				const prevHeight = node.style.height;
+				const prevMinHeight = node.style.minHeight;
+				node.style.height = 'auto';
+				node.style.minHeight = '0';
+				restores.push(() => {
+					node.style.height = prevHeight;
+					node.style.minHeight = prevMinHeight;
+				});
+				max = Math.max(max, node.offsetHeight);
+			}
+			restores.forEach((restore) => restore());
+		} finally {
+			requestAnimationFrame(() => {
+				isMeasuringRef.current = false;
 			});
-			max = Math.max(max, node.offsetHeight);
 		}
 
-		restores.forEach((restore) => restore());
-		if (max > 0) {
-			setHeight((prev) =>
-				prev != null && Math.abs(prev - max) <= HEIGHT_EPSILON_PX ? prev : max,
-			);
-		}
-	}, []);
+		if (max > 0) applyHeight(max);
+	}, [applyHeight]);
 
 	const scheduleMeasure = React.useCallback(() => {
-		if (isScrollingRef.current) return;
+		if (isScrollingRef.current || isMeasuringRef.current) return;
 		if (measureRafRef.current != null) {
 			cancelAnimationFrame(measureRafRef.current);
 		}

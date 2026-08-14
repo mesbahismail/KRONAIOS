@@ -117,6 +117,7 @@ import {
 import DashboardWidgetScrollArea from '@/components/dashboard/DashboardWidgetScrollArea';
 import { TaskListSkeleton } from '@/components/dashboard/DashboardWidgetSkeletons';
 import {
+	compareUndefinedProjectLast,
 	ensureUndefinedProject,
 	isUndefinedProjectName,
 } from '@/lib/undefinedProject';
@@ -161,6 +162,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		[projects],
 	);
 	const [taskSearch, setTaskSearch] = React.useState('');
+	const [taskListScrolled, setTaskListScrolled] = React.useState(false);
 	const [taskListFilters, setTaskListFilters] = React.useState<TaskListFilters>(
 		DEFAULT_TASK_LIST_FILTERS,
 	);
@@ -282,7 +284,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					.length,
 			});
 		}
-		entries.sort((a, b) => a.name.localeCompare(b.name));
+		entries.sort((a, b) => {
+			const undefinedOrder = compareUndefinedProjectLast(a.name, b.name);
+			if (undefinedOrder !== 0) return undefinedOrder;
+			return a.name.localeCompare(b.name);
+		});
 		if (!search) return entries;
 		return entries.filter((entry) => entry.name.toLowerCase().includes(search));
 	}, [projects, visibleSortedTasks, taskSearch]);
@@ -933,23 +939,48 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						</Box>
 					}
 				/>
-				<KronaSearchCreateToolbar
-					searchPlaceholder={
-						folderBrowseOpen && !selectedFolderProjectId
-							? kronaPlaceholders.search.projects
-							: kronaPlaceholders.search.tasks
-					}
-					searchValue={taskSearch}
-					onSearchChange={setTaskSearch}
+				<Box
 					sx={{
+						position: 'relative',
 						mb: '16px',
-						gap: 2,
 						flexShrink: 0,
+						zIndex: 1,
 						// Scroll list reserves 16px top padding for row shadows — pull it
 						// back fully so the visible search→task gap stays 16px.
 						'& + .krona-widget-scroll': { marginTop: '-16px' },
 					}}
-				/>
+				>
+					<KronaSearchCreateToolbar
+						searchPlaceholder={
+							folderBrowseOpen && !selectedFolderProjectId
+								? kronaPlaceholders.search.projects
+								: kronaPlaceholders.search.tasks
+						}
+						searchValue={taskSearch}
+						onSearchChange={setTaskSearch}
+						sx={{
+							mb: 0,
+							gap: 2,
+							flexShrink: 0,
+						}}
+					/>
+					{/* Soft edge under search so list rows read beneath the toolbar. */}
+					<Box
+						aria-hidden
+						sx={{
+							position: 'absolute',
+							left: 0,
+							right: 0,
+							bottom: -12,
+							height: 12,
+							pointerEvents: 'none',
+							opacity: taskListScrolled ? 1 : 0.72,
+							transition: 'opacity 0.2s ease',
+							background:
+								'linear-gradient(to bottom, color-mix(in srgb, var(--krona-surface-bg) 92%, transparent) 0%, transparent 100%)',
+						}}
+					/>
+				</Box>
 				<DashboardWidgetScrollArea
 					sx={{
 						...kronaWidgetListScrollSx,
@@ -958,6 +989,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						// widgets stay reachable when the pair is height-locked.
 						overscrollBehavior: 'auto',
 					}}
+					onScrollTopChange={(top) => setTaskListScrolled(top > 2)}
 				>
 					{tasksLoading ? (
 						<TaskListSkeleton />
@@ -1096,7 +1128,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							placeholder="Undefined"
 							sx={kronaInputSx}
 						>
-							<Option value={UNDEFINED_PROJECT_OPTION}>Undefined</Option>
 							{projects
 								.filter((project) => !isUndefinedProjectName(project.name))
 								.map((project) => (
@@ -1104,6 +1135,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 										{project.name}
 									</Option>
 								))}
+							<Option value={UNDEFINED_PROJECT_OPTION}>Undefined</Option>
 						</Select>
 						{!editingTaskId && !showNewProjectInput ? (
 							<Button
@@ -1393,6 +1425,9 @@ function DashboardHomeContent() {
 				maxHeight: isDesktopDashboard ? '100%' : 'none',
 				minHeight: isDesktopDashboard ? 0 : 'auto',
 				overflow: isDesktopDashboard ? 'hidden' : 'visible',
+				// `clip` (not `hidden`) so the vertical axis stays `visible` instead of
+				// computing to `auto` and trapping page scroll on tablet viewports.
+				overflowX: isDesktopDashboard ? 'hidden' : 'clip',
 				color: 'var(--krona-text)',
 				display: 'flex',
 				flexDirection: 'column',
@@ -1418,6 +1453,7 @@ function DashboardHomeContent() {
 					display: 'flex',
 					flexDirection: 'column',
 					overflow: isDesktopDashboard ? 'hidden' : 'visible',
+					overflowX: isDesktopDashboard ? 'hidden' : 'clip',
 					position: 'relative',
 					zIndex: 1,
 				}}
@@ -1433,9 +1469,11 @@ function DashboardHomeContent() {
 						flex: isDesktopDashboard ? '1 1 0' : '0 0 auto',
 						minHeight: isDesktopDashboard ? 0 : 'auto',
 						maxHeight: isDesktopDashboard ? '100%' : 'none',
-						// Do not set overflowX:hidden here — with overflowY:visible it
-						// computes to auto and can trap scroll on short tablet viewports.
+						// Never `overflowX: hidden` here — with overflowY:visible it
+						// computes to auto and traps scroll on short tablet viewports.
+						// `clip` contains widget bleed without becoming a scroll port.
 						overflow: isDesktopDashboard ? 'hidden' : 'visible',
+						overflowX: isDesktopDashboard ? 'hidden' : 'clip',
 						gridTemplateColumns: gridColumns,
 						gridTemplateRows: isDesktopDashboard
 							? 'repeat(3, minmax(0, 1fr))'

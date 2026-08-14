@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import NextLink from 'next/link';
-import { Box, Button, Typography, IconButton } from '@mui/joy';
+import { Box, Typography, IconButton } from '@mui/joy';
 import { Clock, Play, SkipForward, RotateCcw } from 'lucide-react';
 import {
 	usePomodoroStats,
@@ -13,7 +12,6 @@ import { useAiChat } from '@/components/ai/AiChatProvider';
 import { logEventSync } from '@/lib/telemetry';
 import {
 	kronaActiveTaskChipSx,
-	kronaPrimaryButtonSx,
 	kronaTabBarSx,
 	kronaTabButtonSx,
 	kronaTimerCounterSx,
@@ -25,6 +23,7 @@ const TIMER_RING_SIZE = 240;
 const TIMER_RING_STROKE = 6;
 const TIMER_RING_RADIUS = (TIMER_RING_SIZE - TIMER_RING_STROKE) / 2;
 const TIMER_RING_CIRCUMFERENCE = 2 * Math.PI * TIMER_RING_RADIUS;
+const WORK_FREE_DEFAULT_RING_SECONDS = 12 * 60 * 60;
 
 const TimerRingLayoutContext = React.createContext<{
 	ringPx: number;
@@ -527,12 +526,6 @@ export default function DashboardTimerWidget({
 	const workFreeGoalProgressSeconds =
 		viewMode === 'work' ? todayTotal.work : todayTotal.rest;
 	const workFreeGoalConfigured = workFreeGoalTargetSeconds > 0;
-	const showWorkFreeGoalSetup =
-		!workFreeGoalConfigured &&
-		hasAccess !== null &&
-		(hasAccess === false || challengesSync?.loading === false);
-	const challengesHref =
-		hasAccess === false ? '/subscribe?feature=challenges' : '/challenges';
 	const pomodoroTotalSeconds =
 		(viewMode === 'work'
 			? durations.workMinutes
@@ -641,39 +634,6 @@ export default function DashboardTimerWidget({
 		/>
 	);
 
-	const workFreeGoalSetupPrompt = showWorkFreeGoalSetup ? (
-		<Box
-			sx={{
-				display: 'flex',
-				flexDirection: 'column',
-				alignItems: 'center',
-				gap: 0.75,
-				flexShrink: 0,
-				mt: 0.5,
-			}}
-		>
-			<Typography
-				level="body-xs"
-				sx={{ color: 'var(--krona-text-muted)', textAlign: 'center' }}
-			>
-				No daily {viewMode === 'work' ? 'work' : 'rest'} goal yet.
-			</Typography>
-			<Button
-				component={NextLink}
-				href={challengesHref}
-				size="sm"
-				sx={{
-					...kronaPrimaryButtonSx,
-					minHeight: 32,
-					px: 1.75,
-					fontSize: 12,
-				}}
-			>
-				Set up daily challenge
-			</Button>
-		</Box>
-	) : null;
-
 	return (
 		<Box
 			sx={{
@@ -723,30 +683,31 @@ export default function DashboardTimerWidget({
 				}}
 			>
 				{workFree ? (
-					workFreeGoalConfigured ? (
-						<TimerProgressRing
-							value={workFreeGoalProgressSeconds}
-							total={workFreeGoalTargetSeconds}
-							label={`Daily ${
-								viewMode === 'work' ? 'work' : 'rest'
-							} challenge progress`}
-						>
-							{statusTypography}
-							{timerDigits}
-							{challengeProgressStats}
-							{taskChip}
-							{timerControls}
-						</TimerProgressRing>
-					) : (
-						<>
-							{statusTypography}
-							{timerDigits}
-							{workTodayStats}
-							{taskChip}
-							{timerControls}
-							{workFreeGoalSetupPrompt}
-						</>
-					)
+					<TimerProgressRing
+						value={workFreeGoalProgressSeconds}
+						total={
+							workFreeGoalConfigured
+								? workFreeGoalTargetSeconds
+								: WORK_FREE_DEFAULT_RING_SECONDS
+						}
+						label={
+							workFreeGoalConfigured
+								? `Daily ${
+										viewMode === 'work' ? 'work' : 'rest'
+									} challenge progress`
+								: `12-hour daily ${
+										viewMode === 'work' ? 'work' : 'rest'
+									} progress`
+						}
+					>
+						{statusTypography}
+						{timerDigits}
+						{workFreeGoalConfigured
+							? challengeProgressStats
+							: workTodayStats}
+						{taskChip}
+						{timerControls}
+					</TimerProgressRing>
 				) : (
 					<TimerProgressRing
 						value={displayRemaining}

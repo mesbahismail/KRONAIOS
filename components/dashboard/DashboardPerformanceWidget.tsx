@@ -81,7 +81,7 @@ export default function DashboardPerformanceWidget() {
 			>
 				{locked ? (
 					<DashboardWidgetEmpty icon={BarChart3}>
-						Track focus time with the timer to see your performance trends here.
+						Track focus time to see your trends.
 					</DashboardWidgetEmpty>
 				) : vacationActive ? (
 					<DashboardWidgetEmpty icon={Palmtree}>
@@ -134,7 +134,7 @@ export default function DashboardPerformanceWidget() {
 					</Box>
 				) : (
 					<DashboardWidgetEmpty icon={BarChart3}>
-						Track focus time with the timer to see your performance trends here.
+						Track focus time to see your trends.
 					</DashboardWidgetEmpty>
 				)}
 			</Box>

@@ -3,7 +3,6 @@ import {
 	BarChart3,
 	Bell,
 	FolderKanban,
-	HelpCircle,
 	Home,
 	LayoutGrid,
 	Settings,
@@ -48,7 +47,6 @@ export const KRONA_MOBILE_MORE_TAB = {
 export const KRONA_MOBILE_MORE_ITEMS: KronaMobileTabItem[] = [
 	{ path: '/performance', label: 'Performance', icon: BarChart3 },
 	{ path: '/settings', label: 'Settings', icon: Settings },
-	{ path: '/help', label: 'Help', icon: HelpCircle },
 ];
 
 function withLockedNavFlag<T extends { path: string }>(
@@ -101,6 +99,7 @@ const KRONA_PAGE_NAV_ICONS: Record<string, LucideIcon> = {
 	'/challenges': Trophy,
 	'/performance': BarChart3,
 	'/reminders': Bell,
+	'/settings': Settings,
 };
 
 export type KronaPageSwitcherItem = {
@@ -111,10 +110,10 @@ export type KronaPageSwitcherItem = {
 	locked?: boolean;
 };
 
-/** Pages shown in the nav bar title switcher (excludes Home, Settings, Help). */
+/** Pages shown in the nav bar title switcher (excludes Home and Help). */
 export const KRONA_PAGE_SWITCHER_ITEMS: KronaPageSwitcherItem[] =
 	KRONA_APP_NAV_ITEMS.filter(
-		({ path }) => path !== '/' && path !== '/settings' && path !== '/help',
+		({ path }) => path !== '/' && path !== '/help',
 	).map(({ path, label }) => ({
 		path,
 		label,

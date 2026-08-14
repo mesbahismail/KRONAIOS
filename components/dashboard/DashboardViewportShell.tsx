@@ -19,7 +19,7 @@ export default function DashboardViewportShell({
 			className={
 				isDesktopDashboard
 					? 'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full flex-col overflow-hidden'
-					: 'flex min-h-0 w-full flex-col'
+					: 'flex min-h-0 w-full flex-col overflow-x-clip'
 			}
 		>
 			{children}

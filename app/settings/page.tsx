@@ -70,13 +70,14 @@ import SubscriptionPanel from '@/components/account/SubscriptionPanel';
 import AiSettingsPanel from '@/components/settings/AiSettingsPanel';
 import SettingsAccountMoreMenu from '@/components/settings/SettingsAccountMoreMenu';
 import DeleteAccountSection from '@/components/settings/DeleteAccountSection';
+import KronaThemePicker from '@/components/KronaThemePicker';
 import {
 	BotMessageSquare,
 	CreditCard,
 	User,
 	X,
-	Bell,
 	Clock3,
+	SlidersHorizontal,
 } from 'lucide-react';
 
 // Rename the MUI theme constant to avoid conflict
@@ -101,9 +102,9 @@ const joyTheme = extendTheme({
 
 const SETTINGS_TABS = [
 	{
-		label: 'Notifications',
-		mobileLabel: 'Notifications',
-		icon: <Bell size={18} />,
+		label: 'General',
+		mobileLabel: 'General',
+		icon: <SlidersHorizontal size={18} />,
 	},
 	{
 		label: 'My Subscription',
@@ -128,7 +129,7 @@ const SETTINGS_AI_TAB_INDEX = 3;
 const SETTINGS_TIMER_TAB_INDEX = 4;
 
 const SETTINGS_TAB_QUERY_PARAMS = [
-	'notifications',
+	'general',
 	'subscription',
 	'account',
 	'ai',
@@ -137,7 +138,8 @@ const SETTINGS_TAB_QUERY_PARAMS = [
 
 function settingsTabIndexFromQuery(tabParam: string | null): number | null {
 	if (!tabParam) return null;
-	if (tabParam === 'notifications') return 0;
+	// Keep old notification links working after moving them into General.
+	if (tabParam === 'general' || tabParam === 'notifications') return 0;
 	if (tabParam === 'subscription' || tabParam === 'plans') return 1;
 	if (tabParam === 'account' || tabParam === 'profile')
 		return SETTINGS_ACCOUNT_TAB_INDEX;
@@ -722,14 +724,35 @@ export default function App() {
 										alignItems: 'stretch',
 									}}
 								>
-									{/* Notifications Settings (first tab) */}
+									{/* General settings */}
 									{tab === 0 && (
 										<>
 											<Typography
 												level="h4"
 												sx={{ mb: 2, color: 'var(--krona-text)' }}
 											>
-												Notification Settings
+												General Settings
+											</Typography>
+
+											<Box
+												sx={{
+													width: '100%',
+													maxWidth: { xs: '100%', md: 480 },
+													bgcolor: 'var(--krona-widget-bg)',
+													borderRadius: '24px',
+													border: '1px solid var(--krona-surface-border)',
+												}}
+											>
+												<KronaThemePicker />
+											</Box>
+
+											<Divider sx={{ my: 1 }} />
+
+											<Typography
+												level="title-md"
+												sx={{ color: 'var(--krona-text)', fontWeight: 600 }}
+											>
+												Notifications
 											</Typography>
 
 											{/* Allow Notifications */}
