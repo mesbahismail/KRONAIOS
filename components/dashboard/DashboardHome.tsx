@@ -20,6 +20,7 @@ import {
 	Menu,
 	MenuButton,
 	MenuItem,
+	Tooltip,
 } from '@mui/joy';
 import {
 	Plus,
@@ -78,9 +79,7 @@ import {
 	getTodayActiveTaskChallengeTaskIds,
 	removeTaskFromTodayDailyChallenges,
 } from '@/lib/challenges';
-import {
-	formatDecimalHours,
-} from '@/lib/taskTime';
+import { formatDecimalHours } from '@/lib/taskTime';
 import KronaDatePickerButton from '@/components/krona/KronaDatePickerButton';
 import DashboardTimerWidget from '@/components/dashboard/DashboardTimerWidget';
 import DashboardRemindersWidget from '@/components/dashboard/DashboardRemindersWidget';
@@ -93,7 +92,10 @@ import { DashboardPageSkeleton } from '@/components/krona/KronaPageSkeletons';
 import { DashboardLayoutProvider } from '@/components/dashboard/DashboardLayoutContext';
 import { DashboardMobileSecondaryWidgetHeightsProvider } from '@/components/dashboard/DashboardMobileSecondaryWidgetHeights';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
-import { DashboardDataProvider, useDashboardData } from '@/components/dashboard/DashboardDataProvider';
+import {
+	DashboardDataProvider,
+	useDashboardData,
+} from '@/components/dashboard/DashboardDataProvider';
 import { useChallengesSyncOptional } from '@/components/challenges/ChallengesSyncContext';
 import DashboardOnboardingTour from '@/components/dashboard/DashboardOnboardingTour';
 import VacationModeBanner from '@/components/VacationModeBanner';
@@ -105,7 +107,11 @@ import TaskDeleteUndoToast from '@/components/tasks/TaskDeleteUndoToast';
 import TaskDailyChallengeDeleteModal from '@/components/tasks/TaskDailyChallengeDeleteModal';
 import { useTaskDeleteUndo } from '@/hooks/useTaskDeleteUndo';
 import { commitTaskDeleteToServer } from '@/lib/taskDeleteCommit';
-import { notifyTaskPendingDelete, notifyTaskDeleteReverted, notifyTasksUpdated } from '@/lib/kronaDataEvents';
+import {
+	notifyTaskPendingDelete,
+	notifyTaskDeleteReverted,
+	notifyTasksUpdated,
+} from '@/lib/kronaDataEvents';
 import { projectsDeepLink } from '@/lib/reminderSync';
 import KronaPriorityStar from '@/components/krona/KronaPriorityStar';
 import { isTaskPrioritized, setTaskPrioritized } from '@/lib/taskPriority';
@@ -165,7 +171,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		projects,
 	} = useDashboardTasks();
 	const undefinedProjectId = React.useMemo(
-		() => projects.find((project) => isUndefinedProjectName(project.name))?.id ?? null,
+		() =>
+			projects.find((project) => isUndefinedProjectName(project.name))?.id ??
+			null,
 		[projects],
 	);
 	const [taskSearch, setTaskSearch] = React.useState('');
@@ -197,9 +205,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const [selectedFolderProjectId, setSelectedFolderProjectId] = React.useState<
 		string | null
 	>(null);
-	const [hiddenDeletedTaskIds, setHiddenDeletedTaskIds] = React.useState<Set<string>>(
-		() => new Set(),
-	);
+	const [hiddenDeletedTaskIds, setHiddenDeletedTaskIds] = React.useState<
+		Set<string>
+	>(() => new Set());
 	const [challengeTaskDelete, setChallengeTaskDelete] =
 		React.useState<DashboardTask | null>(null);
 	const committedTaskDeleteIdsRef = React.useRef<Set<string>>(new Set());
@@ -272,7 +280,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const folderEntries = React.useMemo(() => {
 		const search = taskSearch.trim().toLowerCase();
 		const entries = projects.map((p) => {
-			const projectTasks = visibleSortedTasks.filter((t) => t.projectId === p.id);
+			const projectTasks = visibleSortedTasks.filter(
+				(t) => t.projectId === p.id,
+			);
 			return {
 				id: p.id,
 				name: p.name,
@@ -287,8 +297,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				id: UNASSIGNED_FOLDER_ID,
 				name: 'Unassigned',
 				taskCount: unassignedTasks.length,
-				activeCount: unassignedTasks.filter((t) => !isDashboardTaskDone(t.status))
-					.length,
+				activeCount: unassignedTasks.filter(
+					(t) => !isDashboardTaskDone(t.status),
+				).length,
 			});
 		}
 		entries.sort((a, b) => {
@@ -307,7 +318,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) {
 			return visibleSortedTasks.filter((t) => !t.projectId);
 		}
-		return visibleSortedTasks.filter((t) => t.projectId === selectedFolderProjectId);
+		return visibleSortedTasks.filter(
+			(t) => t.projectId === selectedFolderProjectId,
+		);
 	}, [folderBrowseOpen, selectedFolderProjectId, visibleSortedTasks]);
 
 	const filteredTasks = React.useMemo(
@@ -339,7 +352,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const selectedFolderName = React.useMemo(() => {
 		if (!selectedFolderProjectId) return null;
 		if (selectedFolderProjectId === UNASSIGNED_FOLDER_ID) return 'Unassigned';
-		return projects.find((p) => p.id === selectedFolderProjectId)?.name ?? 'Project';
+		return (
+			projects.find((p) => p.id === selectedFolderProjectId)?.name ?? 'Project'
+		);
 	}, [projects, selectedFolderProjectId]);
 
 	const tasksWidgetProjectLink = React.useMemo(() => {
@@ -510,7 +525,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								size="sm"
 								variant="plain"
 								className="krona-task-row-action krona-task-priority-star"
-								aria-label={isPrioritized ? 'Remove priority' : 'Mark as priority'}
+								aria-label={
+									isPrioritized ? 'Remove priority' : 'Mark as priority'
+								}
 								aria-pressed={isPrioritized}
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={(e) => {
@@ -523,92 +540,92 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 							</IconButton>
 						) : null}
 						<Dropdown>
-						<MenuButton
-							slots={{ root: KronaMoreMenuButton }}
-							slotProps={{
-								root: {
-									className: 'krona-task-row-action',
-									sx: kronaTaskRowMoreMenuButtonSx,
-									onClick: (e: React.MouseEvent) => e.stopPropagation(),
-								},
-							}}
-						/>
-						<Menu
-							placement="bottom-end"
-							modifiers={[
-								{
-									name: 'offset',
-									options: { offset: [0, 16] },
-								},
-							]}
-							onClick={(e) => e.stopPropagation()}
-							sx={kronaMenuSx}
-						>
-							<MenuItem
-								onClick={(e) => {
-									e.stopPropagation();
-									openEditTask(task);
+							<MenuButton
+								slots={{ root: KronaMoreMenuButton }}
+								slotProps={{
+									root: {
+										className: 'krona-task-row-action',
+										sx: kronaTaskRowMoreMenuButtonSx,
+										onClick: (e: React.MouseEvent) => e.stopPropagation(),
+									},
 								}}
+							/>
+							<Menu
+								placement="bottom-end"
+								modifiers={[
+									{
+										name: 'offset',
+										options: { offset: [0, 16] },
+									},
+								]}
+								onClick={(e) => e.stopPropagation()}
+								sx={kronaMenuSx}
 							>
-								<Edit size={16} style={{ marginRight: 8 }} />
-								Edit
-							</MenuItem>
-							<MenuItem
-								onClick={(e) => {
-									e.stopPropagation();
-									void (async () => {
-										const next = !Boolean(task.repeatable);
-										const ok = await setTaskRepeatable(task.id, next);
-										if (!ok) {
-											showKronaError('Could not update repeatable setting.');
-											return;
-										}
-										showKronaSuccess(
-											next
-												? 'Task set as repeatable daily.'
-												: 'Task is no longer repeatable.',
-										);
-									})();
-								}}
-							>
-								<Repeat2 size={16} style={{ marginRight: 8 }} />
-								{task.repeatable
-									? 'Remove repeatable'
-									: 'Make repeatable daily'}
-							</MenuItem>
-							{dailyChallengeTaskIds.has(task.id) ? (
 								<MenuItem
 									onClick={(e) => {
 										e.stopPropagation();
-										void handleRemoveTaskFromDailyChallenges(task);
+										openEditTask(task);
 									}}
 								>
-									<Trophy size={16} style={{ marginRight: 8 }} />
-									Remove from daily challenges
+									<Edit size={16} style={{ marginRight: 8 }} />
+									Edit
 								</MenuItem>
-							) : (
 								<MenuItem
 									onClick={(e) => {
 										e.stopPropagation();
-										void handleAddTaskToDailyChallenges(task);
+										void (async () => {
+											const next = !Boolean(task.repeatable);
+											const ok = await setTaskRepeatable(task.id, next);
+											if (!ok) {
+												showKronaError('Could not update repeatable setting.');
+												return;
+											}
+											showKronaSuccess(
+												next
+													? 'Task set as repeatable daily.'
+													: 'Task is no longer repeatable.',
+											);
+										})();
 									}}
 								>
-									<Trophy size={16} style={{ marginRight: 8 }} />
-									Add to daily challenges
+									<Repeat2 size={16} style={{ marginRight: 8 }} />
+									{task.repeatable
+										? 'Remove repeatable'
+										: 'Make repeatable daily'}
 								</MenuItem>
-							)}
-							<MenuItem
-								onClick={(e) => {
-									e.stopPropagation();
-									requestDeleteTask(task);
-								}}
-								{...kronaDeleteMenuItemProps}
-							>
-								<Trash2 size={16} style={{ marginRight: 8 }} />
-								Delete
-							</MenuItem>
-						</Menu>
-					</Dropdown>
+								{dailyChallengeTaskIds.has(task.id) ? (
+									<MenuItem
+										onClick={(e) => {
+											e.stopPropagation();
+											void handleRemoveTaskFromDailyChallenges(task);
+										}}
+									>
+										<Trophy size={16} style={{ marginRight: 8 }} />
+										Remove from daily challenges
+									</MenuItem>
+								) : (
+									<MenuItem
+										onClick={(e) => {
+											e.stopPropagation();
+											void handleAddTaskToDailyChallenges(task);
+										}}
+									>
+										<Trophy size={16} style={{ marginRight: 8 }} />
+										Add to daily challenges
+									</MenuItem>
+								)}
+								<MenuItem
+									onClick={(e) => {
+										e.stopPropagation();
+										requestDeleteTask(task);
+									}}
+									{...kronaDeleteMenuItemProps}
+								>
+									<Trash2 size={16} style={{ marginRight: 8 }} />
+									Delete
+								</MenuItem>
+							</Menu>
+						</Dropdown>
 					</Box>
 				</Box>
 			</Box>
@@ -676,7 +693,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 	const handleAddTaskToDailyChallenges = React.useCallback(
 		async (task: DashboardTask) => {
 			if (!task.id) {
-				showKronaError('Save this task first, then add it to daily challenges.');
+				showKronaError(
+					'Save this task first, then add it to daily challenges.',
+				);
 				return;
 			}
 			const result = await addTaskToTodayDailyChallenges(task.id);
@@ -834,8 +853,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					? Number(newTaskHours) || 0
 					: null,
 			deadline,
-			addToReminders:
-				!remindersLocked && newTaskReminder && Boolean(deadline),
+			addToReminders: !remindersLocked && newTaskReminder && Boolean(deadline),
 			repeatable: newTaskRepeatable,
 		});
 		setSavingTask(false);
@@ -899,14 +917,16 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					widgetId="tasks"
 					leading={
 						selectedFolderProjectId ? (
-							<IconButton
-								size="sm"
-								aria-label="Back to projects"
-								onClick={(event) => handleFolderBack(event)}
-								sx={kronaSecondaryIconButtonSx}
-							>
-								<ChevronLeft size={18} />
-							</IconButton>
+							<Tooltip title="Back to projects">
+								<IconButton
+									size="sm"
+									aria-label="Back to projects"
+									onClick={(event) => handleFolderBack(event)}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<ChevronLeft size={18} />
+								</IconButton>
+							</Tooltip>
 						) : undefined
 					}
 					title={
@@ -923,7 +943,9 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					}
 					navHint={tasksWidgetProjectLink.navHint}
 					actions={
-						<Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+						<Box
+							sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+						>
 							{!folderBrowseOpen || selectedFolderProjectId ? (
 								<TaskSortToggleButton
 									sortBy={sortBy}
@@ -936,14 +958,16 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								active={folderBrowseOpen}
 								onToggle={handleFolderFilterToggle}
 							/>
-							<IconButton
-								size="sm"
-								aria-label="Add task"
-								onClick={openAddTask}
-								sx={kronaPrimaryIconButtonSx}
-							>
-								<Plus size={18} />
-							</IconButton>
+							<Tooltip title="Add task">
+								<IconButton
+									size="sm"
+									aria-label="Add task"
+									onClick={openAddTask}
+									sx={kronaPrimaryIconButtonSx}
+								>
+									<Plus size={18} />
+								</IconButton>
+							</Tooltip>
 						</Box>
 					}
 				/>
@@ -1054,8 +1078,12 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 								style={{ opacity: 0.48 }}
 								aria-hidden
 							/>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}>
-								No tasks yet. Add one to track time and stay on top of your work.
+							<Typography
+								level="body-sm"
+								sx={{ color: 'var(--krona-text-muted)', maxWidth: 240 }}
+							>
+								No tasks yet. Add one to track time and stay on top of your
+								work.
 							</Typography>
 							<Button size="sm" onClick={openAddTask} sx={kronaPrimaryButtonSx}>
 								Add task
@@ -1103,241 +1131,260 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						}}
 						sx={kronaModalFormSx}
 					>
-					<Box sx={kronaModalFieldsSx}>
-					<FormControl error={Boolean(taskFormErrors.taskName)}>
-						<FormLabel sx={{ color: 'var(--krona-text)' }}>Task name</FormLabel>
-						<Input
-							placeholder={kronaPlaceholders.dashboard.taskName}
-							value={newTaskName}
-							onChange={(e) => {
-								setNewTaskName(e.target.value);
-								if (taskFormErrors.taskName) {
-									setTaskFormErrors((prev) => ({ ...prev, taskName: undefined }));
-								}
-							}}
-							sx={kronaInputSx}
-						/>
-						{taskFormErrors.taskName ? (
-							<FormHelperText>{taskFormErrors.taskName}</FormHelperText>
-						) : null}
-					</FormControl>
-					<FormControl>
-						<FormLabel sx={{ color: 'var(--krona-text)' }}>Project</FormLabel>
-						<Select
-							value={newTaskProjectId ?? UNDEFINED_PROJECT_OPTION}
-							onChange={(_, v) => {
-								setNewTaskProjectId(
-									v === UNDEFINED_PROJECT_OPTION ? null : String(v),
-								);
-								setShowNewProjectInput(false);
-								setNewProjectName('');
-							}}
-							placeholder="Undefined"
-							sx={kronaInputSx}
-						>
-							{projects
-								.filter((project) => !isUndefinedProjectName(project.name))
-								.map((project) => (
-									<Option key={project.id} value={project.id}>
-										{project.name}
-									</Option>
-								))}
-							<Option value={UNDEFINED_PROJECT_OPTION}>Undefined</Option>
-						</Select>
-						{!editingTaskId && !showNewProjectInput ? (
-							<Button
-								variant="plain"
-								size="sm"
-								startDecorator={<Plus size={16} />}
-								onClick={() => {
-									setShowNewProjectInput(true);
-									setNewTaskProjectId(null);
-									setNewProjectName('');
-								}}
-								sx={{
-									alignSelf: 'flex-start',
-									mt: 0.75,
-									px: 0,
-									minHeight: 0,
-									color: 'var(--krona-text-muted)',
-									fontWeight: 500,
-									'&:hover': {
-										bgcolor: 'transparent',
-										color: 'var(--krona-text)',
-									},
-								}}
-							>
-								New project
-							</Button>
-						) : null}
-						{!editingTaskId && showNewProjectInput ? (
-							<FormControl error={Boolean(taskFormErrors.projectName)} sx={{ mt: 0.75 }}>
+						<Box sx={kronaModalFieldsSx}>
+							<FormControl error={Boolean(taskFormErrors.taskName)}>
+								<FormLabel sx={{ color: 'var(--krona-text)' }}>
+									Task name
+								</FormLabel>
 								<Input
-									placeholder={kronaPlaceholders.dashboard.projectName}
-									value={newProjectName}
+									placeholder={kronaPlaceholders.dashboard.taskName}
+									value={newTaskName}
 									onChange={(e) => {
-										setNewProjectName(e.target.value);
-										if (taskFormErrors.projectName) {
+										setNewTaskName(e.target.value);
+										if (taskFormErrors.taskName) {
 											setTaskFormErrors((prev) => ({
 												...prev,
-												projectName: undefined,
+												taskName: undefined,
 											}));
 										}
 									}}
 									sx={kronaInputSx}
 								/>
-								{taskFormErrors.projectName ? (
-									<FormHelperText>{taskFormErrors.projectName}</FormHelperText>
+								{taskFormErrors.taskName ? (
+									<FormHelperText>{taskFormErrors.taskName}</FormHelperText>
 								) : null}
 							</FormControl>
-						) : null}
-					</FormControl>
-					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-						<Checkbox
-							checked={newTaskHasTime}
-							onChange={(e) => {
-								setNewTaskHasTime(e.target.checked);
-								if (!e.target.checked && taskFormErrors.assignedHours) {
-									setTaskFormErrors((prev) => ({
-										...prev,
-										assignedHours: undefined,
-									}));
-								}
-							}}
-							sx={{ color: 'var(--krona-text)' }}
-						/>
-						<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
-							Assign estimated time
-						</Typography>
-					</Box>
-					{newTaskHasTime && (
-						<FormControl error={Boolean(taskFormErrors.assignedHours)}>
-							<FormLabel sx={{ color: 'var(--krona-text)' }}>
-								Assigned time (hours)
-							</FormLabel>
-							<Input
-								type="number"
-								slotProps={{ input: { min: 0, step: 0.25 } }}
-								value={newTaskHours}
-								onChange={(e) => {
-									setNewTaskHours(e.target.value);
-									if (taskFormErrors.assignedHours) {
-										setTaskFormErrors((prev) => ({
-											...prev,
-											assignedHours: undefined,
-										}));
-									}
-								}}
-								placeholder={kronaPlaceholders.dashboard.assignedHours}
-								sx={kronaInputSx}
-							/>
-							{taskFormErrors.assignedHours ? (
-								<FormHelperText>{taskFormErrors.assignedHours}</FormHelperText>
-							) : null}
-						</FormControl>
-					)}
-					{!editingTaskId && (
-						<>
-							<FormControl error={Boolean(taskFormErrors.deadline)}>
-								<FormLabel sx={{ color: 'var(--krona-text)' }}>Deadline</FormLabel>
-								<KronaDatePickerButton
-									width="100%"
-									placeholder={kronaPlaceholders.dashboard.deadline}
-									value={newTaskDeadline}
-									onChange={(value) => {
-										setNewTaskDeadline(value);
-										if (!value) {
-											setNewTaskReminder(false);
-										}
-										if (taskFormErrors.deadline) {
-											setTaskFormErrors((prev) => ({
-												...prev,
-												deadline: undefined,
-											}));
-										}
+							<FormControl>
+								<FormLabel sx={{ color: 'var(--krona-text)' }}>
+									Project
+								</FormLabel>
+								<Select
+									value={newTaskProjectId ?? UNDEFINED_PROJECT_OPTION}
+									onChange={(_, v) => {
+										setNewTaskProjectId(
+											v === UNDEFINED_PROJECT_OPTION ? null : String(v),
+										);
+										setShowNewProjectInput(false);
+										setNewProjectName('');
 									}}
-								/>
-								{taskFormErrors.deadline ? (
-									<FormHelperText>{taskFormErrors.deadline}</FormHelperText>
+									placeholder="Undefined"
+									sx={kronaInputSx}
+								>
+									{projects
+										.filter((project) => !isUndefinedProjectName(project.name))
+										.map((project) => (
+											<Option key={project.id} value={project.id}>
+												{project.name}
+											</Option>
+										))}
+									<Option value={UNDEFINED_PROJECT_OPTION}>Undefined</Option>
+								</Select>
+								{!editingTaskId && !showNewProjectInput ? (
+									<Button
+										variant="plain"
+										size="sm"
+										startDecorator={<Plus size={16} />}
+										onClick={() => {
+											setShowNewProjectInput(true);
+											setNewTaskProjectId(null);
+											setNewProjectName('');
+										}}
+										sx={{
+											alignSelf: 'flex-start',
+											mt: 0.75,
+											px: 0,
+											minHeight: 0,
+											color: 'var(--krona-text-muted)',
+											fontWeight: 500,
+											'&:hover': {
+												bgcolor: 'transparent',
+												color: 'var(--krona-text)',
+											},
+										}}
+									>
+										New project
+									</Button>
+								) : null}
+								{!editingTaskId && showNewProjectInput ? (
+									<FormControl
+										error={Boolean(taskFormErrors.projectName)}
+										sx={{ mt: 0.75 }}
+									>
+										<Input
+											placeholder={kronaPlaceholders.dashboard.projectName}
+											value={newProjectName}
+											onChange={(e) => {
+												setNewProjectName(e.target.value);
+												if (taskFormErrors.projectName) {
+													setTaskFormErrors((prev) => ({
+														...prev,
+														projectName: undefined,
+													}));
+												}
+											}}
+											sx={kronaInputSx}
+										/>
+										{taskFormErrors.projectName ? (
+											<FormHelperText>
+												{taskFormErrors.projectName}
+											</FormHelperText>
+										) : null}
+									</FormControl>
 								) : null}
 							</FormControl>
 							<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
 								<Checkbox
-									checked={newTaskReminder && !remindersLocked}
-									disabled={remindersLocked || !newTaskDeadline}
+									checked={newTaskHasTime}
 									onChange={(e) => {
-										if (remindersLocked) return;
-										setNewTaskReminder(e.target.checked);
-										if (!e.target.checked && taskFormErrors.deadline) {
+										setNewTaskHasTime(e.target.checked);
+										if (!e.target.checked && taskFormErrors.assignedHours) {
 											setTaskFormErrors((prev) => ({
 												...prev,
-												deadline: undefined,
+												assignedHours: undefined,
 											}));
 										}
 									}}
 									sx={{ color: 'var(--krona-text)' }}
 								/>
-								<Typography
-									level="body-sm"
-									sx={{
-										color: 'var(--krona-text)',
-										display: 'inline-flex',
-										alignItems: 'center',
-										gap: 0.75,
-									}}
-								>
-									Add to reminders
-									{remindersLocked ? (
-										<Box
-											component="span"
-											sx={{
-												background: 'var(--krona-accent-gradient)',
-												color: '#fff',
-												borderRadius: '999px',
-												px: 0.75,
-												py: 0.1,
-												fontSize: 10,
-												fontWeight: 700,
-												lineHeight: 1.2,
-												letterSpacing: '0.02em',
-											}}
-										>
-											Pro
-										</Box>
-									) : null}
+								<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
+									Assign estimated time
 								</Typography>
 							</Box>
-						</>
-					)}
-					<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-						<Checkbox
-							checked={newTaskRepeatable}
-							onChange={(event) =>
-								setNewTaskRepeatable(event.target.checked)
-							}
-							sx={{ color: 'var(--krona-text)', mt: '-2px' }}
-						/>
-						<Box sx={{ minWidth: 0 }}>
-							<Typography level="body-sm" sx={{ color: 'var(--krona-text)' }}>
-								Repeatable daily
-							</Typography>
-							<Typography
-								level="body-xs"
-								sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
-							>
-								Resets to undone each new day after you complete it.
-							</Typography>
+							{newTaskHasTime && (
+								<FormControl error={Boolean(taskFormErrors.assignedHours)}>
+									<FormLabel sx={{ color: 'var(--krona-text)' }}>
+										Assigned time (hours)
+									</FormLabel>
+									<Input
+										type="number"
+										slotProps={{ input: { min: 0, step: 0.25 } }}
+										value={newTaskHours}
+										onChange={(e) => {
+											setNewTaskHours(e.target.value);
+											if (taskFormErrors.assignedHours) {
+												setTaskFormErrors((prev) => ({
+													...prev,
+													assignedHours: undefined,
+												}));
+											}
+										}}
+										placeholder={kronaPlaceholders.dashboard.assignedHours}
+										sx={kronaInputSx}
+									/>
+									{taskFormErrors.assignedHours ? (
+										<FormHelperText>
+											{taskFormErrors.assignedHours}
+										</FormHelperText>
+									) : null}
+								</FormControl>
+							)}
+							{!editingTaskId && (
+								<>
+									<FormControl error={Boolean(taskFormErrors.deadline)}>
+										<FormLabel sx={{ color: 'var(--krona-text)' }}>
+											Deadline
+										</FormLabel>
+										<KronaDatePickerButton
+											width="100%"
+											placeholder={kronaPlaceholders.dashboard.deadline}
+											value={newTaskDeadline}
+											onChange={(value) => {
+												setNewTaskDeadline(value);
+												if (!value) {
+													setNewTaskReminder(false);
+												}
+												if (taskFormErrors.deadline) {
+													setTaskFormErrors((prev) => ({
+														...prev,
+														deadline: undefined,
+													}));
+												}
+											}}
+										/>
+										{taskFormErrors.deadline ? (
+											<FormHelperText>{taskFormErrors.deadline}</FormHelperText>
+										) : null}
+									</FormControl>
+									<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+										<Checkbox
+											checked={newTaskReminder && !remindersLocked}
+											disabled={remindersLocked || !newTaskDeadline}
+											onChange={(e) => {
+												if (remindersLocked) return;
+												setNewTaskReminder(e.target.checked);
+												if (!e.target.checked && taskFormErrors.deadline) {
+													setTaskFormErrors((prev) => ({
+														...prev,
+														deadline: undefined,
+													}));
+												}
+											}}
+											sx={{ color: 'var(--krona-text)' }}
+										/>
+										<Typography
+											level="body-sm"
+											sx={{
+												color: 'var(--krona-text)',
+												display: 'inline-flex',
+												alignItems: 'center',
+												gap: 0.75,
+											}}
+										>
+											Add to reminders
+											{remindersLocked ? (
+												<Box
+													component="span"
+													sx={{
+														background: 'var(--krona-accent-gradient)',
+														color: '#fff',
+														borderRadius: '999px',
+														px: 0.75,
+														py: 0.1,
+														fontSize: 10,
+														fontWeight: 700,
+														lineHeight: 1.2,
+														letterSpacing: '0.02em',
+													}}
+												>
+													Pro
+												</Box>
+											) : null}
+										</Typography>
+									</Box>
+								</>
+							)}
+							<Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+								<Checkbox
+									checked={newTaskRepeatable}
+									onChange={(event) =>
+										setNewTaskRepeatable(event.target.checked)
+									}
+									sx={{ color: 'var(--krona-text)', mt: '-2px' }}
+								/>
+								<Box sx={{ minWidth: 0 }}>
+									<Typography
+										level="body-sm"
+										sx={{ color: 'var(--krona-text)' }}
+									>
+										Repeatable daily
+									</Typography>
+									<Typography
+										level="body-xs"
+										sx={{ color: 'var(--krona-text-muted)', mt: 0.25 }}
+									>
+										Resets to undone each new day after you complete it.
+									</Typography>
+								</Box>
+							</Box>
 						</Box>
-					</Box>
-					</Box>
-					<Button
-						type="submit"
-						fullWidth
-						loading={savingTask}
-						sx={{ ...kronaPrimaryButtonSx, ...kronaModalPrimaryActionSx }}
-					>
-						{editingTaskId ? 'Save changes' : 'Create task'}
-					</Button>
+						<Button
+							type="submit"
+							fullWidth
+							loading={savingTask}
+							sx={{ ...kronaPrimaryButtonSx, ...kronaModalPrimaryActionSx }}
+						>
+							{editingTaskId ? 'Save changes' : 'Create task'}
+						</Button>
 					</Box>
 				</ModalDialog>
 			</Modal>
@@ -1379,16 +1426,17 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 					widgetId="timer"
 					title={timerStyle === 'workFree' ? 'Timer' : 'Pomodoro timer'}
 					actions={
-						<NextLink href="/settings?tab=timer" style={{ display: 'inline-flex' }}>
+						<Tooltip title="Timer settings">
 							<IconButton
-								component="span"
+								component={NextLink}
+								href="/settings?tab=timer"
 								size="sm"
 								aria-label="Timer duration settings"
 								sx={kronaSecondaryIconButtonSx}
 							>
 								<Clock3 size={18} />
 							</IconButton>
-						</NextLink>
+						</Tooltip>
 					}
 				/>
 				<Box
@@ -1469,10 +1517,7 @@ function DashboardHomeContent() {
 			}}
 		>
 			<Background />
-			<Top
-				showLogo
-				greetingLabel={`${greeting}, ${firstName}!`}
-			/>
+			<Top showLogo greetingLabel={`${greeting}, ${firstName}!`} />
 
 			<Box
 				sx={{
@@ -1518,14 +1563,14 @@ function DashboardHomeContent() {
 					{showPageSkeleton ? (
 						<DashboardPageSkeleton />
 					) : (
-					<DashboardLayoutProvider>
-						<DashboardMobileSecondaryWidgetHeightsProvider>
-							<DashboardTasksAndTimer />
-							<DashboardRemindersWidget />
-							<DashboardTodayProgressWidget />
-							<DashboardPerformanceWidget />
-						</DashboardMobileSecondaryWidgetHeightsProvider>
-					</DashboardLayoutProvider>
+						<DashboardLayoutProvider>
+							<DashboardMobileSecondaryWidgetHeightsProvider>
+								<DashboardTasksAndTimer />
+								<DashboardRemindersWidget />
+								<DashboardTodayProgressWidget />
+								<DashboardPerformanceWidget />
+							</DashboardMobileSecondaryWidgetHeightsProvider>
+						</DashboardLayoutProvider>
 					)}
 				</Box>
 			</Box>

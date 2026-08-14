@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import NextLink from 'next/link';
-import { Box, Chip, IconButton, Typography } from '@mui/joy';
+import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/joy';
 import { ArrowRight, Bell, Plus } from 'lucide-react';
 import { daysUntilLabel, formatReminderDue, reminderDueIso } from '@/lib/reminders';
 import {
@@ -47,16 +47,17 @@ export default function DashboardRemindersWidget() {
 				href={remindersHref}
 				actions={
 					locked ? null : (
-						<NextLink href="/reminders" style={{ display: 'inline-flex' }}>
+						<Tooltip title="Add reminder">
 							<IconButton
-								component="span"
+								component={NextLink}
+								href="/reminders"
 								size="sm"
 								aria-label="Add reminder"
 								sx={kronaPrimaryIconButtonSx}
 							>
 								<Plus size={16} />
 							</IconButton>
-						</NextLink>
+						</Tooltip>
 					)
 				}
 			/>
@@ -120,22 +121,18 @@ export default function DashboardRemindersWidget() {
 									<Box
 										sx={{
 											display: 'flex',
-											flexDirection: 'column',
-											alignItems: 'flex-start',
-											gap: 0.5,
+											flexDirection: 'row',
+											alignItems: 'center',
+											gap: '12px',
+											minWidth: 0,
 										}}
 									>
-										<Typography
-											level="body-xs"
-											sx={{ color: 'var(--krona-text-muted)' }}
-										>
-											{formatReminderDue(dueIso)}
-										</Typography>
 										<Chip
 											size="sm"
 											variant="soft"
 											sx={{
 												fontWeight: 600,
+												flexShrink: 0,
 												...(badge === 'Today'
 													? {
 															bgcolor: 'var(--krona-accent-soft-bg)',
@@ -152,6 +149,18 @@ export default function DashboardRemindersWidget() {
 										>
 											{badge}
 										</Chip>
+										<Typography
+											level="body-xs"
+											sx={{
+												color: 'var(--krona-text-muted)',
+												minWidth: 0,
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+											}}
+										>
+											{formatReminderDue(dueIso)}
+										</Typography>
 									</Box>
 								</Box>
 							</NextLink>

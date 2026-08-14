@@ -342,9 +342,9 @@ html.dark[data-krona-season='spring'] {
 	--krona-secondary-bg: rgba(255, 255, 255, 0.11);
 	--krona-secondary-border: rgba(255, 255, 255, 0.14);
 	--krona-progress-track: rgba(255, 255, 255, 0.08);
-	--krona-vacation-day-bg: rgba(251, 191, 36, 0.12);
+	--krona-vacation-day-bg: rgba(251, 191, 36, 0.17);
 	--krona-vacation-label-bg: rgba(251, 191, 36, 0.2);
-	--krona-vacation-border: rgba(251, 191, 36, 0.4);
+	--krona-vacation-border: rgba(251, 191, 36, 0.52);
 	--krona-vacation-text: #fde68a;
 	--krona-vacation-muted: rgba(253, 230, 138, 0.82);
 	--krona-vacation-icon: #fbbf24;
@@ -401,6 +401,10 @@ html.dark[data-krona-season='winter'] {
 	--krona-secondary-border: rgba(255, 255, 255, 0.12);
 	--krona-input-border: rgba(255, 255, 255, 0.32);
 	--krona-progress-track: rgba(255, 255, 255, 0.08);
+	/* Near-black base washes out the shared amber tint — lift it here so the
+	   vacation banner reads as a notice and not as another dark surface. */
+	--krona-vacation-day-bg: rgba(251, 191, 36, 0.22);
+	--krona-vacation-border: rgba(251, 191, 36, 0.62);
 	--krona-modal-bg: rgba(0, 0, 0, 0.32);
 	--krona-modal-overlay: rgba(0, 0, 0, 0.5);
 	--krona-dropdown-bg: #101010;

@@ -23,6 +23,11 @@ export const kronaWidgetCardSx: SxProps = {
 	backdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
 	WebkitBackdropFilter: 'blur(var(--krona-widget-blur)) saturate(var(--krona-widget-saturate))',
 	boxShadow: 'var(--krona-widget-shadow)',
+	// Keep the blur on a single composited layer. Without this, a small repaint
+	// inside the card (a ticking timer digit, a refreshed count) re-runs the
+	// backdrop blur for just that dirty rect, which shows up as a brighter
+	// vertical band flickering across the card.
+	transform: 'translateZ(0)',
 	display: 'flex',
 	flexDirection: 'column',
 	minHeight: 0,

@@ -292,9 +292,9 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 						<LineSkeleton width={i % 2 === 0 ? '88%' : '72%'} height={14} sx={{ borderRadius: 8 }} />
 						<LineSkeleton width={i % 2 === 0 ? '64%' : '80%'} height={14} sx={{ borderRadius: 8 }} />
 					</Box>
-					<Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
+					<Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+						<LineSkeleton width={52} height={22} sx={{ borderRadius: '999px', flexShrink: 0 }} />
 						<LineSkeleton width="58%" height={12} sx={{ borderRadius: 8 }} />
-						<LineSkeleton width={52} height={22} sx={{ borderRadius: '999px' }} />
 					</Box>
 				</Box>
 			))}

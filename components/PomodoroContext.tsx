@@ -26,8 +26,14 @@ import {
 	POMODORO_PREFS_CHANGED_EVENT,
 	readPomodoroPreferences,
 } from '@/lib/pomodoroPreferences';
-import { playTimerPeriodBell, primeTimerAlertAudio } from '@/lib/timerAlertSound';
-import { loadUserAppSettings, saveUserAppSettings } from '@/lib/userAppSettings';
+import {
+	playTimerPeriodBell,
+	primeTimerAlertAudio,
+} from '@/lib/timerAlertSound';
+import {
+	loadUserAppSettings,
+	saveUserAppSettings,
+} from '@/lib/userAppSettings';
 import {
 	TIMER_STYLE_CHANGED_EVENT,
 	getTimerStyleWriteGeneration,
@@ -52,6 +58,7 @@ export type PomodoroStatsState = {
 	todayTotal: { work: number; rest: number };
 	last7Days: Array<{ date: Date; work: number; rest: number; key: string }>;
 	sessions: LocalSessionEntry[];
+	restSessions: LocalSessionEntry[];
 };
 
 export type PomodoroTimerState = {
@@ -96,14 +103,16 @@ const PomodoroStatsContext = createContext<PomodoroStatsState | null>(null);
 /** High-churn: remaining, running, mode — use only in timer controls and task sync. */
 export function usePomodoroTimer() {
 	const ctx = useContext(PomodoroTimerContext);
-	if (!ctx) throw new Error('usePomodoroTimer must be used within PomodoroProvider');
+	if (!ctx)
+		throw new Error('usePomodoroTimer must be used within PomodoroProvider');
 	return ctx;
 }
 
 /** Low-churn: sessions / charts — does not update every second while the timer runs. */
 export function usePomodoroStats() {
 	const ctx = useContext(PomodoroStatsContext);
-	if (!ctx) throw new Error('usePomodoroStats must be used within PomodoroProvider');
+	if (!ctx)
+		throw new Error('usePomodoroStats must be used within PomodoroProvider');
 	return ctx;
 }
 
@@ -181,7 +190,11 @@ function secondsForMode(
 	m: 'work' | 'break' | 'longBreak',
 	values: PomodoroDurationsSeconds,
 ) {
-	return m === 'work' ? values.work : m === 'break' ? values.break : values.longBreak;
+	return m === 'work'
+		? values.work
+		: m === 'break'
+			? values.break
+			: values.longBreak;
 }
 
 export const PomodoroProvider = ({
@@ -194,7 +207,9 @@ export const PomodoroProvider = ({
 		useState<PomodoroDurationsSeconds>(DEFAULT_DURATIONS);
 
 	const [mode, setModeState] = useState<'work' | 'break' | 'longBreak'>('work');
-	const [viewMode, setViewModeState] = useState<'work' | 'break' | 'longBreak'>('work');
+	const [viewMode, setViewModeState] = useState<'work' | 'break' | 'longBreak'>(
+		'work',
+	);
 	// Keep SSR and the client's first paint identical — restore from localStorage in
 	// useLayoutEffect below (reading storage here causes hydration mismatches).
 	const [remaining, setRemaining] = useState<number>(DEFAULT_WORK_SECONDS);
@@ -289,7 +304,15 @@ export const PomodoroProvider = ({
 		remainingRef.current = remaining;
 		workCycleCountRef.current = workCycleCount;
 		timerStyleRef.current = timerStyle;
-	}, [running, mode, viewMode, durationsSeconds, remaining, workCycleCount, timerStyle]);
+	}, [
+		running,
+		mode,
+		viewMode,
+		durationsSeconds,
+		remaining,
+		workCycleCount,
+		timerStyle,
+	]);
 
 	const activeStartAtRef = useRef<number | null>(null);
 	const activeTaskIdRef = useRef<string | null>(null);
@@ -394,36 +417,39 @@ export const PomodoroProvider = ({
 		}
 	};
 
-	const recordWorkSession = useCallback((
-		duration: number,
-		timestamp = Date.now(),
-		taskId: string | null = getSelectedTaskId(),
-	) => {
-		if (duration <= 0 || isVacationModeActive()) return;
-		const entry: SessionEntry = { timestamp, duration, taskId };
-		setSessions((s) => mergeSessions([entry], s));
-		window.dispatchEvent(new Event('krona:sessions-updated'));
-		logEventSync('session_completed', {
-			kind: 'work',
-			duration_seconds: duration,
-		});
-		void (async () => {
-			try {
-				const {
-					data: { user },
-				} = await supabase.auth.getUser();
-				if (!user) return;
-				await persistSessionToDb(user.id, {
-					timestamp,
-					duration,
-					sessionKind: 'work',
-					taskId,
-				});
-			} catch {
-				/* ignore */
-			}
-		})();
-	}, []);
+	const recordWorkSession = useCallback(
+		(
+			duration: number,
+			timestamp = Date.now(),
+			taskId: string | null = getSelectedTaskId(),
+		) => {
+			if (duration <= 0 || isVacationModeActive()) return;
+			const entry: SessionEntry = { timestamp, duration, taskId };
+			setSessions((s) => mergeSessions([entry], s));
+			window.dispatchEvent(new Event('krona:sessions-updated'));
+			logEventSync('session_completed', {
+				kind: 'work',
+				duration_seconds: duration,
+			});
+			void (async () => {
+				try {
+					const {
+						data: { user },
+					} = await supabase.auth.getUser();
+					if (!user) return;
+					await persistSessionToDb(user.id, {
+						timestamp,
+						duration,
+						sessionKind: 'work',
+						taskId,
+					});
+				} catch {
+					/* ignore */
+				}
+			})();
+		},
+		[],
+	);
 
 	const flushActiveWork = (overrideSeconds?: number) => {
 		if (modeRef.current !== 'work') return;
@@ -676,7 +702,8 @@ export const PomodoroProvider = ({
 								  Number.isFinite(workStartedAt)
 								? workStartedAt
 								: Date.now();
-					const workFreeMode = restoredMode === 'longBreak' ? 'break' : restoredMode;
+					const workFreeMode =
+						restoredMode === 'longBreak' ? 'break' : restoredMode;
 					const shouldRun = Boolean(wasRunning);
 					const base =
 						typeof workFreeBase === 'number' && Number.isFinite(workFreeBase)
@@ -921,9 +948,7 @@ export const PomodoroProvider = ({
 
 			const wc = workCycleCountRef.current;
 			const nextMode: 'break' | 'longBreak' =
-				(wc + 1) % 4 === 0
-					? 'longBreak'
-					: 'break';
+				(wc + 1) % 4 === 0 ? 'longBreak' : 'break';
 			setWorkCycleCount(wc + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
@@ -1061,7 +1086,10 @@ export const PomodoroProvider = ({
 		};
 		window.addEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
 		return () =>
-			window.removeEventListener(SELECTED_TASK_CHANGED_EVENT, onSelectedTaskChanged);
+			window.removeEventListener(
+				SELECTED_TASK_CHANGED_EVENT,
+				onSelectedTaskChanged,
+			);
 	}, []);
 
 	// Completing the tracked task: credit time so far, clear assignment, keep timer running.
@@ -1073,8 +1101,7 @@ export const PomodoroProvider = ({
 			const selectedId = getSelectedTaskId();
 			if (!selectedId || selectedId !== detail.taskId) return;
 
-			const keepRunningWork =
-				runningRef.current && modeRef.current === 'work';
+			const keepRunningWork = runningRef.current && modeRef.current === 'work';
 
 			const segmentStartedAt = activeStartAtRef.current;
 			const elapsed =
@@ -1092,7 +1119,10 @@ export const PomodoroProvider = ({
 
 		window.addEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
 		return () =>
-			window.removeEventListener(KRONA_TASK_STATUS_CHANGED, onTaskStatusChanged);
+			window.removeEventListener(
+				KRONA_TASK_STATUS_CHANGED,
+				onTaskStatusChanged,
+			);
 	}, []);
 
 	const resetTimerForMode = useCallback((m: 'work' | 'break' | 'longBreak') => {
@@ -1199,62 +1229,65 @@ export const PomodoroProvider = ({
 		[],
 	);
 
-	const start = useCallback((modeOverride?: 'work' | 'break' | 'longBreak') => {
-		primeTimerAlertAudio();
-		if (timerStyleRef.current === 'workFree') {
-			if (runningRef.current) return;
-			const requested = modeOverride ?? viewModeRef.current;
-			const targetMode = requested === 'longBreak' ? 'break' : requested;
-			// Switching stretch starts a fresh count; resuming the same one continues it.
-			if (targetMode !== modeRef.current) {
-				workFreeBaseRef.current = 0;
-				setModeState(targetMode);
-				modeRef.current = targetMode;
+	const start = useCallback(
+		(modeOverride?: 'work' | 'break' | 'longBreak') => {
+			primeTimerAlertAudio();
+			if (timerStyleRef.current === 'workFree') {
+				if (runningRef.current) return;
+				const requested = modeOverride ?? viewModeRef.current;
+				const targetMode = requested === 'longBreak' ? 'break' : requested;
+				// Switching stretch starts a fresh count; resuming the same one continues it.
+				if (targetMode !== modeRef.current) {
+					workFreeBaseRef.current = 0;
+					setModeState(targetMode);
+					modeRef.current = targetMode;
+				}
+				setViewModeState(targetMode);
+				viewModeRef.current = targetMode;
+				setRemaining(workFreeBaseRef.current);
+				remainingRef.current = workFreeBaseRef.current;
+				periodEndAtRef.current = null;
+				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current =
+					targetMode === 'work' ? getSelectedTaskId() : null;
+				setRunning(true);
+				return;
 			}
-			setViewModeState(targetMode);
-			viewModeRef.current = targetMode;
-			setRemaining(workFreeBaseRef.current);
-			remainingRef.current = workFreeBaseRef.current;
-			periodEndAtRef.current = null;
-			activeStartAtRef.current = Date.now();
-			activeTaskIdRef.current =
-				targetMode === 'work' ? getSelectedTaskId() : null;
+			const targetMode = modeOverride ?? viewModeRef.current;
+
+			if (runningRef.current && modeRef.current === targetMode) return;
+
+			if (runningRef.current && modeRef.current !== targetMode) {
+				commitActiveSession();
+			}
+
+			let seconds = remainingRef.current;
+			if (modeRef.current !== targetMode) {
+				seconds = secondsForMode(targetMode, durationsRef.current);
+				setModeState(targetMode);
+				setRemaining(seconds);
+				remainingRef.current = seconds;
+				activeStartAtRef.current = null;
+				activeTaskIdRef.current = null;
+			} else if (seconds <= 0) {
+				seconds = secondsForMode(targetMode, durationsRef.current);
+				setRemaining(seconds);
+				remainingRef.current = seconds;
+			}
+
+			if (modeOverride != null) {
+				setViewModeState(targetMode);
+			}
+
+			periodEndAtRef.current = Date.now() + remainingRef.current * 1000;
 			setRunning(true);
-			return;
-		}
-		const targetMode = modeOverride ?? viewModeRef.current;
-
-		if (runningRef.current && modeRef.current === targetMode) return;
-
-		if (runningRef.current && modeRef.current !== targetMode) {
-			commitActiveSession();
-		}
-
-		let seconds = remainingRef.current;
-		if (modeRef.current !== targetMode) {
-			seconds = secondsForMode(targetMode, durationsRef.current);
-			setModeState(targetMode);
-			setRemaining(seconds);
-			remainingRef.current = seconds;
-			activeStartAtRef.current = null;
-			activeTaskIdRef.current = null;
-		} else if (seconds <= 0) {
-			seconds = secondsForMode(targetMode, durationsRef.current);
-			setRemaining(seconds);
-			remainingRef.current = seconds;
-		}
-
-		if (modeOverride != null) {
-			setViewModeState(targetMode);
-		}
-
-		periodEndAtRef.current = Date.now() + remainingRef.current * 1000;
-		setRunning(true);
-		if (targetMode === 'work' && !activeStartAtRef.current) {
-			activeStartAtRef.current = Date.now();
-			activeTaskIdRef.current = getSelectedTaskId();
-		}
-	}, [commitActiveSession]);
+			if (targetMode === 'work' && !activeStartAtRef.current) {
+				activeStartAtRef.current = Date.now();
+				activeTaskIdRef.current = getSelectedTaskId();
+			}
+		},
+		[commitActiveSession],
+	);
 
 	const pause = useCallback(() => {
 		if (!runningRef.current) return;
@@ -1330,10 +1363,7 @@ export const PomodoroProvider = ({
 		if (modeRef.current === 'work') {
 			flushActiveWork();
 			const n = (workCycleCountRef.current + 1) % 4;
-			const nextMode: 'break' | 'longBreak' =
-				n === 0
-					? 'longBreak'
-					: 'break';
+			const nextMode: 'break' | 'longBreak' = n === 0 ? 'longBreak' : 'break';
 			setWorkCycleCount(workCycleCountRef.current + 1);
 			setModeState(nextMode);
 			setViewModeState(nextMode);
@@ -1502,8 +1532,9 @@ export const PomodoroProvider = ({
 			todayTotal,
 			last7Days,
 			sessions,
+			restSessions,
 		}),
-		[todayTotal, last7Days, sessions],
+		[todayTotal, last7Days, sessions, restSessions],
 	);
 
 	const timerValue = useMemo<PomodoroTimerState>(

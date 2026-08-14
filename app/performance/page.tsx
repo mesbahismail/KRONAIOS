@@ -165,15 +165,22 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				flex: 1,
-				minHeight: 0,
-				height: 360,
+				minHeight: 300,
+				height: '100%',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
 		>
 			<Skeleton
 				variant="rectangular"
-				sx={{ ...kronaSkeletonSx, width: '38%', maxWidth: 220, height: 20, mb: 2, borderRadius: 12 }}
+				sx={{
+					...kronaSkeletonSx,
+					width: '38%',
+					maxWidth: 220,
+					height: 20,
+					mb: 2,
+					borderRadius: 12,
+				}}
 			/>
 			<Box
 				sx={{
@@ -211,7 +218,12 @@ function PerformanceChartSkeleton({ barCount }: { barCount: number }) {
 						/>
 						<Skeleton
 							variant="rectangular"
-							sx={{ ...kronaSkeletonSx, width: 16, height: 10, borderRadius: 8 }}
+							sx={{
+								...kronaSkeletonSx,
+								width: 16,
+								height: 10,
+								borderRadius: 8,
+							}}
 						/>
 					</Box>
 				))}
@@ -226,8 +238,8 @@ function PerformanceMetricSkeleton() {
 			sx={{
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
-				height: 190,
-				minHeight: 0,
+				height: '100%',
+				minHeight: 138,
 			}}
 		>
 			<Skeleton
@@ -236,7 +248,37 @@ function PerformanceMetricSkeleton() {
 			/>
 			<Skeleton
 				variant="rectangular"
-				sx={{ ...kronaSkeletonSx, width: '42%', height: 34, mt: 1.25, borderRadius: 12 }}
+				sx={{
+					...kronaSkeletonSx,
+					width: '42%',
+					height: 34,
+					mt: 1.25,
+					borderRadius: 12,
+				}}
+			/>
+		</Sheet>
+	);
+}
+
+function PerformanceFeatureSkeleton() {
+	return (
+		<Sheet
+			sx={{
+				...kronaWidgetCardSx,
+				...performanceWidgetPaddingSx,
+				minHeight: 300,
+				height: '100%',
+				display: 'flex',
+				flexDirection: 'column',
+			}}
+		>
+			<Skeleton
+				variant="rectangular"
+				sx={{ ...kronaSkeletonSx, width: '40%', height: 16, borderRadius: 10 }}
+			/>
+			<Skeleton
+				variant="rectangular"
+				sx={{ ...kronaSkeletonSx, flex: 1, mt: 3, borderRadius: 12 }}
 			/>
 		</Sheet>
 	);
@@ -258,8 +300,8 @@ function WorkHoursChart({
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				flex: 1,
-				minHeight: 0,
-				height: 360,
+				minHeight: 300,
+				height: '100%',
 				display: 'flex',
 				flexDirection: 'column',
 			}}
@@ -284,11 +326,17 @@ function WorkHoursChart({
 						totalHours > 0 ? Math.max(8, (totalHours / max) * 100) : 4;
 					const workHeight =
 						totalHours > 0
-							? Math.max(d.workHours > 0 ? 3 : 0, (d.workHours / totalHours) * 100)
+							? Math.max(
+									d.workHours > 0 ? 3 : 0,
+									(d.workHours / totalHours) * 100,
+								)
 							: 0;
 					const restHeight =
 						totalHours > 0
-							? Math.max(d.restHours > 0 ? 3 : 0, (d.restHours / totalHours) * 100)
+							? Math.max(
+									d.restHours > 0 ? 3 : 0,
+									(d.restHours / totalHours) * 100,
+								)
 							: 0;
 					const tooltipTitle =
 						totalHours > 0
@@ -337,8 +385,7 @@ function WorkHoursChart({
 												height: `${restHeight}%`,
 												background: 'var(--krona-accent-gradient)',
 												opacity: 0.48,
-												borderRadius:
-													workHeight > 0 ? '8px 8px 0 0' : '8px',
+												borderRadius: workHeight > 0 ? '8px 8px 0 0' : '8px',
 											}}
 										/>
 									) : null}
@@ -347,8 +394,7 @@ function WorkHoursChart({
 											sx={{
 												width: '100%',
 												height: `${workHeight}%`,
-												borderRadius:
-													restHeight > 0 ? '0 0 8px 8px' : '8px',
+												borderRadius: restHeight > 0 ? '0 0 8px 8px' : '8px',
 												background: 'var(--krona-accent-gradient)',
 											}}
 										/>
@@ -399,10 +445,11 @@ function PerformanceMetricCard({
 			sx={{
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
-				minHeight: 190,
+				minHeight: 0,
+				height: '100%',
 			}}
 		>
-			<PerformanceWidgetTitle>{label}</PerformanceWidgetTitle>
+			<PerformanceWidgetTitle contentGap="16px">{label}</PerformanceWidgetTitle>
 			<Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap' }}>
 				<Typography
 					component="span"
@@ -416,6 +463,59 @@ function PerformanceMetricCard({
 				<TrendBadge delta={trend} />
 			</Box>
 		</Sheet>
+	);
+}
+
+function PerformanceMetricPair({ children }: { children: React.ReactNode }) {
+	return (
+		<Box
+			sx={{
+				display: 'grid',
+				gridTemplateColumns: {
+					xs: '1fr',
+					sm: 'repeat(2, minmax(0, 1fr))',
+					lg: '1fr',
+				},
+				gridTemplateRows: { lg: 'repeat(2, minmax(0, 1fr))' },
+				gap: '24px',
+				minWidth: 0,
+				height: '100%',
+			}}
+		>
+			{children}
+		</Box>
+	);
+}
+
+function PerformanceFeatureRow({
+	metrics,
+	feature,
+}: {
+	metrics: React.ReactNode;
+	feature: React.ReactNode;
+}) {
+	return (
+		<Box
+			sx={{
+				display: 'grid',
+				gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 2fr)' },
+				gap: '24px',
+				alignItems: 'stretch',
+				minWidth: 0,
+			}}
+		>
+			{metrics}
+			<Box
+				sx={{
+					minWidth: 0,
+					minHeight: { lg: 300 },
+					display: 'flex',
+					flexDirection: 'column',
+				}}
+			>
+				{feature}
+			</Box>
+		</Box>
 	);
 }
 
@@ -453,10 +553,12 @@ function ActivityOverDay({
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				minHeight: 300,
-				gridColumn: { lg: 'span 2' },
+				height: '100%',
 			}}
 		>
-			<PerformanceWidgetTitle>Average activity over the day</PerformanceWidgetTitle>
+			<PerformanceWidgetTitle>
+				Average activity over the day
+			</PerformanceWidgetTitle>
 			{loading ? (
 				<Skeleton
 					variant="rectangular"
@@ -496,11 +598,20 @@ function ActivityOverDay({
 							sx={{ width: '100%', height: '100%', overflow: 'visible' }}
 						>
 							<defs>
-								<linearGradient id="performanceActivityGradient" x1="0" y1="0" x2="1" y2="0">
+								<linearGradient
+									id="performanceActivityGradient"
+									x1="0"
+									y1="0"
+									x2="1"
+									y2="0"
+								>
 									<stop offset="0%" stopColor="var(--krona-accent-stop-0)" />
 									<stop offset="34%" stopColor="var(--krona-accent-stop-34)" />
 									<stop offset="68%" stopColor="var(--krona-accent-stop-68)" />
-									<stop offset="100%" stopColor="var(--krona-accent-stop-100)" />
+									<stop
+										offset="100%"
+										stopColor="var(--krona-accent-stop-100)"
+									/>
 								</linearGradient>
 							</defs>
 							{[graphTop, 23, graphBottom].map((y) => (
@@ -536,7 +647,9 @@ function ActivityOverDay({
 							/>
 						</Box>
 					</Box>
-					<Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.5 }}>
+					<Box
+						sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.5 }}
+					>
 						{buckets.map((bucket, index) => (
 							<Typography
 								key={bucket.label}
@@ -546,7 +659,12 @@ function ActivityOverDay({
 									color: 'var(--krona-text-muted)',
 									fontSize: 9,
 									flex: 1,
-									textAlign: index === 0 ? 'left' : index === buckets.length - 1 ? 'right' : 'center',
+									textAlign:
+										index === 0
+											? 'left'
+											: index === buckets.length - 1
+												? 'right'
+												: 'center',
 									whiteSpace: 'nowrap',
 								}}
 							>
@@ -559,7 +677,10 @@ function ActivityOverDay({
 							{ label: 'Work', opacity: 1 },
 							{ label: 'Rest', opacity: 0.48 },
 						].map((item) => (
-							<Box key={item.label} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+							<Box
+								key={item.label}
+								sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+							>
 								<Box
 									sx={{
 										width: 18,
@@ -569,7 +690,10 @@ function ActivityOverDay({
 										opacity: item.opacity,
 									}}
 								/>
-								<Typography level="body-xs" sx={{ color: 'var(--krona-text-muted)' }}>
+								<Typography
+									level="body-xs"
+									sx={{ color: 'var(--krona-text-muted)' }}
+								>
 									{item.label}
 								</Typography>
 							</Box>
@@ -593,12 +717,14 @@ function performanceInsights(metrics: PerformanceMetrics): string[] {
 		metrics.totalWorkHours > 0
 			? metrics.totalRestHours / metrics.totalWorkHours
 			: 0;
-	const busiestBucket = metrics.activityByHour.reduce<
-		PerformanceActivityBucket | null
-	>((best, bucket) => {
-		if (!best || bucket.workHours > best.workHours) return bucket;
-		return best;
-	}, null);
+	const busiestBucket =
+		metrics.activityByHour.reduce<PerformanceActivityBucket | null>(
+			(best, bucket) => {
+				if (!best || bucket.workHours > best.workHours) return bucket;
+				return best;
+			},
+			null,
+		);
 	const trackedTaskHours =
 		metrics.taskBreakdown?.reduce((sum, task) => sum + task.hours, 0) ?? 0;
 	const topTask = metrics.taskBreakdown?.[0] ?? null;
@@ -698,9 +824,6 @@ function PerformanceTips({
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				minHeight: 300,
-				height: '100%',
-				gridColumn: { lg: '3' },
-				gridRow: { lg: 'span 2' },
 			}}
 		>
 			<PerformanceWidgetTitle
@@ -778,7 +901,7 @@ function TasksWorkedCard({
 				...kronaWidgetCardSx,
 				...performanceWidgetPaddingSx,
 				minHeight: 300,
-				gridColumn: { lg: 'span 2' },
+				height: '100%',
 			}}
 		>
 			<PerformanceWidgetTitle>Tasks worked</PerformanceWidgetTitle>
@@ -824,7 +947,9 @@ function TasksWorkedCard({
 					</Typography>
 				</Box>
 			) : (
-				<DashboardWidgetScrollArea sx={{ ...kronaWidgetListScrollSx, mt: 0, gap: 0 }}>
+				<DashboardWidgetScrollArea
+					sx={{ ...kronaWidgetListScrollSx, mt: 0, gap: 0 }}
+				>
 					{metrics.taskBreakdown.map((task, index) => (
 						<Box
 							key={task.taskId}
@@ -898,9 +1023,9 @@ export default function App() {
 	const userIdRef = React.useRef<string | null>(null);
 	const loadIdRef = React.useRef<Partial<Record<PeriodKey, number>>>({});
 	const inFlightRef = React.useRef<Partial<Record<PeriodKey, boolean>>>({});
-	const pendingForceReloadRef = React.useRef<Partial<Record<PeriodKey, boolean>>>(
-		{},
-	);
+	const pendingForceReloadRef = React.useRef<
+		Partial<Record<PeriodKey, boolean>>
+	>({});
 	const last7DaysRef = React.useRef<PomodoroDaySnapshot[]>([]);
 	const vacationActiveRef = React.useRef(vacationActive);
 
@@ -920,7 +1045,11 @@ export default function App() {
 	}, []);
 
 	const persistPeriodMetrics = React.useCallback(
-		(period: PeriodKey, metrics: PerformanceMetrics, userId?: string | null) => {
+		(
+			period: PeriodKey,
+			metrics: PerformanceMetrics,
+			userId?: string | null,
+		) => {
 			if (metrics.extendedReady && userId) {
 				writePerformanceCache(period, metrics, userId);
 			}
@@ -1099,7 +1228,10 @@ export default function App() {
 		window.addEventListener('krona:sessions-updated', refreshSelectedPeriod);
 		window.addEventListener('krona:tasks-updated', refreshSelectedPeriod);
 		return () => {
-			window.removeEventListener('krona:sessions-updated', refreshSelectedPeriod);
+			window.removeEventListener(
+				'krona:sessions-updated',
+				refreshSelectedPeriod,
+			);
 			window.removeEventListener('krona:tasks-updated', refreshSelectedPeriod);
 		};
 	}, [isPeriodCacheFresh, loadPeriod]);
@@ -1175,7 +1307,9 @@ export default function App() {
 										component="button"
 										type="button"
 										className="krona-timer-tab"
-										data-active={selectedPeriod === period.key ? 'true' : 'false'}
+										data-active={
+											selectedPeriod === period.key ? 'true' : 'false'
+										}
 										onClick={() => setSelectedPeriod(period.key)}
 										sx={{
 											...kronaTabButtonSx(selectedPeriod === period.key),
@@ -1202,34 +1336,8 @@ export default function App() {
 							<VacationModeBanner />
 							<Box
 								sx={{
-									flex: '0 0 auto',
-									minHeight: 360,
 									display: 'flex',
 									flexDirection: 'column',
-								}}
-							>
-								{chartLoading ? (
-									<PerformanceChartSkeleton
-										barCount={chartBarCount(selectedPeriod)}
-									/>
-								) : (
-									<WorkHoursChart
-										days={chartDays}
-										periodLabel={periodTabLabel(selectedPeriod)}
-										scrollable={selectedPeriod === 'quarter'}
-									/>
-								)}
-							</Box>
-
-							<Box
-								sx={{
-									display: 'grid',
-									gridTemplateColumns: {
-										xs: '1fr',
-										sm: 'repeat(2, minmax(0, 1fr))',
-										lg: 'repeat(3, minmax(0, 1fr))',
-									},
-									gridAutoRows: 'minmax(190px, auto)',
 									gap: '24px',
 									flex: '0 0 auto',
 									minHeight: 0,
@@ -1237,117 +1345,144 @@ export default function App() {
 							>
 								{chartLoading || !metrics ? (
 									<>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													<PerformanceMetricSkeleton />
+													<PerformanceMetricSkeleton />
+												</PerformanceMetricPair>
+											}
+											feature={
+												<PerformanceChartSkeleton
+													barCount={chartBarCount(selectedPeriod)}
+												/>
+											}
+										/>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													<PerformanceMetricSkeleton />
+													<PerformanceMetricSkeleton />
+												</PerformanceMetricPair>
+											}
+											feature={<PerformanceFeatureSkeleton />}
+										/>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													<PerformanceMetricSkeleton />
+													<PerformanceMetricSkeleton />
+												</PerformanceMetricPair>
+											}
+											feature={<PerformanceFeatureSkeleton />}
+										/>
 										<Box
 											sx={{
-												display: 'contents',
+												display: 'grid',
+												gridTemplateColumns: {
+													xs: '1fr',
+													sm: 'repeat(2, minmax(0, 1fr))',
+													lg: 'repeat(3, minmax(0, 1fr))',
+												},
+												gap: '24px',
 											}}
 										>
-											{Array.from({ length: 6 }, (_, i) => (
-												<PerformanceMetricSkeleton key={`metric-skel-${i}`} />
-											))}
+											<PerformanceFeatureSkeleton />
 										</Box>
-										<Sheet
-											sx={{
-												...kronaWidgetCardSx,
-												...performanceWidgetPaddingSx,
-												minHeight: 260,
-												display: 'flex',
-												flexDirection: 'column',
-											}}
-										>
-											<Skeleton
-												variant="rectangular"
-												sx={{
-													...kronaSkeletonSx,
-													width: '48%',
-													height: 14,
-													borderRadius: 10,
-												}}
-											/>
-											<Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
-												{Array.from({ length: 3 }, (_, i) => (
-													<Skeleton
-														key={i}
-														variant="rectangular"
-														sx={{
-															...kronaSkeletonSx,
-															width: '100%',
-															height: 14,
-															borderRadius: 10,
-														}}
-													/>
-												))}
-											</Box>
-										</Sheet>
-										<PerformanceMetricSkeleton />
-										<PerformanceMetricSkeleton />
 									</>
 								) : (
 									<>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													<PerformanceMetricCard
+														label="Time worked"
+														value={`${formatDecimalHours(metrics.totalWorkHours)}h`}
+														trend={metrics.trendWork}
+													/>
+													<PerformanceMetricCard
+														label="Time rested"
+														value={`${formatDecimalHours(metrics.totalRestHours)}h`}
+														trend={metrics.trendRest}
+													/>
+												</PerformanceMetricPair>
+											}
+											feature={
+												<WorkHoursChart
+													days={chartDays}
+													periodLabel={periodTabLabel(selectedPeriod)}
+													scrollable={selectedPeriod === 'quarter'}
+												/>
+											}
+										/>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													<PerformanceMetricCard
+														label="Average daily work hours"
+														value={`${formatDecimalHours(metrics.avgDailyWorkHours)}h`}
+														trend={metrics.trendAvgDaily}
+													/>
+													<PerformanceMetricCard
+														label="Average daily rest hours"
+														value={`${formatDecimalHours(metrics.avgDailyRestHours)}h`}
+														trend={metrics.trendAvgDailyRest}
+													/>
+												</PerformanceMetricPair>
+											}
+											feature={
+												<ActivityOverDay
+													buckets={metrics.activityByHour}
+													loading={extendedLoading}
+												/>
+											}
+										/>
+										<PerformanceFeatureRow
+											metrics={
+												<PerformanceMetricPair>
+													{extendedLoading ? (
+														<PerformanceMetricSkeleton />
+													) : (
+														<PerformanceMetricCard
+															label="Tasks finished"
+															value={String(metrics.tasksFinished)}
+															trend={null}
+														/>
+													)}
+													{extendedLoading ? (
+														<PerformanceMetricSkeleton />
+													) : (
+														<PerformanceMetricCard
+															label="Best focus time"
+															value={metrics.bestFocusPeriod}
+															trend={null}
+														/>
+													)}
+												</PerformanceMetricPair>
+											}
+											feature={
+												<TasksWorkedCard
+													metrics={metrics}
+													loading={extendedLoading}
+												/>
+											}
+										/>
 										<Box
 											sx={{
-												display: 'contents',
+												display: 'grid',
+												gridTemplateColumns: {
+													xs: '1fr',
+													sm: 'repeat(2, minmax(0, 1fr))',
+													lg: 'repeat(3, minmax(0, 1fr))',
+												},
+												gap: '24px',
 											}}
 										>
-											{[
-												{
-													label: 'Time worked',
-													value: `${formatDecimalHours(metrics.totalWorkHours)}h`,
-													trend: metrics.trendWork,
-													loading: false,
-												},
-												{
-													label: 'Time rested',
-													value: `${formatDecimalHours(metrics.totalRestHours)}h`,
-													trend: metrics.trendRest,
-													loading: false,
-												},
-												{
-													label: 'Tasks finished',
-													value: String(metrics.tasksFinished),
-													trend: null,
-													loading: extendedLoading,
-												},
-												{
-													label: 'Average daily work hours',
-													value: `${formatDecimalHours(metrics.avgDailyWorkHours)}h`,
-													trend: metrics.trendAvgDaily,
-													loading: false,
-												},
-												{
-													label: 'Average daily rest hours',
-													value: `${formatDecimalHours(metrics.avgDailyRestHours)}h`,
-													trend: metrics.trendAvgDailyRest,
-													loading: false,
-												},
-												{
-													label: 'Best focus time',
-													value: metrics.bestFocusPeriod,
-													trend: null,
-													loading: extendedLoading,
-												},
-											].map((card) =>
-												card.loading ? (
-													<PerformanceMetricSkeleton key={card.label} />
-												) : (
-													<PerformanceMetricCard
-														key={card.label}
-														label={card.label}
-														value={card.value}
-														trend={card.trend}
-													/>
-												),
-											)}
+											<PerformanceTips
+												metrics={metrics}
+												hasAccess={hasAccess}
+											/>
 										</Box>
-										<ActivityOverDay
-											buckets={metrics.activityByHour}
-											loading={extendedLoading}
-										/>
-										<PerformanceTips metrics={metrics} hasAccess={hasAccess} />
-										<TasksWorkedCard
-											metrics={metrics}
-											loading={extendedLoading}
-										/>
 									</>
 								)}
 							</Box>

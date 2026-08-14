@@ -1,21 +1,24 @@
 'use client';
 
 import * as React from 'react';
-import { Box, Typography } from '@mui/joy';
+import { Box, IconButton, Tooltip, Typography } from '@mui/joy';
+import { ClipboardList, Palmtree } from 'lucide-react';
 import { usePomodoroStats } from '@/components/PomodoroContext';
 import { useTodayTasksFinished } from '@/components/dashboard/useDashboardPerformance';
+import { useDashboardData } from '@/components/dashboard/DashboardDataProvider';
 import {
 	DashboardWidgetHeader,
 	DashboardWidgetShell,
 } from '@/components/dashboard/DashboardWidgetChrome';
+import DashboardTodaySummaryModal from '@/components/dashboard/DashboardTodaySummaryModal';
+import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
 import {
+	kronaSecondaryIconButtonSx,
 	kronaWidgetMetricUnitSx,
 	kronaWidgetMetricValueCompactSx,
 } from '@/lib/kronaStyles';
 import { secondsToDisplayHours } from '@/lib/taskTime';
 import { useVacationMode } from '@/components/VacationModeContext';
-import DashboardWidgetEmpty from '@/components/dashboard/DashboardWidgetEmpty';
-import { Palmtree } from 'lucide-react';
 import { VACATION_MODE_EMPTY_MESSAGE } from '@/lib/vacationMode';
 import { useKronaLayoutMode } from '@/components/KronaLayoutModeProvider';
 import { useAiChat } from '@/components/ai/AiChatProvider';
@@ -84,7 +87,9 @@ export default function DashboardTodayProgressWidget() {
 	const { active: vacationActive } = useVacationMode();
 	const { todayTotal } = usePomodoroStats();
 	const tasksFinished = useTodayTasksFinished();
+	const { tasks } = useDashboardData();
 	const challengesLocked = hasAccess === false;
+	const [todaySummaryOpen, setTodaySummaryOpen] = React.useState(false);
 
 	const safeToday =
 		todayTotal && typeof todayTotal === 'object' && 'work' in todayTotal
@@ -94,46 +99,77 @@ export default function DashboardTodayProgressWidget() {
 	const workHrs = secondsToDisplayHours(safeToday.work);
 	const restHrs = secondsToDisplayHours(safeToday.rest);
 
-	return (
-		<DashboardWidgetShell
-			id="work-hours"
-			sx={{
-				minHeight: 0,
-				height: isDesktopDashboard ? '100%' : 'auto',
-				display: 'flex',
-				flexDirection: 'column',
-				justifyContent: 'center',
-				pb: '24px',
-			}}
-		>
-			<DashboardWidgetHeader
-				widgetId="work-hours"
-				title="Today's Progress"
-				href={
-					challengesLocked ? '/subscribe?feature=challenges' : '/challenges'
-				}
-				navHint="View challenges"
-			/>
+	const summaryTasks = React.useMemo(
+		() => tasks.map((task) => ({ id: task.id, name: task.name })),
+		[tasks],
+	);
 
-			{vacationActive ? (
-				<DashboardWidgetEmpty icon={Palmtree}>{VACATION_MODE_EMPTY_MESSAGE}</DashboardWidgetEmpty>
-			) : (
-				<Box
-					sx={{
-						flex: 1,
-						display: 'flex',
-						alignItems: 'center',
-						gap: { xs: 1.5, md: 2.5 },
-						minHeight: 0,
-					}}
-				>
-					<TodayProgressStat label="Time worked" value={workHrs} unit="hrs" />
-					<TodayProgressDivider />
-					<TodayProgressStat label="Hours rested" value={restHrs} unit="hrs" />
-					<TodayProgressDivider />
-					<TodayProgressStat label="Tasks finished" value={String(tasksFinished)} />
-				</Box>
-			)}
-		</DashboardWidgetShell>
+	return (
+		<>
+			<DashboardWidgetShell
+				id="work-hours"
+				sx={{
+					minHeight: 0,
+					height: isDesktopDashboard ? '100%' : 'auto',
+					display: 'flex',
+					flexDirection: 'column',
+					justifyContent: 'center',
+					pb: '24px',
+				}}
+			>
+				<DashboardWidgetHeader
+					widgetId="work-hours"
+					title="Today's Progress"
+					href={
+						challengesLocked ? '/subscribe?feature=challenges' : '/challenges'
+					}
+					navHint="View challenges"
+					actions={
+						vacationActive ? null : (
+							<Tooltip title="Today summary">
+								<IconButton
+									size="sm"
+									aria-label="Open today summary"
+									onClick={() => setTodaySummaryOpen(true)}
+									sx={kronaSecondaryIconButtonSx}
+								>
+									<ClipboardList size={18} />
+								</IconButton>
+							</Tooltip>
+						)
+					}
+				/>
+
+				{vacationActive ? (
+					<DashboardWidgetEmpty icon={Palmtree}>
+						{VACATION_MODE_EMPTY_MESSAGE}
+					</DashboardWidgetEmpty>
+				) : (
+					<Box
+						sx={{
+							flex: 1,
+							display: 'flex',
+							alignItems: 'center',
+							gap: { xs: 1.5, md: 2.5 },
+							minHeight: 0,
+						}}
+					>
+						<TodayProgressStat label="Time worked" value={workHrs} unit="hrs" />
+						<TodayProgressDivider />
+						<TodayProgressStat label="Hours rested" value={restHrs} unit="hrs" />
+						<TodayProgressDivider />
+						<TodayProgressStat
+							label="Tasks finished"
+							value={String(tasksFinished)}
+						/>
+					</Box>
+				)}
+			</DashboardWidgetShell>
+			<DashboardTodaySummaryModal
+				open={todaySummaryOpen}
+				onClose={() => setTodaySummaryOpen(false)}
+				tasks={summaryTasks}
+			/>
+		</>
 	);
 }

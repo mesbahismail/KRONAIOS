@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import NextLink from 'next/link';
-import { Box, IconButton, Typography } from '@mui/joy';
+import { Box, IconButton, Tooltip, Typography } from '@mui/joy';
 import type { SxProps } from '@mui/joy/styles/types';
 import { ArrowUpRight, GripVertical } from 'lucide-react';
 import {
@@ -49,44 +49,46 @@ export function DashboardWidgetDragHandle({ id }: { id: DashboardWidgetId }) {
 	const { beginDrag, endDrag } = useDashboardLayout();
 
 	return (
-		<IconButton
-			className="krona-widget-drag-handle"
-			size="sm"
-			variant="plain"
-			aria-label="Move widget"
-			draggable
-			onDragStart={(e) => {
-				e.dataTransfer.effectAllowed = 'move';
-				e.dataTransfer.setData(DASHBOARD_DRAG_MIME, id);
-				e.dataTransfer.setData('text/plain', id);
-				beginDrag(id);
+		<Tooltip title="Move widget">
+			<IconButton
+				className="krona-widget-drag-handle"
+				size="sm"
+				variant="plain"
+				aria-label="Move widget"
+				draggable
+				onDragStart={(e) => {
+					e.dataTransfer.effectAllowed = 'move';
+					e.dataTransfer.setData(DASHBOARD_DRAG_MIME, id);
+					e.dataTransfer.setData('text/plain', id);
+					beginDrag(id);
 
-				if (EMPTY_DRAG_IMAGE) {
-					document.body.appendChild(EMPTY_DRAG_IMAGE);
-					e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
-					requestAnimationFrame(() => EMPTY_DRAG_IMAGE.remove());
-				}
-			}}
-			onDragEnd={() => {
-				endDrag();
-			}}
-			sx={{
-				...kronaSecondaryIconButtonSx,
-				opacity: 0,
-				visibility: 'hidden',
-				pointerEvents: 'none',
-				cursor: 'grab',
-				transition: 'opacity 0.15s ease, visibility 0.15s ease',
-				'&:focus-visible': {
-					opacity: 1,
-					visibility: 'visible',
-					pointerEvents: 'auto',
-				},
-				'&:active': { cursor: 'grabbing' },
-			}}
-		>
-			<GripVertical size={16} aria-hidden />
-		</IconButton>
+					if (EMPTY_DRAG_IMAGE) {
+						document.body.appendChild(EMPTY_DRAG_IMAGE);
+						e.dataTransfer.setDragImage(EMPTY_DRAG_IMAGE, 0, 0);
+						requestAnimationFrame(() => EMPTY_DRAG_IMAGE.remove());
+					}
+				}}
+				onDragEnd={() => {
+					endDrag();
+				}}
+				sx={{
+					...kronaSecondaryIconButtonSx,
+					opacity: 0,
+					visibility: 'hidden',
+					pointerEvents: 'none',
+					cursor: 'grab',
+					transition: 'opacity 0.15s ease, visibility 0.15s ease',
+					'&:focus-visible': {
+						opacity: 1,
+						visibility: 'visible',
+						pointerEvents: 'auto',
+					},
+					'&:active': { cursor: 'grabbing' },
+				}}
+			>
+				<GripVertical size={16} aria-hidden />
+			</IconButton>
+		</Tooltip>
 	);
 }
 

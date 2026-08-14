@@ -33,6 +33,12 @@ export default function VacationModeBanner() {
 				borderRadius: 16,
 				border: '1px solid var(--krona-vacation-border)',
 				backgroundColor: 'var(--krona-vacation-day-bg)',
+				// Warm wash across the full strip so the empty middle (between the
+				// title and the CTA) still reads as amber, not as a widget surface.
+				backgroundImage:
+					'linear-gradient(90deg, color-mix(in srgb, var(--krona-vacation-cta-bg) 12%, transparent) 0%, color-mix(in srgb, var(--krona-vacation-cta-bg) 5%, transparent) 100%)',
+				boxShadow:
+					'0 8px 24px -16px color-mix(in srgb, var(--krona-vacation-cta-bg) 60%, transparent)',
 				flex: '0 0 auto',
 				alignSelf: 'stretch',
 			}}

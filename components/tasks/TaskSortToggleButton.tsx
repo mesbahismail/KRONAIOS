@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import {
 	Box,
 	Checkbox,
@@ -8,6 +9,7 @@ import {
 	Menu,
 	MenuButton,
 	MenuItem,
+	Tooltip,
 	Typography,
 } from '@mui/joy';
 import { ListFilter } from 'lucide-react';
@@ -47,24 +49,44 @@ export default function TaskSortToggleButton({
 }) {
 	const iconSize = size === 'md' ? 18 : 16;
 	const filtersActive = filters.repeatableOnly || filters.favoritesOnly;
+	const [menuOpen, setMenuOpen] = React.useState(false);
+	const [tooltipOpen, setTooltipOpen] = React.useState(false);
 
 	return (
-		<Dropdown>
-			<MenuButton
-				slots={{ root: IconButton }}
-				slotProps={{
-					root: {
-						size,
-						disabled,
-						'aria-label': 'Sort and filter tasks',
-						sx: filtersActive
-							? kronaToggleIconButtonSx(true)
-							: kronaSecondaryIconButtonSx,
-					},
+		<Dropdown
+			open={menuOpen}
+			onOpenChange={(_, next) => {
+				setMenuOpen(next);
+				if (next) setTooltipOpen(false);
+			}}
+		>
+			<Tooltip
+				title="Sort and filter"
+				open={tooltipOpen}
+				onOpen={() => {
+					if (!menuOpen) setTooltipOpen(true);
 				}}
+				onClose={() => setTooltipOpen(false)}
+				disableHoverListener={menuOpen}
+				disableFocusListener={menuOpen}
+				disableTouchListener
 			>
-				<ListFilter size={iconSize} />
-			</MenuButton>
+				<MenuButton
+					slots={{ root: IconButton }}
+					slotProps={{
+						root: {
+							size,
+							disabled,
+							'aria-label': 'Sort and filter tasks',
+							sx: filtersActive
+								? kronaToggleIconButtonSx(true)
+								: kronaSecondaryIconButtonSx,
+						},
+					}}
+				>
+					<ListFilter size={iconSize} />
+				</MenuButton>
+			</Tooltip>
 			<Menu
 				placement="bottom-end"
 				sx={{

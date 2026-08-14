@@ -49,7 +49,11 @@ export default function Background() {
 					position: 'absolute',
 					inset: 0,
 					background: 'var(--krona-bg-gradient)',
-					backgroundAttachment: 'fixed',
+					// Own raster layer, viewport-sized. A fixed-attachment background
+					// re-tiles on every repaint, and the widgets' backdrop-filter samples
+					// those seams as flickering vertical bands.
+					transform: 'translateZ(0)',
+					backfaceVisibility: 'hidden',
 				}}
 			/>
 			{overlay ? (
@@ -58,7 +62,8 @@ export default function Background() {
 						position: 'absolute',
 						inset: 0,
 						background: overlay,
-						backgroundAttachment: 'fixed',
+						transform: 'translateZ(0)',
+						backfaceVisibility: 'hidden',
 						opacity: overlayVisible ? 1 : 0,
 						transition: `opacity ${KRONA_THEME_TRANSITION_MS}ms ease`,
 					}}
