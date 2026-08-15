@@ -126,7 +126,7 @@ const AI_NAV_PAGES = {
 	challenges: { href: '/challenges', label: 'Challenges' },
 	settings: { href: '/settings', label: 'Settings' },
 	performance: { href: '/performance', label: 'Performance' },
-	help: { href: '/help', label: 'Help' },
+	help: { href: '/help', label: 'Help Center' },
 	timer: { href: '/timer', label: 'Timer' },
 } as const;
 

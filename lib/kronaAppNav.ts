@@ -18,7 +18,7 @@ export const KRONA_APP_NAV_ITEMS = [
 	{ path: '/performance', label: 'Performance' },
 	{ path: '/reminders', label: 'Reminders' },
 	{ path: '/settings', label: 'Settings' },
-	{ path: '/help', label: 'Help' },
+	{ path: '/help', label: 'Help Center' },
 ] as const;
 
 export type KronaMobileTabItem = {

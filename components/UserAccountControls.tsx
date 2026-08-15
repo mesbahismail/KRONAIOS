@@ -300,7 +300,7 @@ export default function UserAccountControls({
 						}}
 					>
 						<CircleHelp size={14} style={{ marginRight: 8 }} />
-						Help
+						Help Center
 					</MenuItem>
 					<MenuItem
 						onClick={() => {

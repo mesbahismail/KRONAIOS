@@ -9,7 +9,7 @@ export default function HelpPage() {
 			<Background />
 			{/* width:auto so page-gap margins don’t get clipped off the right */}
 			<div className="krona-main-content relative z-[1] min-w-0 !w-auto max-w-none overflow-x-hidden">
-				<Top title="Help" />
+				<Top title="Help Center" />
 
 				<div className="w-full min-w-0 pt-4 pb-8 text-center sm:pt-5 sm:pb-10">
 					<h1 className="text-[34px] font-semibold leading-tight text-[var(--krona-text)]">

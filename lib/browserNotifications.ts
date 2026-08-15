@@ -62,7 +62,6 @@ export function showKronaBrowserNotification(
 		const notification = new Notification(input.title, {
 			body: input.body,
 			tag: input.tag,
-			renotify: Boolean(input.tag),
 			icon: '/favicon.ico',
 		});
 		notification.onclick = () => {

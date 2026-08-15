@@ -52,6 +52,8 @@ export default function NotificationAlerts() {
 	const routineItemKeyRef = React.useRef<string | null>(null);
 	const routineReadyRef = React.useRef(false);
 	const firedKeysRef = React.useRef<Set<string>>(new Set());
+	/** Due reminders that crossed while hidden without a delivered alert — retry later. */
+	const pendingReminderKeysRef = React.useRef<Set<string>>(new Set());
 
 	React.useEffect(() => {
 		void hydrateNotificationPreferencesFromDb();
@@ -144,8 +146,15 @@ export default function NotificationAlerts() {
 						const dueIso = reminderDueIso(row);
 						const dueMs = Date.parse(dueIso);
 						const key = `reminder:${row.id}:${dueIso}`;
-						if (firedKeysRef.current.has(key)) continue;
-						if (!crossedDue(dueMs, lastReminderCheck, now)) continue;
+						if (firedKeysRef.current.has(key)) {
+							pendingReminderKeysRef.current.delete(key);
+							continue;
+						}
+						const newlyCrossed = crossedDue(dueMs, lastReminderCheck, now);
+						const pendingRetry = pendingReminderKeysRef.current.has(key);
+						if (!newlyCrossed && !pendingRetry) continue;
+						if (newlyCrossed) pendingReminderKeysRef.current.add(key);
+
 						const title = row.name || 'Upcoming reminder';
 						const browserShown = showKronaBrowserNotification('reminder', {
 							title: 'Krona reminder',
@@ -157,12 +166,15 @@ export default function NotificationAlerts() {
 							playNotificationSound('reminder');
 							showKronaToast(`Reminder: ${title}`);
 						}
-						/* Only suppress retries after a real alert — permission
-						 * denied / no-op must not permanently silence the reminder. */
+						/* Only clear retries after a real alert — permission denied /
+						 * no-op must keep the reminder pending for the next poll. */
 						if (tabVisible || browserShown) {
 							firedKeysRef.current.add(key);
+							pendingReminderKeysRef.current.delete(key);
 						}
 					}
+				} else {
+					pendingReminderKeysRef.current.clear();
 				}
 
 				if (wantDeadlines) {
