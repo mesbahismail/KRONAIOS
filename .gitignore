@@ -43,3 +43,22 @@ yarn-error.log*
 
 # typescript
 next-env.d.ts
+
+# iOS / Xcode
+ios/Config/Secrets.xcconfig
+**/xcuserdata/
+**/DerivedData/
+ios/.swiftpm/
+*.xcuserstate
+*.xcscmblueprint
+
+
+# iOS / Xcode
+ios/Config/Secrets.xcconfig
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/*.xcworkspace/xcuserdata/
+ios/Krona.xcodeproj/xcuserdata/
+ios/Krona.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcuserstate
+.DS_Store

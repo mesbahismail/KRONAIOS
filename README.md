@@ -1,3 +1,12 @@
+# Krona
+
+Web app (Next.js) plus native **Krona iOS**.
+
+- **iOS:** [`ios/README.md`](ios/README.md) — SwiftUI client, same Supabase + Vercel APIs. Open `ios/Krona.xcodeproj`.
+- **Web:** below.
+
+---
+
 # N2S Stack
 
 N2S stands for Next.js + Supabase + Shadcn UI. This starter is the opinionated baseline I use for projects that need authentication, a PostgreSQL database, pleasant defaults for styling, and a batteries-included developer workflow.
