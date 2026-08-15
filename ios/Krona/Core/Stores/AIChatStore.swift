@@ -113,9 +113,12 @@ final class AIChatStore {
 					"messages": self.conversations[index].messages.dropLast().map {
 						["role": $0.role, "content": $0.content]
 					},
+					"context": [
+						"localDate": KronaDate.localDayKey(),
+					],
 				]
 				if let projectContext, !projectContext.isEmpty {
-					payload["projectContext"] = projectContext
+					payload["preferences"] = projectContext
 				}
 				try await KronaAPIClient.shared.streamSSE("/api/ai/chat", json: payload) { data in
 					Task { @MainActor in

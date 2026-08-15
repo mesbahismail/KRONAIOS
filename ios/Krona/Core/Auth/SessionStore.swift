@@ -117,7 +117,11 @@ final class SessionStore {
 		authMessage = nil
 		defer { isBusy = false }
 		do {
-			try await KronaSupabase.auth.signInWithOTP(email: email, redirectTo: AppConfig.authCallbackURL)
+			try await KronaSupabase.auth.signInWithOTP(
+				email: email,
+				redirectTo: AppConfig.authCallbackURL,
+				shouldCreateUser: false
+			)
 			authMessage = "Magic link sent. Check your inbox."
 		} catch {
 			authMessage = friendlyAuthError(error)

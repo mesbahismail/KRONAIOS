@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
 	@Environment(AppModel.self) private var app
 	@Environment(\.kronaSeason) private var season
+	@State private var showCreateTask = false
 
 	var body: some View {
 		ScrollView {
@@ -21,6 +22,8 @@ struct HomeView: View {
 			}
 			.padding(16)
 		}
+		.refreshable { await app.appearRefresh() }
+		.sheet(isPresented: $showCreateTask) { NewTaskSheet() }
 	}
 
 	private var tasksWidget: some View {
@@ -30,6 +33,14 @@ struct HomeView: View {
 				Spacer()
 				Button("See all") { app.selectedTab = .projects }
 					.font(KronaFont.medium(13))
+				Button { showCreateTask = true } label: {
+					Image(systemName: "plus")
+						.font(.system(size: 13, weight: .semibold))
+						.foregroundStyle(.white)
+						.frame(width: 28, height: 28)
+						.background(season.accentGradient)
+						.clipShape(Circle())
+				}
 			}
 			let items = Array(app.workspace.todayPendingTasks().prefix(6))
 			if items.isEmpty {
