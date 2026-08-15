@@ -4,7 +4,7 @@ import * as React from 'react';
 import NextLink from 'next/link';
 import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/joy';
 import { ArrowRight, Bell, Plus } from 'lucide-react';
-import { daysUntilLabel, formatReminderDue, reminderDueIso } from '@/lib/reminders';
+import { daysUntilLabel, reminderDueIso } from '@/lib/reminders';
 import {
 	kronaPrimaryIconButtonSx,
 	kronaWidgetHorizontalCardSx,
@@ -149,18 +149,6 @@ export default function DashboardRemindersWidget() {
 										>
 											{badge}
 										</Chip>
-										<Typography
-											level="body-xs"
-											sx={{
-												color: 'var(--krona-text-muted)',
-												minWidth: 0,
-												overflow: 'hidden',
-												textOverflow: 'ellipsis',
-												whiteSpace: 'nowrap',
-											}}
-										>
-											{formatReminderDue(dueIso)}
-										</Typography>
 									</Box>
 								</Box>
 							</NextLink>

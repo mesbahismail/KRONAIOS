@@ -70,7 +70,7 @@ function FaqTrigger({
 
 export default function HelpFaqsPanel() {
 	return (
-		<section className="rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+		<section className="rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 shadow-[var(--krona-widget-shadow)] backdrop-blur-[var(--krona-widget-blur)] backdrop-saturate-150">
 			<h2 className="text-xl font-semibold text-[var(--krona-text)]">FAQs</h2>
 			<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 				Quick answers to common questions.
@@ -78,20 +78,22 @@ export default function HelpFaqsPanel() {
 			<AccordionPrimitive.Root
 				type="single"
 				collapsible
-				className="mt-4 w-full space-y-3"
+				className="mt-4 w-full space-y-2"
 			>
 				{FAQS.map((item, index) => (
 					<AccordionPrimitive.Item
 						key={item.question}
 						value={`faq-${index}`}
-						className="rounded-lg border border-[var(--krona-surface-border)] bg-[var(--krona-secondary-bg)] px-3 transition-colors hover:bg-[var(--krona-overlay-hover)]"
+						className="relative isolate rounded-2xl border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] px-3 shadow-[var(--krona-widget-item-shadow)] transition-[border-color,box-shadow] duration-200 before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-[inherit] before:bg-transparent before:transition-colors before:duration-200 hover:border-[var(--krona-widget-border-hover)] hover:before:bg-[var(--krona-widget-list-item-hover)]"
 					>
-						<FaqTrigger>{item.question}</FaqTrigger>
-						<AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-							<p className="pb-3 pr-8 text-sm leading-relaxed text-[var(--krona-text-muted)]">
-								{item.answer}
-							</p>
-						</AccordionPrimitive.Content>
+						<div className="relative z-[1]">
+							<FaqTrigger>{item.question}</FaqTrigger>
+							<AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+								<p className="pb-3 pr-8 text-sm leading-relaxed text-[var(--krona-text-muted)]">
+									{item.answer}
+								</p>
+							</AccordionPrimitive.Content>
+						</div>
 					</AccordionPrimitive.Item>
 				))}
 			</AccordionPrimitive.Root>

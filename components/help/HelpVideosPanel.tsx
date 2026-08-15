@@ -35,22 +35,22 @@ export default function HelpVideosPanel() {
 
 	return (
 		<>
-			<section className="min-w-0 overflow-hidden rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
+			<section className="min-w-0 overflow-hidden rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 shadow-[var(--krona-widget-shadow)] backdrop-blur-[var(--krona-widget-blur)] backdrop-saturate-150">
 				<h2 className="text-xl font-semibold text-[var(--krona-text)]">
 					Help videos
 				</h2>
 				<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
 					Watch short guides to learn Krona faster.
 				</p>
-				<ul className="mt-4 space-y-3">
+				<ul className="mt-4 space-y-2">
 					{HELP_VIDEOS.map((video) => (
 						<li key={video.id} className="min-w-0">
 							<button
 								type="button"
 								onClick={() => setActiveVideo(video)}
-								className="flex w-full min-w-0 items-center gap-3 rounded-lg border border-[var(--krona-surface-border)] bg-[var(--krona-secondary-bg)] p-3 text-left transition hover:border-[var(--krona-widget-border-hover)] hover:bg-[var(--krona-overlay-hover)]"
+								className="relative isolate flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-3 text-left shadow-[var(--krona-widget-item-shadow)] transition-[border-color,box-shadow] duration-200 before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-[inherit] before:bg-transparent before:transition-colors before:duration-200 hover:border-[var(--krona-widget-border-hover)] hover:before:bg-[var(--krona-widget-list-item-hover)]"
 							>
-								<span className="relative aspect-video w-[8.25rem] shrink-0 overflow-hidden rounded-md bg-black/50">
+								<span className="relative z-[1] aspect-video w-[8.25rem] shrink-0 overflow-hidden rounded-md bg-black/50">
 									<img
 										src={`https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`}
 										alt=""
@@ -62,7 +62,7 @@ export default function HelpVideosPanel() {
 										</span>
 									</span>
 								</span>
-								<span className="min-w-0 flex-1 overflow-hidden">
+								<span className="relative z-[1] min-w-0 flex-1 overflow-hidden">
 									<span className="block truncate font-medium text-[var(--krona-text)]">
 										{video.title}
 									</span>

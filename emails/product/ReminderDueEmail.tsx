@@ -4,7 +4,7 @@ import { EmailLayout } from '../components/EmailLayout';
 import { EmailButton } from '../components/EmailButton';
 import { EmailCard } from '../components/EmailCard';
 import { bodyStyle, linkStyle, mutedStyle } from '../styles';
-import { emailHeaderUrl, emailTokens } from '../tokens';
+import { emailTokens } from '../tokens';
 
 export type ReminderDueEmailProps = {
 	firstName?: string;
@@ -25,8 +25,6 @@ export function ReminderDueEmail({
 	return (
 		<EmailLayout
 			preview={`${reminderName} is due ${dueLabel}.`}
-			headerImageUrl={emailHeaderUrl('reminders.due')}
-			headerImageAlt="Reminders in Krona"
 			title="Reminder due"
 			beforeHeaderImage={
 				<>

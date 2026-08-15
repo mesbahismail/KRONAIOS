@@ -2166,7 +2166,13 @@ function AiChatSidebar() {
 						effects: meta.effects,
 						voiceMode: talkMode,
 					});
-					const watchMs = Math.min(20000, 8000 + spoken.length * 80);
+					// Full spoken replies can run several minutes. Scale the
+					// watchdog with length so stalls are caught without cutting
+					// off healthy playback of long answers (TTS allows up to ~4k).
+					const watchMs = Math.min(
+						480_000,
+						Math.max(25_000, 10_000 + spoken.length * 100),
+					);
 					let speechHandled = false;
 					const finishSpeech = () => {
 						if (speechHandled) return;
@@ -3071,7 +3077,7 @@ function AiChatSidebar() {
 									sx={{
 										display: 'flex',
 										flexDirection: 'column',
-										gap: 0.75,
+										gap: '8px',
 										pb: 0.5,
 										mt: 'auto',
 									}}
@@ -3083,12 +3089,12 @@ function AiChatSidebar() {
 												text: 'Create a project called Launch with 3 tasks',
 											},
 											{
-												emoji: '🗓️',
-												text: 'Generate a weekday deep-work routine',
+												emoji: '⏰',
+												text: 'Remind me tomorrow at 9 AM to review Launch',
 											},
 											{
-												emoji: '📝',
-												text: 'Add a note titled Weekly review',
+												emoji: '🏆',
+												text: 'Add Finish landing page to today’s challenges',
 											},
 										] as const
 									).map((suggestion) => (

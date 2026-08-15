@@ -56,7 +56,6 @@ import {
 	updateLinkedReminderFromRemindersPage,
 } from '@/lib/reminderSync';
 import {
-	assignReminderTimeForNewItem,
 	formatReminderDateTime,
 	persistReminderOrder,
 	sortRemindersForDisplay,
@@ -245,16 +244,34 @@ function getDurationLeft(date: string) {
 	return `${days} days`;
 }
 
-function reminderDueDateFromPicker(value: string): string | null {
+function reminderDueDateFromPicker(
+	value: string,
+	timeHhMm = '09:00',
+): string | null {
 	const parsed = parseKronaDateValue(value);
 	if (!parsed) return null;
-	return dayjs(parsed).startOf('day').add(9, 'hour').toISOString();
+	const [rawHours, rawMinutes] = timeHhMm.split(':');
+	const hours = Number.parseInt(rawHours ?? '9', 10);
+	const minutes = Number.parseInt(rawMinutes ?? '0', 10);
+	return dayjs(parsed)
+		.startOf('day')
+		.hour(Number.isFinite(hours) ? hours : 9)
+		.minute(Number.isFinite(minutes) ? minutes : 0)
+		.second(0)
+		.millisecond(0)
+		.toISOString();
 }
 
 function reminderPickerDateFromIso(iso: string | undefined): string {
 	if (!iso) return '';
 	const parsed = dayjs(iso);
 	return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
+}
+
+function reminderPickerTimeFromIso(iso: string | undefined): string {
+	if (!iso) return '09:00';
+	const parsed = dayjs(iso);
+	return parsed.isValid() ? parsed.format('HH:mm') : '09:00';
 }
 
 const reminderTypeOptions = [
@@ -341,6 +358,9 @@ function AddEditReminderModal({
 	const [date, setDate] = React.useState(
 		reminderPickerDateFromIso(initial?.date),
 	);
+	const [time, setTime] = React.useState(
+		reminderPickerTimeFromIso(initial?.date),
+	);
 	const [vacationEndDate, setVacationEndDate] = React.useState(
 		reminderPickerDateFromIso(initial?.vacationEndDate ?? undefined),
 	);
@@ -367,6 +387,7 @@ function AddEditReminderModal({
 		setName(initial?.name || '');
 		setType(normalizeReminderType(initial?.type));
 		setDate(reminderPickerDateFromIso(initial?.date));
+		setTime(reminderPickerTimeFromIso(initial?.date));
 		setVacationEndDate(
 			reminderPickerDateFromIso(initial?.vacationEndDate ?? undefined),
 		);
@@ -425,13 +446,13 @@ function AddEditReminderModal({
 		setFormErrors(errors);
 		if (Object.keys(errors).length > 0) return;
 
-		const dueDate = reminderDueDateFromPicker(date);
+		const dueDate = reminderDueDateFromPicker(date, time);
 		if (!dueDate) {
 			setFormErrors({ date: 'Enter a valid date.' });
 			return;
 		}
 		const vacationEndDueDate = isVacationReminder
-			? reminderDueDateFromPicker(vacationEndDate)
+			? reminderDueDateFromPicker(vacationEndDate, time)
 			: null;
 		if (isVacationReminder && !vacationEndDueDate) {
 			setFormErrors({ vacationEndDate: 'Enter a valid end date.' });
@@ -571,20 +592,9 @@ function AddEditReminderModal({
 											boxShadow:
 												type === option
 													? 'none'
-														: 'inset 0 0 0 1px var(--krona-surface-border)',
+													: 'inset 0 0 0 1px var(--krona-surface-border)',
 											overflow: 'hidden',
 											fontSize: '12px',
-											...(type === option
-												? {
-														...reminderTypeTagSx(option),
-														background: 'none',
-														'&:hover': {
-															...reminderTypeTagSx(option),
-															background: 'none',
-															filter: 'brightness(1.06)',
-														},
-													}
-												: {}),
 										}}
 									>
 										{option}
@@ -680,25 +690,62 @@ function AddEditReminderModal({
 						) : null}
 					</>
 				) : null}
-				<FormControl sx={{ mb: 1.25 }} error={Boolean(formErrors.date)}>
-					<FormLabel sx={{ color: 'var(--krona-text)' }}>
-						{isVacationReminder ? 'From' : 'Date'}
-					</FormLabel>
-					<KronaDatePickerButton
-						width="100%"
-						placeholder={kronaPlaceholders.reminders.date}
-						value={date}
-						onChange={(value) => {
-							setDate(value);
-							if (formErrors.date) {
-								setFormErrors((prev) => ({ ...prev, date: undefined }));
-							}
-						}}
-					/>
-					{formErrors.date ? (
-						<FormHelperText>{formErrors.date}</FormHelperText>
-					) : null}
-				</FormControl>
+				<Box
+					sx={{
+						mb: 1.25,
+						display: 'flex',
+						alignItems: 'flex-start',
+						gap: 1,
+						minWidth: 0,
+					}}
+				>
+					<FormControl
+						sx={{ flex: 1, minWidth: 0 }}
+						error={Boolean(formErrors.date)}
+					>
+						<FormLabel sx={{ color: 'var(--krona-text)' }}>
+							{isVacationReminder ? 'From' : 'Date'}
+						</FormLabel>
+						<KronaDatePickerButton
+							width="100%"
+							placeholder={kronaPlaceholders.reminders.date}
+							value={date}
+							onChange={(value) => {
+								setDate(value);
+								if (formErrors.date) {
+									setFormErrors((prev) => ({ ...prev, date: undefined }));
+								}
+							}}
+						/>
+						{formErrors.date ? (
+							<FormHelperText>{formErrors.date}</FormHelperText>
+						) : null}
+					</FormControl>
+					<FormControl sx={{ width: 128, flexShrink: 0 }}>
+						<FormLabel
+							sx={{
+								color: 'transparent',
+								userSelect: 'none',
+								pointerEvents: 'none',
+							}}
+							aria-hidden
+						>
+							Time
+						</FormLabel>
+						<Input
+							type="time"
+							value={time}
+							aria-label="Reminder time"
+							onChange={(e) => setTime(e.target.value || '09:00')}
+							sx={{
+								...kronaInputSx,
+								'& input': {
+									color: 'var(--krona-text)',
+								},
+							}}
+						/>
+					</FormControl>
+				</Box>
 				{isVacationReminder ? (
 					<>
 						<FormControl
@@ -1329,13 +1376,9 @@ export default function RemindersPage() {
 				id: pendingId,
 				sortOrder: remindersList.length,
 			};
-			const newWithTime = assignReminderTimeForNewItem(
-				remindersList,
-				newReminder,
-			);
 			const withTimes = sortRemindersForDisplay([
 				...remindersList,
-				newWithTime,
+				newReminder,
 			]).map((item, index) => ({ ...item, sortOrder: index }));
 			const created = withTimes.find((item) => item.id === pendingId);
 			if (!created) return;
@@ -1642,9 +1685,9 @@ export default function RemindersPage() {
 											<Box
 												sx={{
 													mt: 0.25,
-													px: 0.5,
+													px: 0.75,
 													py: 0.25,
-													borderRadius: 1,
+													borderRadius: '999px',
 													bgcolor: 'var(--krona-vacation-label-bg)',
 													border:
 														'1px solid var(--krona-vacation-border)',
@@ -1662,9 +1705,9 @@ export default function RemindersPage() {
 												key={rem.name + i}
 												sx={{
 													mt: 0.25,
-													px: 0.5,
+													px: 0.75,
 													py: 0.25,
-													borderRadius: 1,
+													borderRadius: '999px',
 													...reminderTypeTagSx(rem.type),
 													fontSize: 10,
 													lineHeight: 1.2,

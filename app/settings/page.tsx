@@ -38,6 +38,7 @@ import {
 	playTimerPeriodBell,
 	primeTimerAlertAudio,
 } from '@/lib/timerAlertSound';
+import { ensureBrowserNotificationPermission } from '@/lib/browserNotifications';
 import {
 	playNotificationSoundPreview,
 	primeNotificationAudio,
@@ -563,6 +564,9 @@ export default function App() {
 	const handleNotifyTimerChange = (checked: boolean) => {
 		setNotifyTimer(checked);
 		persistPomodoroPreferences({ notifyTimer: checked });
+		if (checked && allowAllNotifications) {
+			void ensureBrowserNotificationPermission();
+		}
 	};
 
 	const handleAutoAdvanceChange = (checked: boolean) => {
@@ -573,11 +577,17 @@ export default function App() {
 	const handleAllowAllNotificationsChange = (checked: boolean) => {
 		setAllowAllNotifications(checked);
 		persistNotificationSettings({ allowAll: checked });
+		if (checked) {
+			void ensureBrowserNotificationPermission();
+		}
 	};
 
 	const handleNotifyRemindersChange = (checked: boolean) => {
 		setNotifyReminders(checked);
 		persistNotificationSettings({ notifyReminders: checked });
+		if (checked && allowAllNotifications) {
+			void ensureBrowserNotificationPermission();
+		}
 	};
 
 	const handleNotifyDeadlinesChange = (checked: boolean) => {
@@ -780,7 +790,7 @@ export default function App() {
 														level="body-sm"
 														sx={{ color: 'var(--krona-text-muted)' }}
 													>
-														Enable or disable all notifications at once
+														Enable browser alerts, sounds, and in-app toasts
 													</Typography>
 												</Box>
 												<KronaSwitch
@@ -810,14 +820,14 @@ export default function App() {
 													},
 													{
 														label: 'Timer Alerts',
-														desc: 'Play a bell when a work or rest period finishes',
+														desc: 'Bell and browser alert when a work or rest period finishes',
 														value: notifyTimer,
 														onToggle: () =>
 															handleNotifyTimerChange(!notifyTimer),
 													},
 													{
 														label: 'Reminders',
-														desc: 'Chime when a reminder becomes due',
+														desc: 'Browser alert and chime when a reminder becomes due',
 														value: notifyReminders,
 														onToggle: () =>
 															handleNotifyRemindersChange(!notifyReminders),
@@ -934,7 +944,7 @@ export default function App() {
 														level="body-sm"
 														sx={{ color: 'var(--krona-text-muted)' }}
 													>
-														Enable or disable all notifications at once
+														Enable browser alerts, sounds, and in-app toasts
 													</Typography>
 												</Box>
 												<KronaSwitch

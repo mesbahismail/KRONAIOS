@@ -65,7 +65,7 @@ export default function HelpRequestForm() {
 	};
 
 	return (
-		<form className="mt-4 space-y-3" onSubmit={handleSubmit}>
+		<form className="mt-4 space-y-2" onSubmit={handleSubmit}>
 			<input
 				type="text"
 				value={subject}
@@ -73,7 +73,7 @@ export default function HelpRequestForm() {
 				placeholder={kronaPlaceholders.help.subject}
 				maxLength={200}
 				disabled={submitting}
-				className="w-full rounded-md border border-[var(--krona-input-border)] bg-[var(--krona-secondary-bg)] px-3 py-2 text-[var(--krona-text)] outline-none focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
+				className="w-full rounded-2xl border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] px-3 py-2 text-[var(--krona-text)] shadow-[var(--krona-widget-item-shadow)] outline-none transition-[border-color] duration-200 focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
 			/>
 			<textarea
 				rows={4}
@@ -82,7 +82,7 @@ export default function HelpRequestForm() {
 				placeholder={kronaPlaceholders.help.message}
 				maxLength={5000}
 				disabled={submitting}
-				className="w-full rounded-md border border-[var(--krona-input-border)] bg-[var(--krona-secondary-bg)] px-3 py-2 text-[var(--krona-text)] outline-none focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
+				className="w-full rounded-2xl border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] px-3 py-2 text-[var(--krona-text)] shadow-[var(--krona-widget-item-shadow)] outline-none transition-[border-color] duration-200 focus:border-[var(--krona-widget-border-hover)] disabled:opacity-60"
 			/>
 			<div className="flex justify-end">
 				<Button

@@ -2,7 +2,6 @@ import Background from '@/components/Background';
 import Top from '@/components/Top';
 import HelpFaqsPanel from '@/components/help/HelpFaqsPanel';
 import HelpRequestForm from '@/components/help/HelpRequestForm';
-import HelpVideosPanel from '@/components/help/HelpVideosPanel';
 
 export default function HelpPage() {
 	return (
@@ -22,22 +21,16 @@ export default function HelpPage() {
 				</div>
 
 				<div className="w-full min-w-0 pb-10 pt-2 text-[var(--krona-text)]">
-					<div className="grid min-w-0 grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] lg:items-start lg:gap-7">
-						<div className="flex min-w-0 flex-col gap-7">
-							<HelpFaqsPanel />
+					<div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-7">
+						<HelpFaqsPanel />
 
-							<section className="min-w-0 rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 backdrop-blur-[20px] backdrop-saturate-150">
-								<h2 className="text-xl font-semibold">Send Help Request</h2>
-								<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
-									Describe your issue and our team can review it.
-								</p>
-								<HelpRequestForm />
-							</section>
-						</div>
-
-						<div className="min-w-0 lg:sticky lg:top-24">
-							<HelpVideosPanel />
-						</div>
+						<section className="min-w-0 rounded-[24px] border border-[var(--krona-surface-border)] bg-[var(--krona-widget-bg)] p-5 shadow-[var(--krona-widget-shadow)] backdrop-blur-[var(--krona-widget-blur)] backdrop-saturate-150">
+							<h2 className="text-xl font-semibold">Send Help Request</h2>
+							<p className="mt-1 text-sm text-[var(--krona-text-muted)]">
+								Describe your issue and our team can review it.
+							</p>
+							<HelpRequestForm />
+						</section>
 					</div>
 				</div>
 			</div>

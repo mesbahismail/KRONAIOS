@@ -392,7 +392,7 @@ function speakWithBrowserTts(text: string, generation: number): Promise<void> {
 		try {
 			window.speechSynthesis.cancel();
 			const utterance = new SpeechSynthesisUtterance(text);
-			utterance.rate = 1;
+			utterance.rate = 1.12;
 			utterance.pitch = 1;
 			utterance.onend = () => resolve();
 			utterance.onerror = () => resolve();

@@ -27,6 +27,10 @@ import {
 } from '@/lib/notificationSound';
 import { showKronaToast } from '@/lib/kronaToast';
 import { reminderDueIso } from '@/lib/reminders';
+import {
+	ensureBrowserNotificationPermission,
+	showKronaBrowserNotification,
+} from '@/lib/browserNotifications';
 import { useAiChat } from '@/components/ai/AiChatProvider';
 
 const POLL_MS = 20_000;
@@ -38,10 +42,13 @@ function crossedDue(dueMs: number, lastCheckMs: number, nowMs: number): boolean 
 /**
  * Background alerts: reminder due, deadline due, routine block start, task complete.
  * Pro-only surfaces (routine) stay silent for free users.
+ * Reminder checks keep running while the tab is hidden so browser notifications fire.
  */
 export default function NotificationAlerts() {
 	const { hasAccess } = useAiChat();
-	const lastCheckRef = React.useRef<number>(Date.now());
+	/** Separate cursors — hidden tabs still poll reminders but skip deadlines. */
+	const lastReminderCheckRef = React.useRef<number>(Date.now());
+	const lastDeadlineCheckRef = React.useRef<number>(Date.now());
 	const routineItemKeyRef = React.useRef<string | null>(null);
 	const routineReadyRef = React.useRef(false);
 	const firedKeysRef = React.useRef<Set<string>>(new Set());
@@ -49,7 +56,13 @@ export default function NotificationAlerts() {
 	React.useEffect(() => {
 		void hydrateNotificationPreferencesFromDb();
 
-		const prime = () => primeNotificationAudio();
+		const prime = () => {
+			primeNotificationAudio();
+			const prefs = readNotificationPreferences();
+			if (prefs.allowAll) {
+				void ensureBrowserNotificationPermission();
+			}
+		};
 		window.addEventListener('pointerdown', prime, { once: true });
 		window.addEventListener('keydown', prime, { once: true });
 
@@ -74,11 +87,16 @@ export default function NotificationAlerts() {
 		const canUseRoutineAlerts = hasAccess === true;
 
 		const tick = async () => {
-			if (cancelled || document.visibilityState === 'hidden') return;
+			if (cancelled) return;
 
 			const now = Date.now();
-			const lastCheck = lastCheckRef.current;
+			const lastReminderCheck = lastReminderCheckRef.current;
+			const lastDeadlineCheck = lastDeadlineCheckRef.current;
 			const prefs = readNotificationPreferences();
+			const tabVisible = document.visibilityState === 'visible';
+
+			let ranReminders = false;
+			let ranDeadlines = false;
 
 			try {
 				const {
@@ -88,9 +106,13 @@ export default function NotificationAlerts() {
 
 				const wantReminders =
 					hasAccess === true && prefs.allowAll && prefs.notifyReminders;
-				const wantDeadlines = prefs.allowAll && prefs.notifyDeadlines;
+				const wantDeadlines =
+					tabVisible && prefs.allowAll && prefs.notifyDeadlines;
 				const wantRoutine =
-					canUseRoutineAlerts && prefs.allowAll && prefs.notifyRoutine;
+					tabVisible &&
+					canUseRoutineAlerts &&
+					prefs.allowAll &&
+					prefs.notifyRoutine;
 
 				const [reminderRes, taskRes, routineRows] = await Promise.all([
 					wantReminders
@@ -116,26 +138,45 @@ export default function NotificationAlerts() {
 
 				if (cancelled) return;
 
-				for (const row of reminderRes.data || []) {
-					const dueIso = reminderDueIso(row);
-					const dueMs = Date.parse(dueIso);
-					const key = `reminder:${row.id}:${dueIso}`;
-					if (firedKeysRef.current.has(key)) continue;
-					if (!crossedDue(dueMs, lastCheck, now)) continue;
-					firedKeysRef.current.add(key);
-					playNotificationSound('reminder');
-					showKronaToast(`Reminder: ${row.name || 'Upcoming'}`);
+				if (wantReminders) {
+					ranReminders = true;
+					for (const row of reminderRes.data || []) {
+						const dueIso = reminderDueIso(row);
+						const dueMs = Date.parse(dueIso);
+						const key = `reminder:${row.id}:${dueIso}`;
+						if (firedKeysRef.current.has(key)) continue;
+						if (!crossedDue(dueMs, lastReminderCheck, now)) continue;
+						const title = row.name || 'Upcoming reminder';
+						const browserShown = showKronaBrowserNotification('reminder', {
+							title: 'Krona reminder',
+							body: title,
+							tag: key,
+							href: '/reminders',
+						});
+						if (tabVisible) {
+							playNotificationSound('reminder');
+							showKronaToast(`Reminder: ${title}`);
+						}
+						/* Only suppress retries after a real alert — permission
+						 * denied / no-op must not permanently silence the reminder. */
+						if (tabVisible || browserShown) {
+							firedKeysRef.current.add(key);
+						}
+					}
 				}
 
-				for (const row of taskRes.data || []) {
-					if (!row.deadline) continue;
-					const dueMs = Date.parse(row.deadline);
-					const key = `deadline:${row.id}:${row.deadline}`;
-					if (firedKeysRef.current.has(key)) continue;
-					if (!crossedDue(dueMs, lastCheck, now)) continue;
-					firedKeysRef.current.add(key);
-					playNotificationSound('deadline');
-					showKronaToast(`Deadline: ${row.name || 'Task due'}`);
+				if (wantDeadlines) {
+					ranDeadlines = true;
+					for (const row of taskRes.data || []) {
+						if (!row.deadline) continue;
+						const dueMs = Date.parse(row.deadline);
+						const key = `deadline:${row.id}:${row.deadline}`;
+						if (firedKeysRef.current.has(key)) continue;
+						if (!crossedDue(dueMs, lastDeadlineCheck, now)) continue;
+						firedKeysRef.current.add(key);
+						playNotificationSound('deadline');
+						showKronaToast(`Deadline: ${row.name || 'Task due'}`);
+					}
 				}
 
 				if (wantRoutine) {
@@ -161,14 +202,15 @@ export default function NotificationAlerts() {
 					} else {
 						routineItemKeyRef.current = currentKey;
 					}
-				} else {
+				} else if (tabVisible) {
 					routineReadyRef.current = false;
 					routineItemKeyRef.current = null;
 				}
 			} catch {
 				/* ignore */
 			} finally {
-				lastCheckRef.current = now;
+				if (ranReminders) lastReminderCheckRef.current = now;
+				if (ranDeadlines) lastDeadlineCheckRef.current = now;
 			}
 		};
 

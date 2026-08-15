@@ -83,7 +83,7 @@ export const DEFAULT_OPENAI_TTS_INSTRUCTIONS = [
  */
 export const VOICE_MODE_OPENAI_TTS_INSTRUCTIONS = [
 	'Speak like ChatGPT Advanced Voice in a live conversation: agile, warm, and interactive.',
-	'Keep a lively but unhurried pace — quick enough to feel responsive, never rushed or clipped.',
+	'Use a brisk, responsive pace while keeping every word clear; avoid long pauses.',
 	'Honor thinking fillers (“Hmm,” “Okay,” “Right,” “Let’s see”) with a brief reflective pause, then continue confidently.',
 	'Use natural commas and short clauses as breath points; do not flatten the whole reply into one monotone rush.',
 	'Light emotion and clear diction. Never sound robotic, like a GPS, or like reading a document aloud.',

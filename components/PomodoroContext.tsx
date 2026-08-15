@@ -30,6 +30,7 @@ import {
 	playTimerPeriodBell,
 	primeTimerAlertAudio,
 } from '@/lib/timerAlertSound';
+import { showKronaBrowserNotification } from '@/lib/browserNotifications';
 import {
 	loadUserAppSettings,
 	saveUserAppSettings,
@@ -893,6 +894,20 @@ export const PomodoroProvider = ({
 		return () => clearInterval(interval);
 	}, [running, syncRemainingFromDeadline]);
 
+	/* Exact wake at period end — background tabs throttle setInterval, so a
+	 * one-shot timeout keeps session-end toasts/notifications on time. */
+	useEffect(() => {
+		if (!running) return;
+		if (timerStyle === 'workFree') return;
+		const endAt = periodEndAtRef.current;
+		if (endAt == null || !Number.isFinite(endAt)) return;
+		const delay = Math.max(0, endAt - Date.now() + 40);
+		const id = window.setTimeout(() => {
+			syncRemainingFromDeadline();
+		}, delay);
+		return () => window.clearTimeout(id);
+	}, [running, remaining, mode, timerStyle, syncRemainingFromDeadline]);
+
 	useEffect(() => {
 		const onVisible = () => {
 			if (document.visibilityState === 'visible') {
@@ -932,13 +947,19 @@ export const PomodoroProvider = ({
 		periodEndAtRef.current = null;
 		playTimerPeriodBell();
 		const endedMode = modeRef.current;
-		showKronaToast(
+		const sessionTitle =
 			endedMode === 'work'
 				? 'Work session complete'
 				: endedMode === 'break'
 					? 'Short break complete'
-					: 'Long break complete',
-		);
+					: 'Long break complete';
+		showKronaToast(sessionTitle);
+		showKronaBrowserNotification('session', {
+			title: 'Krona',
+			body: sessionTitle,
+			tag: `session-end:${endedMode}:${Date.now()}`,
+			href: '/',
+		});
 
 		if (modeRef.current === 'work') {
 			// Record only elapsed work since start/resume — never the full period again

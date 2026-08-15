@@ -20,7 +20,8 @@ import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_TTS_TEXT_LENGTH = 1200;
+/** Covers a complete normal chat reply while staying below the TTS model input cap. */
+const MAX_TTS_TEXT_LENGTH = 4000;
 
 type TtsRequestBody = {
 	text?: unknown;
