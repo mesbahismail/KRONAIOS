@@ -661,9 +661,29 @@ export const KRONA_SIDE_LIST_MAX_WIDTH_PX = 600;
 export const KRONA_SIDE_LIST_SIDEBAR_PR = '24px';
 export const KRONA_SIDE_LIST_DETAIL_PL = '24px';
 
+/**
+ * Height of the fade where list rows dissolve under a search toolbar. Matches
+ * the 20px search→list gap, so nothing is dimmed while scrolled to the top.
+ */
+export const KRONA_LIST_TOP_FADE = '20px';
+
+/**
+ * Masks the top of a scroll area so rows fade into the page background as they
+ * pass under the search toolbar. A mask beats an overlay here: it works over
+ * the themed gradient and over widget surfaces without matching either.
+ */
+export const kronaListTopFadeMask = `linear-gradient(to bottom, transparent 0, #000 ${KRONA_LIST_TOP_FADE})`;
+
+export const kronaListTopFadeSx = {
+	maskImage: kronaListTopFadeMask,
+	WebkitMaskImage: kronaListTopFadeMask,
+} as const;
+
 /** Search + create row above a page side list. */
 export const kronaSideListToolbarRowSx: SxProps = {
-	py: 1.5,
+	position: 'relative',
+	pt: 1.5,
+	pb: 0,
 	display: 'flex',
 	alignItems: 'center',
 	gap: 1,
@@ -677,8 +697,10 @@ export const kronaSideListScrollSx: SxProps = {
 	overflowY: 'auto',
 	overflowX: 'hidden',
 	overscrollBehavior: 'contain',
-	py: 1.5,
+	pt: '20px',
+	pb: 1.5,
 	minWidth: 0,
+	...kronaListTopFadeSx,
 };
 
 /** Settings top nav — horizontal tabs, left-aligned flush with content. */

@@ -80,6 +80,7 @@ import {
 	kronaModalDialogSx,
 	kronaPrimaryButtonSx,
 	kronaPrimaryIconButtonSx,
+	kronaListTopFadeMask,
 	kronaSearchInputSx,
 	kronaSecondaryButtonSx,
 	kronaSecondaryIconButtonSx,
@@ -1758,9 +1759,13 @@ export default function RemindersPage() {
 				flex: 1,
 				overflowY: 'auto',
 				overflowX: 'hidden',
-				pt: { xs: 0, md: '16px' },
+				pt: { xs: 0, md: '20px' },
 				pb: 1,
 				minHeight: 0,
+				// Only where the toolbar leaves a 20px gap above the rows; on mobile
+				// the tab bar sits flush against the list, so a mask would clip it.
+				maskImage: { xs: 'none', md: kronaListTopFadeMask },
+				WebkitMaskImage: { xs: 'none', md: kronaListTopFadeMask },
 			}}
 		>
 			{displayReminders.length === 0 ? (
@@ -1835,7 +1840,8 @@ export default function RemindersPage() {
 									alignItems: 'flex-start',
 									gap: 1.25,
 									p: 2,
-									pt: 2.25,
+									borderRadius: '18px',
+									boxShadow: 'var(--krona-widget-item-shadow)',
 									...(highlighted
 										? {
 												borderColor: 'var(--krona-accent-70)',
@@ -1846,21 +1852,16 @@ export default function RemindersPage() {
 								}}
 							>
 								<Box
-									aria-label={`${normalizeReminderType(rem.type)} reminder`}
 									sx={{
-										...reminderTypeTagSx(rem.type),
-										width: 32,
-										height: 32,
-										borderRadius: '10px',
-										display: 'inline-flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-										flexShrink: 0,
+										flex: 1,
+										minWidth: 0,
+										position: 'relative',
+										zIndex: 1,
+										display: 'flex',
+										flexDirection: 'column',
+										gap: '8px',
 									}}
 								>
-									<ReminderTypeIcon type={rem.type} size={17} />
-								</Box>
-								<Box sx={{ flex: 1, minWidth: 0 }}>
 									<Typography
 										level="title-sm"
 										sx={{
@@ -1875,25 +1876,65 @@ export default function RemindersPage() {
 									</Typography>
 									<Typography
 										level="body-xs"
-										sx={{ color: 'var(--krona-text-muted)', mt: 0.5 }}
+										sx={{ color: 'var(--krona-text-muted)' }}
 									>
 										{formatReminderDateTime(rem.date)} ·{' '}
 										{getDurationLeft(rem.date)}
 									</Typography>
-									<Typography
-										level="body-xs"
-										sx={{ color: 'var(--krona-text-muted)', mt: 0.35 }}
+									<Box
+										sx={{
+											display: 'flex',
+											alignItems: 'center',
+											gap: 0.75,
+											minWidth: 0,
+											flexWrap: 'wrap',
+										}}
 									>
-										{linked
-											? linkedReminderLabel(rem)
-											: rem.type === 'Vacation' && rem.vacationEndDate
-												? `Until ${formatReminderDateTime(rem.vacationEndDate)}`
-												: rem.type === 'Subscription' &&
-													  rem.subscriptionValue != null
-													? `${rem.occurrence} · ${formatSubscriptionValue(rem.subscriptionValue)}`
-													: rem.occurrence}
-									</Typography>
+										<Box
+											aria-label={`${normalizeReminderType(rem.type)} reminder`}
+											sx={{
+												...reminderTypeTagSx(rem.type),
+												display: 'inline-flex',
+												alignItems: 'center',
+												gap: 0.4,
+												px: 0.75,
+												py: 0.2,
+												borderRadius: '999px',
+												fontSize: 11,
+												fontWeight: 600,
+												lineHeight: 1.2,
+												flexShrink: 0,
+											}}
+										>
+											<ReminderTypeIcon
+												type={rem.type}
+												size={12}
+												className="shrink-0"
+											/>
+											{normalizeReminderType(rem.type)}
+										</Box>
+										<Typography
+											level="body-xs"
+											sx={{
+												color: 'var(--krona-text-muted)',
+												minWidth: 0,
+												overflow: 'hidden',
+												textOverflow: 'ellipsis',
+												whiteSpace: 'nowrap',
+											}}
+										>
+											{linked
+												? linkedReminderLabel(rem)
+												: rem.type === 'Vacation' && rem.vacationEndDate
+													? `Until ${formatReminderDateTime(rem.vacationEndDate)}`
+													: rem.type === 'Subscription' &&
+														  rem.subscriptionValue != null
+														? `${rem.occurrence} · ${formatSubscriptionValue(rem.subscriptionValue)}`
+														: rem.occurrence}
+										</Typography>
+									</Box>
 								</Box>
+								<Box sx={{ position: 'relative', zIndex: 1, flexShrink: 0 }}>
 								<Dropdown>
 									<MenuButton
 										slots={{ root: KronaMoreMenuButton }}
@@ -1939,6 +1980,7 @@ export default function RemindersPage() {
 										</MenuItem>
 									</Menu>
 								</Dropdown>
+								</Box>
 							</Box>
 						</Box>
 					);
@@ -2042,6 +2084,7 @@ export default function RemindersPage() {
 								>
 									<Box
 										sx={{
+											position: 'relative',
 											pt: 1.5,
 											pb: 0,
 											display: 'flex',
@@ -2077,7 +2120,7 @@ export default function RemindersPage() {
 										</IconButton>
 									</Box>
 
-									<Box sx={{ mt: '16px', mb: 0, flexShrink: 0 }}>
+									<Box sx={{ mt: '20px', mb: 0, flexShrink: 0 }}>
 										<Box
 											sx={kronaTabBarSx}
 											role="tablist"

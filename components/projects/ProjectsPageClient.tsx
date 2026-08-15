@@ -2486,7 +2486,7 @@ export default function App() {
 									createLabel="Create project"
 									createIconOnly
 									onCreate={() => setAddProjectOpen(true)}
-									sx={{ mb: 2 }}
+									sx={{ mb: '20px' }}
 								/>
 
 							<Box

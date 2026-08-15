@@ -27,6 +27,7 @@ const USER_ID_TABLES = [
 	'email_preferences',
 	'email_sequence_enrollments',
 	'ai_usage_months',
+	'ai_chat_conversations',
 	'purchase_events',
 	'signup_admin_notifications',
 ] as const;

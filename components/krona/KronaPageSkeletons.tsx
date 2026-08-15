@@ -6,6 +6,9 @@ import type { SxProps } from '@mui/joy/styles/types';
 import Background from '@/components/Background';
 import {
 	kronaSkeletonSx,
+	kronaSideListScrollSx,
+	kronaSideListToolbarRowSx,
+	kronaTabBarSx,
 	kronaWidgetCardSx,
 	kronaWidgetListItemSx,
 	kronaWidgetPaddingSx,
@@ -34,7 +37,6 @@ import {
 } from '@/components/dashboard/DashboardWidgetSkeletons';
 import { ProjectsListSkeleton } from '@/components/projects/ProjectsPageSkeletons';
 import KronaResizableSplitLayout from '@/components/krona/KronaResizableSplitLayout';
-import { kronaSideListToolbarRowSx } from '@/lib/kronaStyles';
 
 function DashboardWidgetShellSkeleton({
 	id,
@@ -142,11 +144,11 @@ export function RemindersPageSkeleton() {
 		<Box aria-busy aria-label="Loading reminders" sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
 			<Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', flex: 1, minHeight: 0 }}>
 				<Box sx={kronaSideListToolbarRowSx}>
-					<SearchToolbarSkeleton />
+					<SearchToolbarSkeleton withSort sx={{ mb: 0 }} />
 				</Box>
-				<Box sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
-					<LineSkeleton width={72} height={32} sx={{ borderRadius: '999px' }} />
-					<LineSkeleton width={88} height={32} sx={{ borderRadius: '999px' }} />
+				<Box sx={{ ...kronaTabBarSx, mt: '20px', flexShrink: 0 }}>
+					<LineSkeleton width="50%" height={32} sx={{ borderRadius: '999px' }} />
+					<LineSkeleton width="50%" height={32} sx={{ borderRadius: '999px' }} />
 				</Box>
 				<ReminderListColumnSkeleton />
 			</Box>
@@ -156,7 +158,7 @@ export function RemindersPageSkeleton() {
 				sidebar={
 					<>
 						<Box sx={kronaSideListToolbarRowSx}>
-							<SearchToolbarSkeleton />
+							<SearchToolbarSkeleton withSort sx={{ mb: 0 }} />
 						</Box>
 						<ReminderListColumnSkeleton />
 					</>
@@ -173,29 +175,38 @@ export function RemindersPageSkeleton() {
 
 function ReminderListColumnSkeleton({ count = 5 }: { count?: number }) {
 	return (
-		<Box sx={{ flex: 1, overflow: 'hidden', py: 1 }}>
+		<Box
+			sx={{
+				flex: 1,
+				overflow: 'hidden',
+				pt: { xs: 0, md: '20px' },
+				pb: 1,
+				display: 'flex',
+				flexDirection: 'column',
+				gap: '12px',
+			}}
+		>
 			{Array.from({ length: count }, (_, i) => (
 				<Box
 					key={i}
 					sx={{
 						...kronaWidgetListItemSx,
 						p: 2,
-						mb: 0.75,
+						borderRadius: '18px',
 						display: 'flex',
 						gap: 1.25,
 						pointerEvents: 'none',
 					}}
 				>
-					<Skeleton
-						variant="circular"
-						animation="wave"
-						sx={{ ...kronaSkeletonSx, width: 18, height: 18, flexShrink: 0, mt: 0.25 }}
-					/>
-					<Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-						<LineSkeleton width={i % 2 === 0 ? '68%' : '54%'} height={14} />
-						<LineSkeleton width={i % 2 === 0 ? '44%' : '58%'} height={10} />
-						<LineSkeleton width="36%" height={10} />
+					<Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+						<LineSkeleton width={i % 2 === 0 ? '68%' : '54%'} height={16} />
+						<LineSkeleton width={i % 2 === 0 ? '44%' : '58%'} height={12} />
+						<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+							<LineSkeleton width={72} height={20} sx={{ borderRadius: '999px', flexShrink: 0 }} />
+							<LineSkeleton width={i % 2 === 0 ? '30%' : '38%'} height={12} />
+						</Box>
 					</Box>
+					<LineSkeleton width={28} height={28} sx={{ borderRadius: '999px', flexShrink: 0 }} />
 				</Box>
 			))}
 		</Box>
@@ -205,19 +216,29 @@ function ReminderListColumnSkeleton({ count = 5 }: { count?: number }) {
 function CalendarGridSkeleton() {
 	return (
 		<Box sx={{ pointerEvents: 'none' }}>
-			<LineSkeleton width="42%" height={22} sx={{ borderRadius: 12, mb: 2 }} />
+			<Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+				<LineSkeleton width={32} height={32} sx={{ borderRadius: '999px' }} />
+				<LineSkeleton width="34%" height={22} sx={{ borderRadius: 12 }} />
+				<LineSkeleton width={32} height={32} sx={{ borderRadius: '999px' }} />
+			</Box>
 			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.75, mb: 1 }}>
 				{Array.from({ length: 7 }, (_, i) => (
 					<LineSkeleton key={i} width="100%" height={12} />
 				))}
 			</Box>
-			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.75 }}>
-				{Array.from({ length: 35 }, (_, i) => (
+			<Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0 }}>
+				{Array.from({ length: 42 }, (_, i) => (
 					<Skeleton
 						key={i}
 						variant="rectangular"
 						animation="wave"
-						sx={{ ...kronaSkeletonSx, width: '100%', aspectRatio: '1', borderRadius: 14 }}
+						sx={{
+							...kronaSkeletonSx,
+							width: '100%',
+							aspectRatio: '1',
+							borderRadius: 0,
+							border: '1px solid var(--krona-surface-border)',
+						}}
 					/>
 				))}
 			</Box>
@@ -233,14 +254,13 @@ export function NotesPageSkeleton() {
 			sidebar={
 				<>
 					<Box sx={kronaSideListToolbarRowSx}>
-						<SearchToolbarSkeleton />
+						<SearchToolbarSkeleton sx={{ mb: 0 }} />
 					</Box>
-					<Box sx={{ flex: 1, py: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+					<Box sx={{ ...kronaSideListScrollSx, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
 						{Array.from({ length: 6 }, (_, i) => (
 							<Box key={i} sx={{ px: 1.5, py: 1, pointerEvents: 'none' }}>
-								<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} sx={{ mb: 0.75 }} />
-								<LineSkeleton width="90%" height={10} sx={{ mb: 0.5 }} />
-								<LineSkeleton width="48%" height={10} />
+								<LineSkeleton width={i % 2 === 0 ? '72%' : '58%'} height={14} sx={{ mb: 0.5 }} />
+								<LineSkeleton width={i % 2 === 0 ? '48%' : '62%'} height={10} />
 							</Box>
 						))}
 					</Box>
@@ -546,7 +566,7 @@ export function DashboardPageSkeleton() {
 				}}
 			>
 				<WidgetHeaderSkeleton actionCount={3} titleWidth={96} />
-				<Box sx={{ mb: 3 }}>
+				<Box sx={{ mb: '20px' }}>
 					<SearchFieldSkeleton />
 				</Box>
 				<Box sx={{ flex: 1, minHeight: 0 }}>

@@ -8,7 +8,6 @@ import {
 	Heart,
 	Home,
 	Palmtree,
-	Stethoscope,
 	Tag,
 	UserRound,
 } from 'lucide-react';
@@ -22,14 +21,17 @@ export default function ReminderTypeIcon({
 	size?: number;
 	className?: string;
 }) {
-	if (type === 'Subscription') return <CreditCard size={size} className={className} aria-hidden />;
-	if (type === 'Health') return <Stethoscope size={size} className={className} aria-hidden />;
-	if (type === 'Work') return <Briefcase size={size} className={className} aria-hidden />;
-	if (type === 'Personal') return <UserRound size={size} className={className} aria-hidden />;
-	if (type === 'Vacation') return <Palmtree size={size} className={className} aria-hidden />;
-	if (type === 'Family') return <Heart size={size} className={className} aria-hidden />;
-	if (type === 'Finance') return <Home size={size} className={className} aria-hidden />;
-	if (type === 'project') return <FolderKanban size={size} className={className} aria-hidden />;
-	if (type === 'task') return <CheckSquare size={size} className={className} aria-hidden />;
+	const normalized = (type || '').trim();
+	/* Subscription (and legacy Health → Subscription) always use credit card. */
+	if (normalized === 'Subscription' || normalized === 'Health') {
+		return <CreditCard size={size} className={className} aria-hidden />;
+	}
+	if (normalized === 'Work') return <Briefcase size={size} className={className} aria-hidden />;
+	if (normalized === 'Personal') return <UserRound size={size} className={className} aria-hidden />;
+	if (normalized === 'Vacation') return <Palmtree size={size} className={className} aria-hidden />;
+	if (normalized === 'Family') return <Heart size={size} className={className} aria-hidden />;
+	if (normalized === 'Finance') return <Home size={size} className={className} aria-hidden />;
+	if (normalized === 'project') return <FolderKanban size={size} className={className} aria-hidden />;
+	if (normalized === 'task') return <CheckSquare size={size} className={className} aria-hidden />;
 	return <Tag size={size} className={className} aria-hidden />;
 }

@@ -34,6 +34,8 @@ import {
 	Trash2,
 	X,
 	Zap,
+	Copy,
+	Check,
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import Logo from '@/components/Logo';
@@ -113,10 +115,13 @@ import {
 	clearAllAiHistoryStorage,
 	conversationTitle,
 	deleteConversation,
+	deleteConversationRemote,
 	formatConversationTime,
+	hydrateConversationsFromCloud,
 	loadActiveConversation,
 	loadConversations,
 	newAiConversationId,
+	persistConversationRemote,
 	saveActiveConversation,
 	upsertConversation,
 	type AiChatConversation,
@@ -477,6 +482,98 @@ function renderAssistantLine(line: string, lineKey: number): React.ReactNode {
 	);
 }
 
+function AssistantCodeBlock({
+	code,
+	language,
+}: {
+	code: string;
+	language?: string;
+}) {
+	const [copied, setCopied] = React.useState(false);
+	const resetTimerRef = React.useRef<number | null>(null);
+
+	React.useEffect(
+		() => () => {
+			if (resetTimerRef.current !== null) {
+				window.clearTimeout(resetTimerRef.current);
+			}
+		},
+		[],
+	);
+
+	const handleCopy = async () => {
+		try {
+			await navigator.clipboard.writeText(code);
+			setCopied(true);
+			if (resetTimerRef.current !== null) {
+				window.clearTimeout(resetTimerRef.current);
+			}
+			resetTimerRef.current = window.setTimeout(() => {
+				setCopied(false);
+				resetTimerRef.current = null;
+			}, 1600);
+		} catch {
+			/* ignore */
+		}
+	};
+
+	return (
+		<Box
+			sx={{
+				position: 'relative',
+				my: 0.75,
+				borderRadius: '8px',
+				border: '1px solid var(--krona-surface-border)',
+				backgroundColor: 'var(--krona-surface-soft)',
+				overflow: 'hidden',
+			}}
+		>
+			<Tooltip title={copied ? 'Copied' : 'Copy'} placement="top">
+				<IconButton
+					size="sm"
+					aria-label={copied ? 'Copied' : 'Copy code'}
+					onClick={() => void handleCopy()}
+					sx={{
+						position: 'absolute',
+						top: 6,
+						right: 6,
+						zIndex: 1,
+						'--IconButton-size': '28px',
+						minWidth: 28,
+						minHeight: 28,
+						borderRadius: '8px',
+						color: copied ? 'var(--krona-accent)' : 'var(--krona-text-muted)',
+						bgcolor: 'color-mix(in srgb, var(--krona-surface-soft) 88%, transparent)',
+						border: '1px solid var(--krona-surface-border)',
+						'&:hover': {
+							color: 'var(--krona-text)',
+							bgcolor: 'var(--krona-overlay-hover)',
+						},
+					}}
+				>
+					{copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+				</IconButton>
+			</Tooltip>
+			<Box
+				component="pre"
+				aria-label={language ? `${language} code` : 'Code'}
+				sx={{
+					m: 0,
+					p: 1.15,
+					pr: 5,
+					overflowX: 'auto',
+					fontFamily: 'var(--font-geist-mono)',
+					fontSize: '0.88em',
+					lineHeight: 1.55,
+					whiteSpace: 'pre',
+				}}
+			>
+				{code}
+			</Box>
+		</Box>
+	);
+}
+
 function renderAssistantContent(text: string): React.ReactNode {
 	const cleaned = formatAssistantText(text);
 	if (!cleaned) return cleaned;
@@ -494,26 +591,11 @@ function renderAssistantContent(text: string): React.ReactNode {
 			}
 			if (index + 1 < lines.length) index += 1;
 			blocks.push(
-				<Box
+				<AssistantCodeBlock
 					key={`ai-code-${fenceStart}`}
-					component="pre"
-					aria-label={fence[1] ? `${fence[1]} code` : 'Code'}
-					sx={{
-						m: 0,
-						my: 0.75,
-						p: 1.15,
-						overflowX: 'auto',
-						borderRadius: '8px',
-						border: '1px solid var(--krona-surface-border)',
-						backgroundColor: 'var(--krona-surface-soft)',
-						fontFamily: 'var(--font-geist-mono)',
-						fontSize: '0.88em',
-						lineHeight: 1.55,
-						whiteSpace: 'pre',
-					}}
-				>
-					{codeLines.join('\n')}
-				</Box>,
+					language={fence[1] || undefined}
+					code={codeLines.join('\n')}
+				/>,
 			);
 			continue;
 		}
@@ -1001,16 +1083,18 @@ function AiChatSidebar() {
 			return;
 		}
 		const id = activeConversationIdRef.current ?? newAiConversationId();
-		const next = upsertConversation(uid, {
+		const conversation: AiChatConversation = {
 			id,
 			createdAt: msgs[0]?.createdAt ?? new Date().toISOString(),
 			updatedAt: new Date().toISOString(),
 			title: conversationTitle(msgs),
 			messages: msgs,
-		});
+		};
+		const next = upsertConversation(uid, conversation);
 		setConversations(next);
 		setActiveConversationId(id);
 		clearActiveConversation(uid);
+		void persistConversationRemote(uid, conversation);
 	}, []);
 
 	const resetComposerState = React.useCallback(() => {
@@ -1046,6 +1130,7 @@ function AiChatSidebar() {
 			if (!uid) return;
 			const next = deleteConversation(uid, conversationId);
 			setConversations(next);
+			void deleteConversationRemote(uid, conversationId);
 			if (activeConversationIdRef.current === conversationId) {
 				setMessages([]);
 				setActiveConversationId(null);
@@ -1100,14 +1185,38 @@ function AiChatSidebar() {
 			setConversations([]);
 			return;
 		}
+		let cancelled = false;
 		const leftover = loadActiveConversation(userId);
-		let list = loadConversations(userId);
 		if (leftover?.messages.length) {
-			list = upsertConversation(userId, leftover);
+			upsertConversation(userId, leftover);
 			clearActiveConversation(userId);
+			void persistConversationRemote(userId, leftover);
 		}
-		setConversations(list);
+		/* Paint local cache immediately — don't wait on the network. */
+		setConversations(loadConversations(userId));
+		void hydrateConversationsFromCloud(userId).then(() => {
+			/* Re-read after hydrate returns — concurrent archive/delete/send may
+			 * have updated localStorage between merge completion and this tick. */
+			if (!cancelled) setConversations(loadConversations(userId));
+		});
+		return () => {
+			cancelled = true;
+		};
 	}, [userId]);
+
+	/* Retry / refresh cloud history whenever the panel opens. The userId-only
+	 * effect above does not re-run after a failed first fetch, so an empty
+	 * local cache would otherwise stay blank for the rest of the session. */
+	React.useEffect(() => {
+		if (!open || !userId) return;
+		let cancelled = false;
+		void hydrateConversationsFromCloud(userId).then(() => {
+			if (!cancelled) setConversations(loadConversations(userId));
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [open, userId]);
 
 	React.useEffect(() => {
 		const onReset = () => {
@@ -1158,13 +1267,19 @@ function AiChatSidebar() {
 		}
 		const id = activeConversationId ?? newAiConversationId();
 		if (!activeConversationId) setActiveConversationId(id);
-		saveActiveConversation(userId, {
+		const conversation: AiChatConversation = {
 			id,
 			createdAt: messages[0]?.createdAt ?? new Date().toISOString(),
 			updatedAt: new Date().toISOString(),
 			title: conversationTitle(messages),
 			messages,
-		});
+		};
+		saveActiveConversation(userId, conversation);
+		const timer = window.setTimeout(() => {
+			upsertConversation(userId, conversation);
+			void persistConversationRemote(userId, conversation);
+		}, 900);
+		return () => window.clearTimeout(timer);
 	}, [messages, open, userId, activeConversationId]);
 
 	React.useEffect(() => {
@@ -3582,8 +3697,9 @@ function AiChatSidebar() {
 						) : null}
 						{!talkMode ? (
 						<Textarea
+							className="krona-ai-composer"
 							minRows={1}
-							maxRows={8}
+							maxRows={12}
 							value={input}
 							disabled={sending}
 							slotProps={{

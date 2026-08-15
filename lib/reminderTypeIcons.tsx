@@ -8,13 +8,12 @@ import {
 	Home,
 	Palmtree,
 	ShoppingCart,
-	Stethoscope,
 	Tag,
 } from 'lucide-react';
 
 const REMINDER_TYPE_ICONS: Record<string, LucideIcon> = {
 	Subscription: CreditCard,
-	Health: Stethoscope,
+	Health: CreditCard,
 	Work: Briefcase,
 	Personal: ShoppingCart,
 	Vacation: Palmtree,

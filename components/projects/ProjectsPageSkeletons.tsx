@@ -12,7 +12,7 @@ import {
 export function ProjectsListSkeleton({ count = 5 }: { count?: number }) {
 	return (
 		<Box aria-busy aria-label="Loading projects">
-			<SearchToolbarSkeleton withSort={false} />
+			<SearchToolbarSkeleton withSort />
 			<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
 				{Array.from({ length: count }, (_, i) => (
 					<Box

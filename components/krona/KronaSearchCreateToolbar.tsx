@@ -43,73 +43,80 @@ export default function KronaSearchCreateToolbar({
 	return (
 		<Box
 			sx={
-				sx
-					? ([kronaToolbarRowSx, sx] as SxProps)
-					: kronaToolbarRowSx
+				[
+					{
+						position: 'relative',
+						width: '100%',
+						flexShrink: 0,
+					},
+					sx,
+				] as SxProps
 			}
 		>
-			<Input
-				startDecorator={<Search size={16} aria-hidden />}
-				endDecorator={
-					hasSearch ? (
-						<IconButton
-							size="sm"
-							variant="plain"
-							aria-label="Clear search"
-							onClick={() => onSearchChange('')}
-							sx={{
-								'--IconButton-size': '28px',
-								minWidth: 28,
-								minHeight: 28,
-								borderRadius: '999px',
-								color: 'var(--krona-text-muted)',
-								mr: -0.5,
-								'&:hover': {
-									color: 'var(--krona-text)',
-									bgcolor: 'var(--krona-overlay-hover)',
-								},
-							}}
-						>
-							<X size={14} aria-hidden />
-						</IconButton>
-					) : null
-				}
-				placeholder={searchPlaceholder}
-				slotProps={{
-					input: {
-						placeholder: searchPlaceholder,
-						'aria-label': searchPlaceholder,
-					},
-				}}
-				value={searchValue}
-				onChange={(e) => onSearchChange(e.target.value)}
-				sx={kronaSearchToolbarInputSx}
-			/>
-			{beforeCreateSlot ? (
-				<Box sx={{ flexShrink: 0 }}>{beforeCreateSlot}</Box>
-			) : null}
-			{onCreate ? (
-				createIconOnly ? (
-					<Tooltip title={createLabel}>
-						<IconButton
-							aria-label={createLabel}
+			<Box sx={kronaToolbarRowSx} className="krona-search-toolbar-row">
+				<Input
+					startDecorator={<Search size={16} aria-hidden />}
+					endDecorator={
+						hasSearch ? (
+							<IconButton
+								size="sm"
+								variant="plain"
+								aria-label="Clear search"
+								onClick={() => onSearchChange('')}
+								sx={{
+									'--IconButton-size': '28px',
+									minWidth: 28,
+									minHeight: 28,
+									borderRadius: '999px',
+									color: 'var(--krona-text-muted)',
+									mr: -0.5,
+									'&:hover': {
+										color: 'var(--krona-text)',
+										bgcolor: 'var(--krona-overlay-hover)',
+									},
+								}}
+							>
+								<X size={14} aria-hidden />
+							</IconButton>
+						) : null
+					}
+					placeholder={searchPlaceholder}
+					slotProps={{
+						input: {
+							placeholder: searchPlaceholder,
+							'aria-label': searchPlaceholder,
+						},
+					}}
+					value={searchValue}
+					onChange={(e) => onSearchChange(e.target.value)}
+					sx={kronaSearchToolbarInputSx}
+				/>
+				{beforeCreateSlot ? (
+					<Box sx={{ flexShrink: 0 }}>{beforeCreateSlot}</Box>
+				) : null}
+				{onCreate ? (
+					createIconOnly ? (
+						<Tooltip title={createLabel}>
+							<IconButton
+								aria-label={createLabel}
+								onClick={onCreate}
+								sx={kronaPrimaryIconButtonSx}
+							>
+								<Plus size={16} />
+							</IconButton>
+						</Tooltip>
+					) : (
+						<Button
+							startDecorator={<Plus size={16} aria-hidden />}
 							onClick={onCreate}
-							sx={kronaPrimaryIconButtonSx}
+							sx={kronaSearchToolbarButtonSx}
 						>
-							<Plus size={16} />
-						</IconButton>
-					</Tooltip>
-				) : (
-					<Button
-						startDecorator={<Plus size={16} aria-hidden />}
-						onClick={onCreate}
-						sx={kronaSearchToolbarButtonSx}
-					>
-						{createLabel}
-					</Button>
-				)
-			) : null}
-			{endSlot ? <Box sx={{ flexShrink: 0 }}>{endSlot}</Box> : null}
+							{createLabel}
+						</Button>
+					)
+				) : null}
+				{endSlot ? <Box sx={{ flexShrink: 0 }}>{endSlot}</Box> : null}
+			</Box>
 		</Box>
 	);
 }

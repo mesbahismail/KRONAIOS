@@ -12,7 +12,6 @@ import {
 	FormLabel,
 	IconButton,
 	Input,
-	LinearProgress,
 	List,
 	ListItemButton,
 	Menu,
@@ -771,14 +770,14 @@ export default function ChallengesApp() {
 							width: 40,
 							height: 40,
 							borderRadius: '16px',
-							bgcolor: 'var(--krona-progress-track)',
+							bgcolor: 'var(--krona-accent-12)',
 							display: 'flex',
 							alignItems: 'center',
 							justifyContent: 'center',
 							flexShrink: 0,
 						}}
 					>
-						<GoalIcon size={20} color="var(--krona-text)" aria-hidden />
+						<GoalIcon size={20} color="var(--krona-accent)" aria-hidden />
 					</Box>
 					<Box sx={{ flex: 1, minWidth: 0 }}>
 						<Typography
@@ -790,7 +789,7 @@ export default function ChallengesApp() {
 						<Typography
 							level="body-sm"
 							sx={{
-								color: completed ? '#4ade80' : '#5eb3ff',
+								color: 'var(--krona-accent)',
 								mt: 0.35,
 								fontWeight: 600,
 							}}
@@ -828,20 +827,24 @@ export default function ChallengesApp() {
 								{progressPct}%
 							</Typography>
 						</Box>
-						<LinearProgress
-							determinate
-							value={progressPct}
+						<Box
 							sx={{
-								'--LinearProgress-radius': '999px',
-								'--LinearProgress-thickness': '8px',
+								height: 8,
+								borderRadius: 999,
 								bgcolor: 'var(--krona-progress-track)',
-								'& .MuiLinearProgress-bar': {
-									background: completed
-										? 'linear-gradient(90deg, #4ade80, #86efac)'
-										: 'var(--krona-accent-gradient)',
-								},
+								overflow: 'hidden',
 							}}
-						/>
+						>
+							<Box
+								sx={{
+									height: '100%',
+									width: `${progressPct}%`,
+									borderRadius: 999,
+									background: 'var(--krona-accent-gradient)',
+									transition: 'width 0.35s ease',
+								}}
+							/>
+						</Box>
 					</Box>
 				) : null}
 

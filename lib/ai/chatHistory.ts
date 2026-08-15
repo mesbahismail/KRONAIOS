@@ -1,4 +1,5 @@
 import type { AiChatMessage } from '@/lib/ai/types';
+import { supabase } from '@/lib/supabaseClient';
 
 export type AiChatConversation = {
 	id: string;
@@ -6,6 +7,14 @@ export type AiChatConversation = {
 	updatedAt: string;
 	title: string;
 	messages: AiChatMessage[];
+};
+
+type AiChatConversationRow = {
+	id: string;
+	title: string;
+	messages: unknown;
+	created_at: string;
+	updated_at: string;
 };
 
 const HISTORY_KEY_PREFIX = 'krona:ai-chat-conversations:';
@@ -69,6 +78,36 @@ function slimMessages(messages: AiChatMessage[]): AiChatMessage[] {
 	});
 }
 
+function normalizeConversation(conversation: AiChatConversation): AiChatConversation {
+	return {
+		...conversation,
+		title: (conversation.title || conversationTitle(conversation.messages)).slice(
+			0,
+			120,
+		),
+		updatedAt: conversation.updatedAt || new Date().toISOString(),
+		messages: slimMessages(conversation.messages),
+	};
+}
+
+function rowToConversation(row: AiChatConversationRow): AiChatConversation | null {
+	const messages = Array.isArray(row.messages) ? row.messages : [];
+	const conversation: AiChatConversation = {
+		id: row.id,
+		title: row.title || 'New chat',
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		messages: messages as AiChatMessage[],
+	};
+	return isConversation(conversation) ? normalizeConversation(conversation) : null;
+}
+
+function sortByUpdatedDesc(list: AiChatConversation[]): AiChatConversation[] {
+	return [...list].sort(
+		(a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+	);
+}
+
 export function clearAllAiHistoryStorage(): void {
 	try {
 		const keys: string[] = [];
@@ -104,6 +143,7 @@ function readLegacyMessages(userId: string): AiChatMessage[] {
 	}
 }
 
+/** Local cache — used for instant UI and offline fallback. */
 export function loadConversations(userId: string | null): AiChatConversation[] {
 	if (!userId || typeof window === 'undefined') return [];
 	try {
@@ -140,10 +180,7 @@ export function saveConversations(
 	userId: string,
 	conversations: AiChatConversation[],
 ): void {
-	const trimmed = conversations.slice(0, MAX_CONVERSATIONS).map((conv) => ({
-		...conv,
-		messages: slimMessages(conv.messages),
-	}));
+	const trimmed = conversations.slice(0, MAX_CONVERSATIONS).map(normalizeConversation);
 	try {
 		localStorage.setItem(conversationsKey(userId), JSON.stringify(trimmed));
 	} catch {
@@ -168,15 +205,10 @@ export function upsertConversation(
 	conversation: AiChatConversation,
 ): AiChatConversation[] {
 	const list = loadConversations(userId);
-	const next = [
-		{
-			...conversation,
-			title: conversation.title || conversationTitle(conversation.messages),
-			updatedAt: conversation.updatedAt || new Date().toISOString(),
-			messages: slimMessages(conversation.messages),
-		},
+	const next = sortByUpdatedDesc([
+		normalizeConversation(conversation),
 		...list.filter((row) => row.id !== conversation.id),
-	].slice(0, MAX_CONVERSATIONS);
+	]).slice(0, MAX_CONVERSATIONS);
 	saveConversations(userId, next);
 	return next;
 }
@@ -213,18 +245,15 @@ export function saveActiveConversation(
 	try {
 		localStorage.setItem(
 			activeKey(userId),
-			JSON.stringify({
-				...conversation,
-				messages: slimMessages(conversation.messages),
-			}),
+			JSON.stringify(normalizeConversation(conversation)),
 		);
 	} catch {
 		try {
 			localStorage.setItem(
 				activeKey(userId),
 				JSON.stringify({
-					...conversation,
-					messages: slimMessages(conversation.messages).map(
+					...normalizeConversation(conversation),
+					messages: conversation.messages.map(
 						({ images: _images, ...rest }) => rest,
 					),
 				}),
@@ -242,4 +271,142 @@ export function clearActiveConversation(userId: string | null): void {
 	} catch {
 		/* ignore */
 	}
+}
+
+/** Persist one conversation to Supabase (iOS/web shared source of truth). */
+export async function persistConversationRemote(
+	userId: string,
+	conversation: AiChatConversation,
+): Promise<void> {
+	const normalized = normalizeConversation(conversation);
+	const { error } = await supabase.from('ai_chat_conversations').upsert(
+		{
+			user_id: userId,
+			id: normalized.id.slice(0, 80),
+			title: normalized.title.slice(0, 120),
+			messages: normalized.messages,
+			created_at: normalized.createdAt,
+			updated_at: normalized.updatedAt,
+		},
+		{ onConflict: 'user_id,id' },
+	);
+	if (error) {
+		console.warn('[ai-chat] persist remote failed:', error.message);
+	}
+}
+
+export async function deleteConversationRemote(
+	userId: string,
+	conversationId: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from('ai_chat_conversations')
+		.delete()
+		.eq('user_id', userId)
+		.eq('id', conversationId);
+	if (error) {
+		console.warn('[ai-chat] delete remote failed:', error.message);
+	}
+}
+
+/**
+ * Merge remote rows with the current local cache. `deletedIds` are conversations
+ * removed locally while a hydrate was in flight — they must not be resurrected
+ * from a stale remote snapshot.
+ */
+function mergeRemoteAndLocal(
+	remote: AiChatConversation[],
+	local: AiChatConversation[],
+	deletedIds: Set<string>,
+): AiChatConversation[] {
+	const byId = new Map<string, AiChatConversation>();
+	for (const row of remote) {
+		if (deletedIds.has(row.id)) continue;
+		byId.set(row.id, normalizeConversation(row));
+	}
+	for (const row of local) {
+		const existing = byId.get(row.id);
+		if (
+			!existing ||
+			Date.parse(row.updatedAt) >= Date.parse(existing.updatedAt)
+		) {
+			byId.set(row.id, normalizeConversation(row));
+		}
+	}
+	return sortByUpdatedDesc([...byId.values()]).slice(0, MAX_CONVERSATIONS);
+}
+
+function deletedWhileHydrating(
+	localAtStart: AiChatConversation[],
+	localNow: AiChatConversation[],
+): Set<string> {
+	const nowIds = new Set(localNow.map((row) => row.id));
+	return new Set(
+		localAtStart.map((row) => row.id).filter((id) => !nowIds.has(id)),
+	);
+}
+
+/**
+ * Merge local cache with Supabase, upload any newer/local-only rows, and
+ * return the shared list. Falls back to local cache if the table is missing
+ * or the network fails.
+ *
+ * Re-reads localStorage after every await so archives, deletes, or new messages
+ * that landed while the network request was in flight are not wiped.
+ */
+export async function hydrateConversationsFromCloud(
+	userId: string,
+): Promise<AiChatConversation[]> {
+	const localAtStart = loadConversations(userId);
+	const { data, error } = await supabase
+		.from('ai_chat_conversations')
+		.select('id, title, messages, created_at, updated_at')
+		.eq('user_id', userId)
+		.order('updated_at', { ascending: false })
+		.limit(MAX_CONVERSATIONS);
+
+	if (error) {
+		if (
+			!error.message.includes('schema cache') &&
+			error.code !== '42P01' &&
+			error.code !== 'PGRST205'
+		) {
+			console.warn('[ai-chat] hydrate remote failed:', error.message);
+		}
+		return loadConversations(userId);
+	}
+
+	const remote = (data as AiChatConversationRow[] | null ?? [])
+		.map(rowToConversation)
+		.filter((row): row is AiChatConversation => Boolean(row));
+
+	const reconcile = () => {
+		const localNow = loadConversations(userId);
+		return mergeRemoteAndLocal(
+			remote,
+			localNow,
+			deletedWhileHydrating(localAtStart, localNow),
+		);
+	};
+
+	let merged = reconcile();
+	saveConversations(userId, merged);
+
+	const remoteById = new Map(remote.map((row) => [row.id, row]));
+	await Promise.all(
+		merged.map(async (conversation) => {
+			const remoteRow = remoteById.get(conversation.id);
+			if (
+				!remoteRow ||
+				Date.parse(conversation.updatedAt) > Date.parse(remoteRow.updatedAt)
+			) {
+				await persistConversationRemote(userId, conversation);
+			}
+		}),
+	);
+
+	/* Persist awaits can race with local edits — reconcile once more before return. */
+	merged = reconcile();
+	saveConversations(userId, merged);
+	return merged;
 }

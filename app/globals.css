@@ -502,6 +502,20 @@ body {
 	transition: color 0.4s ease;
 }
 
+/* Hide browser scrollbars app-wide; scrolling still works. */
+*,
+*::before,
+*::after {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
 html.krona-theme-settle,
 html.krona-theme-settle body {
 	transition:
@@ -608,12 +622,27 @@ html.krona-theme-settle body {
 	}
 	[class*='MuiInput-root']:not(.krona-note-inline):not(.krona-note-title),
 	[class*='MuiSelect-root'],
-	[class*='MuiTextarea-root']:not(.krona-note-prose) {
+	[class*='MuiTextarea-root']:not(.krona-note-prose):not(.krona-ai-composer) {
 		min-height: var(--krona-control-height) !important;
 		height: var(--krona-control-height) !important;
 		max-height: var(--krona-control-height) !important;
 		background-color: transparent !important;
 		box-shadow: none !important;
+	}
+	.krona-ai-composer[class*='MuiTextarea-root'] {
+		min-height: unset !important;
+		height: auto !important;
+		max-height: none !important;
+		background-color: transparent !important;
+		box-shadow: none !important;
+	}
+	/* Height is owned by Joy's auto-resize (inline style) — overriding it here
+	   pins the box to one row and scrolls the text out of view instead. */
+	.krona-ai-composer[class*='MuiTextarea-root'] textarea {
+		min-height: unset !important;
+		max-height: none !important;
+		resize: none !important;
+		white-space: pre-wrap !important;
 	}
 	.krona-theme-toggle {
 		min-height: unset !important;
@@ -1133,6 +1162,29 @@ html.krona-theme-settle body {
 		-webkit-mask-image: linear-gradient(
 			to bottom,
 			#000 0%,
+			#000 calc(100% - 2.75rem),
+			transparent 100%
+		);
+	}
+
+	/* Rows dissolving under a sticky search toolbar (20px = the search→list gap) */
+	.krona-widget-scroll-fade-top {
+		mask-image: linear-gradient(to bottom, transparent 0, #000 20px);
+		-webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px);
+	}
+
+	.krona-widget-scroll-fade-y {
+		mask-image: linear-gradient(
+			to bottom,
+			transparent 0,
+			#000 20px,
+			#000 calc(100% - 2.75rem),
+			transparent 100%
+		);
+		-webkit-mask-image: linear-gradient(
+			to bottom,
+			transparent 0,
+			#000 20px,
 			#000 calc(100% - 2.75rem),
 			transparent 100%
 		);

@@ -177,7 +177,6 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 		[projects],
 	);
 	const [taskSearch, setTaskSearch] = React.useState('');
-	const [taskListScrolled, setTaskListScrolled] = React.useState(false);
 	const [taskListFilters, setTaskListFilters] = React.useState<TaskListFilters>(
 		DEFAULT_TASK_LIST_FILTERS,
 	);
@@ -974,11 +973,11 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 				<Box
 					sx={{
 						position: 'relative',
-						mb: '16px',
+						mb: '20px',
 						flexShrink: 0,
 						zIndex: 1,
 						// Scroll list reserves 16px top padding for row shadows — pull it
-						// back fully so the visible search→task gap stays 16px.
+						// back so the visible search→task gap stays 20px.
 						'& + .krona-widget-scroll': { marginTop: '-16px' },
 					}}
 				>
@@ -992,24 +991,8 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						onSearchChange={setTaskSearch}
 						sx={{
 							mb: 0,
-							gap: 2,
 							flexShrink: 0,
-						}}
-					/>
-					{/* Soft edge under search so list rows read beneath the toolbar. */}
-					<Box
-						aria-hidden
-						sx={{
-							position: 'absolute',
-							left: 0,
-							right: 0,
-							bottom: -12,
-							height: 12,
-							pointerEvents: 'none',
-							opacity: taskListScrolled ? 1 : 0.72,
-							transition: 'opacity 0.2s ease',
-							background:
-								'linear-gradient(to bottom, color-mix(in srgb, var(--krona-surface-bg) 92%, transparent) 0%, transparent 100%)',
+							'& .krona-search-toolbar-row': { gap: 2 },
 						}}
 					/>
 				</Box>
@@ -1021,7 +1004,7 @@ const DashboardTasksAndTimer = React.memo(function DashboardTasksAndTimer() {
 						// widgets stay reachable when the pair is height-locked.
 						overscrollBehavior: 'auto',
 					}}
-					onScrollTopChange={(top) => setTaskListScrolled(top > 2)}
+					topFade
 				>
 					{tasksLoading ? (
 						<TaskListSkeleton />

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { Box, Skeleton } from '@mui/joy';
+import type { SxProps } from '@mui/joy/styles/types';
 import { DASHBOARD_WIDGET_HEADER_GAP } from '@/components/dashboard/DashboardWidgetChrome';
 import {
 	kronaShadowBleedSx,
@@ -87,12 +88,20 @@ export function SearchFieldSkeleton({ sx }: { sx?: object }) {
 export function SearchToolbarSkeleton({
 	withSort = false,
 	withCreate = true,
+	sx,
 }: {
 	withSort?: boolean;
 	withCreate?: boolean;
+	sx?: SxProps;
 }) {
 	return (
-		<Box sx={{ ...kronaToolbarRowSx, mb: 2, pointerEvents: 'none' }}>
+		<Box
+			sx={[
+				kronaToolbarRowSx,
+				{ mb: '20px', pointerEvents: 'none' },
+				...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+			] as SxProps}
+		>
 			<SearchFieldSkeleton />
 			{withSort ? <IconButtonSkeleton /> : null}
 			{withCreate ? <IconButtonSkeleton /> : null}
@@ -294,7 +303,6 @@ export function ReminderListSkeleton({ count = 3 }: { count?: number }) {
 					</Box>
 					<Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '12px', minWidth: 0 }}>
 						<LineSkeleton width={52} height={22} sx={{ borderRadius: '999px', flexShrink: 0 }} />
-						<LineSkeleton width="58%" height={12} sx={{ borderRadius: 8 }} />
 					</Box>
 				</Box>
 			))}

@@ -43,21 +43,28 @@ function useScrollEndFade(ref: React.RefObject<HTMLElement | null>) {
 export default function DashboardWidgetScrollArea({
 	children,
 	sx,
+	topFade = false,
 	onScrollTopChange,
 }: {
 	children: React.ReactNode;
 	sx?: SxProps;
+	/** Fade rows out at the top once scrolled, for lists under a search bar. */
+	topFade?: boolean;
 	/** Fires when vertical scroll offset changes (e.g. sticky toolbar edge fade). */
 	onScrollTopChange?: (scrollTop: number) => void;
 }) {
 	const scrollRef = React.useRef<HTMLDivElement>(null);
 	const showFade = useScrollEndFade(scrollRef);
+	const [scrolled, setScrolled] = React.useState(false);
 
 	React.useEffect(() => {
 		const el = scrollRef.current;
-		if (!el || !onScrollTopChange) return;
+		if (!el) return;
 
-		const notify = () => onScrollTopChange(el.scrollTop);
+		const notify = () => {
+			setScrolled(el.scrollTop > 2);
+			onScrollTopChange?.(el.scrollTop);
+		};
 		notify();
 		el.addEventListener('scroll', notify, { passive: true });
 		const ro = new ResizeObserver(notify);
@@ -68,12 +75,19 @@ export default function DashboardWidgetScrollArea({
 		};
 	}, [onScrollTopChange]);
 
+	const showTopFade = topFade && scrolled;
+	const fadeClass = showTopFade
+		? showFade
+			? 'krona-widget-scroll-fade-y'
+			: 'krona-widget-scroll-fade-top'
+		: showFade
+			? 'krona-widget-scroll-fade'
+			: '';
+
 	return (
 		<Box
 			ref={scrollRef}
-			className={
-				showFade ? 'krona-widget-scroll krona-widget-scroll-fade' : 'krona-widget-scroll'
-			}
+			className={`krona-widget-scroll${fadeClass ? ` ${fadeClass}` : ''}`}
 			sx={
 				{
 					flex: 1,
