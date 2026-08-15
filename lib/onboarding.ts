@@ -57,7 +57,8 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 		icon: 'sparkles',
 		title: 'Welcome to Krona',
 		body: 'Your all-in-one productivity workspace. Let’s take a quick tour of the home screen.',
-		placement: 'center',
+		target: '[data-tour="dashboard-logo"]',
+		placement: 'bottom',
 	},
 	{
 		id: 'projects',
@@ -79,9 +80,9 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
 		id: 'performance',
 		icon: 'barChart',
 		title: 'Performance',
-		body: 'Open Performance from the page menu to see how your focus time is trending week over week.',
-		target: '[data-tour="dashboard-page-menu"]',
-		placement: 'bottom',
+		body: 'See how your focus time is trending week over week, then open Performance for the full breakdown.',
+		target: '[data-tour="widget-performance"]',
+		placement: 'left',
 	},
 	{
 		id: 'challenges',

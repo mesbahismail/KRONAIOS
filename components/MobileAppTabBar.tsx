@@ -191,6 +191,9 @@ export default function MobileAppTabBar() {
 								key={path}
 								component={Link}
 								href={hrefForNavPath(path, locked)}
+								data-tour={
+									path === '/challenges' ? 'dashboard-challenges' : undefined
+								}
 								aria-current={active ? 'page' : undefined}
 								aria-label={locked ? `${label} (Pro)` : label}
 								sx={mobileTabItemSx(active, locked)}
@@ -294,6 +297,11 @@ export default function MobileAppTabBar() {
 								key={path}
 								component="button"
 								type="button"
+								data-tour={
+									drawerOpen && path === '/challenges'
+										? 'dashboard-challenges'
+										: undefined
+								}
 								aria-label={locked ? `${label} (Pro)` : label}
 								onClick={() => {
 									setMoreOpen(false);

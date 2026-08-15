@@ -171,7 +171,13 @@ export default function Top({
 					>
 						{renderBackButton()}
 						{showLogo ? (
-							<Logo width={32} height={32} variant="app" />
+							<Box
+								component="span"
+								data-tour={isHome ? 'dashboard-logo' : undefined}
+								sx={{ display: 'inline-flex', flexShrink: 0 }}
+							>
+								<Logo width={32} height={32} variant="app" />
+							</Box>
 						) : null}
 						{showCompactTitle ? (
 							<Typography
@@ -225,7 +231,7 @@ export default function Top({
 							</IconButton>
 						</Tooltip>
 						{renderUpgradeButton()}
-						<UserAccountControls />
+						<UserAccountControls onboardingTourEnabled={isMobileNav} />
 					</Box>
 				</Box>
 
@@ -261,7 +267,13 @@ export default function Top({
 					>
 						{renderBackButton()}
 						{showLogo ? (
-							<Logo width={32} height={32} variant="app" />
+							<Box
+								component="span"
+								data-tour={isHome ? 'dashboard-logo' : undefined}
+								sx={{ display: 'inline-flex', flexShrink: 0 }}
+							>
+								<Logo width={32} height={32} variant="app" />
+							</Box>
 						) : null}
 						{pageTitle ? (
 							<KronaPageNavDropdown title={pageTitle} />
@@ -359,7 +371,7 @@ export default function Top({
 									</IconButton>
 								</Tooltip>
 								{renderUpgradeButton()}
-								<UserAccountControls />
+								<UserAccountControls onboardingTourEnabled={!isMobileNav} />
 							</Box>
 						) : (
 							<>
@@ -377,7 +389,7 @@ export default function Top({
 									</IconButton>
 								</Tooltip>
 								{renderUpgradeButton()}
-								<UserAccountControls />
+								<UserAccountControls onboardingTourEnabled={!isMobileNav} />
 							</>
 						)}
 					</Box>

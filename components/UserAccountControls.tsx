@@ -63,8 +63,11 @@ const kronaMobileAccountMenuModifier: Modifier<
 
 export default function UserAccountControls({
 	tourId = 'dashboard-account',
+	onboardingTourEnabled = true,
 }: {
 	tourId?: string;
+	/** Only the currently visible top-bar instance should react to tour events. */
+	onboardingTourEnabled?: boolean;
 }) {
 	const router = useRouter();
 	const { mode } = useKronaLayoutMode();
@@ -83,6 +86,11 @@ export default function UserAccountControls({
 	const close = React.useCallback(() => setAnchorEl(null), []);
 
 	React.useEffect(() => {
+		if (!onboardingTourEnabled) close();
+	}, [close, onboardingTourEnabled]);
+
+	React.useEffect(() => {
+		if (!onboardingTourEnabled) return;
 		const onTourMenu = (event: Event) => {
 			const detail = (event as CustomEvent<{ open?: boolean }>).detail;
 			if (detail?.open) {
@@ -94,7 +102,7 @@ export default function UserAccountControls({
 		window.addEventListener(ONBOARDING_ACCOUNT_MENU_EVENT, onTourMenu);
 		return () =>
 			window.removeEventListener(ONBOARDING_ACCOUNT_MENU_EVENT, onTourMenu);
-	}, [close]);
+	}, [close, onboardingTourEnabled]);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -161,13 +169,15 @@ export default function UserAccountControls({
 
 	return (
 		<Box
-			data-tour={tourId}
+			data-tour={onboardingTourEnabled ? tourId : undefined}
 			className="krona-header-account"
 			sx={{ display: 'inline-flex', flexShrink: 0 }}
 		>
 				<IconButton
 					ref={buttonRef}
-					data-tour="dashboard-profile-thumbnail"
+					data-tour={
+						onboardingTourEnabled ? 'dashboard-profile-thumbnail' : undefined
+					}
 					variant="plain"
 					size="sm"
 					aria-haspopup="true"

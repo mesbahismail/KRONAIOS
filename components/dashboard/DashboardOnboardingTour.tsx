@@ -46,7 +46,6 @@ const STEP_ICONS: Record<OnboardingStepIcon, LucideIcon> = {
 const SPOTLIGHT_PAD = 10;
 const CARD_GAP = 14;
 const CARD_WIDTH = 340;
-const WELCOME_CARD_WIDTH = 680;
 const TARGET_RETRY_FRAMES = 12;
 
 type SpotlightRect = {
@@ -63,9 +62,24 @@ function readRadius(el: Element): number {
 	return Number.isFinite(n) ? n : 16;
 }
 
-function measureTarget(selector: string | undefined): SpotlightRect | null {
+function findVisibleTarget(selector: string | undefined): Element | null {
 	if (!selector || typeof document === 'undefined') return null;
-	const el = document.querySelector(selector);
+	return (
+		Array.from(document.querySelectorAll(selector)).find((element) => {
+			const rect = element.getBoundingClientRect();
+			const style = getComputedStyle(element);
+			return (
+				rect.width >= 2 &&
+				rect.height >= 2 &&
+				style.display !== 'none' &&
+				style.visibility !== 'hidden'
+			);
+		}) ?? null
+	);
+}
+
+function measureTarget(selector: string | undefined): SpotlightRect | null {
+	const el = findVisibleTarget(selector);
 	if (!el) return null;
 	const r = el.getBoundingClientRect();
 	if (r.width < 2 || r.height < 2) return null;
@@ -81,11 +95,11 @@ function measureTarget(selector: string | undefined): SpotlightRect | null {
 function resolveStepTarget(step: (typeof ONBOARDING_STEPS)[number]): string | undefined {
 	if (!step.target) return undefined;
 	if (typeof document === 'undefined') return step.target;
-	if (document.querySelector(step.target)) return step.target;
+	if (findVisibleTarget(step.target)) return step.target;
 	/* Mobile / compact chrome fallbacks when nav targets are not mounted. */
 	if (step.id === 'challenges') {
 		const alt = '[data-tour="widget-work-hours"]';
-		if (document.querySelector(alt)) return alt;
+		if (findVisibleTarget(alt)) return alt;
 	}
 	return step.target;
 }
@@ -243,7 +257,7 @@ export default function DashboardOnboardingTour() {
 		const measure = (attempt = 0) => {
 			if (cancelled) return;
 			const target = resolveStepTarget(step);
-			const el = target ? document.querySelector(target) : null;
+			const el = findVisibleTarget(target);
 
 			// Portalled menu content appears on the next frame. Retry without
 			// adding an arbitrary delay to every onboarding step.
@@ -318,9 +332,12 @@ export default function DashboardOnboardingTour() {
 
 	if (!mounted || !open || !step) return null;
 
-	const isWelcome = step.id === 'welcome';
-	const cardWidth = isWelcome ? WELCOME_CARD_WIDTH : CARD_WIDTH;
-	const cardStyle = placeCard(rect, step.placement, cardHeight, cardWidth);
+	const cardStyle = placeCard(
+		rect,
+		step.placement,
+		cardHeight,
+		CARD_WIDTH,
+	);
 	const hasSpot = Boolean(rect);
 
 	return createPortal(
@@ -386,10 +403,7 @@ export default function DashboardOnboardingTour() {
 					boxShadow: 'var(--krona-dropdown-shadow)',
 					backdropFilter: 'blur(24px) saturate(180%)',
 					WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-					p: isWelcome ? { xs: 3, sm: 5 } : 2.25,
-					minHeight: isWelcome
-						? { xs: 'min(420px, calc(100vh - 32px))', sm: 420 }
-						: undefined,
+					p: 2.25,
 					display: 'flex',
 					flexDirection: 'column',
 					pointerEvents: 'auto',
@@ -403,7 +417,7 @@ export default function DashboardOnboardingTour() {
 						alignItems: 'flex-start',
 						justifyContent: 'space-between',
 						gap: 1,
-						mb: isWelcome ? 3 : 1.25,
+						mb: 1.25,
 					}}
 				>
 					<Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
@@ -412,20 +426,16 @@ export default function DashboardOnboardingTour() {
 								display: 'flex',
 								alignItems: 'center',
 								justifyContent: 'center',
-								width: isWelcome ? 72 : 40,
-								height: isWelcome ? 72 : 40,
-								borderRadius: isWelcome ? '22px' : '14px',
+								width: 40,
+								height: 40,
+								borderRadius: '14px',
 								border: '1px solid var(--krona-surface-border)',
 								background: 'var(--krona-secondary-bg)',
 								color: 'var(--krona-text)',
 								flexShrink: 0,
 							}}
 						>
-							<Icon
-								size={isWelcome ? 34 : 20}
-								strokeWidth={1.75}
-								aria-hidden
-							/>
+							<Icon size={20} strokeWidth={1.75} aria-hidden />
 						</Box>
 						<Typography
 							level="body-xs"
@@ -433,12 +443,30 @@ export default function DashboardOnboardingTour() {
 								color: 'var(--krona-text-muted)',
 								fontWeight: 600,
 								letterSpacing: '0.02em',
-								fontSize: isWelcome ? '0.875rem' : undefined,
 							}}
 						>
 							{stepIndex + 1} of {total}
 						</Typography>
 					</Box>
+					<Button
+						size="sm"
+						variant="plain"
+						onClick={finish}
+						sx={{
+							minHeight: 24,
+							px: 0.75,
+							py: 0.25,
+							color: 'var(--krona-text-muted)',
+							fontSize: '0.7rem',
+							fontWeight: 600,
+							'&:hover': {
+								bgcolor: 'var(--krona-secondary-bg)',
+								color: 'var(--krona-text)',
+							},
+						}}
+					>
+						Skip
+					</Button>
 				</Box>
 
 				<Typography
@@ -447,11 +475,7 @@ export default function DashboardOnboardingTour() {
 					sx={{
 						color: 'var(--krona-text)',
 						fontWeight: 600,
-						fontSize: isWelcome
-							? 'clamp(2rem, 5vw, 2.75rem)'
-							: undefined,
-						lineHeight: isWelcome ? 1.12 : undefined,
-						mb: isWelcome ? 1.5 : 0.5,
+						mb: 0.5,
 					}}
 				>
 					{step.title}
@@ -461,10 +485,8 @@ export default function DashboardOnboardingTour() {
 					level="body-sm"
 					sx={{
 						color: 'var(--krona-text-muted)',
-						fontSize: isWelcome ? '1.125rem' : undefined,
-						lineHeight: isWelcome ? 1.65 : 1.55,
-						maxWidth: isWelcome ? 560 : undefined,
-						mb: isWelcome ? 4 : 2,
+						lineHeight: 1.55,
+						mb: 2,
 					}}
 				>
 					{step.body}
@@ -479,38 +501,15 @@ export default function DashboardOnboardingTour() {
 					}}
 				>
 					{isFirst ? (
+						null
+					) : (
 						<Button
 							variant="outlined"
-							onClick={finish}
+							onClick={goPrev}
 							sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
 						>
-							Skip
+							Back
 						</Button>
-					) : (
-						<>
-							<Button
-								variant="outlined"
-								onClick={goPrev}
-								sx={{ ...kronaSecondaryButtonSx, flex: 1 }}
-							>
-								Back
-							</Button>
-							<Button
-								variant="plain"
-								onClick={finish}
-								sx={{
-									color: 'var(--krona-text-muted)',
-									fontWeight: 600,
-									px: 1.25,
-									'&:hover': {
-										bgcolor: 'var(--krona-secondary-bg)',
-										color: 'var(--krona-text)',
-									},
-								}}
-							>
-								Skip
-							</Button>
-						</>
 					)}
 					<Button onClick={goNext} sx={{ ...kronaPrimaryButtonSx, flex: 1 }}>
 						{isLast ? 'Get started' : 'Next'}
