@@ -19,6 +19,7 @@ type AiChatConversationRow = {
 
 const HISTORY_KEY_PREFIX = 'krona:ai-chat-conversations:';
 const ACTIVE_KEY_PREFIX = 'krona:ai-chat-active:';
+const DELETED_KEY_PREFIX = 'krona:ai-chat-deleted:';
 const LEGACY_HISTORY_PREFIX = 'krona:ai-chat-history:';
 const LEGACY_HISTORY_KEY = 'krona:ai-chat-history';
 const MAX_CONVERSATIONS = 30;
@@ -30,6 +31,10 @@ function conversationsKey(userId: string): string {
 
 function activeKey(userId: string): string {
 	return `${ACTIVE_KEY_PREFIX}${userId}`;
+}
+
+function deletedKey(userId: string): string {
+	return `${DELETED_KEY_PREFIX}${userId}`;
 }
 
 export function newAiConversationId(): string {
@@ -118,7 +123,8 @@ export function clearAllAiHistoryStorage(): void {
 				(key === LEGACY_HISTORY_KEY ||
 					key.startsWith(LEGACY_HISTORY_PREFIX) ||
 					key.startsWith(HISTORY_KEY_PREFIX) ||
-					key.startsWith(ACTIVE_KEY_PREFIX))
+					key.startsWith(ACTIVE_KEY_PREFIX) ||
+					key.startsWith(DELETED_KEY_PREFIX))
 			) {
 				keys.push(key);
 			}
@@ -127,6 +133,51 @@ export function clearAllAiHistoryStorage(): void {
 	} catch {
 		/* ignore */
 	}
+}
+
+function loadDeletedConversationIds(userId: string): Set<string> {
+	if (typeof window === 'undefined') return new Set();
+	try {
+		const raw = localStorage.getItem(deletedKey(userId));
+		if (!raw) return new Set();
+		const parsed = JSON.parse(raw) as unknown;
+		if (!Array.isArray(parsed)) return new Set();
+		return new Set(
+			parsed.filter((id): id is string => typeof id === 'string' && id.length > 0),
+		);
+	} catch {
+		return new Set();
+	}
+}
+
+function saveDeletedConversationIds(userId: string, ids: Set<string>): void {
+	try {
+		if (ids.size === 0) {
+			localStorage.removeItem(deletedKey(userId));
+			return;
+		}
+		localStorage.setItem(deletedKey(userId), JSON.stringify([...ids]));
+	} catch {
+		/* ignore */
+	}
+}
+
+function markConversationDeletedLocally(
+	userId: string,
+	conversationId: string,
+): void {
+	const ids = loadDeletedConversationIds(userId);
+	ids.add(conversationId);
+	saveDeletedConversationIds(userId, ids);
+}
+
+function clearConversationDeletedLocally(
+	userId: string,
+	conversationId: string,
+): void {
+	const ids = loadDeletedConversationIds(userId);
+	if (!ids.delete(conversationId)) return;
+	saveDeletedConversationIds(userId, ids);
 }
 
 function readLegacyMessages(userId: string): AiChatMessage[] {
@@ -204,6 +255,8 @@ export function upsertConversation(
 	userId: string,
 	conversation: AiChatConversation,
 ): AiChatConversation[] {
+	/* Saving again means the user wants this chat — drop any delete tombstone. */
+	clearConversationDeletedLocally(userId, conversation.id);
 	const list = loadConversations(userId);
 	const next = sortByUpdatedDesc([
 		normalizeConversation(conversation),
@@ -217,6 +270,7 @@ export function deleteConversation(
 	userId: string,
 	conversationId: string,
 ): AiChatConversation[] {
+	markConversationDeletedLocally(userId, conversationId);
 	const next = loadConversations(userId).filter(
 		(row) => row.id !== conversationId,
 	);
@@ -278,6 +332,9 @@ export async function persistConversationRemote(
 	userId: string,
 	conversation: AiChatConversation,
 ): Promise<void> {
+	if (loadDeletedConversationIds(userId).has(conversation.id)) {
+		return;
+	}
 	const normalized = normalizeConversation(conversation);
 	const { error } = await supabase.from('ai_chat_conversations').upsert(
 		{
@@ -298,7 +355,7 @@ export async function persistConversationRemote(
 export async function deleteConversationRemote(
 	userId: string,
 	conversationId: string,
-): Promise<void> {
+): Promise<boolean> {
 	const { error } = await supabase
 		.from('ai_chat_conversations')
 		.delete()
@@ -306,7 +363,10 @@ export async function deleteConversationRemote(
 		.eq('id', conversationId);
 	if (error) {
 		console.warn('[ai-chat] delete remote failed:', error.message);
+		return false;
 	}
+	clearConversationDeletedLocally(userId, conversationId);
+	return true;
 }
 
 /**
@@ -380,21 +440,30 @@ export async function hydrateConversationsFromCloud(
 		.map(rowToConversation)
 		.filter((row): row is AiChatConversation => Boolean(row));
 
+	const tombstones = loadDeletedConversationIds(userId);
+	if (tombstones.size > 0) {
+		await Promise.all(
+			[...tombstones].map((id) => deleteConversationRemote(userId, id)),
+		);
+	}
+
 	const reconcile = () => {
 		const localNow = loadConversations(userId);
-		return mergeRemoteAndLocal(
-			remote,
-			localNow,
-			deletedWhileHydrating(localAtStart, localNow),
-		);
+		const deletedIds = new Set([
+			...deletedWhileHydrating(localAtStart, localNow),
+			...loadDeletedConversationIds(userId),
+		]);
+		return mergeRemoteAndLocal(remote, localNow, deletedIds);
 	};
 
 	let merged = reconcile();
 	saveConversations(userId, merged);
 
+	const liveTombstones = loadDeletedConversationIds(userId);
 	const remoteById = new Map(remote.map((row) => [row.id, row]));
 	await Promise.all(
 		merged.map(async (conversation) => {
+			if (liveTombstones.has(conversation.id)) return;
 			const remoteRow = remoteById.get(conversation.id);
 			if (
 				!remoteRow ||

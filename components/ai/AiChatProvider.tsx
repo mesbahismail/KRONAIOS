@@ -1276,7 +1276,8 @@ function AiChatSidebar() {
 		};
 		saveActiveConversation(userId, conversation);
 		const timer = window.setTimeout(() => {
-			upsertConversation(userId, conversation);
+			const next = upsertConversation(userId, conversation);
+			setConversations(next);
 			void persistConversationRemote(userId, conversation);
 		}, 900);
 		return () => window.clearTimeout(timer);
