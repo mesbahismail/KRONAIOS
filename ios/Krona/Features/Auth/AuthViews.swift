@@ -150,18 +150,8 @@ struct SignUpForm: View {
 		VStack(alignment: .leading, spacing: 6) {
 			Text("Birth date")
 				.font(KronaFont.medium(12))
-			HStack {
-				Picker("Month", selection: $month) {
-					ForEach(1...12, id: \.self) { Text(DateFormatter().monthSymbols[$0 - 1]).tag($0) }
-				}
-				Picker("Day", selection: $day) {
-					ForEach(1...31, id: \.self) { Text("\($0)").tag($0) }
-				}
-				Picker("Year", selection: $year) {
-					ForEach((1900...Calendar.current.component(.year, from: Date())).reversed(), id: \.self) { Text("\($0)").tag($0) }
-				}
-			}
-			.font(KronaFont.regular(14))
+			BirthDatePickers(month: $month, day: $day, year: $year)
+				.font(KronaFont.regular(14))
 		}
 	}
 
@@ -272,15 +262,7 @@ struct CompleteProfileView: View {
 					KronaField(label: "First name", text: $firstName, textContentType: .givenName)
 					KronaField(label: "Last name", text: $lastName, textContentType: .familyName)
 					KronaField(label: "Email", text: $email, keyboard: .emailAddress, textContentType: .emailAddress)
-					HStack {
-						Picker("Month", selection: $month) {
-							ForEach(1...12, id: \.self) { Text(DateFormatter().monthSymbols[$0 - 1]).tag($0) }
-						}
-						Picker("Day", selection: $day) { ForEach(1...31, id: \.self) { Text("\($0)").tag($0) } }
-						Picker("Year", selection: $year) {
-							ForEach((1900...Calendar.current.component(.year, from: Date())).reversed(), id: \.self) { Text("\($0)").tag($0) }
-						}
-					}
+					BirthDatePickers(month: $month, day: $day, year: $year)
 					KronaField(label: "Job (optional)", text: $job)
 					KronaField(label: "Country (optional)", text: $country)
 					if let message = app.session.authMessage {
@@ -311,6 +293,32 @@ struct CompleteProfileView: View {
 			firstName = app.session.personal?.firstName ?? app.session.metaFirstName
 			lastName = app.session.personal?.lastName ?? app.session.metaLastName
 			email = app.session.personal?.emailAddress ?? app.session.email ?? ""
+		}
+	}
+}
+
+private struct BirthDatePickers: View {
+	@Binding var month: Int
+	@Binding var day: Int
+	@Binding var year: Int
+
+	var body: some View {
+		HStack {
+			Picker("Month", selection: $month) {
+				ForEach(1...12, id: \.self) { value in
+					Text(verbatim: DateFormatter().monthSymbols[value - 1]).tag(value)
+				}
+			}
+			Picker("Day", selection: $day) {
+				ForEach(1...31, id: \.self) { value in
+					Text(verbatim: String(value)).tag(value)
+				}
+			}
+			Picker("Year", selection: $year) {
+				ForEach((1900...Calendar.current.component(.year, from: Date())).reversed(), id: \.self) { value in
+					Text(verbatim: String(value)).tag(value)
+				}
+			}
 		}
 	}
 }

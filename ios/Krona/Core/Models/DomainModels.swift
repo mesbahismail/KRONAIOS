@@ -35,7 +35,7 @@ struct PersonalRow: Codable, Hashable {
 	var vacationDays: Int?
 	var workHoursTargetDaily: Double?
 	var workingDays: [Int]?
-	var appSettings: AppSettings
+	var appSettings: AppSettings?
 	var createdAt: String?
 	var updatedAt: String?
 
@@ -59,8 +59,54 @@ struct PersonalRow: Codable, Hashable {
 	}
 
 	var hasBirthday: Bool {
-		guard let birthday, birthday.count >= 10 else { return false }
-		return birthday.prefix(10).range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil
+		Self.looksLikeBirthday(birthday)
+	}
+
+	static func looksLikeBirthday(_ raw: String?) -> Bool {
+		guard let raw else { return false }
+		let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard value.count >= 10 else { return false }
+		return String(value.prefix(10)).range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil
+	}
+
+	init(from decoder: Decoder) throws {
+		let c = try decoder.container(keyedBy: CodingKeys.self)
+		id = try c.decodeIfPresent(UUID.self, forKey: .id)
+		if let uuid = try? c.decode(UUID.self, forKey: .userId) {
+			userId = uuid
+		} else {
+			let raw = try c.decode(String.self, forKey: .userId)
+			guard let uuid = UUID(uuidString: raw) else {
+				throw DecodingError.dataCorruptedError(forKey: .userId, in: c, debugDescription: "Invalid user_id")
+			}
+			userId = uuid
+		}
+		emailAddress = try c.decodeIfPresent(String.self, forKey: .emailAddress) ?? ""
+		firstName = try c.decodeIfPresent(String.self, forKey: .firstName) ?? ""
+		lastName = try c.decodeIfPresent(String.self, forKey: .lastName) ?? ""
+		if let raw = try c.decodeIfPresent(String.self, forKey: .birthday) {
+			let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+			birthday = trimmed.count >= 10 ? String(trimmed.prefix(10)) : trimmed
+		} else {
+			birthday = nil
+		}
+		profession = try c.decodeIfPresent(String.self, forKey: .profession)
+		country = try c.decodeIfPresent(String.self, forKey: .country)
+		city = try c.decodeIfPresent(String.self, forKey: .city)
+		timezone = try c.decodeIfPresent(String.self, forKey: .timezone)
+		goal = try c.decodeIfPresent(String.self, forKey: .goal)
+		vacationDays = try c.decodeIfPresent(Int.self, forKey: .vacationDays)
+		if let value = try? c.decode(Double.self, forKey: .workHoursTargetDaily) {
+			workHoursTargetDaily = value
+		} else if let raw = try? c.decode(String.self, forKey: .workHoursTargetDaily) {
+			workHoursTargetDaily = Double(raw)
+		} else {
+			workHoursTargetDaily = nil
+		}
+		workingDays = try c.decodeIfPresent([Int].self, forKey: .workingDays)
+		appSettings = try? c.decode(AppSettings.self, forKey: .appSettings)
+		createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+		updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
 	}
 }
 

@@ -2,6 +2,7 @@ import Foundation
 import AuthenticationServices
 import Auth
 import Observation
+import Supabase
 import UIKit
 
 enum AppRoute: Equatable {
@@ -193,6 +194,11 @@ final class SessionStore {
 		country: String
 	) async -> Bool {
 		guard let userId else { return false }
+		let firstName = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+		let lastName = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
+		let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+		let job = job.trimmingCharacters(in: .whitespacesAndNewlines)
+		let country = country.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard let normalized = BirthDateParser.parse(birthDate) else {
 			authMessage = "Please enter a valid birth date."
 			return false
@@ -200,8 +206,7 @@ final class SessionStore {
 		isBusy = true
 		defer { isBusy = false }
 		do {
-			struct PersonalUpsert: Encodable {
-				var user_id: UUID
+			struct PersonalPatch: Encodable {
 				var email_address: String
 				var first_name: String
 				var last_name: String
@@ -209,20 +214,50 @@ final class SessionStore {
 				var profession: String?
 				var country: String?
 			}
-			try await KronaSupabase.client.from("personal")
-				.upsert(
-					PersonalUpsert(
-						user_id: userId,
-						email_address: email,
-						first_name: firstName,
-						last_name: lastName,
-						birthday: normalized,
-						profession: job.isEmpty ? nil : job,
-						country: country.isEmpty ? nil : country
-					),
-					onConflict: "user_id"
-				)
+			struct SavedRow: Decodable {
+				var userId: UUID
+				enum CodingKeys: String, CodingKey { case userId = "user_id" }
+			}
+			let patch = PersonalPatch(
+				email_address: email,
+				first_name: firstName,
+				last_name: lastName,
+				birthday: normalized,
+				profession: job.isEmpty ? nil : job,
+				country: country.isEmpty ? nil : country
+			)
+			// Signup already inserts a `personal` row. UPDATE avoids PostgREST
+			// ON CONFLICT + RLS failures that look like a generic save error.
+			let updated: [SavedRow] = try await KronaSupabase.client.from("personal")
+				.update(patch)
+				.eq("user_id", value: userId)
+				.select("user_id")
 				.execute()
+				.value
+			if updated.isEmpty {
+				struct PersonalInsert: Encodable {
+					var user_id: String
+					var email_address: String
+					var first_name: String
+					var last_name: String
+					var birthday: String
+					var profession: String?
+					var country: String?
+				}
+				try await KronaSupabase.client.from("personal")
+					.insert([
+						PersonalInsert(
+							user_id: userId.uuidString.lowercased(),
+							email_address: email,
+							first_name: firstName,
+							last_name: lastName,
+							birthday: normalized,
+							profession: patch.profession,
+							country: patch.country
+						)
+					])
+					.execute()
+			}
 
 			try? await KronaSupabase.auth.update(user: UserAttributes(data: [
 				"first_name": .string(firstName),
@@ -232,7 +267,7 @@ final class SessionStore {
 			]))
 
 			struct ProfileUpsert: Encodable {
-				var id: UUID
+				var id: String
 				var email: String
 				var first_name: String
 				var last_name: String
@@ -241,14 +276,16 @@ final class SessionStore {
 			}
 			try? await KronaSupabase.client.from("profiles")
 				.upsert(
-					ProfileUpsert(
-						id: userId,
-						email: email,
-						first_name: firstName,
-						last_name: lastName,
-						birthday: normalized,
-						full_name: "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
-					),
+					[
+						ProfileUpsert(
+							id: userId.uuidString.lowercased(),
+							email: email,
+							first_name: firstName,
+							last_name: lastName,
+							birthday: normalized,
+							full_name: "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
+						)
+					],
 					onConflict: "id"
 				)
 				.execute()
@@ -257,24 +294,46 @@ final class SessionStore {
 			route = .home
 			return true
 		} catch {
-			authMessage = "Could not save your profile. Please try again."
+			authMessage = Self.profileSaveMessage(error)
 			return false
 		}
 	}
 
-	func refreshPersonal() async {
-		guard let userId else { return }
+	@discardableResult
+	func refreshPersonal() async -> Bool {
+		guard let userId else { return false }
 		do {
 			let rows: [PersonalRow] = try await KronaSupabase.client.from("personal")
-				.select()
+				.select("id,user_id,email_address,first_name,last_name,birthday,profession,country,city,timezone,goal,app_settings,created_at,updated_at")
 				.eq("user_id", value: userId)
 				.limit(1)
 				.execute()
 				.value
 			personal = rows.first
+			return true
 		} catch {
 			personal = nil
+			return false
 		}
+	}
+
+	private static func profileSaveMessage(_ error: Error) -> String {
+		let text: String
+		if let postgrest = error as? PostgrestError {
+			text = postgrest.message
+		} else {
+			text = error.localizedDescription
+		}
+		if text.localizedCaseInsensitiveContains("jwt") || text.localizedCaseInsensitiveContains("unauthorized") {
+			return "Your session expired. Sign in again, then continue."
+		}
+		if text.localizedCaseInsensitiveContains("row-level security") || text.localizedCaseInsensitiveContains("42501") {
+			return "Could not save your profile (permission denied). Try signing out and back in."
+		}
+		if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+			return "Could not save your profile. Please try again."
+		}
+		return text
 	}
 
 	private func apply(session: Session) async {
@@ -284,11 +343,18 @@ final class SessionStore {
 		if case let .string(v) = session.user.userMetadata["given_name"] { if metaFirstName.isEmpty { metaFirstName = v } }
 		if case let .string(v) = session.user.userMetadata["last_name"] { metaLastName = v }
 		if case let .string(v) = session.user.userMetadata["family_name"] { if metaLastName.isEmpty { metaLastName = v } }
-		await refreshPersonal()
+		var loaded = await refreshPersonal()
+		if !loaded {
+			loaded = await refreshPersonal()
+		}
+		// Same rule as the website: only ask for Complete Profile when we successfully
+		// loaded `personal` and it has no birthday. A failed read must not look like a new user.
 		if personal?.hasBirthday == true {
 			route = .home
-		} else {
+		} else if loaded {
 			route = .completeProfile
+		} else {
+			route = .home
 		}
 	}
 
